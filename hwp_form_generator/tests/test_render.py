@@ -720,16 +720,38 @@ class ScheduleOrderTests(unittest.TestCase):
 
 
 class ScheduleRangeTests(unittest.TestCase):
-    def test_multi_day_event_goes_on_each_weekday(self):
+    def test_period_goes_start_day_and_end_in_note(self):
+        """기간(수거기간·점검기간 …)은 시작 날짜·시각을 일정으로, 끝나는 날은 비고에. 이름 모를 항목도 날짜가 나오면 일시로, MEMO 이후는 읽지 않음"""
         from hwpgen import weekly
         weekly._YEAR[0] = 2026
-        it = {"title": "체험전", "lines": []}
-        weekly._fill_when(it, "2026. 11. 14.(토) 13:00 ~ 11. 16.(월) / 공원")
-        evs = weekly.extract_events([it])
-        self.assertEqual([(e["date"], e["time"]) for e in evs], [("2026-11-14", "13:00"), ("2026-11-15", ""), ("2026-11-16", "")])
+        txt = ("1 폐기물 수거 (문화유산과 홍길동 5708)\n◦ 수거기간 : 2026. 11. 7~8.(토~일) 09:00 / 중앙동\n"
+               "2 장비 점검 (문화관광과 김철수 1234)\n◦ 점검기간: 2026. 11. 14.(토) 13:00 ~ 11. 16.(월) / 박물관\n"
+               "3 전시\n◦ 개최 : 2026. 11. 20.(금) 10:00\nM E M O\n4 메모\n◦ 일시 : 2026. 11. 21.\n")
+        its = weekly.parse_plan_lines(weekly.clean_plan_lines(txt.split("\n")), 2026)
+        ev = weekly.extract_events(its)
+        self.assertEqual([(e["date"], e["time"], e["title"], e["dept"], e["place"], e["note"]) for e in ev],
+                         [("2026-11-07", "09:00", "폐기물 수거", "문화유산과", "중앙동", "~ 11. 8.(일)"),
+                          ("2026-11-14", "13:00", "장비 점검", "문화관광과", "박물관", "~ 11. 16.(월)"),
+                          ("2026-11-20", "10:00", "전시", "", "", "")])
         it2 = {"title": "전시", "lines": []}
         weekly._fill_when(it2, "2026. 11. 9.(월) 10:00   *전시기간 : 2026. 11. 10. ~ 2027. 2. 9")
-        self.assertEqual(len(weekly.extract_events([it2])), 1)           # '*' 뒤 주석 기간은 여러 날로 펴지 않는다
+        self.assertNotIn("end_date", it2)                                    # '*' 뒤 주석 기간은 비고로 보내지 않는다
+
+    def test_title_tail_dept_moves_to_dept_column_and_weekend_is_black(self):
+        from hwpgen import weekly
+        ev = weekly.extract_events([{"title": "백제 야행 (문화유산과 홍길동 5708)", "date": "2026-11-14", "lines": []}])
+        self.assertEqual((ev[0]["title"], ev[0]["dept"]), ("백제 야행", "문화유산과"))
+        f = registry.load_form("weekly_schedule", ROOTS)
+        pkg = f.render({"org": "국", "start": "2026-11-09", "events": ev})
+        # 토요일 일정 칸의 글자색이 평일 일정과 같다(붉은 주말 모양을 쓰지 않음)
+        from hwpgen import recipe
+        st = recipe._Styles(pkg)
+        colors = set()
+        for p in pkg.section(0).iter(HP + "p"):
+            if "백제 야행" in ptext(p):
+                for r in p.findall(HP + "run"):
+                    colors.add(st.char[r.get("charPrIDRef")]["color"].lower())
+        self.assertTrue(colors and all(c in ("#000000", "#0000ff") or c.startswith("#00") for c in colors) and "#ff0000" not in colors, colors)
 
 
 class ScheduleNameTests(unittest.TestCase):

@@ -493,7 +493,7 @@ class WeeklyScheduleForm:
                     dc.find(HP + "cellSpan").set("rowSpan", str(n))
                     dc.find(HP + "cellSz").set("height", str(row_h * n))
                     tr.append(dc)
-                style = "weekend" if di >= 5 else ("important" if ev and ev.get("important") else "normal")
+                style = "important" if ev and ev.get("important") else "normal"             # 토·일 일정도 검은 글씨(붉은 주말 모양은 쓰지 않는다)
                 cells = self.styles[style]
                 if style == "normal" and not ev:
                     cells = self.styles["normal"]
@@ -561,6 +561,8 @@ def clean_plan_lines(lines):
             out.append(ln)
             continue
         flat = re.sub(r"[\s·ㆍ]", "", t)
+        if flat.upper() == "MEMO":                                           # 메모 쪽(M E M O) 이후는 일정이 아니다
+            break
         if flat in _COVER_WORDS:
             continue
         if not re.search(r"[가-힣A-Za-z]", re.sub(r"[ㄱ-ㅣ]", "", t)):      # 한글 완성 글자·영문이 하나도 없다
@@ -632,6 +634,11 @@ def parse_plan_lines(lines, year=None):
             continue
         k = _KV_RE.match(ln)
         if k:
+            if "date" not in cur and _DATE_RE.search(k.group(2)):        # 이름 모를 항목이라도 날짜가 나오면 일시로 읽는다
+                _fill_when(cur, k.group(2).strip())
+                if cur.get("place_from_when") and not cur.get("place"):
+                    cur["place"] = cur.pop("place_from_when")
+                continue
             cur["lines"].append((re.sub(r"\s", "", k.group(1)), k.group(2).strip()))
     for it in items:
         if not it.get("place"):
@@ -662,12 +669,16 @@ def _fill_when(it, value):
     # 기간(2026. 11. 14.(토) ~ 11. 16.(월))이면 끝 날짜도 읽는다 — '*' 뒤 주석(전시기간 …)은 제외
     core = head.split("*")[0]
     rm = re.search(r"[~∼～-]\s*(?:(\d{4})\s*[.\-/년]\s*)?(\d{1,2})\s*[.\-/월]\s*(\d{1,2})", core)
-    if rm:
-        try:
+    try:
+        if rm:
             ey = int(rm[1]) if rm[1] else year
             it["end_date"] = "%04d-%02d-%02d" % (ey, int(rm[2]), int(rm[3]))
-        except ValueError:
-            pass
+        else:                                              # '11. 7~8.(토~일)' 처럼 끝 날짜에 일만 적은 기간 → 같은 달
+            rd = re.match(r"^\s*[~∼～]\s*(\d{1,2})\s*\.?\s*(?![\d:])", core)
+            if rd and int(rd[1]) >= int(m[3]) and not re.match(r"^\s*[~∼～]\s*\d{1,2}\s*:", core):
+                it["end_date"] = "%04d-%02d-%02d" % (year, int(m[2]), int(rd[1]))
+    except ValueError:
+        pass
     times = _TIME_RE.findall(head)
     if times:
         it["time"] = "%02d:%s" % (int(times[0][0]), times[0][1])
@@ -706,6 +717,21 @@ def _attendance(it, default=""):
     return attend, note
 
 
+_DEPT_PAREN = re.compile(r"\s*\(([^()]*?(?:과|계|팀|센터|담당관|사업소|사업단|위원회|소|단|국)(?:\s+[^()]*)?)\)\s*$")
+
+
+def _split_title_dept(title, dept=""):
+    """제목 끝의 '(문화유산과 홍길동 5708)' 같은 담당 정보는 제목에서 빼고, 과 이름은 주관부서로 옮긴다"""
+    title = title or ""
+    m = _DEPT_PAREN.search(title)
+    if m and title[:m.start()].strip():
+        who = m.group(1).split()
+        title = title[:m.start()].strip()
+        if not dept and who:
+            dept = who[0]
+    return title, dept
+
+
 def _norm_time(t):
     m = re.match(r"^\s*(\d{1,2}):(\d{2})", t or "")
     return "%02d:%s" % (int(m[1]), m[2]) if m else ""
@@ -718,20 +744,17 @@ def extract_events(items, attend_default=""):
         if not it.get("date"):
             continue
         attend, note = _attendance(it, attend_default)
-        base = {"title": it.get("title", ""), "place": it.get("place", ""), "dept": it.get("dept", ""),
+        title, dept = _split_title_dept(it.get("title", ""), it.get("dept", ""))
+        base = {"title": title, "place": it.get("place", ""), "dept": dept,
                 "attend": attend, "note": note, "important": bool(it.get("important"))}
-        days = [it["date"]]
-        try:                                             # 여러 날 행사는 날마다 해당 요일 칸에 넣는다(시각은 첫날만)
-            d0 = safe_date(it["date"])
-            d1 = (safe_date(it["end_date"]) if it.get("end_date") else d0) or d0
-            if d0 is None:
-                raise ValueError("bad date")
-            if 0 < (d1 - d0).days <= 14:
-                days = [(d0 + datetime.timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
-        except Exception:                                # noqa: BLE001
-            pass
-        for k, dd in enumerate(days):
-            ev.append(dict(base, date=dd, time=_norm_time(it.get("time", "")) if k == 0 else ""))
+        d0 = safe_date(it["date"])
+        end_txt = ""
+        if d0 is not None and it.get("end_date"):                 # 기간이면 시작일·시각만 일정으로, 끝나는 날은 비고에
+            d1 = safe_date(it["end_date"])
+            if d1 is not None and d1 > d0:
+                end_txt = "~ %d. %d.(%s)" % (d1.month, d1.day, "월화수목금토일"[d1.weekday()])
+        note2 = ", ".join(x for x in (end_txt, base["note"]) if x)
+        ev.append(dict(base, note=note2, date=it["date"], time=_norm_time(it.get("time", ""))))
     ev.sort(key=lambda e: (e["date"], e["time"] or "99:99"))          # 날짜 → 시간 순서(시각 없는 일정은 그날 맨 뒤)
     return ev
 
@@ -821,6 +844,7 @@ _WHEN_ONLY = re.compile(r"^[\d\s.\-/~∼～:()월화수목금토일년시분오�
 _NAME_ONLY = re.compile(r"^[가-힣]{2,4}$")
 
 
+_WHEN_KEYS = {"일정", "기한", "행사일", "개최일", "점검일", "수거일", "운영일", "접수기간", "신청기간", "행사기간"}
 _COMBINED = {"일시장소": "whenplace", "시간장소": "whenplace", "일정장소": "whenplace", "일시및장소": "whenplace", "일시장소등": "whenplace",
              "일자장소": "whenplace", "기간장소": "whenplace", "장소일시": "whenplace"}
 
@@ -835,6 +859,8 @@ def _label_of(line):
         key = re.sub(r"[\s·ㆍ/,]|및", "", m.group(1))
         if key in _COMBINED:
             return "whenplace", m.group(2).strip()
+        if key in _WHEN_KEYS or (len(key) >= 3 and key.endswith("기간")):          # 점검기간·수거기간·운영기간 … 도 일시로 읽는다
+            return "when", m.group(2).strip()
         if key in _LABEL_MAP:
             return _LABEL_MAP[key], m.group(2).strip()
     return None
@@ -949,7 +975,8 @@ def parse_loose_plan(lines, dept="", staff="", phone="", year=None):
             new_item(body)                                    # 제목 하나에 일정 하나: 새 제목이면 앞 항목에 합치지 않고 따로 만든다
             blank_before = False
             continue
-        if cur is not None and (_DATE_LOOSE.match(body) and len(body) > 3 or _WHEN_ONLY.match(body) and _DATE_LOOSE.search(body)) and "date" not in cur:      # 라벨 없이 날짜만
+        if cur is not None and (_DATE_LOOSE.match(body) and len(body) > 3 or _WHEN_ONLY.match(body) and _DATE_LOOSE.search(body)
+                                or _DATE_RE.search(body)) and "date" not in cur:      # 라벨 없이 날짜만
             _fill_when(cur, body)
             if cur.get("place_from_when") and not cur.get("place"):
                 cur["place"] = cur.pop("place_from_when")

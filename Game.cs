@@ -1738,7 +1738,7 @@ internal sealed class MaryongGame : Form
 		if (wide) { S = Math.Max(0.35f, Math.Min(ch / (float)MiniGame.H, (cw - 220f) / vw)); gx = 0; gy = (int)((ch - MiniGame.H * S) / 2f); }
 		else { S = Math.Max(0.35f, Math.Min(cw / (float)vw, ch / (float)MiniGame.H)); gx = (int)((cw - vw * S) / 2f); gy = (int)((ch - MiniGame.H * S) / 2f); }
 		try { if (tb != null) tb.SetBounds(gx + (int)(20 * S), gy + (int)((g != null ? g.InputY : 516f) * S), (int)(360 * S), (int)(34 * S)); } catch { }
-		sideSig = ""; ql = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
+		sideSig = ""; ql = 0; qSlow = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
 	}
 	private void ToggleWide()
 	{
@@ -1807,7 +1807,7 @@ internal sealed class MaryongGame : Form
 		{ int cwN = CW; if (cwN != lastCW) { bool grow = cwN > lastCW; lastCW = cwN; try { Rectangle wa = Screen.FromControl(this).WorkingArea; if (grow && !wide && WindowState == FormWindowState.Normal) { int nw = (int)(cwN * S), nh = (int)(MiniGame.H * S); if (nw > wa.Width - 20) { float k = (wa.Width - 20f) / nw; nw = (int)(nw * k); nh = (int)(nh * k); } ClientSize = new Size(nw, nh); if (Right > wa.Right) Left = Math.Max(wa.Left, wa.Right - Width); autoWide = true; } else if (!grow && autoWide && WindowState == FormWindowState.Normal) { ClientSize = new Size((int)(MiniGame.W * S), (int)(MiniGame.H * S)); autoWide = false; } } catch { } Relayout(); } }
 		try { PaintAround(e.Graphics); } catch (Exception ex) { Program.LogErr(ex); }
 		// 화면 배율이 큰 PC(고해상도)에서는 그림 그릴 픽셀이 너무 많아 느려져요 → 1.25배까지만 직접 그리고, 그 이상이면 작게 그려서 늘려 보여요
-		float rs = Math.Min(S, ql == 0 ? (state == 2 ? 1.5f : 2.0f) : (ql == 1 ? 1.25f : (ql == 2 ? 1.0f : (ql == 3 ? 0.8f : 0.65f))));   // 메뉴·설명·결과 화면은 글씨가 또렷하도록 최대 2배까지 직접 그려요
+		float rs = Math.Min(S, ql == 0 ? (state == 2 ? 1.5f : 2.0f) : (ql == 1 ? 1.25f : (ql == 2 ? 1.0f : (ql == 3 ? 0.8f : (ql == 4 ? 0.65f : (ql == 5 ? 0.5f : 0.4f))))));   // 메뉴·설명·결과 화면은 글씨가 또렷하도록 최대 2배까지 직접 그려요
 		if (state == 2 && rs > 1f) rs = rs < 1.05f ? 1f : (float)Math.Floor(rs * 4f) / 4f;   // 창 크기를 끌어 바꿀 때 배율이 1픽셀마다 달라져 그림·배경을 매번 새로 만들던 문제: 배율을 0.25 단위로 맞춰요
 		if (state == 2 && rs > 1f && rs < 1.05f) rs = 1f;   // 게임 중 배율이 1.0x(예: 101%)처럼 1에 아주 가까우면 1배로 그려서 늘려 붙여요: 1:1이 아닌 그림 확대가 프레임마다 쌓여 14프레임/초까지 느려지던 로그(화면배율 1.011667) 대응
 		double tInner = 0, tBlit = 0; long tq = Stopwatch.GetTimestamp(); bool done = false;
@@ -1846,13 +1846,19 @@ internal sealed class MaryongGame : Form
 			double qc = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
 			// 게임을 막 시작한 몇 초와 일시적인 끊김(한두 프레임)은 화질 판단에서 빼요: 처음에 잠깐 느려졌다고 화질이 내려가 그대로 남던 문제를 막아요
 			if (qSkip > 0) { qSkip--; qSum = 0; qN = 0; }
+			else if (qc >= 30.0)
+			{
+				// 한 프레임이 30ms 넘게 걸리는 게 계속 이어지면(느린 PC) 예전엔 판단에서 빠져서 화질이 영영 안 내려갔어요 → 8프레임 연속이면 바로 한 단계 낮춰요
+				qSlow++; qSum = 0; qN = 0;
+				if (qSlow >= 8 && ql < 6) { ql++; qSlow = 0; qBad = 0; qGood = 0; qSkip = 20; Anim.PerfNote("화질 낮춤(계속 느림) → " + ql + " (이번 프레임 " + qc.ToString("0") + "ms)"); }
+			}
 			else if (qc < 30.0)
 			{
-				qSum += qc; qN++;
+				qSlow = 0; qSum += qc; qN++;
 				if (qN >= 30)
 				{
 					double qa = qSum / qN; qSum = 0; qN = 0;
-					if (qa > 12.0 && ql < (qa > 20.0 ? 4 : 1)) { qGood = 0; qBad++; if (qBad >= 3) { ql++; qBad = 0; Anim.PerfNote("화질 낮춤 → " + ql + " (평균 " + qa.ToString("0.0") + "ms)"); } }
+					if (qa > 12.0 && ql < (qa > 20.0 ? 6 : 1)) { qGood = 0; qBad++; if (qBad >= 3) { ql++; qBad = 0; Anim.PerfNote("화질 낮춤 → " + ql + " (평균 " + qa.ToString("0.0") + "ms)"); } }
 					else if (qa < 5.0 && ql > 0) { qBad = 0; qGood++; if (qGood >= 4) { ql--; qGood = 0; Anim.PerfNote("화질 되돌림 → " + ql); } }
 					else { qBad = 0; qGood = 0; }
 				}
@@ -1863,13 +1869,13 @@ internal sealed class MaryongGame : Form
 		{
 			long t1 = Stopwatch.GetTimestamp(); double f = 1000.0 / Stopwatch.Frequency, cost = (t1 - t0) * f;
 			if (pfT0 == 0) pfT0 = t1; if (pfLast != 0) pfMaxGap = Math.Max(pfMaxGap, (t0 - pfLast) * f); pfLast = t1; pfN++; pfCost += cost; pfMaxCost = Math.Max(pfMaxCost, cost);
-			if ((t1 - pfT0) * f >= 5000.0) { Anim.PerfNote("게임 " + g.Name + ": " + (pfN * 1000.0 / ((t1 - pfT0) * f)).ToString("0") + "프레임/초 · 그리기 평균 " + (pfCost / pfN).ToString("0.0") + "ms 최대 " + pfMaxCost.ToString("0") + "ms · 가장 긴 간격 " + pfMaxGap.ToString("0") + "ms · 화면배율 " + S + " · " + (useGdi ? "GDI" : "예전방식") + (pfN > 0 ? " (그림 " + (pInner / pfN).ToString("0.0") + "ms + 화면 붙이기 " + (pBlit / pfN).ToString("0.0") + "ms)" : "")); pInner = 0; pBlit = 0; pfT0 = t1; pfN = 0; pfCost = 0; pfMaxCost = 0; pfMaxGap = 0; }
+			if ((t1 - pfT0) * f >= 5000.0) { Anim.PerfNote("게임 " + g.Name + ": " + (pfN * 1000.0 / ((t1 - pfT0) * f)).ToString("0") + "프레임/초 · 그리기 평균 " + (pfCost / pfN).ToString("0.0") + "ms 최대 " + pfMaxCost.ToString("0") + "ms · 가장 긴 간격 " + pfMaxGap.ToString("0") + "ms · 화면배율 " + S + " · 화질단계 " + ql + " · " + (useGdi ? "GDI" : "예전방식") + (pfN > 0 ? " (그림 " + (pInner / pfN).ToString("0.0") + "ms + 화면 붙이기 " + (pBlit / pfN).ToString("0.0") + "ms)" : "")); pInner = 0; pBlit = 0; pfT0 = t1; pfN = 0; pfCost = 0; pfMaxCost = 0; pfMaxGap = 0; }
 		}
 		else { pfT0 = 0; pfLast = 0; pfN = 0; pfCost = 0; pfMaxCost = 0; pfMaxGap = 0; }
 	}
 	private float menuT; private float[] menuHv;
 	private GdiBuf dib; private bool useGdi = !File.Exists(Path.Combine(Program.DataDir, "gdi.off")); private double pInner, pBlit;
-	private Bitmap offBmp; private float paintScale = 1f; private int ql, qBad, qGood, qSkip = 90; private double qSum; private int qN;
+	private Bitmap offBmp; private float paintScale = 1f; private int ql, qBad, qGood, qSlow, qSkip = 90; private double qSum; private int qN;
 	private void OnPaintInner(Graphics gr)
 	{
 		GameFrameStamp(); Gfx.HQ(gr); gr.InterpolationMode = InterpolationMode.Bilinear; if (ql >= 3) { gr.SmoothingMode = SmoothingMode.HighSpeed; gr.PixelOffsetMode = PixelOffsetMode.HighSpeed; }

@@ -466,7 +466,7 @@ class WeeklyScheduleForm:
         sec = pkg.section(0)
         start = T.week_monday(T.parse_date(data["start"]))
         end = start + datetime.timedelta(days=6)
-        period = "%s ~ %s" % (T.fmt_date_long(start), T.fmt_date_short(end))
+        period = "%s ~ %s" % (T.fmt_date_long(start), T.fmt_date_long(end) if end.year != start.year else T.fmt_date_short(end))   # 해가 바뀌는 주는 끝에도 연도
         for t in sec.iter(HP + "t"):
             if t.text and "{{" in t.text:
                 if "{{period}}" in t.text:                   # 표 위에 '【작성 기간】'을 오른쪽 맞춤으로 — 앞 공백으로 맞추면 줄이 넘쳐 '11. 15.】' 조각이 표 위에 겹쳐 보인다

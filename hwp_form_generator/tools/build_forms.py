@@ -891,10 +891,6 @@ def build_more(paths):
             ], note="□ 사업명 + ◦ 방문일자 · ◦ 방문자 · ◦ 활동결과(▸ 의원실 면담자 · ▸ 주요내용) + ◦ 금후계획",
             starter="◦ 방문일자: \n◦ 방 문 자: \n◦ 활동결과\n▸(○○ 의원실) 면담자: \n▸(○○ 의원실) 면담자: \n▸주요내용: \n◦ 금후계획: ",
             slice_=(38, 48), body_from_text="◦ 방문", no_h1=True)
-    if "mi" in paths:                                              # 메모 쪽: 'M E M O' 제목 + 줄 있는 메모 표(간부회의 자료 맨 뒤)
-        out["meeting_memo"] = report.register_report(
-            paths["mi"], os.path.join(F, "meeting_memo"), "meeting_memo", "메모 쪽 (M E M O)", "간부회의", [],
-            note="간부회의 자료 맨 뒤 메모 쪽: M E M O 제목 + 줄 있는 메모 표", allow_no_body=True, frame_only=True, slice_=(83, 85))
     if "carry2" in paths:
         out["carry_acc"] = report.register_report(
             paths["carry2"], os.path.join(F, "carry_acc"), "carry_acc", "사고이월 사업현황", "이월 조서", [

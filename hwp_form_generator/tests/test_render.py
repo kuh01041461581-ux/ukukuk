@@ -56,7 +56,7 @@ def allowed_attrs():
         import zipfile
         from lxml import etree
         for fid, folder, meta in registry.list_forms(ROOTS):
-            z = zipfile.ZipFile(os.path.join(folder, "template.hwpx"))
+            z = _TZ(os.path.join(folder, "template.hwpx"))
             roots = [etree.fromstring(z.read("Contents/section0.xml")), etree.fromstring(z.read("Contents/header.xml"))]
             for root in roots:
                 for el in root.iter():
@@ -109,6 +109,19 @@ def check_package(tc, pkg):
             tc.assertIn(kn, allowed.get(name, set()) | {"id"}, "원본에 없던 속성: <%s %s>" % (name, kn))
     return pkg2
 
+
+
+class _TZ:
+    """양식 파일을 zipfile 처럼 읽는 도구 — 공유 파일(.ref)을 풀어서 보여 준다"""
+    def __init__(self, path):
+        from hwpgen.package import Package
+        self.files = Package.load(path).files
+
+    def read(self, n):
+        return self.files[n]
+
+    def namelist(self):
+        return list(self.files)
 
 class RenderTests(unittest.TestCase):
     def test_dept_report(self):
@@ -327,7 +340,7 @@ class NewFormsTests(unittest.TestCase):
                                     "budget_cover", "budget_project", "budget_ref_cover", "budget_ref_detail", "budget_ref_return", "press_release",
                     "written_cover", "written_list", "written_item", "policy_cover", "policy_list", "policy_item", "policy_ref", "carry_item", "carry_acc", "nbud_main", "nbud_ref1", "nbud_ref2", "issue_list", "issue_card", "issue_ref", "ref_std", "nbud_meet_list", "nbud_meet_item"):
             d = os.path.join(FORMS, fid)
-            blob = zipfile.ZipFile(os.path.join(d, "template.hwpx")).read("Contents/section0.xml").decode("utf-8")
+            blob = _TZ(os.path.join(d, "template.hwpx")).read("Contents/section0.xml").decode("utf-8")
             blob += open(os.path.join(d, "protos.xml"), encoding="utf-8").read() + open(os.path.join(d, "form.json"), encoding="utf-8").read()
             for w in bad:
                 self.assertNotIn(w, blob, (fid, w))
@@ -360,7 +373,7 @@ class PackageSafetyTests(unittest.TestCase):
             path = os.path.join(FORMS, fid, "template.hwpx")
             if not os.path.exists(path):
                 continue
-            z = zipfile.ZipFile(path)
+            z = _TZ(path)
             sec = z.read("Contents/section0.xml").decode("utf-8")
             self.assertEqual(sec.count("<hp:fieldBegin"), sec.count("<hp:fieldEnd"), fid)
             ver = z.read("version.xml").decode("utf-8")
@@ -599,7 +612,7 @@ class ImageTests(unittest.TestCase):
         from hwpgen import tinyimg
         checked = 0
         for fid, folder, meta in registry.list_forms(ROOTS):
-            z = zipfile.ZipFile(os.path.join(folder, "template.hwpx"))
+            z = _TZ(os.path.join(folder, "template.hwpx"))
             blob = z.read("Contents/section0.xml").decode("utf-8") + z.read("Contents/header.xml").decode("utf-8")
             pp = os.path.join(folder, "protos.xml")
             if os.path.exists(pp):

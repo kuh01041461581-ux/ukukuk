@@ -7,6 +7,7 @@
 """
 import copy
 import io
+import os
 import re
 import zipfile
 
@@ -53,6 +54,19 @@ class Package:
         src = io.BytesIO(path_or_bytes) if isinstance(path_or_bytes, (bytes, bytearray)) else path_or_bytes
         with zipfile.ZipFile(src) as z:
             files = {n: z.read(n) for n in z.namelist() if not n.endswith("/")}
+        if any(n.endswith(".ref") for n in files):             # 프로그램 용량을 줄이려고 여러 양식이 같이 쓰는 큰 파일(서식 정의·그림)은 forms/_shared 에 한 번만 둔다
+            shared = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path_or_bytes))), "_shared") if isinstance(path_or_bytes, str) else None
+            resolved = {}
+            for n, data in files.items():
+                if n.endswith(".ref"):
+                    sp = os.path.join(shared or "", data.decode("utf-8").strip())
+                    if not shared or not os.path.isfile(sp):
+                        raise ValueError("공유 파일을 찾을 수 없어요: %s" % data.decode("utf-8", "ignore").strip()[:12])
+                    with open(sp, "rb") as f:
+                        resolved[n[:-4]] = f.read()
+                else:
+                    resolved[n] = data
+            files = resolved
         if "Contents/header.xml" not in files:
             raise ValueError("한글(hwpx) 문서가 아닙니다 — .hwp 는 한글에서 'hwpx 로 저장'한 파일을 써 주세요")
         return cls(files)

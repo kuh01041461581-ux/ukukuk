@@ -927,3 +927,8 @@ if __name__ == "__main__":
         res.update(build_queries({k: v for k, v in extra.items() if k in ("written", "policy")}))
     for k, v in res.items():
         print(k, "→", {a: b for a, b in v.items() if a != "style"})
+    try:                                                    # 새로 만든 양식은 큰 공통 파일을 공유 폴더로 옮겨 용량을 줄인다
+        import dedupe_forms
+        dedupe_forms.main()
+    except Exception as e:                                  # noqa: BLE001
+        print("공유 정리를 못 했어요:", e)

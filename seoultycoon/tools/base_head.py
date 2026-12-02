@@ -78,7 +78,36 @@ if PADT:
         _sx = np.clip((th - _t0) / max(1e-3, _t1 - _t0), 0, 1) * (xr - xl) + xl; _sy = np.clip((1.0 - e) / 0.35, 0, 1) * (S - 1)
         _dw = ndi.map_coordinates(_det, [_sy, _sx], order=1)
         col = col + _dw[..., None] * float(os.environ.get('CROWN_DETAIL', '0.9'))
+        # 이마: 원래 그림 맨 윗줄에서 이마 살색이 끝나지 않고 위로 이어진다 → 이마를 둥근 헤어라인(아치)까지 위로 이어 그리고, 그 바깥만 머리카락
+        _r = a[S + 1].astype(float); _sk = (m[S + 1]) & (_r[:, 0] > 190) & (_r[:, 0] > _r[:, 2] + 40) & (_r.mean(1) > 150)
+        _xs = np.where(_sk)[0]
+        if len(_xs) > 10:
+            L0, R0 = _xs.min(), _xs.max(); c0 = (L0 + R0) / 2.0; hw0 = (R0 - L0) / 2.0; HL = hw0 * float(os.environ.get('HAIRLINE_H', '0.42'))
+            dyv = Hh - yy; inside = (dyv < HL) & (np.abs(xx - c0) < hw0 * np.sqrt(np.clip(1 - (dyv / HL) ** 2, 0, 1)))
+            fore = a[S + 2:S + 14].astype(float).mean(0)                                                    # 열별 이마 색(바로 아래 원래 이마)
+            _skc = np.broadcast_to(fore[None], col.shape).copy()
+            dist = ndi.distance_transform_edt(inside); shade_ = np.clip(1.0 - dist / 10.0, 0, 1)[..., None]   # 헤어라인 가까이는 살짝 어둡게(머리 그림자)
+            _skc = _skc * (1 - 0.18 * shade_)
+            soft = ndi.gaussian_filter(inside.astype(float), 1.5)[..., None]
+            col = col * (1 - soft) + _skc * soft
         _top = np.clip(col, 0, 255)   # 위로 갈수록 살짝 어둡게(둥근 입체감)
+    if os.environ.get('CROWN_MODE', 'stretch') == 'paint' and int(os.environ.get('HL_D', '40')) > 0:   # 헤어라인을 아치로: 가운데는 그대로, 관자놀이 쪽으로 갈수록 머리카락이 이마를 덮어 내려온다(위 머리를 거울로 이어 결 유지)
+        _ao = a.copy(); D = float(os.environ.get('HL_D', '40'))
+        _sk0 = (_ao[..., 0] > 190) & (_ao[..., 0] > _ao[..., 2] + 40) & (_ao.mean(2) > 150) & m
+        _cols = np.where(_sk0[:200].any(0))[0]
+        if len(_cols) > 20:
+            _fr = np.array([np.argmax(_sk0[:200, x]) if _sk0[:200, x].any() else 10 ** 6 for x in range(W0)])
+            c0 = (_cols.min() + _cols.max()) / 2.0; hw0 = (_cols.max() - _cols.min()) / 2.0; y0 = int(np.median(_fr[int(c0 - hw0 * 0.3):int(c0 + hw0 * 0.3)]))
+            _rx = np.where(_sk0[y0 + 15])[0]; _rx = _rx[np.abs(_rx - c0) < hw0]
+            if len(_rx) > 10: c0 = (_rx.min() + _rx.max()) / 2.0; hw0 = (_rx.max() - _rx.min()) / 2.0 + 6
+            for x in range(int(c0 - hw0), int(c0 + hw0) + 1):
+                yh = int(y0 + D * ((x - c0) / hw0) ** 2)
+                for y in range(y0 - 1, min(yh, a.shape[0] - 1)):
+                    ys = 2 * (y0 - 2) - y
+                    if ys >= 0: a[y, x] = _ao[ys, x]
+                for k_ in range(1, 7):                                                     # 새 헤어라인 아래 이마에 옅은 머리 그림자
+                    yy_ = yh + k_ - 1
+                    if 0 <= yy_ < a.shape[0] and _sk0[yy_, x]: a[yy_, x] = (a[yy_, x] * (0.86 + 0.14 * k_ / 6.0)).astype(int)
     a = np.concatenate([_top.astype(int), a[S + 1:]], axis=0); al = np.concatenate([np.full((PADT + S, W0), 255, np.uint8), al[S + 1:]], axis=0)
     _B = int(os.environ.get('CROWN_BLEND', '20')); _y0, _y1 = PADT + S - _B, PADT + S + _B; _seg = a[_y0:_y1].astype(float); _bl = ndi.gaussian_filter(_seg, (8, 0, 0))
     _w = np.exp(-((np.arange(_y1 - _y0) - _B) / (_B * 0.45)) ** 2)[:, None, None]; a[_y0:_y1] = (_seg * (1 - _w) + _bl * _w).astype(int)

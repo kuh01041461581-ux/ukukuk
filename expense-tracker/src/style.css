@@ -1277,3 +1277,46 @@ td.notecol textarea.cellin{font-size:12px;min-width:280px;color:var(--text-2)}
   .fit-now{max-height:calc(100vh - 408px);min-height:200px}
   @media (min-width:1101px){.now-r{max-height:calc(100vh - 408px);min-height:200px}}
 }
+
+/* ===== 교부(결의) · 4대 과목 카드 · 인쇄용 표 ===== */
+.ezbar .rs{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--cs-fill,var(--accent,#2a78d6)) 24%,var(--surface,#fff));z-index:0}
+.now-legend .l6{background:color-mix(in srgb,var(--accent,#2a78d6) 24%,var(--surface,#fff))}
+.dstrip{grid-template-columns:1.4fr 1fr 1fr!important}
+.g4row{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.g4{padding:12px 16px;border-top:5px solid var(--edge-dark,#cfd6e0);min-width:0}
+.g4.ok{border-top-color:var(--good)}.g4.warn{border-top-color:#d98f00}.g4.bad{border-top-color:var(--bad)}
+.g4-h{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.g4-n{font-size:21px;font-weight:800;letter-spacing:-.01em}
+.g4-v{font-size:28px;font-weight:800;line-height:1.2;margin-top:2px}.g4-v small{font-size:13px;font-weight:700;margin-left:4px;color:var(--text-2)}
+.g4-k{font-size:12.5px;color:var(--text-2);margin-bottom:2px}.g4-k b{color:var(--text)}
+.g4 .ezbar{margin:6px 0 8px;height:14px}.g4 .ezbar .mk::before{display:none}
+.g4g{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.g4s{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;border-top:1px solid var(--line);padding-top:3px}.g4s span{color:var(--text-2)}.g4s b{font-variant-numeric:tabular-nums}
+.g4-n2{font-size:11.5px;color:var(--text-2);margin-top:4px}
+tr.grp .gname{font-size:16px;font-weight:800}
+.nowt tr.grp td{background:color-mix(in srgb,var(--accent,#2a78d6) 8%,var(--surface,#fff))}
+.hint .gr{color:var(--text)}
+.of-note{font-size:11px;color:#555;margin-top:4px}
+@media (max-width:1100px){.dstrip{grid-template-columns:1fr 1fr!important}.g4row{grid-template-columns:1fr 1fr}}
+@media (max-height:800px) and (min-width:1101px){.g4{padding:8px 12px}.g4-n{font-size:18px}.g4-v{font-size:23px}.g4 .ezbar{margin:3px 0 4px;height:11px}.g4s{font-size:11.5px;padding-top:1px}.g4-k{font-size:11.5px}}
+.fit-now{max-height:calc(100vh - 690px)!important;min-height:200px}
+@media (min-width:1101px){.now-r{max-height:calc(100vh - 690px)!important;min-height:200px}}
+@media (max-width:1100px){.fit-now{max-height:none!important}}
+#printarea{display:none}
+@media print{
+  body.pm>*:not(#printarea){display:none!important}
+  body.pm #printarea{display:block!important;color:#000;background:#fff;font-family:inherit}
+  body.pm{background:#fff!important}
+  .pa-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:8px}
+  .pa-h h1{font-size:18px;margin:0}.pa-s{font-size:11px;color:#333}.pa-s span{margin-left:12px}
+  .pa-t{width:100%;border-collapse:collapse;font-size:10.5px}
+  .pa-t th,.pa-t td{border:1px solid #999;padding:2px 4px;text-align:center;vertical-align:middle;word-break:keep-all}
+  .pa-t th{background:#eee!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pa-t td.l,.pa-t th.l{text-align:left}.pa-t td.r{text-align:right;font-variant-numeric:tabular-nums}
+  .pa-t thead{display:table-header-group}.pa-t tr{break-inside:avoid}
+  .pa-y{font-size:8.5px}.pa-y td,.pa-y th{padding:2px 2px}
+  .pa-n{font-size:9px;line-height:1.35}.pa-m{font-size:9px;color:#444}.pa-g{color:#777}
+  .pa-tot td{background:#f3f3f3!important;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pa-grp td{background:#e4ecf7!important;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pa-chk{font-size:15px}.pa-f{font-size:9.5px;color:#333;margin-top:6px}
+}

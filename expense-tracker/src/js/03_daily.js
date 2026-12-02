@@ -19,8 +19,8 @@ function barHTML(paid, sch, budget, opt = {}) {
   const rate = pct(paid, budget), el = elapsed(), th = thr();
   const over = paid > budget || paid + sch > budget || rate >= th.hot;
   const tip = `지출 ${won(paid)}원 (${pct1(rate)})` + (sch ? `\n지급예정 ${won(sch)}원` : '') +
-    `\n잔액 ${won(budget - paid)}원` + (sch ? `\n예정 반영 잔액 ${won(budget - paid - sch)}원 · 집행률 ${pct1(pct(paid + sch, budget))}` : '');
-  return easyBar({ rate, gap: sch, budget, noMark: !!opt.noMark }, el, !!opt.lg, over ? 'bad' : '', true, tip);
+    (opt.res != null ? `\n교부(결의) ${won(opt.res)}원 · 교부잔액 ${won(opt.res - paid)}원` : '') + `\n잔액 ${won(budget - paid)}원` + (sch ? `\n예정 반영 잔액 ${won(budget - paid - sch)}원 · 집행률 ${pct1(pct(paid + sch, budget))}` : '');
+  return easyBar({ rate, gap: sch, budget, noMark: !!opt.noMark, res: opt.res }, el, !!opt.lg, over ? 'bad' : '', true, tip);
 }
 function statusBadges(l) {
   const c = calc(l); let h = '';
@@ -127,22 +127,24 @@ function donutCard(T) {
 
 /* 현황 탭: 사업명과 남은 잔액이 가장 잘 보이게 */
 function remCls(l) { const c = calc(l); if (l.budget <= 0) return ''; if (c.remainAfter < 0) return 'rem-bad'; if (c.remainAfter / l.budget <= 0.05) return 'rem-low'; return ''; }
-function nowBarCell(spent, sch, budget, rate, el) {
+function nowBarCell(spent, sch, budget, rate, el, res) {
   const th = thr(), over = budget > 0 && (rate >= th.hot || spent + sch > budget), lag = budget > 0 && !over && rate < el - th.low;
   const want = budget * Math.min(100, el) / 100;
-  const tip = `지출 ${won(spent)}원 (${pct1(rate)})${sch ? `\n지급예정 ${won(sch)}원` : ''}\n지금쯤(경과율 ${pct1(el)}) ${won(want)}원은 써야 하는 기준${lag ? `\n→ ${won(Math.max(0, want - spent))}원 부족` : ''}`;
-  return `<div class="nowbar" data-tip="${esc(tip)}">${easyBar({ rate, gap: sch, budget }, el, false, over ? 'bad' : '', !lag)}<b class="${over ? 'ov' : lag ? 'lg' : ''}">${pct1(rate)}</b></div>`;
+  const tip = `지출 ${won(spent)}원 (${pct1(rate)})${sch ? `\n지급예정 ${won(sch)}원` : ''}${res != null ? `\n교부(결의) ${won(res)}원 · 교부잔액 ${won(res - spent)}원` : ''}\n지금쯤(경과율 ${pct1(el)}) ${won(want)}원은 써야 하는 기준${lag ? `\n→ ${won(Math.max(0, want - spent))}원 부족` : ''}`;
+  return `<div class="nowbar" data-tip="${esc(tip)}">${easyBar({ rate, gap: sch, budget, res }, el, false, over ? 'bad' : '', !lag)}<b class="${over ? 'ov' : lag ? 'lg' : ''}">${pct1(rate)}</b></div>`;
 }
 function dailyNow(T, el, diff, alerts) {
+  const TG = groupGrant(visLines());
   const rows = GROUPS.map(g => {
     const Ls = visLines().filter(l => l.group === g); if (!Ls.length) return ''; const gt = groupTotals(Ls);
-    return `<tr class="grp"><td class="nm2">${g}<span class="hint">예산 ${won(gt.budget)} · 지출 ${won(gt.spent)}</span></td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el)}</td></tr>` +
-      Ls.map(l => { const c = calc(l); return `<tr class="clk ${remCls(l)}" data-act="goline" data-id="${l.id}"><td class="nm2">${esc(l.label)}${statusBadges(l)}<span class="hint">예산 ${won(l.budget)} · 지출 ${won(l.spent)}${c.sch ? ` · 예정 ${won(c.sch)} → 예정 반영 잔액 ${won(c.remainAfter)}` : ''}</span></td><td class="num remv">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el)}</td></tr>`; }).join('');
+    const gg = groupGrant(Ls);
+    return `<tr class="grp"><td class="nm2"><b class="gname">${g}</b><span class="hint">예산 ${won(gt.budget)}${gg ? ` · <b class="gr">교부 ${won(gg.res)}</b>` : ''} · 실집행 ${won(gt.spent)}${gg ? ` · 교부잔액 ${won(gg.remain)}` : ''}</span></td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el, gg ? gg.res : undefined)}</td></tr>` +
+      Ls.map(l => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${remCls(l)}" data-act="goline" data-id="${l.id}"><td class="nm2">${esc(l.label)}${statusBadges(l)}<span class="hint">예산 ${won(l.budget)}${lg ? ` · 교부 ${won(lg.res)}` : ''} · 실집행 ${won(l.spent)}${lg ? ` · 교부잔액 ${won(lg.remain)}` : ''}${c.sch ? ` · 예정 ${won(c.sch)} → 예정 반영 잔액 ${won(c.remainAfter)}` : ''}</span></td><td class="num remv">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; }).join('');
   }).join('');
   const nAl = UI.alertsAll ? 99 : 3;
   return dashStrip(T, el, diff, alerts) + `<div class="now">
-    <div class="now-l"><div class="now-legend"><span><i class="l1"></i>지출</span><span><i class="l2"></i>지급예정</span><span><i class="l3"></i>지금쯤 써야 하는데 아직 안 쓴 만큼</span><span><i class="l4"></i>오늘까지 지난 기간(경과율 ${pct1(el)})</span><span class="lr"><i class="l5"></i>95% 이상·초과</span></div><div class="tbl-wrap fit fit-now"><table class="t nowt"><thead><tr><th>사업명</th><th>남은 잔액</th><th>집행률</th></tr></thead><tbody>${rows}
-      <tr class="tot"><td class="nm2">전체 합계${hiddenNote()}<span class="hint">예산 ${won(T.budget)} · 지출 ${won(T.spent)}</span></td><td class="num remv">${won(T.remain)}</td><td class="pcol">${nowBarCell(T.spent, T.sch, T.budget, T.rate, el)}</td></tr></tbody></table></div></div>
+    <div class="now-l"><div class="now-legend"><span><i class="l1"></i>지출</span>${TG ? '<span><i class="l6"></i>교부(결의)받았지만 아직 안 쓴 돈</span>' : ''}<span><i class="l2"></i>지급예정</span><span><i class="l3"></i>지금쯤 써야 하는데 아직 안 쓴 만큼</span><span><i class="l4"></i>오늘까지 지난 기간(경과율 ${pct1(el)})</span><span class="lr"><i class="l5"></i>95% 이상·초과</span></div><div class="tbl-wrap fit fit-now"><table class="t nowt"><thead><tr><th>사업명</th><th>남은 잔액</th><th>집행률</th></tr></thead><tbody>${rows}
+      <tr class="tot"><td class="nm2">전체 합계${hiddenNote()}<span class="hint">예산 ${won(T.budget)}${TG ? ` · 교부 ${won(TG.res)}` : ''} · 실집행 ${won(T.spent)}${TG ? ` · 교부잔액 ${won(TG.remain)}` : ''}</span></td><td class="num remv">${won(T.remain)}</td><td class="pcol">${nowBarCell(T.spent, T.sch, T.budget, T.rate, el, TG ? TG.res : undefined)}</td></tr></tbody></table></div></div>
     <div class="now-r">
       ${donutCard(T)}
       <div class="card alerts" style="margin-top:12px"><h2>지금 확인할 것 <span class="muted" style="font-weight:400;font-size:12px">${alerts.length ? alerts.length + '건' : ''}</span></h2>
@@ -197,22 +199,23 @@ function renderDaily() {
 }
 
 function dailyTable() {
-  const all = visLines(), T = groupTotals(all), byG = g => all.filter(l => l.group === g);
+  const all = visLines(), T = groupTotals(all), TG = groupGrant(all), byG = g => all.filter(l => l.group === g);
   let h = `<div class="card" id="daily-table">
     <h2>${esc(S.year)} 일상경비 집행현황 <span class="muted" style="font-weight:400;font-size:12px">${esc(S.asOf)} 기준 · 지출액·예산·비고 칸을 눌러 바로 수정 (Enter = 다음 칸)</span></h2>
     <div class="tbl-wrap fit fit-d"><table class="t">
-    <thead><tr><th>연번</th><th>사업명</th><th>총예산액</th><th>분기별(1/4)</th><th>지출액</th><th>지급예정</th><th>잔액</th><th>집행률</th><th>비고</th><th class="noprint"></th></tr></thead><tbody>`;
+    <thead><tr><th>연번</th><th>사업명</th><th>총예산액</th><th data-tip="원래 예산에서 교부(결의)받은 금액. 비워 두면 e-호조 결의액을 씁니다. 직접 입력하면 그 값이 우선합니다">교부(결의)</th><th>분기별(1/4)</th><th>지출액</th><th>지급예정</th><th>잔액</th><th>집행률</th><th>비고</th><th class="noprint"></th></tr></thead><tbody>`;
   for (const g of GROUPS) {
-    const L = byG(g); if (!L.length) continue; const gt = groupTotals(L);
-    h += `<tr class="grp"><td colspan="2">${g}</td><td class="num">${won(gt.budget)}</td><td class="num">${won(gt.budget / 4)}</td><td class="num">${won(gt.spent)}</td><td class="num">${won(gt.sch)}</td><td class="num ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td>
+    const L = byG(g); if (!L.length) continue; const gt = groupTotals(L), gg = groupGrant(L);
+    h += `<tr class="grp"><td colspan="2"><b class="gname">${g}</b></td><td class="num">${won(gt.budget)}</td><td class="num">${gg ? won(gg.res) : ''}</td><td class="num">${won(gt.budget / 4)}</td><td class="num">${won(gt.spent)}</td><td class="num">${won(gt.sch)}</td><td class="num ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td>
       <td><div class="rate">${barHTML(gt.spent, gt.sch, gt.budget)}<b>${pct1(gt.rate)}</b></div></td><td></td><td class="noprint"></td></tr>`;
     L.forEach((l, i) => {
-      const c = calc(l); const e = l.ehojo; const unpaid = e ? Math.max(0, (e.commit || 0) - (e.paid || 0)) : 0;
+      const c = calc(l), lg = lineGrant(l); const e = l.ehojo; const unpaid = e ? Math.max(0, (e.commit || 0) - (e.paid || 0)) : 0;
       const sub = (l.group === '업무추진비' || l.group === '여비') ? `<span class="hint">${esc(l.biz)}</span>` : '';
       h += `<tr data-rowid="${l.id}">
         <td style="text-align:center">${i + 1}</td>
         <td class="name">${esc(l.label)}${statusBadges(l)}${sub}</td>
         <td><input class="cellin" data-f="budget" data-id="${l.id}" data-nav="b-${l.id}" value="${won(l.budget)}" inputmode="numeric"></td>
+        <td><input class="cellin" data-f="grant" data-id="${l.id}" data-nav="g-${l.id}" value="${l.grant != null ? won(l.grant) : ''}" placeholder="${lg ? won(lg.res) : '-'}" inputmode="numeric" aria-label="${esc(l.label)} 교부(결의)">${lg ? `<span class="hint">${lg.manual ? '직접 입력' : 'e-호조 결의액'} · 교부잔액 ${won(lg.remain)}</span>` : ''}</td>
         <td class="num">${won(l.budget / 4)}</td>
         <td><input class="cellin" data-f="spent" data-id="${l.id}" data-nav="s-${l.id}" value="${won(l.spent)}" inputmode="numeric" aria-label="${esc(l.label)} 지출액">
             ${e ? `<span class="hint num" data-tip="e-호조 ${esc(e.asOf || '')} 기준\n원인행위 ${won(e.commit)}\n결의 ${won(e.resolved)}\n지출 ${won(e.paid)}">e-호조 ${esc((e.asOf || '').slice(5))}</span>` : ''}</td>
@@ -224,7 +227,7 @@ function dailyTable() {
         <td class="noprint"><button class="btn sm" data-act="editline" data-id="${l.id}" aria-label="행 편집">⚙</button></td></tr>`;
     });
   }
-  h += `<tr class="tot"><td colspan="2">합계</td><td class="num">${won(T.budget)}</td><td class="num">${won(T.budget / 4)}</td><td class="num">${won(T.spent)}</td><td class="num">${won(T.sch)}</td><td class="num">${won(T.remain)}</td>
+  h += `<tr class="tot"><td colspan="2">합계</td><td class="num">${won(T.budget)}</td><td class="num">${TG ? won(TG.res) : ''}</td><td class="num">${won(T.budget / 4)}</td><td class="num">${won(T.spent)}</td><td class="num">${won(T.sch)}</td><td class="num">${won(T.remain)}</td>
     <td><div class="rate">${barHTML(T.spent, T.sch, T.budget)}<b>${pct1(T.rate)}</b></div></td><td></td><td class="noprint"></td></tr>
   </tbody></table></div></div>`;
   return h;
@@ -237,6 +240,7 @@ $('#p-daily').addEventListener('change', e => {
   const l = S.lines.find(x => x.id === t.dataset.id); if (!l) return;
   if (f === 'note') { l.note = t.value; save(); autoGrow(t); return; }
   const v = parseNum(t.value);
+  if (f === 'grant' && t.value.trim() === '') { l.grant = null; save(); renderDaily(); return; }
   if (v === null || Number.isNaN(v)) { if (t.value.trim() !== '') toast('숫자나 계산식(예: 1,000,000+250,000)만 입력할 수 있습니다'); renderDaily(); return; }
   l[f] = v; save(); renderDaily();
 });
@@ -258,7 +262,7 @@ $('#p-daily').addEventListener('click', e => {
   else if (a === 'gonote') goNote(b.dataset.id);
   else if (a === 'goutil') { const u = UI.util; u.cat = b.dataset.cat; u.sub = 'pay'; u.filter = 'todo'; u.q = ''; u.month = defaultMonth(S.util[u.cat]); showTab('util'); }
   else if (a === 'copytsv') copyText(dailyTSV(), '표를 복사했습니다 — 엑셀·한글에 붙여넣으세요');
-  else if (a === 'print') { $$('.tab-panel').forEach(p => p.classList.toggle('printing', p.id === 'p-daily')); window.print(); }
+  else if (a === 'print') printDaily();
 });
 
 function dailyTSV() {

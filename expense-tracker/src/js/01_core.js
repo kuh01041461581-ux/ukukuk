@@ -94,6 +94,14 @@ function groupTotals(lines) {
   return { budget, spent, sch, remain: budget - spent, remainAfter: budget - spent - sch, rate: pct(spent, budget), rateAll: pct(spent + sch, budget) };
 }
 
+/* 교부(결의): 직접 입력한 교부액(l.grant)이 있으면 그것, 없으면 e-호조 결의액. 교부잔액 = 교부 − 실집행, 미교부 = 예산 − 교부 */
+function lineGrant(l) { const g = l.grant != null ? l.grant : (l.ehojo ? (l.ehojo.resolved || 0) : null); if (g == null) return null; return { res: g, remain: g - l.spent, ungranted: Math.max(0, l.budget - g), manual: l.grant != null }; }
+function groupGrant(Ls) {
+  const has = Ls.map(l => [l, lineGrant(l)]).filter(x => x[1]); if (!has.length) return null;
+  const res = sum(has, x => x[1].res), sp = sum(has, x => x[0].spent), bud = sum(has, x => x[0].budget);
+  return { res, remain: res - sp, ungranted: Math.max(0, bud - res), n: has.length, all: has.length === Ls.length };
+}
+
 /* ===== 공공요금 계산 ===== */
 const CATS = [['elec', '전기요금'], ['water', '상하수도요금'], ['tel', '통신요금']];
 const CATCOLOR = { elec: 'var(--c-elec)', water: 'var(--c-water)', tel: 'var(--c-tel)' };

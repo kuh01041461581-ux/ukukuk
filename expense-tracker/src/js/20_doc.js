@@ -3,9 +3,10 @@ const docOpt = () => Object.assign({ main: true, daily: true, util: true, ori: '
 
 function docDailyHTML(n) {
   const L = visLines(); if (!L.length) return '';
-  const T = groupTotals(L), row = (nm, g) => `<tr${nm === '계' ? ' class="of-tot"' : ''}><td>${esc(nm)}</td><td class="num">${fuP(g.budget)}</td><td class="num">${fuP(g.spent)}</td><td class="num">${fuP(g.sch)}</td><td class="num">${fuP(g.remain)}</td><td class="num">${g.rate.toFixed(1)}</td></tr>`;
+  const T = groupTotals(L), hasG = !!groupGrant(L);
+  const row = (nm, Ls) => { const g = groupTotals(Ls), gg = groupGrant(Ls); return `<tr${nm === '계' ? ' class="of-tot"' : ''}><td>${esc(nm)}</td><td class="num">${fuP(g.budget)}</td>${hasG ? `<td class="num">${gg ? fuP(gg.res) : '-'}</td>` : ''}<td class="num">${fuP(g.spent)}</td><td class="num">${fuP(g.sch)}</td>${hasG ? `<td class="num">${gg ? fuP(gg.remain) : '-'}</td>` : ''}<td class="num">${fuP(g.remain)}</td><td class="num">${g.rate.toFixed(1)}</td></tr>`; };
   return `<div class="of-sec">${n}. 일상경비 집행 현황 <span class="of-unit">(단위: ${ul()}, %)</span></div>
-    <table class="t of-tbl"><thead><tr><th>구분</th><th>예산</th><th>실집행액</th><th>지급예정</th><th>집행잔액</th><th>집행률(%)</th></tr></thead><tbody>${row('계', T)}${GROUPS.map(g => { const Ls = L.filter(l => l.group === g); return Ls.length ? row(g, groupTotals(Ls)) : ''; }).join('')}</tbody></table>`;
+    <table class="t of-tbl"><thead><tr><th>구분</th><th>예산</th>${hasG ? '<th>교부(결의)</th>' : ''}<th>실집행액</th><th>지급예정</th>${hasG ? '<th>교부잔액</th>' : ''}<th>예산잔액</th><th>집행률(%)</th></tr></thead><tbody>${row('계', L)}${GROUPS.map(g => { const Ls = L.filter(l => l.group === g); return Ls.length ? row(g, Ls) : ''; }).join('')}</tbody></table>${hasG ? '<div class="of-note">※ 교부(결의): 원래 예산에서 교부(결의)받은 금액 · 교부잔액 = 교부(결의) − 실집행액 · 예산잔액 = 예산 − 실집행액</div>' : ''}`;
 }
 function docUtilHTML(n) {
   const ts = todoSummary(); if (!ts.length) return '';

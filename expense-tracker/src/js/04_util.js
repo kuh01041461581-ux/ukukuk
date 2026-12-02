@@ -84,7 +84,7 @@ function renderUtil() {
   let h = `<div class="row noprint subbar"><div class="pills subtabs" role="tablist">${SUBS.map(([k, n]) => `<button class="pill" role="tab" aria-pressed="${u.sub === k}" data-act="usub" data-v="${k}">${n}</button>`).join('')}</div>
     <span class="spacer"></span><button class="btn sm" data-act="find" data-tip="모든 요금 종류에서 번호·장소로 찾기">찾기 Ctrl+F</button>
     <button class="btn sm primary" data-act="exportform" data-tip="수령 체크한 고지서를 내 거래처입력 엑셀 양식 그대로 출력합니다">지급 폼 만들기</button><button class="btn sm primary" data-act="payform" data-tip="스캔 후 만든 지출 폼 엑셀을 올리면 기록에서 찾아 납부 완료로 바꿉니다">지출 폼 엑셀로 납부 처리</button>
-    ${u.sub === 'pay' || u.sub === 'year' ? '<button class="btn sm" data-act="additem">＋ 항목</button><button class="btn sm" data-act="tsv">표 복사</button><button class="btn sm" data-act="printu">인쇄</button>' : ''}</div>`;
+    ${u.sub === 'pay' || u.sub === 'year' ? '<button class="btn sm" data-act="additem">＋ 항목</button><button class="btn sm" data-act="tsv">표 복사</button>' : ''}${u.sub !== 'stat' ? `<button class="btn sm" data-act="printu" data-tip="화면이 아니라 항목 이름·번호·금액이 모두 담긴 인쇄용 표를 만들어 인쇄합니다">${u.sub === 'year' ? '연간 표' : u.sub === 'fwd' ? '전달처 안내' : MON[m] + ' 납부 확인'} 인쇄</button>` : ''}</div>`;
   if (u.sub === 'pay') h += `<div class="row chiprow">${utilCatChips(u)}${utilControls(sec)}</div><div class="card payc"><div id="u-body">${monthView(sec, m, dm)}</div></div>`;
   else if (u.sub === 'year') h += `<div class="row chiprow">${utilCatChips(u)}${utilControls(sec)}</div><div class="card payc"><div id="u-body">${yearView(sec, dm)}</div></div>`;
   else if (u.sub === 'stat') h += utilStat();
@@ -204,7 +204,7 @@ PU.addEventListener('click', e => {
   else if (a === 'editfwd') fwdDialog(+b.dataset.i, b.dataset.k);
   else if (a === 'edititem') itemDialog(b.dataset.id);
   else if (a === 'tsv') copyText(utilTSV(S.util[u.cat]), '표를 복사했습니다 — 엑셀에 붙여넣으세요');
-  else if (a === 'printu') { $$('.tab-panel').forEach(p => p.classList.toggle('printing', p.id === 'p-util')); window.print(); }
+  else if (a === 'printu') { const sec = S.util[u.cat]; if (u.sub === 'year') printUtilYear(sec); else if (u.sub === 'fwd') printUtilFwd(); else printUtilMonth(sec, u.month == null ? defaultMonth(sec) : u.month); }
 });
 function utilTSV(sec) {
   const rows = [['관리 항목', sec.no1Label, sec.no2Label, ...MON.map(x => x + '분'), '합계']];

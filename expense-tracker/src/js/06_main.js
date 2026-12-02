@@ -40,7 +40,7 @@ $('#p-settings').addEventListener('click', e => {
   } else if (a === 'newyear') {
     const y = +$('#s-year').value; if (!y || !confirm(`${y}년 새 장부를 시작합니다.\n- 지출·지급예정·비고·월별 금액이 비워집니다(예산액은 유지 → 새 예산서를 불러와 갱신하세요)\n- 올해 월별 금액은 '전년' 비교값으로 보관됩니다\n먼저 백업 파일을 저장하셨나요?`)) return;
     S.year = y; S.asOf = y + '-01-01'; S.memo = '';
-    S.lines.forEach(l => { l.spent = 0; l.scheduled = []; l.note = ''; l.ehojo = null; });
+    S.lines.forEach(l => { l.spent = 0; l.scheduled = []; l.note = ''; l.ehojo = null; l.grant = null; });
     for (const k in S.util) S.util[k].items.forEach(it => { it.dec = it.amt[11]; it.py = it.amt.slice(); it.amt = Array(12).fill(null); it.rcv = Array(12).fill(it.inactive ? 2 : 0); it.paid = Array(12).fill(false); });
     S.utilBudget = { elec: null, water: null, tel: null }; UI.util.month = null; save(); init(); toast(`${y}년 장부를 시작했습니다`);
   }

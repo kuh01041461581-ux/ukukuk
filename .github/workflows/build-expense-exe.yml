@@ -30,10 +30,13 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python build.py
+      - name: UPX 설치 (exe 용량 줄이기)
+        shell: pwsh
+        run: choco install upx -y --no-progress
       - name: Build exe (파일 하나짜리)
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name ExpenseManager --icon assets/icon.ico --add-data "app/ui.html;app" --hidden-import seedlib --collect-all webview app.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --upx-dir "C:\ProgramData\chocolatey\bin" --upx-exclude vcruntime140.dll --upx-exclude python312.dll --upx-exclude ucrtbase.dll --windowed --name ExpenseManager --icon assets/icon.ico --add-data "app/ui.html;app" --hidden-import seedlib --collect-all webview --exclude-module tkinter --exclude-module _tkinter --exclude-module numpy --exclude-module pandas --exclude-module PIL --exclude-module matplotlib --exclude-module scipy --exclude-module setuptools --exclude-module pkg_resources --exclude-module pydoc --exclude-module doctest --exclude-module lib2to3 --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide2 --exclude-module PySide6 --exclude-module gi --exclude-module cefpython3 --exclude-module lxml app.py
       - name: Build 폴더형 (압축을 풀지 않아 실행이 훨씬 빠름)
-        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name ExpenseManager --icon assets/icon.ico --add-data "app/ui.html;app" --hidden-import seedlib --collect-all webview --workpath build_dir app.py
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name ExpenseManager --icon assets/icon.ico --add-data "app/ui.html;app" --hidden-import seedlib --collect-all webview --exclude-module tkinter --exclude-module _tkinter --exclude-module numpy --exclude-module pandas --exclude-module PIL --exclude-module matplotlib --exclude-module scipy --exclude-module setuptools --exclude-module pkg_resources --exclude-module pydoc --exclude-module doctest --exclude-module lib2to3 --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide2 --exclude-module PySide6 --exclude-module gi --exclude-module cefpython3 --exclude-module lxml --workpath build_dir app.py
       - name: 폴더형 확인 후 zip
         shell: pwsh
         run: |

@@ -876,6 +876,12 @@ internal partial class Program
 			TButton openAr = new TButton("오락실 열기", BK.Primary); openAr.Pt = 9.5f; openAr.Location = new Point(Zs(CW - 18 - 110), Zs(26)); openAr.Size = new Size(Zs(110), Zs(36));
 			openAr.Click += delegate { MaryongGame.OpenMenu(); }; cg.Controls.Add(openAr);
 			Lbl(cg, "비밀 게임은 모든 게임을 한 번씩 해보면 열려요", 9f, 0, Theme.Muted, 18, 62, 400, 18);
+			Card cl = card(pAr, 390, 92);
+			Lbl(cl, "저사양 모드", 11f, 1, Theme.Ink, 18, 12, 200, 22);
+			Lbl(cl, "게임을 낮은 화질로 시작하고 폭죽을 꺼서 느린 PC에서도 덜 끊겨요 · 게임이 끝나면 메모리를 바로 비워요", 9f, 0, Theme.Sub, 18, 34, CW - 36 - 110, 18);
+			TSeg lSeg = new TSeg(new string[] { "끄기", "켜기" }); lSeg.BackColor = Theme.Bg; lSeg.SnapIndex(Arcade.LowSpec ? 1 : 0); lSeg.Location = new Point(Zs(18), Zs(54));
+			lSeg.Changed += delegate { Arcade.LowSpec = lSeg.Index == 1; }; cl.Controls.Add(lSeg);
+			pAr.VisibleChanged += delegate { if (pAr.Visible) lSeg.SnapIndex(Arcade.LowSpec ? 1 : 0); };
 		}
 		Panel pJr = pages[12];
 		head(pJr, "분개·후기 도우미", "지출결의 분개와 수강 후기를 도와줘요");

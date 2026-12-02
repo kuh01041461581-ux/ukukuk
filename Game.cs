@@ -1470,7 +1470,7 @@ internal sealed class MaryongGame : Form
 		Shown += delegate { sw.Restart(); last = 0; tm.Start(); };
 		try { Icon = MascotIcon(); ShowIcon = true; } catch { }
 		FormClosing += delegate { SaveLayout(); };
-		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { Spr.ReleaseAll(); } catch { } Mem.Later(2500); };
+		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { Spr.ReleaseAll(); } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
 	}
 
 	// 이 버전을 처음 켤 때 한 번만, 이 PC에 저장된 게임 기록(순위표·최고 점수·보내지 못한 기록)을 비워요
@@ -1738,7 +1738,7 @@ internal sealed class MaryongGame : Form
 		if (wide) { S = Math.Max(0.35f, Math.Min(ch / (float)MiniGame.H, (cw - 220f) / vw)); gx = 0; gy = (int)((ch - MiniGame.H * S) / 2f); }
 		else { S = Math.Max(0.35f, Math.Min(cw / (float)vw, ch / (float)MiniGame.H)); gx = (int)((cw - vw * S) / 2f); gy = (int)((ch - MiniGame.H * S) / 2f); }
 		try { if (tb != null) tb.SetBounds(gx + (int)(20 * S), gy + (int)((g != null ? g.InputY : 516f) * S), (int)(360 * S), (int)(34 * S)); } catch { }
-		sideSig = ""; ql = 0; qSlow = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
+		sideSig = ""; ql = Arcade.LowSpec ? 3 : 0; qSlow = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
 	}
 	private void ToggleWide()
 	{
@@ -1858,8 +1858,8 @@ internal sealed class MaryongGame : Form
 				if (qN >= 30)
 				{
 					double qa = qSum / qN; qSum = 0; qN = 0;
-					if (qa > 12.0 && ql < (qa > 20.0 ? 6 : 1)) { qGood = 0; qBad++; if (qBad >= 3) { ql++; qBad = 0; Anim.PerfNote("화질 낮춤 → " + ql + " (평균 " + qa.ToString("0.0") + "ms)"); } }
-					else if (qa < 5.0 && ql > 0) { qBad = 0; qGood++; if (qGood >= 4) { ql--; qGood = 0; Anim.PerfNote("화질 되돌림 → " + ql); } }
+					if (qa > 12.0 && ql < (qa > 20.0 ? 6 : 1)) { qGood = 0; qBad++; if (qBad >= 3) { ql++; qBad = 0; if (ql >= 4 && !Arcade.LowSpec) { Arcade.LowSpec = true; Anim.PerfNote("계속 느려서 저사양 모드를 켰어요"); } Anim.PerfNote("화질 낮춤 → " + ql + " (평균 " + qa.ToString("0.0") + "ms)"); } }
+					else if (qa < 5.0 && ql > (Arcade.LowSpec ? 3 : 0)) { qBad = 0; qGood++; if (qGood >= 4) { ql--; qGood = 0; Anim.PerfNote("화질 되돌림 → " + ql); } }
 					else { qBad = 0; qGood = 0; }
 				}
 			}

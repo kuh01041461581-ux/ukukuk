@@ -196,6 +196,7 @@ internal sealed class Confetti : Form
 
 	public static void Fire(Rectangle popup)
 	{
+		if (Arcade.LowSpec) return;   // 저사양 모드에서는 폭죽을 쓰지 않아요
 		try
 		{
 			if (!Anim.Effects) return;

@@ -49,7 +49,7 @@ W0, H0 = im.size; mk = Image.new('L', (W0, H0), 255); d = ImageDraw.Draw(mk); R 
 d.rectangle([xl, 0, xl + R, R], fill=0); d.ellipse([xl, 0, xl + 2 * R, 2 * R], fill=255); d.rectangle([xr - R, 0, xr, R], fill=0); d.ellipse([xr - 2 * R, 0, xr, 2 * R], fill=255)
 d.rectangle([0, 0, xl - 1, R], fill=0); d.rectangle([xr + 1, 0, W0, R], fill=0)
 al = (m * 255).astype(np.uint8) & np.asarray(mk)
-PADT = int(os.environ.get('CROWN', '220'))                                             # 원본 그림은 정수리가 잘려 있다: 위에 둥근 정수리 머리를 덧붙인다(맨 위 머리 띠를 반사해 결을 이음)
+PADT = int(os.environ.get('CROWN', '150'))                                             # 원본 그림은 정수리가 잘려 있다: 위에 둥근 정수리 머리를 덧붙인다(맨 위 머리 띠를 반사해 결을 이음)
 if PADT:
     al = (m * 255).astype(np.uint8)                                                  # 정수리를 붙이면 모서리 깎기는 필요 없다
     cxm = (xl + xr) / 2.0; HW = (xr - xl) / 2.0 - 4; S = int(os.environ.get('CROWN_SRC', '60'))
@@ -60,9 +60,13 @@ if PADT:
     _y0, _y1 = PADT + S - 20, PADT + S + 20; _seg = a[_y0:_y1].astype(float); _bl = ndi.gaussian_filter(_seg, (8, 0, 0))
     _w = np.exp(-((np.arange(_y1 - _y0) - 20) / 9.0) ** 2)[:, None, None]; a[_y0:_y1] = (_seg * (1 - _w) + _bl * _w).astype(int)
     PADT = PADT - 1                                                                    # 맨 윗줄 하나를 버렸으므로 좌표 보정
-    TOPH = PADT + int(os.environ.get('DOME', '300'))                                                                # 정수리부터 원본 260줄까지 하나의 둥근 머리 윤곽(타원)으로 깎는다
-    for y in range(TOPH):
-        t = (TOPH - y) / float(TOPH); hw = HW * np.sqrt(max(0.0, 1 - t * t)); x0, x1 = int(cxm - hw), int(cxm + hw)
+    # 머리 윤곽(인체 비율): 눈(원본 y=431)은 두개골 꼭대기와 턱(960) 사이 한가운데 → 두개골 꼭대기 = 431-(960-431) = -98.
+    # 머리카락 두께(머리 높이의 약 5%)를 더한 곳이 머리 윗선. 윤곽은 눈썹 높이(300)를 중심으로 한 타원(가로 반지름 = 머리 폭 절반)으로 둥글게.
+    CY = 300 + PADT; TOP = PADT + (-98 - int(os.environ.get('HAIR_TH', '50')))          # 패드를 붙인 좌표계
+    RY = float(CY - max(0, TOP))
+    for y in range(0, CY):
+        if y < TOP: al[y, :] = 0; continue
+        d = (CY - y) / RY; hw = HW * np.sqrt(max(0.0, 1 - d * d)); x0, x1 = int(cxm - hw), int(cxm + hw)
         al[y, :max(0, x0)] = 0; al[y, min(W0, x1):] = 0
 rgba = Image.fromarray(np.dstack([a.astype(np.uint8), al]), 'RGBA'); BB = rgba.getbbox(); rgba = rgba.crop(BB); BB = (BB[0], BB[1] - PADT, BB[2], BB[3] - PADT)
 b = np.asarray(rgba).astype(int); skb = skin(b); ey_b = eyes(b, skb); xs = np.where(skb[ey_b + int(rgba.height * 0.04)])[0]
@@ -113,13 +117,24 @@ if NECKW > 1.0:
         newr = r.copy(); newr[xs2] = r[s0]
         newr[xs2, :3] = newr[xs2, :3] * 0.78 + FACE_SKIN * 0.22 * (0.92 + 0.08 * t)             # 턱 밑 그늘을 얼굴 살색 쪽으로 밝혀 상체 살색과 이어지게
         out[y] = newr
+if os.environ.get('NECK_CUT', '0') == '1':                                           # 목은 상체 그림 것을 쓴다: 턱 아래 살색은 3줄에 걸쳐 투명하게(머리카락은 유지)
+    _chy = int(round((960 - BB[1]) * f)); _oh = out.shape[0]
+    for _y in range(max(0, _chy - 1), _oh):
+        _r = out[_y]; _sk = (_r[:, 3] > 60) & (_r[:, 0] > 120) & (_r[:, 0] > _r[:, 2] + 30) & (_r[:, :3].mean(1) > 105)
+        _a = max(0.0, 1.0 - (_y - _chy + 2) / 3.0); out[_y, _sk, 3] = out[_y, _sk, 3] * _a
 BOT = int(os.environ.get('BASE_BOTTOM_CUT', '1')) * 2
 if BOT: out = out[:-BOT]                                                              # 베이스 그림 맨 아래 1줄(저해상도) 잘라 냄 — 목 끝의 경계 줄
 EXT = int(os.environ.get('NECK_EXT', '8'))                                         # 목을 아래로 EXT 줄 늘려 상체 윗부분(어두운 목 그늘·머리끝)을 덮는다, 마지막 5줄만 서서히 투명
 _last = out[-1].copy(); _sk1 = (_last[:, 3] > 120) & (_last[:, 0] > 120) & (_last[:, 0] > _last[:, 2] + 30) & (_last[:, :3].mean(1) > 110)
 _ext = np.zeros((EXT, out.shape[1], 4))
 for _i in range(EXT):
-    _ext[_i] = np.where(_sk1[:, None], _last, 0); _a = 1.0 - _i / float(EXT); _ext[_i, :, 3] *= _a ** 0.8
+    _mk = ndi.binary_dilation(_sk1, iterations=_i // 2) if _i >= 2 else _sk1          # 아래로 갈수록 어깨 쪽으로 조금씩 넓어지는 목(직사각형 방지)
+    _xs0 = np.where(_sk1)[0]; _row = _last.copy()
+    if len(_xs0):
+        for _x in np.where(_mk & ~_sk1)[0]: _row[_x] = _last[_xs0.min()] if _x < _xs0.min() else _last[_xs0.max()]
+        _cx = (_xs0.min() + _xs0.max()) / 2.0; _hw = max(1.0, (_xs0.max() - _xs0.min()) / 2.0 + _i // 2)
+        _row[:, :3] = _row[:, :3] * (1.0 - 0.18 * np.clip(np.abs(np.arange(out.shape[1]) - _cx) / _hw, 0, 1) ** 2)[:, None]   # 목 양옆 그늘(둥근 입체감)
+    _ext[_i] = np.where(_mk[:, None], _row, 0); _a = 1.0 - _i / float(EXT); _ext[_i, :, 3] *= _a ** 0.8
     _xs = np.where(_sk1)[0]
     if len(_xs): _sd = np.minimum(np.arange(out.shape[1]) - _xs.min(), _xs.max() - np.arange(out.shape[1])); _ext[_i, :, 3] *= np.clip((_sd + 1) / 3.0, 0, 1)   # 목 양옆도 부드럽게
 out = np.concatenate([out, _ext], axis=0)
@@ -199,3 +214,23 @@ if j > 0 and os.environ.get('ALIGN_BODY', '0') == '1':
         face_cx = 232 + cx_ff; nbx = int(round(face_cx - 184 - ncx))
         open(p, 'wb').write(raw[:j + 4] + int(nbx).to_bytes(2, 'big', signed=True) + int(oby).to_bytes(2, 'big', signed=True) + raw[j + 8:])
         print('상체 목 중심 맞춤: bx', nbx, '(목 중심', ncx, ')')
+
+# 상체(fb1) 윗부분을 머리에 맞춘다: (1) 예전 쪽진 머리용으로 칠해 둔 위쪽 머리카락 쐐기는 지운다(새 단발과 겹쳐 검은 조각처럼 보임)
+# (2) 상체 목 살색을 머리 쪽 목 색에 맞춰(위에서 아래로 서서히) 목 이음새 색 차이를 없앤다.
+p = f'{mod}/fb1.d'; raw = open(p, 'rb').read(); j = raw.find(b'BIGH')
+if j > 0 and os.environ.get('BODY_TOPFIX', '1') == '1':
+    bimg = np.asarray(Image.open(io.BytesIO(raw[j + 8:])).convert('RGBA')).astype(float)
+    hb = bimg.shape[0]; lum = bimg[..., :3].mean(2)
+    for y in range(min(12, hb)): bimg[y, (bimg[y, :, 3] > 0) & (lum[y] < 95), 3] = 0
+    bsk = (bimg[..., 3] > 100) & (bimg[..., 0] > 170) & (bimg[..., 0] > bimg[..., 2] + 40) & (bimg[..., 1] > 110)
+    G0 = np.asarray(big).astype(float); gsk = (G0[..., 3] > 200) & (G0[..., 0] > 170) & (G0[..., 0] > G0[..., 2] + 40)
+    neck_col = np.median(G0[-14:][gsk[-14:]][:, :3], axis=0) if gsk[-14:].any() else None
+    top_rows = bsk[:16]
+    if neck_col is not None and top_rows.any():
+        bcol = np.median(bimg[:16][top_rows][:, :3], axis=0); dlt = np.clip(neck_col - bcol, -60, 60)
+        for y in range(min(24, hb)):
+            w = max(0.0, 1.0 - y / 24.0); bimg[y, bsk[y], :3] = np.clip(bimg[y, bsk[y], :3] + dlt * w, 0, 255)
+    _ext = int(os.environ.get('BODY_DY', '0'))
+    if _ext > 0: bimg = np.concatenate([bimg] + [bimg[-1:]] * (_ext + 1), axis=0)          # 상체를 올린 만큼 아랫단을 늘려 화면 아래 빈 줄이 안 생기게
+    bb = io.BytesIO(); Image.fromarray(bimg.astype(np.uint8), 'RGBA').save(bb, format='PNG', optimize=True)
+    open(p, 'wb').write(raw[:j + 8] + bb.getvalue()); print('상체 윗부분 정리(머리 쐐기 제거·목 색 맞춤)')

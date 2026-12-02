@@ -1366,3 +1366,6 @@ table.t .hint{color:var(--text-2);font-size:12px}
 .g4row.g5 .donutc h2{font-size:14px}.g4row.g5 .donutwrap svg{width:110px;height:110px}.g4row.g5 .dleg .dl{padding:0}
 .fit-now{max-height:calc(100vh - 360px)!important}
 .g4row.g5 .dleg{display:none}.g4row.g5 .donutwrap svg{width:128px;height:128px}
+.nowt td.bud{font-size:19px;font-weight:700;color:var(--text);text-align:right;font-variant-numeric:tabular-nums}
+.nowt tr.grp td.bud{font-size:22px;font-weight:800}
+.nowt td.pcol .nowbar>b{font-size:20px;min-width:64px;text-align:right}

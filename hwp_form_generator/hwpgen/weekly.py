@@ -403,6 +403,24 @@ def _mark_period(sec):
 
 
 # =========================================================== 주요일정 표 생성
+def _right_parapr(pkg):
+    """오른쪽 맞춤이고 여백·문단 간격이 없는 문단 모양 번호(없으면 None)"""
+    from .package import HH
+    HC = "{http://www.hancom.co.kr/hwpml/2011/core}"
+    best = None
+    for pp in pkg.header().iter(HH + "paraPr"):
+        al = pp.find(HH + "align")
+        if al is None or al.get("horizontal") != "RIGHT":
+            continue
+        mg = next(pp.iter(HH + "margin"), None)
+        vals = [int(mg.find(HC + k).get("value", "0")) if mg is not None and mg.find(HC + k) is not None else 0 for k in ("intent", "left", "right", "prev", "next")]
+        if not any(vals):
+            return pp.get("id")
+        if best is None and vals[1] == 0 and vals[2] == 0 and vals[0] == 0:
+            best = pp.get("id")
+    return best
+
+
 class WeeklyScheduleForm:
     def __init__(self, folder):
         self.folder = folder
@@ -451,8 +469,12 @@ class WeeklyScheduleForm:
         period = "%s ~ %s" % (T.fmt_date_long(start), T.fmt_date_short(end))
         for t in sec.iter(HP + "t"):
             if t.text and "{{" in t.text:
-                if "{{period}}" in t.text:                   # 표 뒤에 붙는 '【날짜 ~ 날짜】' 글은 넣지 않는다(일정 뒤에 11. 15.처럼 나오던 것)
-                    t.text = ""
+                if "{{period}}" in t.text:                   # 표 위에 '【작성 기간】'을 오른쪽 맞춤으로 — 앞 공백으로 맞추면 줄이 넘쳐 '11. 15.】' 조각이 표 위에 겹쳐 보인다
+                    t.text = "【%s】" % period
+                    par = t.getparent().getparent()
+                    rid = _right_parapr(pkg)
+                    if rid is not None and par is not None and par.tag == HP + "p":
+                        par.set("paraPrIDRef", rid)
                 else:
                     t.text = t.text.replace("{{org}}", data.get("org", ""))
         big = next(t for t in sec.iter(HP + "tbl") if t.find(HP + "tr") is not None and t.find(HP + "tr").get("mark") == "ROWS")

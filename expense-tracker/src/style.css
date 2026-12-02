@@ -1369,3 +1369,12 @@ table.t .hint{color:var(--text-2);font-size:12px}
 .nowt td.bud{font-size:19px;font-weight:700;color:var(--text);text-align:right;font-variant-numeric:tabular-nums}
 .nowt tr.grp td.bud{font-size:22px;font-weight:800}
 .nowt td.pcol .nowbar>b{font-size:20px;min-width:64px;text-align:right}
+
+/* 잔액 색: 형광 초록 대신 차분한 잉크색(과목 행·카드는 과목 색의 진한 톤), 부족·초과만 빨강 */
+:root{--good-ink:#1e2a3d}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--good-ink:#e8edf6}}
+:root[data-theme="dark"]{--good-ink:#e8edf6}
+.nowt td.remv,.dk-big{color:var(--good-ink)}
+.nowt tr.grp[class*="gc"] td.remv,.g4[class*="gc"] .g4-v{color:color-mix(in srgb,var(--gc) 78%,var(--text))}
+.nowt td.remv.neg,.g4-v.neg,.dk-big.neg{color:var(--bad)!important}
+.nowt tr.rem-bad td.remv{color:var(--bad)}.nowt tr.rem-low td.remv{color:#b26a00}

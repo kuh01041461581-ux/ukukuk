@@ -143,13 +143,24 @@ function dailyNow(T, el, diff, alerts) {
       (col ? '' : Ls.map(l => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${remCls(l)}" data-act="goline" data-id="${l.id}" data-tip="${esc(`${tipG({ budget: l.budget, spent: l.spent, sch: c.sch })}${lg ? ` · 교부 ${won(lg.res)}원 · 교부잔액 ${won(lg.remain)}원` : ''}${c.sch ? ` · 예정 반영 잔액 ${won(c.remainAfter)}원` : ''}`)}"><td class="nm2">${esc(l.label)}${statusBadges(l)}</td><td class="num bud">${won(l.budget)}</td><td class="num remv">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; }).join(''));
   }).join('');
   const nAl = UI.alertsAll ? 99 : 3;
-  return dashStrip(T, el, diff, alerts) + `<div class="now">
+  return alertBar(alerts) + dashStrip(T, el, diff, alerts) + `<div class="now">
     <div class="now-l"><div class="now-legend"><span><i class="l1"></i>쓴 돈</span>${TG ? '<span><i class="l6"></i>교부받고 아직 안 쓴 돈</span>' : ''}<span><i class="l4"></i>오늘까지 지난 기간(${pct1(el)})</span><span class="muted">막대에 마우스를 올리면 자세한 설명</span></div>${UI.gf ? `<div class="gfbar noprint"><span class="pillf">보는 중: <b>${UI.gf}</b></span><button class="btn sm" data-act="gfilter" data-g="${UI.gf}">전체 보기</button></div>` : ''}<div class="tbl-wrap fit fit-now"><table class="t nowt"><colgroup><col><col style="width:160px"><col style="width:200px"><col style="width:40%"></colgroup><thead><tr><th>사업명</th><th>예산액</th><th>잔액</th><th>집행률(%)</th></tr></thead><tbody>${rows}
       <tr class="tot"><td class="nm2">전체 합계${hiddenNote()}</td><td class="num bud">${won(T.budget)}</td><td class="num remv">${won(T.remain)}</td><td class="pcol">${nowBarCell(T.spent, T.sch, T.budget, T.rate, el, TG ? TG.res : undefined)}</td></tr></tbody></table></div></div>
-    <div class="now-r">
-      <div class="card alerts"><h2>지금 확인할 것 <span class="muted" style="font-weight:400;font-size:12px">${alerts.length ? alerts.length + '건' : ''}</span></h2>
-        ${alerts.length ? alerts.slice(0, nAl).map(al => `<div class="alert sev${al.sev} one" data-tip="${esc(al.detail || '')}"><span class="badge ${al.sev >= 3 ? 'bad' : al.sev === 2 ? 'warn' : 'gray'}">${al.tag}</span><b>${esc(al.title)}</b><button class="btn sm" data-act="${al.act}" data-id="${al.id || ''}" data-cat="${al.cat || ''}">보기</button></div>`).join('') + (alerts.length > 3 ? `<button class="btn sm noprint" style="margin-top:4px" data-act="alertsall">${UI.alertsAll ? '접기' : '더보기 (' + (alerts.length - 3) + '건)'}</button>` : '') : '<div class="empty" style="padding:10px">✓ 지금 확인할 항목이 없습니다</div>'}</div>
-    </div></div>`;
+    </div>`;
+}
+
+/* 지금 확인할 것: 표를 가리지 않도록 맨 위 한 줄 알림 + 눌러서 보는 팝업 */
+function alertBar(alerts) {
+  if (!alerts.length || UI.abarOff) return '';
+  const top = alerts[0], sev = alerts.some(a => a.sev >= 3) ? 'bad' : 'warn';
+  return `<div class="abar ${sev} noprint" role="status"><span class="badge ${top.sev >= 3 ? 'bad' : 'warn'}">${top.tag}</span><span class="ab-t"><b>지금 확인할 것 ${alerts.length}건</b> · ${esc(top.title)}${alerts.length > 1 ? ` 외 ${alerts.length - 1}건` : ''}</span><button class="btn sm" data-act="alertdlg">모두 보기</button><button class="ab-x" data-act="abaroff" aria-label="알림 닫기" data-tip="이번 실행 동안 숨깁니다">✕</button></div>`;
+}
+function alertDialog() {
+  const al = dailyAlerts();
+  openDlg(`<h3>지금 확인할 것 <span class="muted" style="font-size:13px">${al.length}건</span></h3><div class="aldlg">${al.map((x, i) => `<div class="alert sev${x.sev} one"><span class="badge ${x.sev >= 3 ? 'bad' : x.sev === 2 ? 'warn' : 'gray'}">${x.tag}</span><span class="al-main"><b>${esc(x.title)}</b><span class="al-d">${x.detail || ''}</span></span><button class="btn sm" data-ai="${i}">보기</button></div>`).join('') || '<div class="empty">✓ 확인할 항목이 없습니다</div>'}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-ai="x">닫기</button></div>`, d => {
+    d.onclick = e => { const b = e.target.closest('[data-ai]'); if (!b) return; closeDlg(); const x = al[+b.dataset.ai]; if (!x) return;
+      const t = document.createElement('button'); t.dataset.act = x.act; t.dataset.id = x.id || ''; t.dataset.cat = x.cat || ''; t.hidden = true; $('#p-daily').appendChild(t); t.click(); t.remove(); };
+  });
 }
 
 /* 그래프 탭 */
@@ -258,6 +269,8 @@ $('#p-daily').addEventListener('click', e => {
   else if (a === 'donut') { UI.donut = b.dataset.v; UI._noKeep = true; renderDaily(); }
   else if (a === 'alertsall') { UI.alertsAll = !UI.alertsAll; renderDaily(); }
   else if (a === 'sortd') { UI.dailySort = b.dataset.v; UI._noKeep = true; renderDaily(); }
+  else if (a === 'alertdlg') alertDialog();
+  else if (a === 'abaroff') { UI.abarOff = true; renderDaily(); }
   else if (a === 'gfilter') { UI.gf = UI.gf === b.dataset.g ? null : b.dataset.g; UI._noKeep = true; renderDaily(); }
   else if (a === 'gtoggle') { UI.gcol = UI.gcol || {}; UI.gcol[b.dataset.g] = !UI.gcol[b.dataset.g]; renderDaily(); }
   else if (a === 'g4more') { UI.g4open = UI.g4open || {}; UI.g4open[b.dataset.g] = !UI.g4open[b.dataset.g]; renderDaily(); }

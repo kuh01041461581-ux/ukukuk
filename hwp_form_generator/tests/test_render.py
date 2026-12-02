@@ -998,3 +998,17 @@ class SchedulePeriodTests(unittest.TestCase):
         for st in ("2026-11-09", "2026-11-23", "2026-12-28"):
             got.append([t.text for t in f.render({"org": "국", "start": st, "events": []}).section(0).iter(HP + "t") if t.text and "【" in t.text])
         self.assertEqual(got, [["【2026. 11. 9.(월) ~ 11. 15.(일)】"], ["【2026. 11. 23.(월) ~ 11. 29.(일)】"], ["【2026. 12. 28.(월) ~ 2027. 1. 3.(일)】"]])
+
+
+class WizardCoreTests(unittest.TestCase):
+    def test_segments_and_labels(self):
+        from hwpgen import wizard
+        from hwpgen.package import Package
+        pk = Package.load(os.path.join(FORMS, "weekly_cover", "template.hwpx"))
+        segs = wizard.segments(pk)
+        self.assertGreaterEqual(len(segs), 2)                                  # 표지 쪽 + 순서(쪽 나눔) 쪽
+        self.assertEqual(wizard.contiguous(segs, [0, 1]), (segs[0]["a"], segs[1]["b"]))
+        self.assertIsNone(wizard.contiguous(segs, [0, 2]) if len(segs) > 2 else None)
+        self.assertEqual(wizard.suggest_label("2026. 11. 9.(월)"), "날짜")
+        self.assertEqual(wizard.suggest_label("063-859-5792"), "전화")
+        self.assertEqual(wizard.suggest_label("제목"), "")

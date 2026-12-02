@@ -682,6 +682,228 @@ class AddFormDialog(tk.Toplevel):
         self.destroy()
 
 
+class AddFormWizard(tk.Toplevel):
+    """새 양식 추가 마법사: ① 파일·이름·묶음 → ② 샘플의 어느 쪽을 양식으로 → ③ 바뀌는 칸 이름 → ④ 등록하고 미리보기
+    (본문 □ 제목·◦ 항목·표 모양은 자동으로 견본이 만들어지고, □ 제목이 없는 틀만 있는 샘플도 틀 양식으로 등록돼요)"""
+
+    def __init__(self, master, app, path=None):
+        super().__init__(master)
+        self.app = app
+        self.title("새 양식 추가 마법사")
+        self.geometry("580x560")
+        self.configure(bg=C_BG)
+        self.transient(master)
+        self.done = False
+        self.path = path
+        self.pkg = None
+        self.segs = []
+        self.step = 0
+        self.name = tk.StringVar()
+        self.aud = tk.StringVar(value="내가 추가한 양식")
+        self.hdr = tk.Label(self, bg=C_BG, fg=C_TEXT, font=(FONT[0], 12, "bold"), anchor="w")
+        self.hdr.pack(fill="x", padx=16, pady=(14, 2))
+        self.sub = tk.Label(self, bg=C_BG, fg=C_SUB, font=FONT_S, anchor="w", justify="left", wraplength=540)
+        self.sub.pack(fill="x", padx=16)
+        self.body = tk.Frame(self, bg=C_BG)
+        self.body.pack(fill="both", expand=True, padx=16, pady=8)
+        bar = tk.Frame(self, bg=C_BG)
+        bar.pack(fill="x", padx=16, pady=(0, 12))
+        self.btn_next = Btn(bar, "다음 ›", self.next, kind="accent", h=36, w=110, anchor="c")
+        self.btn_next.pack(side="right")
+        self.btn_back = Btn(bar, "‹ 이전", self.back, kind="flat", h=36, w=90, anchor="c")
+        self.btn_back.pack(side="right", padx=6)
+        Btn(bar, "닫기", self.destroy, kind="flat", h=36, w=70, anchor="c").pack(side="left")
+        self.show()
+
+    # ---- 화면 만들기
+    def clear(self):
+        for w in self.body.winfo_children():
+            w.destroy()
+
+    def show(self):
+        self.clear()
+        steps = (self.step1, self.step2, self.step3, self.step4)
+        steps[self.step]()
+        self.btn_back.pack_forget() if self.step == 0 else self.btn_back.pack(side="right", padx=6)
+        self.btn_next.text = "양식 등록" if self.step == 2 else ("끝" if self.step == 3 else "다음 ›")
+        self.btn_next.draw()
+
+    def step1(self):
+        self.hdr.config(text="① 어떤 파일로 양식을 만들까요?")
+        self.sub.config(text="그 양식으로 쓴 한글 파일(.hwpx)을 고르세요. 글꼴·글자 크기·자간·들여쓰기·표 모양을 그대로 읽어 가요.")
+        row = tk.Frame(self.body, bg=C_BG)
+        row.pack(fill="x", pady=4)
+        self.file_lbl = tk.Label(row, text=self.path or "아직 고르지 않았어요", bg=C_BG, fg=C_TEXT, font=FONT_S, anchor="w", wraplength=380, justify="left")
+        self.file_lbl.pack(side="left", fill="x", expand=True)
+        Btn(row, "파일 고르기", self.pick, kind="card", h=34, w=110, anchor="c").pack(side="right")
+        for lab, var, vals in (("양식 이름", self.name, None), ("묶음 (같은 종류끼리 모여요)", self.aud, self.audiences())):
+            tk.Label(self.body, text=lab, bg=C_BG, fg=C_SUB, font=FONT_S, anchor="w").pack(fill="x", pady=(12, 2))
+            if vals:
+                ttk.Combobox(self.body, textvariable=var, values=vals, font=FONT).pack(fill="x", ipady=3)
+            else:
+                tk.Entry(self.body, textvariable=var, font=FONT, relief="flat", highlightthickness=1, highlightbackground=C_LINE, highlightcolor=C_ACC).pack(fill="x", ipady=5)
+
+    def audiences(self):
+        seen = []
+        for _f, _d, meta in registry.list_forms():
+            a = meta.get("audience")
+            if a and meta.get("kind") == "report" and a not in seen:
+                seen.append(a)
+        return ["내가 추가한 양식"] + seen
+
+    def step2(self):
+        self.hdr.config(text="② 샘플의 어느 부분을 양식으로 쓸까요?")
+        self.sub.config(text="샘플이 여러 쪽이면 양식으로 쓸 쪽(덩어리)을 고르세요. 이어진 덩어리를 여러 개 고를 수도 있어요(Ctrl·Shift 클릭).")
+        box = tk.Frame(self.body, bg=C_BG)
+        box.pack(fill="both", expand=True)
+        self.lb = tk.Listbox(box, selectmode="extended", font=FONT, activestyle="none", relief="flat", highlightthickness=1, highlightbackground=C_LINE)
+        self.lb.pack(side="left", fill="both", expand=True)
+        sb = ttk.Scrollbar(box, command=self.lb.yview)
+        sb.pack(side="right", fill="y")
+        self.lb.config(yscrollcommand=sb.set)
+        for i, sg in enumerate(self.segs, 1):
+            self.lb.insert("end", "%d. %s%s" % (i, sg["label"], ("  [표 %d]" % sg["tables"]) if sg["tables"] else ""))
+        if len(self.segs) == 1:
+            self.lb.selection_set(0)
+
+    def step3(self):
+        from . import report
+        pk = Package.load(self.path)
+        self.sec = report._cut_section(pk, 0, self.slice, None)
+        self.bodyr = report.detect_body(self.sec)
+        self.hdr.config(text="③ 매번 바뀌는 글자를 알려 주세요")
+        self.sub.config(text=("본문(□ 제목 줄)을 찾았어요 — 본문 모양은 자동으로 견본이 만들어져요." if self.bodyr else
+                              "□ 제목 줄이 없어서 '틀만 있는 양식'으로 등록해요.") +
+                        "\n제목·날짜·담당자처럼 매번 바뀌는 글자는 두 번 클릭해 이름을 적으세요. 안 고른 글자는 고정 글자로 남아요.")
+        self.tv = ttk.Treeview(self.body, columns=("text", "label"), show="headings", height=14)
+        self.tv.heading("text", text="샘플의 글자")
+        self.tv.heading("label", text="입력 칸 이름")
+        self.tv.column("text", width=360)
+        self.tv.column("label", width=150)
+        self.tv.pack(fill="both", expand=True)
+        from . import wizard
+        self.rows = {}
+        for _i, text in report.frame_texts(self.sec, self.bodyr):
+            iid = self.tv.insert("", "end", values=(text.strip(), wizard.suggest_label(text)))
+            self.rows[iid] = text
+        self.tv.bind("<Double-1>", self.label_row)
+
+    def label_row(self, _e):
+        sel = self.tv.selection()
+        if not sel:
+            return
+        cur = self.tv.item(sel[0], "values")
+        lab = simpledialog.askstring("입력 칸 이름", "이 글자가 바뀔 때 부를 이름 (비우면 고정 글자)\n예: 제목, 날짜, 담당자", initialvalue=cur[1], parent=self)
+        if lab is not None:
+            self.tv.item(sel[0], values=(cur[0], lab.strip()))
+
+    def step4(self):
+        self.hdr.config(text="④ 등록했어요")
+        self.sub.config(text="'양식' 탭의 '%s' 묶음에 나와요. 단추를 오른쪽 클릭하면 미리보기와 즐겨찾기를 쓸 수 있어요." % (self.aud.get().strip() or "내가 추가한 양식"))
+        tk.Label(self.body, text=self.summary, bg=C_BG, fg=C_TEXT, font=FONT, anchor="nw", justify="left", wraplength=520).pack(fill="x", pady=8)
+        if getattr(self, "preview_img", None) is not None:
+            self.pv = _pil_photo(self.preview_img)
+            tk.Label(self.body, image=self.pv, bg="#d9dce3").pack(pady=4)
+
+    # ---- 동작
+    def pick(self):
+        path = filedialog.askopenfilename(title="양식으로 쓸 한글 파일", filetypes=[("한글 문서", "*.hwpx *.hwp")], parent=self)
+        if not path:
+            return
+        if path.lower().endswith(".hwp"):                      # 옛 형식은 열려 있는 한글이 hwpx 로 바꿔 준다
+            try:
+                if not self.app.bridge.connected:
+                    self.app.bridge.connect(launch=False)
+                path = self.app.bridge.convert_to_hwpx(path, tmp_hwpx("convert"))
+            except Exception as e:                           # noqa: BLE001
+                messagebox.showerror("양식 추가", "%s\n\n한글을 열어 둔 상태에서 다시 하시거나, 한글에서 '다른 이름으로 저장 → HWPX' 로 저장한 파일을 고르세요." % e, parent=self)
+                return
+        try:
+            Package.load(path)
+        except Exception as e:                               # noqa: BLE001
+            messagebox.showerror("양식 추가", str(e), parent=self)
+            return
+        self.path = path
+        self.file_lbl.config(text=path)
+        if not self.name.get().strip():
+            self.name.set(os.path.splitext(os.path.basename(path))[0][:30])
+
+    def back(self):
+        if self.step > 0:
+            self.step -= 1
+            self.show()
+
+    def next(self):
+        from . import wizard
+        if self.step == 0:
+            if not self.path:
+                messagebox.showinfo("양식 추가", "먼저 한글 파일을 골라 주세요", parent=self)
+                return
+            if not self.name.get().strip():
+                messagebox.showinfo("양식 추가", "양식 이름을 적어 주세요", parent=self)
+                return
+            self.pkg = Package.load(self.path)
+            self.segs = wizard.segments(self.pkg)
+            if not self.segs:
+                messagebox.showerror("양식 추가", "샘플에서 글이나 표를 찾지 못했어요", parent=self)
+                return
+            self.step = 1
+        elif self.step == 1:
+            rng = wizard.contiguous(self.segs, list(self.lb.curselection()))
+            if rng is None:
+                messagebox.showinfo("양식 추가", "양식으로 쓸 덩어리를 하나 이상, 이어서 골라 주세요", parent=self)
+                return
+            self.slice = rng
+            self.step = 2
+        elif self.step == 2:
+            if not self.register():
+                return
+            self.step = 3
+        else:
+            self.destroy()
+            return
+        self.show()
+
+    def register(self):
+        fields = []
+        for n, iid in enumerate(self.tv.get_children(), 1):
+            text, lab = self.tv.item(iid, "values")
+            if not lab:
+                continue
+            f = {"key": "f%d" % n, "label": lab, "sample": text}
+            if re.search(r"\d{4}\.\s*\d{1,2}\.\s*\d{1,2}", text):
+                f["type"] = "date"
+                f["fmt"] = "long" if re.search(r"\([월화수목금토일]\)", text) else ("dot" if text.rstrip().endswith(".") else "ymd")
+                f["default"] = "today"
+            if lab.strip() in ("제목", "사업명") and not any(x["key"] == "title" for x in fields):
+                f["key"] = "title"
+            fields.append(f)
+        name = self.name.get().strip()
+        fid = "u_" + re.sub(r"\W+", "_", name).strip("_")[:24] + datetime.datetime.now().strftime("%H%M%S")
+        frame_only = self.bodyr is None
+        try:
+            res = registry.add_report_form(self.path, fid, name, self.aud.get().strip() or "내가 추가한 양식", fields,
+                                           slice_=self.slice, allow_no_body=frame_only, frame_only=frame_only)
+        except Exception as e:                               # noqa: BLE001
+            messagebox.showerror("양식 추가", str(e), parent=self)
+            return False
+        self.summary = "‘%s’ 양식을 만들었어요.\n본문 견본: %s / 표: %s / 입력 칸 %d개" % (
+            name, ", ".join(res["protos"]) or "없음(틀만)", res["tables"] or "없음", len(fields))
+        self.preview_img = None
+        try:
+            from . import preview
+            f = registry.load_form(fid)
+            pages = preview.render_pages(f.render({x["key"]: x.get("sample") or x["label"] for x in f.fields}, f.meta.get("starter", "")))
+            if pages:
+                from PIL import Image
+                im = pages[0]
+                self.preview_img = im.resize((300, int(im.height * 300.0 / im.width)), Image.LANCZOS)
+        except Exception:                                    # noqa: BLE001
+            pass
+        self.done = True
+        return True
+
+
 class FormsTab(ttk.Frame):
     def __init__(self, master, app):
         super().__init__(master, padding=8)
@@ -717,24 +939,7 @@ class FormsTab(ttk.Frame):
             self.tv.insert("", "end", iid=fid, text=meta["name"], values=(names.get(meta["kind"], meta["kind"]), "내 양식" if mine else "기본"))
 
     def add(self):
-        path = filedialog.askopenfilename(title="양식으로 쓸 한글 파일", filetypes=[("한글 문서", "*.hwpx *.hwp")])
-        if not path:
-            return
-        if path.lower().endswith(".hwp"):                      # 옛 형식은 열려 있는 한글이 hwpx 로 바꿔 준다
-            try:
-                if not self.app.bridge.connected:
-                    self.app.bridge.connect(launch=False)
-                out = tmp_hwpx("convert")
-                path = self.app.bridge.convert_to_hwpx(path, out)
-            except Exception as e:                           # noqa: BLE001
-                messagebox.showerror("양식 추가", "%s\n\n한글을 열어 둔 상태에서 다시 해 보시거나, 한글에서 '다른 이름으로 저장 → HWPX' 로 저장한 파일을 고르세요." % e)
-                return
-        try:
-            Package.load(path)
-        except Exception as e:                           # noqa: BLE001
-            messagebox.showerror("양식 추가", str(e))
-            return
-        dlg = AddFormDialog(self, path)
+        dlg = AddFormWizard(self, self.app)
         self.wait_window(dlg)
         if dlg.done:
             self.refresh()
@@ -2322,7 +2527,8 @@ class Widget(tk.Tk):
     def build_more(self, parent):
         self.section(parent, "상세 입력")
         Btn(parent, "상세 입력 창", self.open_detail, icon_name="sliders", tip="칸을 직접 채워 만들기·본문 입력").pack(fill="x", pady=4)
-        Btn(parent, "새 양식 추가 (한글 파일로)", lambda: self.open_detail("forms"), icon_name="plus").pack(fill="x", pady=4)
+        Btn(parent, "새 양식 추가 마법사", self.open_form_wizard, icon_name="plus",
+            tip="양식으로 쓴 한글 파일(.hwpx)을 골라 단계별로 새 양식을 만들어요").pack(fill="x", pady=4)
         self.section(parent, "서식 바꾸기")
         tk.Label(parent, text="글을 선택하고 양식을 누르면 그 글이 양식으로 바뀌어요", bg=C_BG, fg=C_SUB, font=FONT_S, anchor="w",
                  wraplength=WIDGET_W - 24, justify="left").pack(fill="x", padx=4)
@@ -2674,6 +2880,12 @@ class Widget(tk.Tk):
         finally:
             if path and os.path.exists(path):
                 os.remove(path)
+
+    def open_form_wizard(self):
+        dlg = AddFormWizard(self, self)
+        self.wait_window(dlg)
+        if dlg.done:
+            self.rebuild()
 
     def open_detail(self, tab=None):
         if self.detail is None:

@@ -89,12 +89,12 @@ def load_form(form_id, roots=None):
     raise KeyError("양식을 찾을 수 없어요: %s" % form_id)
 
 
-def add_report_form(sample_path, form_id, name, audience, fields, note=""):
+def add_report_form(sample_path, form_id, name, audience, fields, note="", **kw):
     """사용자가 준 hwpx 샘플로 보고서 양식을 사용자 폴더에 등록한다."""
     out = os.path.join(user_dir(), "forms", form_id)
     if os.path.isdir(out):
         shutil.rmtree(out)
-    return report.register_report(sample_path, out, form_id, name, audience, fields, note=note)
+    return report.register_report(sample_path, out, form_id, name, audience, fields, note=note, **kw)
 
 
 def remove_user_form(form_id):

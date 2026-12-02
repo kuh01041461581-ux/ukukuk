@@ -410,6 +410,66 @@ class GuiTests(unittest.TestCase):
         px = pages[0].convert("L").getextrema()
         self.assertLess(px[0], 100)                                                      # 글자·표 선이 그려져 있다
 
+    def test_add_form_wizard_steps(self):
+        """양식 추가 마법사: 파일 → 이름 → 덩어리 고르기 → 칸 이름 → 등록하면 내 양식으로 만들어져 쓸 수 있다"""
+        from hwpgen import gui as G, registry as R
+        import tempfile
+        f = R.load_form("report_project")
+        data = f.render({x["key"]: x["label"] for x in f.fields}, f.meta["starter"]).to_bytes()
+        path = os.path.join(tempfile.mkdtemp(), "sample.hwpx")
+        open(path, "wb").write(data)
+        w = self.widget
+        wz = G.AddFormWizard(w, w, path)
+        try:
+            wz.update()
+            wz.name.set("시험 양식")
+            wz.aud.set("시험 묶음")
+            wz.next()                                              # ① → ②
+            self.assertEqual(wz.step, 1)
+            self.assertTrue(wz.segs)
+            wz.lb.selection_set(0, "end")
+            wz.next()                                              # ② → ③
+            self.assertEqual(wz.step, 2)
+            kids = wz.tv.get_children()
+            self.assertTrue(kids)
+            wz.tv.item(kids[0], values=(wz.tv.item(kids[0], "values")[0], "제목"))
+            wz.next()                                              # ③ → 등록 → ④
+            self.assertEqual(wz.step, 3)
+            self.assertTrue(wz.done)
+            made = [m for _fid, _d, m in R.list_forms() if m["name"] == "시험 양식"]
+            self.assertEqual(len(made), 1)
+            self.assertEqual(made[0]["audience"], "시험 묶음")
+            form = R.load_form(made[0]["id"])
+            self.assertTrue(any(x["label"] == "제목" for x in form.fields))
+            form.render({x["key"]: "가" for x in form.fields}, form.meta.get("starter", "")).to_bytes()
+            R.remove_user_form(made[0]["id"])
+        finally:
+            wz.destroy()
+
+    def test_add_form_wizard_frame_only_sample(self):
+        """□ 제목이 없는 틀만 있는 샘플도 마법사로 틀 양식이 된다"""
+        from hwpgen import gui as G, registry as R
+        import tempfile
+        f = R.load_form("policy_list")
+        path = os.path.join(tempfile.mkdtemp(), "frame.hwpx")
+        open(path, "wb").write(f.render({x["key"]: "x" for x in f.fields}, "").to_bytes())
+        wz = G.AddFormWizard(self.widget, self.widget, path)
+        try:
+            wz.update()
+            wz.name.set("틀 시험")
+            wz.next()
+            wz.lb.selection_set(0)
+            wz.next()
+            self.assertIsNone(wz.bodyr)
+            wz.next()
+            self.assertTrue(wz.done)
+            made = [m for _fid, _d, m in R.list_forms() if m["name"] == "틀 시험"]
+            self.assertEqual(len(made), 1)
+            self.assertFalse(made[0].get("has_body"))
+            R.remove_user_form(made[0]["id"])
+        finally:
+            wz.destroy()
+
     def test_symbols(self):
         self.widget.put_symbol('○')
         self.widget.put_symbol('❶')

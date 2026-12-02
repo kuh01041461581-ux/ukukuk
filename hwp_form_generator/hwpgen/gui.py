@@ -1155,7 +1155,7 @@ def round_rect(cv, x0, y0, x1, y1, r, **kw):
 SHOW_BTN_ICONS = True         # 단추 왼쪽에 문서 종류별 색 아이콘 — 보고 체계·문서 구별이 한눈에 되게
 # 분류(탭)·묶음·양식마다 색을 달리해 문서 종류를 구별한다
 TAB_COLOR = {"report": "#c4675c", "week": "#6f5bb5", "budget": "#2f8a7e", "assembly": "#3d73b0", "audit": "#b45873",
-             "press": "#b9568b", "nat": "#c4821f", "tools": "#3b8cb8", "sym": "#7c8497", "more": "#6b7280"}
+             "press": "#b9568b", "nat": "#c4821f", "fav": "#c9a227", "tools": "#3b8cb8", "sym": "#7c8497", "more": "#6b7280"}
 GROUP_COLOR = {"문화유산과 보고": "#c4675c", "시장님 보고": "#3d73b0", "간부회의": "#6f5bb5", "예산 설명자료": "#2f8a7e",
                "참고자료(백데이터)": "#4a8c58", "이월 조서": "#c4821f", "보도자료": "#b9568b", "국회단계 서면질의서": "#3d73b0",
                "국회단계 정책질의서": "#5361b8", "국회단계 질의서": "#3d73b0", "행정사무감사": "#b45873", "감사자료 항목": "#b45873", "국가예산 신규사업": "#c4821f",
@@ -1218,9 +1218,13 @@ class Btn(_Anim, tk.Canvas):
     kind: card(흰 알약) / accent(그라데이션 알약) / flat(투명)"""
 
     def __init__(self, master, text, command, kind="card", font=None, tip=None, icon_name=None, w=None, h=42,
-                 anchor="w", radius=None, color=None):
+                 anchor="w", radius=None, color=None, badge=None, on_right=None):
         super().__init__(master, height=h, width=w or 10, bg=C_BG, highlightthickness=0, bd=0, cursor="hand2")
         self.color = color
+        self.badge = badge                                   # 오른쪽 끝 표시(즐겨찾기 ★ 등) — 있으면 화살표 대신
+        if on_right:                                         # 오른쪽 단추: 즐겨찾기·미리보기 메뉴
+            self.bind("<Button-3>", on_right)
+            self.bind("<Button-2>", on_right)
         self.kind, self.cmd, self.text, self.fnt, self.anchor = kind, command, text, font, anchor
         self.icon_name = icon_name
         self._anim_init()
@@ -1275,6 +1279,10 @@ class Btn(_Anim, tk.Canvas):
             room = w - x - 12
             label = self.text
             arrow = tw + 34 <= w - x                           # 글자와 화살표가 같이 들어갈 때만 화살표를 그린다(좁은 칸에서 겹쳐 깨져 보이던 것)
+            if self.badge:
+                self.create_text(w - 12, h // 2 + dy, text=self.badge, anchor="e", fill="#c9a227", font=(FONT[0], 11))
+                room -= 18
+                arrow = False
             if tw > room:                                      # 글자가 칸보다 길면 …로 줄인다
                 try:
                     while len(label) > 1 and tkf.Font(font=fnt).measure(label + "…") > room:
@@ -1378,7 +1386,7 @@ class GlassHeader(tk.Canvas):
     FULL_H, MIN_H = 134, 56
     PAD = 8
     PRIMARY = ("report", "week", "budget", "assembly", "audit")
-    SECOND = ("press", "nat")                  # 둘째 줄: 보도·국가예산(국비) — 그 밖에 도구·기호·설정은 '⋯' 메뉴
+    SECOND = ("press", "nat", "fav")                  # 둘째 줄: 보도·국가예산(국비) — 그 밖에 도구·기호·설정은 '⋯' 메뉴
     OVERFLOW = ("tools", "sym", "more")
 
     def __init__(self, master, tabs, icons, labels, on_pick, buttons, on_chip):
@@ -1605,11 +1613,11 @@ class Widget(tk.Tk):
 
     TAB_LABEL = {"report": "보고", "week": "주간업무 · 간부회의", "budget": "예산 · 이월 조서", "press": "보도자료",
                  "assembly": "국회단계 질의서", "audit": "행정사무감사", "nat": "국가예산 신규사업", "tools": "도구 (표·날짜·문구)",
-                 "sym": "기호 · 글자 겹치기", "more": "설정 · 더보기"}
+                 "sym": "기호 · 글자 겹치기", "more": "설정 · 더보기", "fav": "즐겨찾기"}
     TAB_ICON = {"report": "doc", "week": "schedule", "budget": "calc", "press": "text", "assembly": "mayor", "audit": "plan",
-                "nat": "nation", "tools": "table", "sym": "swap", "more": "sliders"}
+                "nat": "nation", "tools": "table", "sym": "swap", "more": "sliders", "fav": "doc"}
     TABS = [("보고", "report"), ("주간", "week"), ("예산", "budget"), ("보도", "press"),
-            ("국회", "assembly"), ("감사", "audit"), ("국비", "nat"), ("도구", "tools"), ("기호", "sym"),
+            ("국회", "assembly"), ("감사", "audit"), ("국비", "nat"), ("★", "fav"), ("도구", "tools"), ("기호", "sym"),
             ("설정", "more")]
     # 양식 묶음(audience) → 탭. 사용자가 추가한 양식은 '보고' 탭에 들어간다
     AUDIENCE_TAB = {"문화유산과 보고": "report", "시장님 보고": "report", "간부회의": "week", "예산 설명자료": "budget", "참고자료(백데이터)": "budget",
@@ -1794,6 +1802,18 @@ class Widget(tk.Tk):
         return {k: sorted(v, key=fkey) for k, v in sorted(groups.items(), key=key)}
 
     def build_forms_tab(self, parent, tab):
+        if tab == "fav":
+            box = self.scroll_area(parent)
+            self.forms_box = box
+            self.section(box, "★ 즐겨찾기", TAB_COLOR["fav"])
+            metas = {fid: meta for fid, _f, meta in registry.list_forms() if meta["kind"] == "report"}
+            favs = [f for f in self.favorites() if f in metas]
+            if not favs:
+                tk.Label(box, text="자주 쓰는 양식을 오른쪽 단추로 눌러\n'즐겨찾기에 넣기'를 고르면 여기 모여요", bg=C_BG, fg=C_SUB,
+                         font=FONT_S, justify="left").pack(pady=14, padx=8, anchor="w")
+            for f in favs:
+                self._form_btn(metas[f], f)
+            return
         if tab == "report":
             prof = PR.load_profile()
             if not (prof.get("dept") or prof.get("staff_name")):
@@ -1817,8 +1837,38 @@ class Widget(tk.Tk):
             if label.startswith(pre) and len(label) > len(pre):
                 label = label[len(pre):]
         Btn(parent or self.forms_box, label, lambda f=fid: self.make_report(f),
-            tip=meta.get("note", ""), icon_name=self.FORM_ICONS.get(fid, "doc"),
-            color=FORM_COLOR.get(fid) or GROUP_COLOR.get(meta.get("audience"))).pack(fill="x", pady=4)
+            tip=(meta.get("note", "") + "\n(오른쪽 단추: 미리보기 · 즐겨찾기)").strip(), icon_name=self.FORM_ICONS.get(fid, "doc"),
+            color=FORM_COLOR.get(fid) or GROUP_COLOR.get(meta.get("audience")),
+            badge="★" if fid in self.favorites() else None,
+            on_right=lambda e, f=fid: self.form_menu(e, f)).pack(fill="x", pady=4)
+
+    # ---------------------------------------------------------------- 즐겨찾기·오른쪽 단추 메뉴
+    def favorites(self):
+        return [f for f in self.ui.get("favorites", []) if isinstance(f, str)]
+
+    def toggle_fav(self, fid):
+        fav = self.favorites()
+        if fid in fav:
+            fav.remove(fid)
+            self.say("즐겨찾기에서 뺐어요")
+        else:
+            fav.append(fid)
+            self.say("즐겨찾기에 넣었어요 (위쪽 ★ 탭)")
+        self.ui["favorites"] = fav
+        self.rebuild()
+
+    def form_menu(self, event, fid):
+        m = tk.Menu(self, tearoff=0, font=FONT)
+        m.add_command(label="미리보기", command=lambda: self.preview_form(fid))
+        m.add_command(label=("★ 즐겨찾기에서 빼기" if fid in self.favorites() else "☆ 즐겨찾기에 넣기"), command=lambda: self.toggle_fav(fid))
+        try:
+            m.tk_popup(event.x_root, event.y_root)
+        finally:
+            m.grab_release()
+
+    def preview_form(self, fid):
+        """넣기 전 미리보기(뒤에서 구현)"""
+        self.say("미리보기를 준비 중이에요", ok=False)
 
     # ---------------------------------------------------------------- 주간 탭
     def target_monday(self):

@@ -350,6 +350,32 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(br.redos[-1], w.last_insert["steps"])
         self.assertFalse(w.last_insert["undone"])
 
+    def test_favorites_tab(self):
+        """양식 단추를 즐겨찾기에 넣고 빼면 ★ 탭에 나타난다"""
+        w = self.widget
+        w.ui["favorites"] = []
+        w.show_tab("fav")
+        w.update()
+        self.assertEqual(w.favorites(), [])
+        w.toggle_fav("report_event")
+        w.toggle_fav("audit_i05")
+        self.assertEqual(w.favorites(), ["report_event", "audit_i05"])
+        w.show_tab("fav")
+        w.update()
+        labels = []
+
+        def walk(x):
+            for c in x.winfo_children():
+                if hasattr(c, "text") and getattr(c, "badge", None):
+                    labels.append(c.text)
+                walk(c)
+        walk(w.body)
+        self.assertEqual(len(labels), 2)
+        w.toggle_fav("report_event")
+        self.assertEqual(w.favorites(), ["audit_i05"])
+        w.ui["favorites"] = []
+        w.show_tab("report")
+
     def test_symbols(self):
         self.widget.put_symbol('○')
         self.widget.put_symbol('❶')

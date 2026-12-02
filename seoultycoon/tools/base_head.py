@@ -135,11 +135,11 @@ if PADT and os.environ.get('SIL', '') == 'orig':                                
     _cv = np.zeros_like(_u)                                                            # 정수리 윗부분은 줄마다 좌우 끝을 둥근 곡선으로(원래 도트의 계단·평평한 윗면 제거)
     _rows = np.where(_u.any(1))[0]
     if len(_rows):
-        t0 = _rows.min(); ys_ = np.arange(t0, min(PADT + 120, _u.shape[0]))
+        t0 = _rows.min(); ys_ = np.arange(t0, min(PADT + int(os.environ.get('DOME_TO', '260')), _u.shape[0]))
         Ls = np.array([np.where(_u[y])[0].min() for y in ys_]); Rs = np.array([np.where(_u[y])[0].max() for y in ys_])
         Hc = float(len(ys_)); cxr = (Ls[-1] + Rs[-1]) / 2.0; hwr = (Rs[-1] - Ls[-1]) / 2.0
         for i, y in enumerate(ys_):
-            d = (Hc - i) / Hc; hw = hwr * np.sqrt(max(0.0, 1 - d ** 2.4)); _cv[y, int(cxr - hw):int(cxr + hw) + 1] = True
+            d = (Hc - i) / Hc; hw = hwr * max(0.0, 1 - d ** float(os.environ.get('DOME_P', '1.7'))) ** 0.5; _cv[y, int(cxr - hw):int(cxr + hw) + 1] = True
         _u[t0:t0 + len(ys_)] = _cv[t0:t0 + len(ys_)]
     _sil = _u
     al = np.where(up & ~_sil, 0, al).astype(np.uint8)

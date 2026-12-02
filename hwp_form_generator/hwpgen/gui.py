@@ -1867,8 +1867,57 @@ class Widget(tk.Tk):
             m.grab_release()
 
     def preview_form(self, fid):
-        """넣기 전 미리보기(뒤에서 구현)"""
-        self.say("미리보기를 준비 중이에요", ok=False)
+        self.make_report(fid, preview=True)
+
+    def show_preview(self, pkg, title):
+        """양식 앞쪽을 대략 그려 보여 주고 '이 양식 넣기'를 누르면 True. 그리지 못하면 그냥 넣도록 True"""
+        try:
+            from . import preview
+            pages = preview.render_pages(pkg)
+        except Exception as e:                            # noqa: BLE001
+            write_error_log("preview", e)
+            self.say("미리보기를 그리지 못해 바로 넣어요", ok=False)
+            return True
+        dlg = tk.Toplevel(self)
+        dlg.title("미리보기 — %s" % title)
+        dlg.configure(bg=C_BG)
+        dlg.attributes("-topmost", True)
+        dlg.geometry("+%d+%d" % (max(0, self.winfo_x() - 560), max(0, self.winfo_y())))
+        res = {"ok": False}
+        tk.Label(dlg, text="대략의 모양이에요(글자 모양·표 배치를 가늠하는 용도, 한글 화면과 조금 달라요)", bg=C_BG, fg=C_SUB, font=FONT_S).pack(anchor="w", padx=12, pady=(8, 2))
+        wrap = tk.Frame(dlg, bg=C_BG)
+        wrap.pack(fill="both", expand=True, padx=8)
+        cv = tk.Canvas(wrap, width=530, height=640, bg="#d9dce3", highlightthickness=0)
+        sb = ttk.Scrollbar(wrap, orient="vertical", command=cv.yview)
+        cv.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        cv.pack(side="left", fill="both", expand=True)
+        keep, y = [], 10
+        from PIL import Image
+        for i, im in enumerate(pages, 1):
+            sc = 510.0 / im.width
+            sm = im.resize((510, int(im.height * sc)), Image.LANCZOS)
+            ph = _pil_photo(sm)
+            keep.append(ph)
+            cv.create_image(10, y, image=ph, anchor="nw")
+            cv.create_text(520, y + sm.height + 2, text="%d쪽" % i, anchor="ne", fill=C_SUB, font=FONT_S)
+            y += sm.height + 22
+        cv.configure(scrollregion=(0, 0, 530, y))
+        cv.bind("<MouseWheel>", lambda e: cv.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        cv.bind("<Button-4>", lambda e: cv.yview_scroll(-1, "units"))
+        cv.bind("<Button-5>", lambda e: cv.yview_scroll(1, "units"))
+        row = tk.Frame(dlg, bg=C_BG)
+        row.pack(fill="x", padx=12, pady=10)
+
+        def ok():
+            res["ok"] = True
+            dlg.destroy()
+        Btn(row, "이 양식 넣기", ok, kind="accent", h=36, w=140, anchor="c").pack(side="right")
+        Btn(row, "닫기", dlg.destroy, kind="flat", h=36, w=80, anchor="c").pack(side="right", padx=6)
+        dlg.protocol("WM_DELETE_WINDOW", dlg.destroy)
+        dlg.grab_set()
+        self.wait_window(dlg)
+        return res["ok"]
 
     # ---------------------------------------------------------------- 주간 탭
     def target_monday(self):
@@ -2309,6 +2358,10 @@ class Widget(tk.Tk):
         Btn(parent, "엔진 검증 (모든 양식)", self.run_engine_check, icon_name="calc",
             tip="새 문서에서 모든 양식을 명령으로 만들어 원본과 비교해요. 결과 파일을 보내 주시면 엔진을 고쳐요").pack(fill="x", pady=(6, 2))
         Btn(parent, "검증 결과 보기", self.open_engine_report, kind="flat", icon_name="doc").pack(fill="x", pady=2)
+        self._pv_var = tk.IntVar(value=1 if self.ui.get("preview_first") else 0)
+        tk.Checkbutton(parent, text="양식을 넣기 전에 항상 미리보기", variable=self._pv_var, bg=C_BG, fg=C_TEXT, font=FONT_S,
+                       activebackground=C_BG, selectcolor=C_CARD, highlightthickness=0, anchor="w",
+                       command=lambda: self.ui.__setitem__("preview_first", bool(self._pv_var.get()))).pack(fill="x", padx=2, pady=(6, 0))
         self.section(parent, "창 투명도")
         row = tk.Frame(parent, bg=C_BG)
         row.pack(fill="x")
@@ -2326,7 +2379,7 @@ class Widget(tk.Tk):
             "· 모양이 어긋나면 한글에서 Ctrl+Z 로 되돌릴 수 있어요")).pack(fill="x", pady=8)
 
     # ---------------------------------------------------------------- 동작
-    def make_report(self, fid):
+    def make_report(self, fid, preview=False):
         try:
             f = registry.load_form(fid)
             prof = PR.load_profile()
@@ -2437,6 +2490,9 @@ class Widget(tk.Tk):
         except Exception as e:                           # noqa: BLE001
             messagebox.showerror("만들 수 없어요", str(e))
             return
+        if preview or self.ui.get("preview_first"):          # 넣기 전 미리보기(오른쪽 단추 ▸ 미리보기, 또는 설정의 '넣기 전에 미리보기')
+            if not self.show_preview(pkg, f.meta["name"].split(" (")[0]):
+                return
         PR.push_recent(self.ui, "recent_forms", fid, 5)
         self.busy(lambda: self.out.insert(pkg, f.id, replace))
 

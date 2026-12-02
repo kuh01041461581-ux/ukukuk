@@ -376,6 +376,40 @@ class GuiTests(unittest.TestCase):
         w.ui["favorites"] = []
         w.show_tab("report")
 
+    def test_preview_before_insert(self):
+        """'넣기 전에 항상 미리보기'를 켜면 미리보기에서 '넣기'를 눌러야 들어가고, 닫으면 안 들어간다"""
+        w, br = self.widget, self.br
+        calls = []
+        orig = w.show_preview
+        try:
+            w.ui["preview_first"] = True
+            w.show_preview = lambda pkg, title: calls.append(title) or False          # 닫기
+            n0 = len(br.inserted)
+            w.make_report("report_project")
+            self.assertEqual(len(br.inserted), n0)
+            w.show_preview = lambda pkg, title: calls.append(title) or True           # 넣기
+            w.make_report("report_project")
+            self.assertGreater(len(br.inserted), n0)
+            w.ui["preview_first"] = False
+            n1 = len(br.inserted)
+            w.show_preview = lambda pkg, title: calls.append("x") or False
+            w.make_report("report_project")                                            # 설정이 꺼져 있으면 미리보기 없이 바로
+            self.assertGreater(len(br.inserted), n1)
+            self.assertEqual(len(calls), 2)
+            w.make_report("report_project", preview=True)                              # 오른쪽 단추 ▸ 미리보기는 설정과 상관없이
+            self.assertEqual(len(calls), 3)
+        finally:
+            w.show_preview = orig
+            w.ui["preview_first"] = False
+
+    def test_preview_renders_pages(self):
+        from hwpgen import preview, registry as R
+        f = R.load_form("report_event")
+        pages = preview.render_pages(f.render({x["key"]: "가" for x in f.fields}, f.meta["starter"]))
+        self.assertTrue(pages and pages[0].size[0] > 500)
+        px = pages[0].convert("L").getextrema()
+        self.assertLess(px[0], 100)                                                      # 글자·표 선이 그려져 있다
+
     def test_symbols(self):
         self.widget.put_symbol('○')
         self.widget.put_symbol('❶')

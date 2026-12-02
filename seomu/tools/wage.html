@@ -170,9 +170,9 @@ table.sheet th:first-child,table.sheet td:first-child{padding-left:8px;}
 @media (max-width:1000px){.dt-body{grid-template-columns:1fr;}}
 .adj{grid-template-columns:1fr 88px;}
 .adj label{line-height:1.3;}
-#rosterT{min-width:860px;}
+#rosterT{min-width:980px;}
 #rosterT th:nth-child(1){width:12%;}#rosterT th:nth-child(2){width:14%;}#rosterT th:nth-child(3){width:11%;}#rosterT th:nth-child(4){width:18%;}
-#rosterT th:nth-child(5){width:10%;}#rosterT th:nth-child(6),#rosterT th:nth-child(7){width:6%;}#rosterT th:nth-child(8){width:17%;}#rosterT th:nth-child(9){width:5%;}
+#rosterT th:nth-child(5){width:10%;}#rosterT th:nth-child(6),#rosterT th:nth-child(7){width:6%;}#rosterT th:nth-child(8),#rosterT th:nth-child(9){width:13%;}#rosterT th:nth-child(10){width:40px;}
 .field.span2{grid-column:span 2;}
 #closedRow{flex-wrap:nowrap;}
 #closedRow label{padding:3px 8px;}
@@ -232,6 +232,16 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
 .allog div{display:flex;gap:10px;align-items:center;padding:8px 12px;font-size:13px;border-top:1px solid var(--u-border);}
 .allog div:first-child{border-top:0;}
 .allog .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--u-text2);}
+
+.cal button.leave{background:#FEF3C7;border-color:#F59E0B;color:#92400E;}
+.cal button.sick,.cal button.paid{background:#E0F2FE;border-color:#38BDF8;color:#075985;}
+.cal button.absent{background:var(--u-danger-tint);border-color:var(--u-danger);color:var(--u-danger);}
+.cal button.chg{position:relative;}
+.cal button.chg::after{content:"";position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;background:#D97706;}
+.cal button.pick{outline:2px solid var(--u-primary);outline-offset:1px;}
+.cpal{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--u-border);border-radius:var(--u-r-card);background:var(--u-card);font-size:12.5px;}
+.cpal b{margin-right:4px;}
+.cpal .lh{width:48px;min-height:28px;}
 </style>
 <script>
 /*@include personname.js*/
@@ -265,7 +275,17 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
   </div>
   <div class="field" style="margin-top:12px"><label>휴관 날짜 (이 달) — 날짜를 눌러 휴관/해제 · 휴관 요일은 빗금</label><div class="ccal" id="closedCal"></div></div>
   <p class="note" id="hourlyNote"></p>
-  <label class="row note" style="margin-top:8px;gap:6px"><input type="checkbox" id="exHol"> 공휴일에는 근무하지 않음(기본은 공휴일에도 근무 — 유적지처럼 개관하는 경우)</label>
+  <details class="fold" open><summary>근무 · 수당 규정 (공휴일 · 연차 · 병가 · 간식비 · 교통비)</summary>
+    <div class="grid">
+      <div class="field"><label>공휴일에 근무하는 날</label><select id="holidayMode"><option value="work">평일처럼 근무 (일급)</option><option value="premium">휴일근로 1.5배 (■)</option><option value="paid">유급휴일로 쉼 (◈ 일급 지급)</option><option value="off">무급으로 쉼</option></select></div>
+      <div class="field"><label>월차(연차) 처리</label><select id="leaveMode"><option value="pay">매월 수당으로 지급</option><option value="accrue">적립 후 사용 (★ · 반차)</option></select></div>
+      <div class="field"><label>연간 유급 병가 일수</label><input type="number" id="sickPaidDays" min="0" step="1"></div>
+      <div class="field"><label>간식비 (출근 1일)</label><input type="number" id="snackPerDay" min="0" step="100"></div>
+      <div class="field"><label>교통비 (출근 1일)</label><input type="number" id="transportPerDay" min="0" step="100"></div>
+    </div>
+    <div class="row note" style="gap:16px"><label class="row" style="gap:6px"><input type="checkbox" id="snackTaxFree"> 간식비 비과세 (식대, 월 20만원까지)</label><label class="row" style="gap:6px"><input type="checkbox" id="transportTaxFree"> 교통비 비과세</label><label class="row" style="gap:6px"><input type="checkbox" id="estimateEmploy"> 고지서가 없으면 고용보험을 0.9%로 어림</label></div>
+    <p class="note">기준: 근로기준법(주휴수당 · 1년 미만 월 1일 연차 · 휴일근로 50% 가산)과 주신 '기간제 인건비 프로그램'(간식비 비과세 · 근무기간 92일 이하 소득세 없음 · 지각/조퇴 시간 차감). 병가는 지자체 「기간제근로자 관리규정」마다 달라(예: 서울시 유급 60일) 여기서 정합니다. 기본값은 지금까지의 서류와 같게 맞춰 두었습니다.</p>
+  </details>
   <details class="fold"><summary>서류에 찍히는 담당자 · 확인자</summary>
     <div class="grid">
       <div class="field"><label>담당자 직책</label><input type="text" id="staffTitle" placeholder="예: 주무관"></div>
@@ -312,7 +332,7 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
     <span class="muted" style="font-size:12.5px" id="rosterInfo"></span>
   </div>
   <div class="tablewrap" id="rosterWrap" style="display:none">
-    <table class="t" id="rosterT"><thead><tr><th>성명</th><th>생년월일</th><th>은행</th><th>계좌번호</th><th>구분</th><th title="본인 포함 공제대상가족 수">가족</th><th title="8세 이상 20세 이하 자녀 수">자녀</th><th>입사일</th><th></th></tr></thead><tbody></tbody></table>
+    <table class="t" id="rosterT"><thead><tr><th>성명</th><th>생년월일</th><th>은행</th><th>계좌번호</th><th>구분</th><th title="본인 포함 공제대상가족 수">가족</th><th title="8세 이상 20세 이하 자녀 수">자녀</th><th>계약 시작</th><th>계약 종료</th><th></th></tr></thead><tbody></tbody></table>
   </div>
   <p class="note"><b>가족</b>은 본인을 포함한 공제대상가족 수, <b>자녀</b>는 8~20세 자녀 수입니다(소득세 산정에 쓰입니다). 주민등록번호는 앞 6자리와 성별 숫자만 쓰고 <b>뒷자리는 저장·표시하지 않고 버립니다</b>. 4대보험 고지서와는 <b>이름 + 생년월일(6자리)</b>로 짝을 찾습니다.</p>
 </section>
@@ -431,7 +451,7 @@ function readBuf(file){return new Promise(function(res,rej){var r=new FileReader
 function ymParts(){return WAGE.parseYm(S.ym);}
 function lastDay(){var p=ymParts();return new Date(p.y,p.m,0).getDate();}
 function isClosedDay(iso,dow){return S.closedDow.indexOf(dow)>=0||(S.closedDates||[]).indexOf(iso)>=0;}
-function ctxS(){return {taxPct:S.taxPct,ym:S.ym,hourlyByYear:S.hourlyByYear,hoursPerDay:S.hoursPerDay,closedDow:S.closedDow,closedDates:S.closedDates||[],excludeHoliday:S.excludeHoliday};}
+function ctxS(){return {taxPct:S.taxPct,ym:S.ym,hourlyByYear:S.hourlyByYear,hoursPerDay:S.hoursPerDay,closedDow:S.closedDow,closedDates:S.closedDates||[],excludeHoliday:S.excludeHoliday,holidayMode:S.holidayMode,leaveMode:S.leaveMode,sickPaidDays:S.sickPaidDays,snackPerDay:S.snackPerDay,snackTaxFree:S.snackTaxFree,transportPerDay:S.transportPerDay,transportTaxFree:S.transportTaxFree,estimateEmploy:S.estimateEmploy};}
 function calc(w){return WAGE.calcWorker(w,ctxS());}
 
 /* ---------- 1. 설정 화면 ---------- */
@@ -440,7 +460,12 @@ function initSettings(){
   map.forEach(function(k){var el=$('#'+k);el.value=S[k]||'';el.addEventListener('input',function(){S[k]=el.value;saveS();if(k==='ym')syncHourly();refreshAll();});});
   $('#taxPct').value=String(S.taxPct||100);$('#taxPct').addEventListener('change',function(){S.taxPct=+$('#taxPct').value;saveS();refreshAll(true);});
   $('#hpd').value=S.hoursPerDay;$('#hpd').addEventListener('input',function(){S.hoursPerDay=+$('#hpd').value||7;saveS();syncHourly();refreshAll();});
-  $('#exHol').checked=!!S.excludeHoliday;$('#exHol').addEventListener('change',function(){S.excludeHoliday=$('#exHol').checked;saveS();refreshAll();});
+  if(!S.holidayMode)S.holidayMode=S.excludeHoliday?'off':'work';if(!S.leaveMode)S.leaveMode='pay';
+  if(S.sickPaidDays==null)S.sickPaidDays=0;if(S.snackPerDay==null)S.snackPerDay=0;if(S.transportPerDay==null)S.transportPerDay=0;
+  if(S.snackTaxFree==null)S.snackTaxFree=true;if(S.transportTaxFree==null)S.transportTaxFree=false;if(S.estimateEmploy==null)S.estimateEmploy=true;
+  ['holidayMode','leaveMode'].forEach(function(k){$('#'+k).value=S[k];$('#'+k).addEventListener('change',function(){S[k]=$('#'+k).value;saveS();refreshAll();});});
+  ['sickPaidDays','snackPerDay','transportPerDay'].forEach(function(k){$('#'+k).value=S[k];$('#'+k).addEventListener('input',function(){S[k]=+$('#'+k).value||0;saveS();refreshAll(true);});});
+  ['snackTaxFree','transportTaxFree','estimateEmploy'].forEach(function(k){$('#'+k).checked=!!S[k];$('#'+k).addEventListener('change',function(){S[k]=$('#'+k).checked;saveS();refreshAll(true);});});
   $('#closedRow').innerHTML=[0,1,2,3,4,5,6].map(function(d){return '<label><input type="checkbox" data-d="'+d+'"'+(S.closedDow.indexOf(d)>=0?' checked':'')+'>'+DOWK[d]+'</label>';}).join('');
   $('#closedRow').addEventListener('change',function(){S.closedDow=$$('#closedRow input:checked').map(function(i){return +i.getAttribute('data-d');});saveS();refreshAll();});
   $('#hourly').addEventListener('input',function(){var p=ymParts();S.hourlyByYear[p.y]=+$('#hourly').value||0;saveS();syncHourly();refreshAll();});
@@ -470,17 +495,17 @@ function syncHourly(){
 }
 
 /* ---------- 2. 명부 ---------- */
-function newWorker(o){return Object.assign({id:uid++,name:'',birth6:'',birth8:'',bank:'',account:'',kind:'weekday',dow:[],hire:'',extraHours:0,tax:null,fam:1,kids:0,open:false,off:[],on:[],ovr:{},ins:null,note:''},o||{});}
+function newWorker(o){return Object.assign({id:uid++,name:'',birth6:'',birth8:'',bank:'',account:'',kind:'weekday',dow:[],hire:'',end:'',codes:{},leaveBefore:0,sickUsedBefore:0,extraHours:0,tax:null,fam:1,kids:0,open:false,off:[],on:[],ovr:{},ins:null,note:''},o||{});}
 function renderRoster(){
   var tb=$('#rosterT tbody');$('#rosterWrap').style.display=workers.length?'':'none';
   tb.innerHTML=workers.map(function(w){
-    var dowRow=w.kind==='custom'?'<tr data-w="'+w.id+'" class="sub"><td colspan="9"><div class="dow-row">'+[0,1,2,3,4,5,6].map(function(d){return '<label><input type="checkbox" data-wd="'+d+'" data-w="'+w.id+'"'+(w.dow.indexOf(d)>=0?' checked':'')+'>'+DOWK[d]+'</label>';}).join('')+'</div></td></tr>':'';
+    var dowRow=w.kind==='custom'?'<tr data-w="'+w.id+'" class="sub"><td colspan="10"><div class="dow-row">'+[0,1,2,3,4,5,6].map(function(d){return '<label><input type="checkbox" data-wd="'+d+'" data-w="'+w.id+'"'+(w.dow.indexOf(d)>=0?' checked':'')+'>'+DOWK[d]+'</label>';}).join('')+'</div></td></tr>':'';
     return '<tr data-w="'+w.id+'"><td><input type="text" data-f="name" value="'+esc(w.name)+'"></td>'
       +'<td><input type="text" data-f="birth" value="'+esc(w.birth8||w.birth6)+'" placeholder="1950-09-10"></td>'
       +'<td><input type="text" data-f="bank" value="'+esc(w.bank)+'"></td><td><input type="text" data-f="account" value="'+esc(w.account)+'"></td>'
       +'<td><select data-f="kind">'+Object.keys(KIND).map(function(k){return '<option value="'+k+'"'+(w.kind===k?' selected':'')+'>'+KIND[k]+'</option>';}).join('')+'</select></td>'
       +'<td><input type="number" min="1" max="20" data-f="fam" value="'+(w.fam||1)+'"></td><td><input type="number" min="0" max="20" data-f="kids" value="'+(w.kids||0)+'"></td>'
-      +'<td><input type="date" data-f="hire" value="'+esc(w.hire)+'"></td><td><button class="btn danger sm" data-del="'+w.id+'" title="삭제">✕</button></td></tr>'+dowRow;
+      +'<td><input type="date" data-f="hire" value="'+esc(w.hire)+'"></td><td><input type="date" data-f="end" value="'+esc(w.end||'')+'"></td><td><button class="btn danger sm" data-del="'+w.id+'" title="삭제">✕</button></td></tr>'+dowRow;
   }).join('');
   $('#rosterInfo').textContent=workers.length?workers.length+'명':'';
 }
@@ -492,6 +517,7 @@ $('#rosterT').addEventListener('input',function(e){
   else if(f==='kind'){w.kind=v;if(w.kind==='custom'&&!w.dow.length)w.dow=[1,2,3,4,5];renderRoster();refreshAll();}
   else if(f==='name'){w.name=v;rematch();renderIns();renderCards();renderChecks();}
   else if(f==='hire'){w.hire=v;refreshAll();}
+  else if(f==='end'){w.end=v;refreshAll();}
   else if(f==='fam'||f==='kids'){w[f]=Math.max(f==='fam'?1:0,+v||0);refreshAll(true);}
   else{w[f]=v;renderChecks();}
 });
@@ -518,7 +544,7 @@ async function loadRoster(file){
   });
   if(!best||!best.res.workers.length){alert('근로자를 찾지 못했습니다. 첫 줄에 "성명, 주민등록번호, 은행, 계좌번호" 같은 머리글이 있는지 확인해 주세요.');return;}
   var prev={};workers.forEach(function(w){prev[w.name+'|'+w.birth6]=w;});
-  workers=best.res.workers.map(function(r){var o=prev[r.name+'|'+r.birth6]||{};return newWorker({name:r.name,birth6:r.birth6,birth8:r.birth8,bank:r.bank,account:r.account,kind:r.kind,hire:r.hire,tax:r.tax,fam:r.fam,kids:r.kids,note:r.note,off:o.off||[],on:o.on||[],ovr:o.ovr||{},extraHours:o.extraHours||0});});
+  workers=best.res.workers.map(function(r){var o=prev[r.name+'|'+r.birth6]||{};return newWorker({name:r.name,birth6:r.birth6,birth8:r.birth8,bank:r.bank,account:r.account,kind:r.kind,hire:r.hire,end:r.end,tax:r.tax,fam:r.fam,kids:r.kids,note:r.note,off:o.off||[],on:o.on||[],ovr:o.ovr||{},extraHours:o.extraHours||0});});
   rematch();renderRoster();refreshAll();
   var sk=best.res.skipped;
   toast(workers.length+'명을 불러왔습니다.'+(sk.length?' (사람 이름이 아닌 칸은 건너뜀: '+sk.slice(0,4).join(', ')+(sk.length>4?' 외':'')+')':''));
@@ -601,7 +627,7 @@ async function loadAll(files){
 var RKEY='seomu_wage_roster_v1';
 function saveRoster(){
   try{if(!S.keepRoster){localStorage.removeItem(RKEY);return;}
-    localStorage.setItem(RKEY,JSON.stringify(workers.filter(function(w){return w.name;}).map(function(w){return {name:w.name,birth6:w.birth6,birth8:w.birth8,bank:w.bank,account:w.account,kind:w.kind,dow:w.dow,hire:w.hire,fam:w.fam,kids:w.kids};})));}catch(e){}
+    localStorage.setItem(RKEY,JSON.stringify(workers.filter(function(w){return w.name;}).map(function(w){return {name:w.name,birth6:w.birth6,birth8:w.birth8,bank:w.bank,account:w.account,kind:w.kind,dow:w.dow,hire:w.hire,end:w.end,fam:w.fam,kids:w.kids,leaveBefore:w.leaveBefore,sickUsedBefore:w.sickUsedBefore};})));}catch(e){}
 }
 function restoreRoster(){
   if(!S.keepRoster)return 0;
@@ -706,9 +732,12 @@ function workersFromScan(){
   });
   return order.map(function(n){return made[n];});
 }
-function setWorkedDates(w,dates){
-  var base=WAGE.workDates(Object.assign({},w,{off:[],on:[]}),ctxS()),set={};dates.forEach(function(d){set[d]=1;});
-  w.on=dates.filter(function(d){return base.indexOf(d)<0;});w.off=base.filter(function(d){return !set[d];});
+function setWorkedDates(w,dates){   // 도장 찍힌 날 = 출근(이미 지각·조퇴·반차·휴일근무로 적어 둔 날은 그대로), 도장 없는 소정근로일 = 결근(연차·병가·유급휴일로 적어 둔 날은 그대로)
+  var S2=ctxS(),cur=WAGE.dayCodes(w,S2),base=WAGE.dayCodes(Object.assign({},w,{codes:{},off:[],on:[]}),S2),set={};dates.forEach(function(d){set[d]=1;});
+  w.codes={};w.off=[];w.on=[];
+  Object.keys(cur).forEach(function(d){var c=cur[d],k=WAGE.codeKey(c),inf=WAGE.CODE_INFO[k],want;
+    if(set[d])want=(inf&&inf.att)?c:'O';else if(k==='A'||k==='S'||k==='P')want=c;else want=base[d]?'X':'';
+    if(want!==base[d])w.codes[d]=want===''?'-':want;});
 }
 function md(iso){return +iso.slice(5,7)+'/'+(+iso.slice(8,10));}
 function renderScan(){
@@ -756,18 +785,31 @@ $('#scanOut').addEventListener('click',function(e){
   if(ac){var x2=scans.filter(function(y){return y.page==ac;})[0],w=findW(x2.wid);if(w){w.account=x2.claim.account;if(!w.bank&&x2.claim.bank)w.bank=x2.claim.bank;renderRoster();refreshAll();toast(w.name+' 계좌를 청구서 값으로 채웠습니다 — 꼭 확인하세요.');}}
 });
 /* ---------- 4. 급여 확정 ---------- */
+var CODE_BTNS=[['O','○ 정상'],['H','◐ 반차'],['A','★ 연차'],['S','병가'],['X','Ｘ 결근'],['W','■ 휴일근무'],['w','□ 휴일 4시간'],['P','◈ 유급휴일'],['-','쉬는 날']];
+function codeLabel(c){var k=WAGE.codeKey(c),i=WAGE.CODE_INFO[k];if(!i)return '';return (k==='L'||k==='E')?i.sym+c.slice(1)+'h':i.label;}
 function calHtml(w){
-  var S2=ctxS(),dates=WAGE.monthDates(S.ym),worked={},base={};
-  WAGE.workDates(w,S2).forEach(function(d){worked[d]=1;});
-  WAGE.workDates(Object.assign({},w,{off:[],on:[]}),S2).forEach(function(d){base[d]=1;});
+  var S2=ctxS(),dates=WAGE.monthDates(S.ym),codes=WAGE.dayCodes(w,S2),base=WAGE.dayCodes(Object.assign({},w,{codes:{},off:[],on:[]}),S2);
   var lead=dates[0].dow,h='';
   [0,1,2,3,4,5,6].forEach(function(d){h+='<div class="hd'+(d===6?' sat':d===0?' sun':'')+'">'+DOWK[d]+'</div>';});
   for(var i=0;i<lead;i++)h+='<div class="blank"></div>';
   dates.forEach(function(d){
-    var hol=WAGE.holidayName(d.iso),closed=isClosedDay(d.iso,d.dow),cls=(worked[d.iso]?'work':closed?'closed':'')+(hol?' hol':'');
-    h+='<button type="button" data-w="'+w.id+'" data-d="'+d.iso+'" class="'+cls+'" title="'+(hol||'')+'">'+d.d+'<small>'+(worked[d.iso]?'근무':closed?'휴관':hol?esc(hol.slice(0,4)):'')+'</small></button>';
+    var c=codes[d.iso],k=WAGE.codeKey(c),inf=WAGE.CODE_INFO[k],hol=WAGE.holidayName(d.iso),closed=isClosedDay(d.iso,d.dow);
+    var cls=inf&&inf.att?'work':k==='A'||k==='H'?'leave':k==='S'?'sick':k==='X'?'absent':k==='P'?'paid':closed?'closed':'';
+    if(c!==base[d.iso])cls+=' chg';if(hol)cls+=' hol';if(w._pick===d.iso)cls+=' pick';
+    var small=c?codeLabel(c):closed?'휴관':hol?esc(hol.slice(0,4)):'';
+    h+='<button type="button" data-w="'+w.id+'" data-d="'+d.iso+'" class="'+cls+'" title="'+esc((hol?hol+' · ':'')+(c?codeLabel(c):'근무 없음'))+'">'+d.d+'<small>'+small+'</small></button>';
   });
-  return '<div class="cal">'+h+'</div><div class="legend"><span><i style="background:var(--u-tint);border:1px solid var(--u-primary)"></i>근무</span><span><i style="background:repeating-linear-gradient(45deg,var(--u-hover),var(--u-hover) 3px,transparent 3px,transparent 6px)"></i>휴관</span><span style="color:#DC2626">빨강 = 공휴일</span><span>날짜를 눌러 바꾸기</span></div>';
+  var pal='';
+  if(w._pick){var pd=new Date(w._pick);
+    pal='<div class="cpal" data-w="'+w.id+'"><b>'+(pd.getMonth()+1)+'/'+pd.getDate()+'('+DOWK[pd.getDay()]+')</b>'
+      +CODE_BTNS.map(function(b){return '<button type="button" class="btn sm outline" data-code="'+b[0]+'">'+b[1]+'</button>';}).join('')
+      +'<span class="row" style="gap:4px"><input type="number" min="1" max="8" step="1" value="1" class="lh" aria-label="시간"><button type="button" class="btn sm outline" data-code="L">▼ 지각</button><button type="button" class="btn sm outline" data-code="E">△ 조퇴</button></span>'
+      +'<button type="button" class="btn sm ghost" data-code="auto">기본으로</button></div>';}
+  return '<div class="cal">'+h+'</div>'+pal+'<div class="legend"><span><i style="background:var(--u-tint);border:1px solid var(--u-primary)"></i>출근</span><span><i style="background:#FEF3C7"></i>연차·반차</span><span><i style="background:#E0F2FE"></i>병가·유급휴일</span><span><i style="background:var(--u-danger-tint)"></i>결근</span><span>점 = 직접 바꾼 날 · 날짜를 눌러 기호 고르기</span></div>';
+}
+function setCode(w,iso,code){
+  w.codes=w.codes||{};w.off=(w.off||[]).filter(function(x){return x!==iso;});w.on=(w.on||[]).filter(function(x){return x!==iso;});
+  if(code==='auto')delete w.codes[iso];else w.codes[iso]=code;
 }
 
 var FX_CELLS=['days','joo','wolcha','gross','d_health','d_pension','d_employ','d_income','d_local','net','erTotal'];
@@ -855,10 +897,12 @@ $('#fixT').addEventListener('click',function(e){
   var tg=e.target.closest('[data-tog]');
   if(tg){var w=findW(tg.getAttribute('data-tog'));w.open=!w.open;var dt=$('tr.dt[data-w="'+w.id+'"]');dt.hidden=!w.open;tg.textContent=w.open?'▾':'▸';
     if(w.open){$('[data-b="cal"]',dt).innerHTML=calHtml(w);}updateComputed();return;}
+  var cb=e.target.closest('[data-code]');
+  if(cb){var pal=cb.closest('.cpal'),w3=findW(pal.getAttribute('data-w')),code=cb.getAttribute('data-code');
+    if(code==='L'||code==='E')code+=Math.max(1,Math.min(8,+$('.lh',pal).value||1));
+    setCode(w3,w3._pick,code);w3._pick=null;$('tr.dt[data-w="'+w3.id+'"] [data-b="cal"]').innerHTML=calHtml(w3);updateComputed();return;}
   var b=e.target.closest('button[data-d]');if(!b)return;var w2=findW(b.getAttribute('data-w')),d=b.getAttribute('data-d');
-  var S2=ctxS(),isW=WAGE.workDates(w2,S2).indexOf(d)>=0,baseW=WAGE.workDates(Object.assign({},w2,{off:[],on:[]}),S2).indexOf(d)>=0,want=!isW;
-  w2.off=w2.off.filter(function(x){return x!==d;});w2.on=w2.on.filter(function(x){return x!==d;});
-  if(want!==baseW)(want?w2.on:w2.off).push(d);
+  w2._pick=(w2._pick===d)?null:d;
   $('tr.dt[data-w="'+w2.id+'"] [data-b="cal"]').innerHTML=calHtml(w2);updateComputed();
 });
 $('#fixT').addEventListener('input',function(e){

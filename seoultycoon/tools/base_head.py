@@ -120,6 +120,48 @@ if PADT:
         if y < TOP: al[y, :] = 0; continue
         d = (CY - y) / RY; hw = HW * np.sqrt(max(0.0, 1 - d * d)); x0, x1 = int(cxm - hw), int(cxm + hw)
         al[y, :max(0, x0)] = 0; al[y, min(W0, x1):] = 0
+if PADT and os.environ.get('SIL', '') == 'orig':                                       # 게임 원래 여자 시장 머리(fd1+ff3+fh1) 실루엣을 눈·턱 기준으로 맞춰 머리 윤곽과 헤어라인(아치)을 그대로 따른다
+    _o = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'orighead.npy')).astype(float)
+    _op = (_o[..., 3] > 0).astype(float); _osk = ((_o[..., 3] > 0) & (_o[..., 0] > 180) & (_o[..., 0] > _o[..., 2] + 40)).astype(float)
+    OE, OC, OX = 28.5, 47.0, 46.0; sc = (960 - 431) / (OC - OE) * float(os.environ.get('SIL_SCALE', '1.0'))
+    yy_, xx_ = np.mgrid[0:a.shape[0], 0:W0].astype(float); oy = (yy_ - PADT - 431) / sc + OE; ox = (xx_ - cxm) / sc + OX
+    _sil = ndi.map_coordinates(ndi.gaussian_filter(_op, 0.6), [oy, ox], order=1) > 0.5
+    _hsk = ndi.map_coordinates(ndi.gaussian_filter(_osk, 0.6), [oy, ox], order=1) > 0.5
+    LIM = PADT + 300                                                                  # 눈썹 위쪽만 원래 실루엣을 따른다(옆머리·귀·턱은 새 그림 그대로)
+    up = yy_ < LIM
+    _ours = (al > 100) & (yy_ >= PADT)                                                  # 원래 그림에 있는 머리는 지우지 않는다(옆머리가 잘려 보이던 원인) → 실루엣과 합치고 둥글게 다듬는다
+    _u = _sil | _ours; _u = ndi.binary_closing(_u, iterations=10); _u = ndi.binary_fill_holes(_u)
+    _u = ndi.gaussian_filter(_u.astype(float), 6) > 0.5
+    _cv = np.zeros_like(_u)                                                            # 정수리 윗부분은 줄마다 좌우 끝을 둥근 곡선으로(원래 도트의 계단·평평한 윗면 제거)
+    _rows = np.where(_u.any(1))[0]
+    if len(_rows):
+        t0 = _rows.min(); ys_ = np.arange(t0, min(PADT + 120, _u.shape[0]))
+        Ls = np.array([np.where(_u[y])[0].min() for y in ys_]); Rs = np.array([np.where(_u[y])[0].max() for y in ys_])
+        Hc = float(len(ys_)); cxr = (Ls[-1] + Rs[-1]) / 2.0; hwr = (Rs[-1] - Ls[-1]) / 2.0
+        for i, y in enumerate(ys_):
+            d = (Hc - i) / Hc; hw = hwr * np.sqrt(max(0.0, 1 - d * d * 0.92)); _cv[y, int(cxr - hw):int(cxr + hw) + 1] = True
+        _u[t0:t0 + len(ys_)] = _cv[t0:t0 + len(ys_)]
+    _sil = _u
+    al = np.where(up & ~_sil, 0, al).astype(np.uint8)
+    _ours_skin = (a[..., 0] > 170) & (a[..., 0] > a[..., 2] + 35) & (a.mean(2) > 140)
+    need_hair = up & _sil & ~_hsk & (_ours_skin | (al == 0))
+    need_hair |= up & _sil & (yy_ < PADT)                                             # 정수리 패드 영역은 전부 머리
+    al = np.where(up & _sil, 255, al).astype(np.uint8)
+    # 머리 질감: 가르마에서 퍼지는 결 + 원래 머리 결 세부 + 윤기(위의 정수리 그림과 같은 방식)
+    hp = a[PADT:PADT + 200][(a[PADT:PADT + 200].mean(2) < 150) & (al[PADT:PADT + 200] > 0)].astype(float); lum = hp.mean(1)
+    DK = hp[lum <= np.percentile(lum, 15)].mean(0); MD = hp[(lum > np.percentile(lum, 40)) & (lum < np.percentile(lum, 60))].mean(0); LT = hp[lum >= np.percentile(lum, 92)].mean(0)
+    _ys = np.where(_sil.any(1))[0]; topy = _ys.min() if len(_ys) else 0
+    px = cxm + float(os.environ.get('PART_X', '-0.25')) * HW; py = topy + 0.12 * (LIM - topy)
+    th = np.arctan2(yy_ - py, xx_ - px); rng = np.random.RandomState(3); nz = ndi.gaussian_filter(rng.randn(*th.shape), 18) * 30.0
+    st = np.sin(th * 46 + nz) * 0.6 + np.sin(th * 97 + nz * 1.7) * 0.4; k = np.clip(0.5 + 0.5 * st, 0, 1)[..., None]
+    dist_in = ndi.distance_transform_edt(_sil); dmax = max(1.0, np.percentile(dist_in[_sil], 95))
+    e = 1.0 - np.clip(dist_in / dmax, 0, 1)
+    sheen = np.exp(-((e - 0.55) / 0.12) ** 2) * np.clip(1.2 - (xx_ - cxm + 0.3 * HW) / (1.6 * HW), 0, 1)
+    col = MD * (1 - k) + DK * k * 0.95 + MD * k * 0.05; col = col + (LT - col) * (sheen[..., None] * (0.55 + 0.45 * (1 - k))); col = col * (1 - 0.35 * np.clip((e - 0.85) / 0.15, 0, 1)[..., None])
+    hl = ndi.distance_transform_edt(~need_hair) ; soft = np.clip(hl / 3.0, 0, 1)[..., None]           # 헤어라인 가장자리는 살짝 섞어 계단 줄임
+    a = np.where(need_hair[..., None], (col * soft + a * (1 - soft)), a).astype(int)
+    _fh = ndi.binary_dilation(need_hair, iterations=8) & ~need_hair & _ours_skin & up        # 헤어라인 아래 이마에 옅은 그림자
+    a = np.where(_fh[..., None], (a * 0.9).astype(int), a)
 rgba = Image.fromarray(np.dstack([a.astype(np.uint8), al]), 'RGBA'); BB = rgba.getbbox(); rgba = rgba.crop(BB); BB = (BB[0], BB[1] - PADT, BB[2], BB[3] - PADT)
 b = np.asarray(rgba).astype(int); skb = skin(b); ey_b = eyes(b, skb); xs = np.where(skb[ey_b + int(rgba.height * 0.04)])[0]
 cx_b = (xs.min() + xs.max()) / 2; fw_b = xs.max() - xs.min() + 1

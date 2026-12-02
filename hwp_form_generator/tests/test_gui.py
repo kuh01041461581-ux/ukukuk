@@ -298,6 +298,33 @@ class GuiTests(unittest.TestCase):
         self.assertNotIn("행사개요", new)
         self.assertNotIn("행 사 명", new)
 
+    def test_weekly_tab_checkbox_bulk_delete(self):
+        """일정 목록에서 ✓ 칸으로 여러 개를 체크해 한 번에 지운다(전체 선택/해제 포함)"""
+        from hwpgen import gui as G
+        import tkinter.messagebox as mb
+        tab = G.WeeklyTab(self.widget, self.widget)
+        tab.data["items"] = [{"title": "가", "date": "2026-11-10"}, {"title": "나", "date": "2026-11-11"}, {"title": "다", "date": "2026-11-12"}]
+        tab.refresh()
+        old = (mb.askyesno, mb.showinfo)
+        mb.askyesno = lambda *a, **k: True
+        mb.showinfo = lambda *a, **k: None
+        try:
+            tab._chk = {id(tab.data["items"][0]), id(tab.data["items"][2])}        # 가·다 체크
+            tab.refresh()
+            self.assertEqual([tab.tv.set(i, "chk") for i in tab.tv.get_children()], ["☑", "☐", "☑"])
+            tab.delete_checked()
+            self.assertEqual([i["title"] for i in tab.data["items"]], ["나"])
+            tab.toggle_all()
+            self.assertEqual(len(tab._chk), 1)
+            tab.toggle_all()
+            self.assertEqual(len(tab._chk), 0)
+            tab.tv.selection_set(tab.tv.get_children()[0])                       # 체크가 없으면 선택한 줄을 지운다
+            tab.delete_checked()
+            self.assertEqual(tab.data["items"], [])
+        finally:
+            mb.askyesno, mb.showinfo = old
+            tab.destroy()
+
     def test_symbols(self):
         self.widget.put_symbol('○')
         self.widget.put_symbol('❶')

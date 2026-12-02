@@ -366,17 +366,23 @@ class WeeklyTab(ttk.Frame):
         ttk.Button(top, text="▶", width=3, command=lambda: self.shift(7)).pack(side="left")
         ttk.Label(self, text="이번 주 업무·행사 (여기에 한 번만 적으면 두 문서가 모두 나와요)", font=FONT_S,
                   foreground="#555").pack(anchor="w", pady=(6, 0))
-        cols = ("date", "time", "title", "place")
-        self.tv = ttk.Treeview(self, columns=cols, show="headings", height=11)
-        for c, t, w in (("date", "날짜", 70), ("time", "시간", 48), ("title", "행사·업무명", 200), ("place", "장소", 100)):
-            self.tv.heading(c, text=t)
-            self.tv.column(c, width=w, anchor="w")
+        cols = ("chk", "date", "time", "title", "place")
+        self._chk = set()                                         # 체크한 항목(딕셔너리 id) — 여러 개를 한 번에 지우려고
+        self.tv = ttk.Treeview(self, columns=cols, show="headings", height=11, selectmode="extended")
+        for c, t, w in (("chk", "✓", 28), ("date", "날짜", 70), ("time", "시간", 48), ("title", "행사·업무명", 190), ("place", "장소", 100)):
+            self.tv.heading(c, text=t, command=(self.toggle_all if c == "chk" else None) or "")
+            self.tv.column(c, width=w, anchor="center" if c == "chk" else "w", stretch=(c != "chk"))
         self.tv.pack(fill="both", expand=True, pady=4)
-        self.tv.bind("<Double-1>", lambda e: self.edit())
+        self.tv.bind("<Double-1>", self._dbl)
+        self.tv.bind("<Button-1>", self._click, add="+")
         bar = ttk.Frame(self)
         bar.pack(fill="x")
         for t, c in (("추가", self.add), ("고치기", self.edit), ("복제", self.dup), ("지우기", self.delete)):
             ttk.Button(bar, text=t, width=7, command=c).pack(side="left", padx=1)
+        bar2 = ttk.Frame(self)
+        bar2.pack(fill="x", pady=(2, 0))
+        ttk.Button(bar2, text="전체 선택/해제", command=self.toggle_all).pack(side="left", fill="x", expand=True, padx=1)
+        ttk.Button(bar2, text="체크한 것 모두 지우기", command=self.delete_checked).pack(side="left", fill="x", expand=True, padx=1)
         ttk.Separator(self).pack(fill="x", pady=6)
         ttk.Label(self, text="주간업무계획에서 가져오기 (시 전체 계획에서 우리 국만)", font=FONT_S).pack(anchor="w")
         imp = ttk.Frame(self)
@@ -421,7 +427,7 @@ class WeeklyTab(ttk.Frame):
             if d:
                 dd = T.parse_date(d)
                 shown = "%d.%d.(%s)" % (dd.month, dd.day, T.weekday_ko(dd))
-            self.tv.insert("", "end", iid=str(idx), values=(shown, it.get("time", ""), it.get("title", ""), it.get("place", "")))
+            self.tv.insert("", "end", iid=str(idx), values=("☑" if id(it) in self._chk else "☐", shown, it.get("time", ""), it.get("title", ""), it.get("place", "")))
 
     def sel(self):
         s = self.tv.selection()
@@ -453,12 +459,47 @@ class WeeklyTab(ttk.Frame):
             self.save()
             self.refresh()
 
+    def _click(self, e):
+        """맨 앞 ✓ 칸을 누르면 그 줄을 체크/해제"""
+        if self.tv.identify_region(e.x, e.y) == "cell" and self.tv.identify_column(e.x) == "#1":
+            row = self.tv.identify_row(e.y)
+            if row != "":
+                it = self.data["items"][int(row)]
+                self._chk.symmetric_difference_update({id(it)})
+                self.refresh()
+            return "break"
+
+    def _dbl(self, e):
+        if self.tv.identify_column(e.x) != "#1":
+            self.edit()
+
+    def toggle_all(self):
+        ids = {id(i) for i in self.data["items"]}
+        if ids and ids <= self._chk:
+            self._chk -= ids
+        else:
+            self._chk |= ids
+        self.refresh()
+
+    def delete_checked(self):
+        """체크한 항목을 한 번에 지운다(체크가 없으면 선택(Ctrl/Shift 로 여러 줄)한 줄들)"""
+        items = self.data["items"]
+        targets = [i for i in items if id(i) in self._chk]
+        if not targets:
+            targets = [items[int(r)] for r in self.tv.selection()]
+        if not targets:
+            messagebox.showinfo("지우기", "지울 항목을 체크(✓ 칸)하거나 줄을 선택해 주세요")
+            return
+        if not messagebox.askyesno("지우기", "%d개 항목을 지울까요?" % len(targets)):
+            return
+        gone = {id(t) for t in targets}
+        self.data["items"] = [i for i in items if id(i) not in gone]
+        self._chk -= gone
+        self.save()
+        self.refresh()
+
     def delete(self):
-        i = self.sel()
-        if i is not None and messagebox.askyesno("지우기", "이 항목을 지울까요?"):
-            del self.data["items"][i]
-            self.save()
-            self.refresh()
+        self.delete_checked()
 
     # ---- 가져오기
     def _import_lines(self, lines):

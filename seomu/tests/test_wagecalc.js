@@ -104,4 +104,28 @@ const ed = W.calcWorker(Object.assign({}, a, { tax: null, ovr: { dayRate: 80000,
 assert.strictEqual(ed.basePay, 18 * 80000); assert.strictEqual(ed.juPay, 200000); assert.strictEqual(ed.gross, 18 * 80000 + 200000 + 60140);
 assert.strictEqual(ed.ded.localTax, 1000); assert.deepStrictEqual(ed.edited.sort(), ['dayRate', 'juPay', 'localTax']);
 assert.strictEqual(ed.ded.incomeTax, W.simpleTax(ed.gross, 1).tax);   // 소득세는 바뀐 산출액으로 다시 자동 산정
+
+// ---------- 근무 기호(참고 프로그램 규칙) ----------
+const A0 = Object.assign({}, a, { tax: null, ovr: {}, off: [], on: [] });
+const C = (codes, extraS, extraW) => W.calcWorker(Object.assign({}, A0, { codes }, extraW || {}), Object.assign({}, S, extraS || {}));
+let r;
+r = C({ '2026-10-06': 'L2' }); assert.deepStrictEqual([r.basePay, r.joo, r.wolcha, r.days], [1353240 - 2 * 10740, 4, 1, 18]);        // 지각 2시간: 2시간분만 빠짐, 개근은 유지
+r = C({ '2026-10-07': 'E3' }); assert.strictEqual(r.basePay, 1353240 - 3 * 10740);                                                   // 조퇴 3시간
+r = C({ '2026-10-07': 'H' }); assert.deepStrictEqual([r.basePay, r.used, r.wolchaPaidDays, r.wolchaPay], [1353240, 0.5, 0.5, 30070]); // 반차: 일급 그대로, 월차 0.5일 사용
+r = C({ '2026-10-08': 'A' }); assert.deepStrictEqual([r.basePay, r.days, r.wolchaPay, r.joo], [1353240, 17, 0, 4]);                  // 연차: 유급, 월차수당에서 빠짐
+r = C({ '2026-10-08': 'S' }); assert.deepStrictEqual([r.basePay, r.joo, r.wolcha], [1353240 - 75180, 4, 1]);                       // 무급 병가: 일급 빠짐, 결근 아님
+r = C({ '2026-10-08': 'S' }, { sickPaidDays: 60 }); assert.strictEqual(r.basePay, 1353240);                                       // 유급 병가(연 60일)
+r = C({ '2026-10-08': 'S' }, { sickPaidDays: 60 }, { sickUsedBefore: 60 }); assert.strictEqual(r.basePay, 1353240 - 75180);      // 올해 유급 병가를 다 씀
+r = C({ '2026-10-08': 'X' }); assert.deepStrictEqual([r.basePay, r.joo, r.wolcha], [1353240 - 75180, 3, 0]);                       // 결근: 주휴·월차 없음
+r = C({}, { holidayMode: 'premium' }); assert.deepStrictEqual([r.holidayPay, r.basePay, r.days, r.gross], [112770, 1353240 - 75180, 18, 1653940 - 75180 + 112770]); // 공휴일(10/9) 근무 1.5배
+r = C({}, { holidayMode: 'paid' }); assert.deepStrictEqual([r.basePay, r.days, r.joo, r.counts.P], [1353240, 17, 4, 1]);           // 공휴일 유급휴일(◈)
+r = C({ '2026-10-09': 'w' }); assert.strictEqual(r.holidayPay, Math.floor(10740 * 4 * 1.5 / 10) * 10);                             // 휴일 4시간 근무
+r = C({}, { snackPerDay: 5000 }); assert.deepStrictEqual([r.snack, r.gross, r.taxable, r.ded.incomeTax], [90000, 1653940 + 90000, 1653940, 12020]); // 간식비: 비과세라 소득세 그대로
+r = C({}, { snackPerDay: 5000, snackTaxFree: false }); assert.strictEqual(r.taxable, 1653940 + 90000);
+r = C({}, { transportPerDay: 3000 }); assert.deepStrictEqual([r.transport, r.taxable], [54000, 1653940 + 54000]);                  // 교통비: 기본은 과세
+r = C({}, {}, { hire: '2026-10-01', end: '2026-12-31' }); assert.deepStrictEqual([r.daily, r.ded.incomeTax, r.ded.localTax], [true, 0, 0]); // 계약 92일 이하 → 소득세 없음
+r = C({}, {}, { end: '2026-10-20' }); assert.strictEqual(r.days, 11);                                                              // 계약 종료일 뒤로는 근무일 아님
+const young = W.calcWorker(Object.assign({}, b, { ins: null }), S); assert.strictEqual(young.ded.employ, Math.floor(676620 * 0.009 / 10) * 10); // 고지서 없을 때 고용보험 어림
+const old65 = W.calcWorker(Object.assign({}, A0, { ins: null }), S); assert.strictEqual(old65.ded.employ, 0);                       // 65세 이상 고용보험 0
+r = C({ '2026-10-08': 'A', '2026-10-13': 'A' }, { leaveMode: 'accrue' }, { leaveBefore: 3 }); assert.deepStrictEqual([r.wolchaPay, r.leaveBalance], [0, 3 + 1 - 2]); // 적립 방식
 console.log('wagecalc OK');

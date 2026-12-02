@@ -6,14 +6,15 @@ function dashStrip(T, el, diff, alerts) {
   const verdict = over ? ['bad', '▲', '거의 다 썼어요'] : lag ? ['warn', '▲', '쓰는 속도가 느려요'] : ['ok', '●', '잘 쓰고 있어요'];
   const top = alerts[0], TG = groupGrant(visLines());
   const stat = (k, v, cls) => `<div class="g4s"><span>${k}</span><b class="${cls || ''}">${v}</b></div>`;
-  const cards = GROUPS.map(g => { const Ls = visLines().filter(l => l.group === g); if (!Ls.length) return ''; const gt = groupTotals(Ls), gg = groupGrant(Ls);
-    const st = easyState({ budget: gt.budget, remain: gt.remain, paid: gt.spent, rate: gt.rate }, el, th);
-    return `<div class="card g4 ${st.cls} gc${GROUPS.indexOf(g)}"><div class="g4-h"><span class="g4-n">${g}</span><span class="ezs ${st.cls}"><i>${st.sym}</i> ${st.word}</span></div>
+  const cards = GROUPS.map((g, gi) => { const Ls = visLines().filter(l => l.group === g); if (!Ls.length) return ''; const gt = groupTotals(Ls), gg = groupGrant(Ls);
+    const st = easyState({ budget: gt.budget, remain: gt.remain, paid: gt.spent, rate: gt.rate }, el, th), open = !!(UI.g4open || {})[g], on = UI.gf === g;
+    return `<div class="card g4 ${st.cls} gc${gi}${on ? ' sel' : ''}" data-act="gfilter" data-g="${g}" data-tip="${on ? '누르면 전체 보기로 돌아갑니다' : '누르면 아래 표에 ' + g + '만 보입니다'}"><div class="g4-h"><span class="g4-n">${g}</span><span class="ezs ${st.cls}"><i>${st.sym}</i> ${st.word}</span></div>
       <div class="g4-v ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}<small>원 남음</small></div>
-      <div class="g4-k">${kor(gt.remain)} · 집행률 <b>${pct1(gt.rate)}</b></div>
+      <div class="g4-k">집행률 <b>${pct1(gt.rate)}</b></div>
       ${easyBar({ rate: gt.rate, gap: gt.sch, budget: gt.budget, res: gg ? gg.res : undefined }, el, false, st.cls === 'bad' ? 'bad' : '', true)}
-      <div class="g4g">${stat('예산', won(gt.budget))}${gg ? stat('교부', won(gg.res)) : ''}${stat('집행', won(gt.spent))}${gg ? stat('교부잔액', won(gg.remain), gg.remain < 0 ? 'neg' : '') : ''}</div>
-      ${gg && !gg.all ? `<div class="g4-n2">※ ${gg.n}/${Ls.length}개만 교부 자료 있음</div>` : ''}</div>`; }).join('');
+      <div class="g4g">${stat('예산', won(gt.budget))}${stat('집행', won(gt.spent))}${open && gg ? stat('교부', won(gg.res)) + stat('교부잔액', won(gg.remain), gg.remain < 0 ? 'neg' : '') : ''}</div>
+      ${gg ? `<button class="g4m noprint" data-act="g4more" data-g="${g}">${open ? '접기 ▴' : '교부 자세히 ▾'}</button>` : ''}
+      ${open && gg && !gg.all ? `<div class="g4-n2">※ ${gg.n}/${Ls.length}개만 교부 자료 있음</div>` : ''}</div>`; }).join('');
   return `<div class="g4row g5">${cards}${donutCard(T)}</div>`;
 }
 

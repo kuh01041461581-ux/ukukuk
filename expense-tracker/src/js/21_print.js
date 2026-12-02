@@ -54,7 +54,7 @@ function printUtilFwd() {
 function printDaily() {
   const all = visLines(), T = groupTotals(all), TG = groupGrant(all), hasG = !!TG;
   const tr = (cls, nm, g, gg, note) => `<tr class="${cls}"><td class="l">${nm}</td><td class="r">${won(g.budget)}</td>${hasG ? `<td class="r">${gg ? won(gg.res) : ''}</td>` : ''}<td class="r">${won(g.spent)}</td><td class="r">${g.sch ? won(g.sch) : ''}</td>${hasG ? `<td class="r">${gg ? won(gg.remain) : ''}</td>` : ''}<td class="r">${won(g.remain)}</td><td class="r">${pct1(g.rate)}</td><td class="l pa-m">${note || ''}</td></tr>`;
-  const body = GROUPS.map(g => { const Ls = all.filter(l => l.group === g); if (!Ls.length) return ''; return tr('pa-grp', `<b>${g}</b>`, groupTotals(Ls), groupGrant(Ls)) + Ls.map(l => tr('', esc(l.label), groupTotals([l]), groupGrant([l]), esc(l.note || ''))).join(''); }).join('');
+  const body = GROUPS.map(g => { const Ls = all.filter(l => l.group === g); if (!Ls.length) return ''; return tr(`pa-grp pg${GROUPS.indexOf(g)}`, `<b>${g}</b>`, groupTotals(Ls), groupGrant(Ls)) + Ls.map(l => tr('', esc(l.label), groupTotals([l]), groupGrant([l]), esc(l.note || ''))).join(''); }).join('');
   const h = `${paHead('일상경비 집행현황', `${all.length}개 사업`)}<table class="pa-t"><thead><tr><th class="l">사업명</th><th>예산</th>${hasG ? '<th>교부(결의)</th>' : ''}<th>실집행액</th><th>지급예정</th>${hasG ? '<th>교부잔액</th>' : ''}<th>예산잔액</th><th>집행률</th><th class="l">비고</th></tr></thead><tbody>${tr('pa-tot', '합계', T, TG)}${body}</tbody></table><div class="pa-f">금액 단위: 원${hasG ? ' · 교부(결의): 원래 예산에서 교부(결의)받은 금액 · 교부잔액 = 교부(결의) − 실집행액' : ''} · 예산잔액 = 예산 − 실집행액</div>`;
   printHTML(h, true);
 }

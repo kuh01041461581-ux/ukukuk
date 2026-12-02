@@ -136,19 +136,19 @@ function nowBarCell(spent, sch, budget, rate, el, res) {
 function dailyNow(T, el, diff, alerts) {
   const TG = groupGrant(visLines());
   const rows = GROUPS.map(g => {
-    const Ls = visLines().filter(l => l.group === g); if (!Ls.length) return ''; const gt = groupTotals(Ls);
-    const gg = groupGrant(Ls);
+    const Ls = visLines().filter(l => l.group === g); if (!Ls.length) return ''; if (UI.gf && UI.gf !== g) return ''; const gt = groupTotals(Ls);
+    const gg = groupGrant(Ls), col = !!(UI.gcol || {})[g];
     const tipG = x => `예산 ${won(x.budget)}원 · 실집행 ${won(x.spent)}원${x.sch ? ` · 지급예정 ${won(x.sch)}원` : ''}`;
-    return `<tr class="grp gc${GROUPS.indexOf(g)}"><td class="nm2"><b class="gname">${g}</b></td><td class="num bud">${won(gt.budget)}</td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el, gg ? gg.res : undefined)}</td></tr>` +
-      Ls.map(l => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${remCls(l)}" data-act="goline" data-id="${l.id}" data-tip="${esc(`${tipG({ budget: l.budget, spent: l.spent, sch: c.sch })}${lg ? ` · 교부 ${won(lg.res)}원 · 교부잔액 ${won(lg.remain)}원` : ''}${c.sch ? ` · 예정 반영 잔액 ${won(c.remainAfter)}원` : ''}`)}"><td class="nm2">${esc(l.label)}${statusBadges(l)}</td><td class="num bud">${won(l.budget)}</td><td class="num remv">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; }).join('');
+    return `<tr class="grp gc${GROUPS.indexOf(g)} clk" data-act="gtoggle" data-g="${g}" data-tip="${col ? '누르면 사업 목록을 펼칩니다' : '누르면 사업 목록을 접습니다'}"><td class="nm2"><b class="gname"><span class="car">${col ? '▸' : '▾'}</span> ${g}</b><span class="gcnt">${Ls.length}개 사업</span></td><td class="num bud">${won(gt.budget)}</td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el, gg ? gg.res : undefined)}</td></tr>` +
+      (col ? '' : Ls.map(l => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${remCls(l)}" data-act="goline" data-id="${l.id}" data-tip="${esc(`${tipG({ budget: l.budget, spent: l.spent, sch: c.sch })}${lg ? ` · 교부 ${won(lg.res)}원 · 교부잔액 ${won(lg.remain)}원` : ''}${c.sch ? ` · 예정 반영 잔액 ${won(c.remainAfter)}원` : ''}`)}"><td class="nm2">${esc(l.label)}${statusBadges(l)}</td><td class="num bud">${won(l.budget)}</td><td class="num remv">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; }).join(''));
   }).join('');
   const nAl = UI.alertsAll ? 99 : 3;
   return dashStrip(T, el, diff, alerts) + `<div class="now">
-    <div class="now-l"><div class="now-legend"><span><i class="l1"></i>지출</span>${TG ? '<span><i class="l6"></i>교부(결의)받았지만 아직 안 쓴 돈</span>' : ''}<span><i class="l2"></i>지급예정</span><span><i class="l3"></i>지금쯤 써야 하는데 아직 안 쓴 만큼</span><span><i class="l4"></i>오늘까지 지난 기간(경과율 ${pct1(el)})</span><span class="lr"><i class="l5"></i>95% 이상·초과</span></div><div class="tbl-wrap fit fit-now"><table class="t nowt"><thead><tr><th>사업명</th><th>예산액</th><th>잔액</th><th>집행률(%)</th></tr></thead><tbody>${rows}
+    <div class="now-l"><div class="now-legend"><span><i class="l1"></i>쓴 돈</span>${TG ? '<span><i class="l6"></i>교부받고 아직 안 쓴 돈</span>' : ''}<span><i class="l4"></i>오늘까지 지난 기간(${pct1(el)})</span><span class="muted">막대에 마우스를 올리면 자세한 설명</span></div>${UI.gf ? `<div class="gfbar noprint"><span class="pillf">보는 중: <b>${UI.gf}</b></span><button class="btn sm" data-act="gfilter" data-g="${UI.gf}">전체 보기</button></div>` : ''}<div class="tbl-wrap fit fit-now"><table class="t nowt"><colgroup><col><col style="width:160px"><col style="width:200px"><col style="width:40%"></colgroup><thead><tr><th>사업명</th><th>예산액</th><th>잔액</th><th>집행률(%)</th></tr></thead><tbody>${rows}
       <tr class="tot"><td class="nm2">전체 합계${hiddenNote()}</td><td class="num bud">${won(T.budget)}</td><td class="num remv">${won(T.remain)}</td><td class="pcol">${nowBarCell(T.spent, T.sch, T.budget, T.rate, el, TG ? TG.res : undefined)}</td></tr></tbody></table></div></div>
     <div class="now-r">
       <div class="card alerts"><h2>지금 확인할 것 <span class="muted" style="font-weight:400;font-size:12px">${alerts.length ? alerts.length + '건' : ''}</span></h2>
-        ${alerts.length ? alerts.slice(0, nAl).map(al => `<div class="alert sev${al.sev}"><span class="badge ${al.sev >= 3 ? 'bad' : al.sev === 2 ? 'warn' : 'gray'}">${al.tag}</span><div class="al-main"><b>${esc(al.title)}</b><span class="al-d">${al.detail}</span></div><button class="btn sm" data-act="${al.act}" data-id="${al.id || ''}" data-cat="${al.cat || ''}">보기</button></div>`).join('') + (alerts.length > 3 ? `<button class="btn sm noprint" style="margin-top:4px" data-act="alertsall">${UI.alertsAll ? '접기' : '더보기 (' + (alerts.length - 3) + '건)'}</button>` : '') : '<div class="empty" style="padding:10px">✓ 지금 확인할 항목이 없습니다</div>'}</div>
+        ${alerts.length ? alerts.slice(0, nAl).map(al => `<div class="alert sev${al.sev} one" data-tip="${esc(al.detail || '')}"><span class="badge ${al.sev >= 3 ? 'bad' : al.sev === 2 ? 'warn' : 'gray'}">${al.tag}</span><b>${esc(al.title)}</b><button class="btn sm" data-act="${al.act}" data-id="${al.id || ''}" data-cat="${al.cat || ''}">보기</button></div>`).join('') + (alerts.length > 3 ? `<button class="btn sm noprint" style="margin-top:4px" data-act="alertsall">${UI.alertsAll ? '접기' : '더보기 (' + (alerts.length - 3) + '건)'}</button>` : '') : '<div class="empty" style="padding:10px">✓ 지금 확인할 항목이 없습니다</div>'}</div>
     </div></div>`;
 }
 
@@ -258,6 +258,9 @@ $('#p-daily').addEventListener('click', e => {
   else if (a === 'donut') { UI.donut = b.dataset.v; UI._noKeep = true; renderDaily(); }
   else if (a === 'alertsall') { UI.alertsAll = !UI.alertsAll; renderDaily(); }
   else if (a === 'sortd') { UI.dailySort = b.dataset.v; UI._noKeep = true; renderDaily(); }
+  else if (a === 'gfilter') { UI.gf = UI.gf === b.dataset.g ? null : b.dataset.g; UI._noKeep = true; renderDaily(); }
+  else if (a === 'gtoggle') { UI.gcol = UI.gcol || {}; UI.gcol[b.dataset.g] = !UI.gcol[b.dataset.g]; renderDaily(); }
+  else if (a === 'g4more') { UI.g4open = UI.g4open || {}; UI.g4open[b.dataset.g] = !UI.g4open[b.dataset.g]; renderDaily(); }
   else if (a === 'goline') goLine(b.dataset.id);
   else if (a === 'gonote') goNote(b.dataset.id);
   else if (a === 'goutil') { const u = UI.util; u.cat = b.dataset.cat; u.sub = 'pay'; u.filter = 'todo'; u.q = ''; u.month = defaultMonth(S.util[u.cat]); showTab('util'); }

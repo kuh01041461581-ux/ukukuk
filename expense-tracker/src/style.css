@@ -1378,3 +1378,22 @@ table.t .hint{color:var(--text-2);font-size:12px}
 .nowt tr.grp[class*="gc"] td.remv,.g4[class*="gc"] .g4-v{color:color-mix(in srgb,var(--gc) 78%,var(--text))}
 .nowt td.remv.neg,.g4-v.neg,.dk-big.neg{color:var(--bad)!important}
 .nowt tr.rem-bad td.remv{color:var(--bad)}.nowt tr.rem-low td.remv{color:#b26a00}
+
+/* ===== 디자인 정리: 카드 간소화·클릭 필터·접기·한 줄 알림·색 톤 ===== */
+.gc0{--gc:#2f6bb8}.gc1{--gc:#b5602f}.gc2{--gc:#2f7d62}.gc3{--gc:#9a7420}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .gc0{--gc:#7aaee8}:root:where(:not([data-theme="light"])) .gc1{--gc:#e49a6c}:root:where(:not([data-theme="light"])) .gc2{--gc:#62c4a0}:root:where(:not([data-theme="light"])) .gc3{--gc:#dcb55a}}
+:root[data-theme="dark"] .gc0{--gc:#7aaee8}:root[data-theme="dark"] .gc1{--gc:#e49a6c}:root[data-theme="dark"] .gc2{--gc:#62c4a0}:root[data-theme="dark"] .gc3{--gc:#dcb55a}
+.g4{cursor:pointer;transition:box-shadow .12s,transform .12s}.g4:hover{box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.g4.sel{outline:3px solid var(--gc);outline-offset:-1px}
+.g4g{grid-template-columns:1fr 1fr}
+.g4m{background:none;border:0;color:var(--gc);font-size:12px;font-weight:700;padding:2px 0 0;cursor:pointer;text-align:left}.g4m:hover{text-decoration:underline}
+.gfbar{display:flex;align-items:center;gap:8px;margin:0 2px 6px}.pillf{background:var(--accent-soft,#e6efff);border-radius:999px;padding:3px 12px;font-size:13px}
+.nowt{table-layout:fixed}
+.nowt td,.g4,.g4s b,.nowt .nowbar b{font-variant-numeric:tabular-nums}
+.nowt td.nm2 .badge{display:none}
+.nowt td.bud,.nowt td.remv{padding-right:18px}
+.nowt tr.grp{cursor:pointer}.nowt .car{display:inline-block;width:1em;color:var(--gc);font-size:.8em}
+.nowt .gcnt{display:inline-block;margin-left:10px;font-size:12px;font-weight:500;color:var(--text-2)}
+.alert.one{display:flex;align-items:center;gap:8px;padding:6px 10px;margin-bottom:5px}.alert.one b{flex:1;font-size:13px;line-height:1.3}.alert.one .btn{flex:none}
+.now-legend .muted{margin-left:auto}
+@media print{.pa-grp.pg0 td:first-child{border-left:5px solid #2f6bb8}.pa-grp.pg1 td:first-child{border-left:5px solid #b5602f}.pa-grp.pg2 td:first-child{border-left:5px solid #2f7d62}.pa-grp.pg3 td:first-child{border-left:5px solid #9a7420}}

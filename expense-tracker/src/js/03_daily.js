@@ -66,19 +66,7 @@ function goNote(id) {
   el.scrollIntoView({ block: 'center' }); el.focus();
   const tr = el.closest('tr'); tr && tr.classList.add('flash'); setTimeout(() => tr && tr.classList.remove('flash'), 1800);
 }
-/* 용도(비고) 탭: 어디에 쓰는 돈인지 + 잔액 */
-function dailyNoteTab() {
-  const rows = GROUPS.map(g => {
-    const Ls = visLines().filter(l => l.group === g); if (!Ls.length) return '';
-    return `<tr class="grp"><td colspan="3">${g}</td></tr>` + Ls.map(l => { const c = calc(l);
-      return `<tr class="clk ${remCls(l)}" data-act="gonote" data-id="${l.id}"><td class="nm2"><b>${esc(l.label)}</b>${(l.group === '업무추진비' || l.group === '여비') ? `<span class="hint">${esc(l.biz)}</span>` : ''}</td>
-        <td class="num"><span class="remv2 ${c.remain < 0 ? 'neg' : ''}">${won(c.remain)}</span><span class="hint">예산 ${won(l.budget)} · 지출 ${won(l.spent)}</span></td>
-        <td><div class="nchips">${noteChips(l.note, l.scheduled)}</div></td></tr>`; }).join('');
-  }).join('');
-  const memoCard = `<div class="card" style="margin-top:12px;padding:12px 16px"><h2 style="margin-bottom:6px">지급예정·메모 <span class="muted" style="font-weight:400;font-size:12px">(전체 공통 메모)</span></h2><textarea class="cellin" data-f="gmemo" rows="2" style="width:100%;text-align:left;border-color:var(--edge-dark)" placeholder="예: 남중마트 미납 759,690원, 지성솔루션 토너 490,000원">${esc(S.memo)}</textarea></div>`;
-  return memoCard + `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">용도(비고) 한눈에 <span class="muted" style="font-weight:400;font-size:12px">줄을 누르면 비고를 고칠 수 있어요</span></h2></div>
-    <div class="tbl-wrap fit fit-note"><table class="t notet"><thead><tr><th style="width:230px">사업명</th><th style="width:170px">잔액</th><th>비고 · 어떤 항목에 쓰는 돈인지</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
-}
+function memoCardHTML() { return `<div class="card" style="margin-top:12px;padding:12px 16px"><h2 style="margin-bottom:6px">지급예정·메모 <span class="muted" style="font-weight:400;font-size:12px">(전체 공통 메모)</span></h2><textarea class="cellin" data-f="gmemo" rows="2" style="width:100%;text-align:left;border-color:var(--edge-dark)" placeholder="예: 남중마트 미납 759,690원, 지성솔루션 토너 490,000원">${esc(S.memo)}</textarea></div>`; }
 function welcomeHTML() {
   return `<div class="card" style="text-align:center;padding:40px 20px"><h2 style="font-size:18px">처음 오셨네요 — 파일을 끌어 놓아 시작하세요</h2>
     <p class="sub">기존에 쓰던 <b>엑셀</b>(일상경비 집행현황 · 공공요금 · 통계목별 조회=실집행액)과 <b>합본예산서 PDF</b>를 이 창에 끌어 놓으면 종류를 자동으로 알아보고 채워 줍니다.</p>
@@ -140,13 +128,13 @@ function dailyNow(T, el, diff, alerts) {
     const gg = groupGrant(Ls), col = !!(UI.gcol || {})[g];
     const tipG = x => `예산 ${won(x.budget)}원 · 실집행 ${won(x.spent)}원${x.sch ? ` · 지급예정 ${won(x.sch)}원` : ''}`;
     return `<tr class="grp gc${GROUPS.indexOf(g)} clk" data-act="gtoggle" data-g="${g}" data-tip="${col ? '누르면 사업 목록을 펼칩니다' : '누르면 사업 목록을 접습니다'}"><td class="nm2"><b class="gname"><span class="car">${col ? '▸' : '▾'}</span> ${g}</b><span class="gcnt">${Ls.length}개 사업</span></td><td class="num bud">${won(gt.budget)}</td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el, gg ? gg.res : undefined)}</td></tr>` +
-      (col ? '' : Ls.map(l => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${remCls(l)}" data-act="goline" data-id="${l.id}" data-tip="${esc(`${tipG({ budget: l.budget, spent: l.spent, sch: c.sch })}${lg ? ` · 교부 ${won(lg.res)}원 · 교부잔액 ${won(lg.remain)}원` : ''}${c.sch ? ` · 예정 반영 잔액 ${won(c.remainAfter)}원` : ''}`)}"><td class="nm2">${esc(l.label)}${statusBadges(l)}</td><td class="num bud">${won(l.budget)}</td><td class="num remv">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; }).join(''));
+      (col ? '' : Ls.map(l => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${remCls(l)}" data-act="goline" data-id="${l.id}" data-tip="${esc(`${tipG({ budget: l.budget, spent: l.spent, sch: c.sch })}${lg ? ` · 교부 ${won(lg.res)}원 · 교부잔액 ${won(lg.remain)}원` : ''}${c.sch ? ` · 예정 반영 잔액 ${won(c.remainAfter)}원` : ''}`)}"><td class="nm2">${esc(l.label)}${statusBadges(l)}${(l.note || (l.scheduled || []).length) ? `<div class="nchips inl" data-act="gonote" data-id="${l.id}" data-tip="누르면 비고를 고칠 수 있어요">${noteChips(l.note, l.scheduled)}</div>` : ''}</td><td class="num bud">${won(l.budget)}</td><td class="num remv">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; }).join(''));
   }).join('');
   const nAl = UI.alertsAll ? 99 : 3;
   return alertBar(alerts) + dashStrip(T, el, diff, alerts) + `<div class="now">
     <div class="now-l"><div class="now-legend"><span><i class="l1"></i>쓴 돈</span>${TG ? '<span><i class="l6"></i>교부받고 아직 안 쓴 돈</span>' : ''}<span><i class="l4"></i>오늘까지 지난 기간(${pct1(el)})</span><span class="muted">막대에 마우스를 올리면 자세한 설명</span></div>${UI.gf ? `<div class="gfbar noprint"><span class="pillf">보는 중: <b>${UI.gf}</b></span><button class="btn sm" data-act="gfilter" data-g="${UI.gf}">전체 보기</button></div>` : ''}<div class="tbl-wrap fit fit-now"><table class="t nowt"><colgroup><col><col style="width:160px"><col style="width:200px"><col style="width:40%"></colgroup><thead><tr><th>사업명</th><th>예산액</th><th>잔액</th><th>집행률(%)</th></tr></thead><tbody>${rows}
       <tr class="tot"><td class="nm2">전체 합계${hiddenNote()}</td><td class="num bud">${won(T.budget)}</td><td class="num remv">${won(T.remain)}</td><td class="pcol">${nowBarCell(T.spent, T.sch, T.budget, T.rate, el, TG ? TG.res : undefined)}</td></tr></tbody></table></div></div>
-    </div>`;
+    ${memoCardHTML()}</div>`;
 }
 
 /* 지금 확인할 것: 표를 가리지 않도록 맨 위 한 줄 알림 + 눌러서 보는 팝업 */
@@ -163,7 +151,37 @@ function alertDialog() {
   });
 }
 
-/* 그래프 탭 */
+/* 분석 · 연말 예상: 지금 속도로 쓰면 연말에 얼마가 남는가 (현황에 없는 정보만) */
+function projOf(budget, spent, el) {
+  const e = Math.max(el, 1), proj = Math.max(spent, spent / e * 100);   // 지금까지 쓴 속도가 연말까지 이어진다고 가정
+  return { proj, left: budget - proj, rate: budget > 0 ? proj / budget * 100 : 0 };
+}
+function dailyAnalysisTab(T, el) {
+  const all = visLines().filter(l => l.budget > 0), pj = l => projOf(l.budget, l.spent, el);
+  const gcards = GROUPS.map((g, gi) => { const Ls = all.filter(l => l.group === g); if (!Ls.length) return '';
+    const b = sum(Ls, l => l.budget), sp = sum(Ls, l => l.spent), p = projOf(b, sp, el);
+    return `<div class="card g4 gc${gi}" style="cursor:default"><div class="g4-h"><span class="g4-n">${g}</span></div>
+      <div class="g4-k">지금 속도로 쓰면 연말에</div><div class="g4-v ${p.left < 0 ? 'neg' : ''}">${won(Math.abs(p.left))}<small>원 ${p.left < 0 ? '부족' : '남음(불용)'}</small></div>
+      <div class="g4g"><div class="g4s"><span>예산</span><b>${won(b)}</b></div><div class="g4s"><span>연말 예상 집행</span><b>${won(p.proj)}</b></div></div></div>`; }).join('');
+  const rows = [...all].map(l => ({ l, p: pj(l) })).sort((a, b) => b.p.left - a.p.left);
+  const tr = ({ l, p }) => { const cur = pct(l.spent, l.budget), pr = Math.min(100, p.rate), over = p.left < 0;
+    return `<tr class="clk" data-act="goline" data-id="${l.id}"><td class="nm2">${esc(l.label)}<span class="hint">${l.group}</span></td><td class="num bud">${won(l.budget)}</td><td class="num">${won(p.proj)}</td>
+      <td class="num remv ${over ? 'neg' : ''}">${over ? '−' : ''}${won(Math.abs(p.left))}</td>
+      <td class="pcol"><div class="nowbar"><div class="ezbar"><i class="f" style="width:${Math.min(100, cur).toFixed(1)}%"></i><i class="rs" style="left:${Math.min(100, cur).toFixed(1)}%;width:${Math.max(0, pr - Math.min(100, cur)).toFixed(1)}%"></i></div><b class="${over ? 'ov' : ''}">${pct1(p.rate)}</b></div></td></tr>`; };
+  const top = txTopHTML();
+  return `<div class="g4row" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px">${gcards}</div>
+    <div class="card" style="margin-top:12px"><h2 style="margin-bottom:2px">사업별 연말 예상 <span class="muted" style="font-weight:400;font-size:12px">지금까지 쓴 속도(경과율 ${pct1(el)})가 연말까지 이어진다고 가정한 계산입니다 · 불용 우려가 큰 사업부터</span></h2>
+      <div class="now-legend"><span><i class="l1"></i>지금까지 쓴 돈</span><span><i class="l6"></i>연말까지 더 쓸 것으로 예상되는 돈</span><span class="muted">행을 누르면 입력 표에서 고칠 수 있어요</span></div>
+      <div class="tbl-wrap"><table class="t nowt"><colgroup><col><col style="width:150px"><col style="width:150px"><col style="width:170px"><col style="width:36%"></colgroup><thead><tr><th>사업명</th><th>예산액</th><th>연말 예상 집행</th><th>예상 불용(−=부족)</th><th>예상 집행률(%)</th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table></div></div>${top}`;
+}
+function txTopHTML() {
+  const tx = (typeof S !== 'undefined' && S.tx) || []; if (!tx.length) return `<div class="card muted" style="margin-top:12px;padding:12px 16px">월별 지출·많이 쓴 곳 TOP은 [지출 내역] 탭에서 지급명령 건별 엑셀을 불러오면 볼 수 있어요.</div>`;
+  const m = {}; tx.forEach(t => { const k = t.vendor || t.memo || '(미상)'; m[k] = (m[k] || 0) + (t.amt || 0); });
+  const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8), mx = top[0] ? top[0][1] : 1;
+  return `<div class="card" style="margin-top:12px"><h2>많이 쓴 곳 TOP 8 <span class="muted" style="font-weight:400;font-size:12px">지출 내역 자료 기준 · 자세한 건별 목록은 [지출 내역] 탭</span></h2>${top.map(([k, v]) => `<div class="row" style="gap:10px;margin:4px 0"><span style="width:220px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</span><div class="ezbar" style="flex:1"><i class="f" style="width:${(v / mx * 100).toFixed(1)}%"></i></div><b class="num" style="width:120px;text-align:right">${won(v)}</b></div>`).join('')}</div>`;
+}
+
+/* (옛) 그래프 탭 */
 function dailyChartTab(T, el) {
   const byG = g => visLines().filter(l => l.group === g);
   let h = `<div class="gcards" style="margin-top:0">${GROUPS.map(g => {
@@ -195,16 +213,15 @@ function renderDaily() {
   if (!visLines().length) { P.innerHTML = `<div class="card"><div class="empty">모든 항목이 숨겨져 있습니다.<br><br><button class="btn primary" data-act="editlist">목록 편집</button></div></div>`; return; }
   const T = groupTotals(visLines()), el = elapsed(), diff = T.rate - el;
   UI.dailySort = UI.dailySort || 'group'; UI.dsub = UI.dsub || 'now'; UI.alertsAll = !!UI.alertsAll;
-  const SUBS = [['now', '현황 · 잔액'], ['note', '용도(비고)'], ['tx', '지출 내역'], ['chart', '그래프'], ['table', '입력 표']];
+  const SUBS = [['now', '현황 · 잔액'], ['chart', '분석 · 연말 예상'], ['tx', '지출 내역'], ['table', '입력 표']];
   let h = `<div class="row noprint subbar">
     <div class="pills subtabs" role="tablist">${SUBS.map(([k, n]) => `<button class="pill" role="tab" aria-pressed="${UI.dsub === k}" data-act="dsub" data-v="${k}">${n}</button>`).join('')}</div>
     <span class="spacer"></span><span class="muted">${esc(S.year)}년 · ${esc(S.asOf)} 기준</span>
     <button class="btn sm" data-act="editlist" data-tip="안 쓰는 항목은 숨기고 보고 싶은 것만 고릅니다">목록 편집${S.lines.some(l => l.hidden) ? ` <span class="badge gray">숨김 ${S.lines.filter(l => l.hidden).length}</span>` : ''}</button><button class="btn sm" data-act="addline">＋ 행 추가</button><button class="btn sm" data-act="copytsv" data-tip="엑셀·한글에 붙여넣을 수 있게 표를 복사합니다">표 복사</button><button class="btn sm" data-act="print">인쇄</button>
   </div>`;
   if (UI.dsub === 'now') h += dailyNow(T, el, diff, dailyAlerts());
-  else if (UI.dsub === 'note') h += dailyNoteTab();
   else if (UI.dsub === 'tx') h += dailyTxTab();
-  else if (UI.dsub === 'chart') h += dailyChartTab(T, el);
+  else if (UI.dsub === 'chart') h += dailyAnalysisTab(T, el);
   else h += dailyTable();
   P.innerHTML = h; $$('textarea.cellin', P).forEach(autoGrow); scrollRestore(P, snap); restoreFocus();
 }

@@ -42,9 +42,11 @@ const why = await fr.$eval('tr.dt:not([hidden]) [data-b="why"]', e => e.textCont
 ok(/간이세액표 1,650,000~1,660,000원 구간/.test(why) && /60,140원/.test(why), '계산 근거에 간이세액표 구간·주휴 단가 표시');
 // 달력 날짜 눌러 휴무 처리
 await fr.click('tr.dt:not([hidden]) button[data-d="2026-10-14"]');
+await fr.click('tr.dt:not([hidden]) .cpal [data-code="X"]');
 const d2 = await fr.evaluate(() => { const c = __wage.calc(__wage.state().workers[0]); return [c.days, c.joo, c.wolcha]; });
 ok(JSON.stringify(d2) === '[17,3,0]', '10/14 휴무 → 17일·주휴3·월차0');
 await fr.click('tr.dt:not([hidden]) button[data-d="2026-10-14"]');
+await fr.click('tr.dt:not([hidden]) .cpal [data-code="auto"]');
 // 휴관 날짜: 설정 달력에서 10/14 를 휴관으로 → 근무일 17, 주휴·월차는 그대로(결근 아님) → 다시 눌러 해제
 await tab('prep');
 await fr.click('#closedCal [data-cd="2026-10-14"]');

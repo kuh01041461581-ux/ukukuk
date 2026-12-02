@@ -72,6 +72,12 @@ if PADT:
         col = MD * (1 - k) + DK * k * 0.95 + MD * k * 0.05
         col = col + (LT - col) * (sheen[..., None] * (0.55 + 0.45 * (1 - k)))
         col = col * (1 - 0.35 * edge[..., None])
+        # 원래 머리카락 결을 가져와 입힌다: 원래 윗머리 띠를 가르마 중심 방사 방향으로 펴서(각도→가로, 가장자리까지 거리→세로) 그 세부 명암만 더한다
+        _src = a[1:S + 1].astype(float).mean(2); _det = _src - ndi.gaussian_filter(_src, 6)
+        _t0, _t1 = np.percentile(th[e < 1], 2), np.percentile(th[e < 1], 98)
+        _sx = np.clip((th - _t0) / max(1e-3, _t1 - _t0), 0, 1) * (xr - xl) + xl; _sy = np.clip((1.0 - e) / 0.35, 0, 1) * (S - 1)
+        _dw = ndi.map_coordinates(_det, [_sy, _sx], order=1)
+        col = col + _dw[..., None] * float(os.environ.get('CROWN_DETAIL', '0.9'))
         _top = np.clip(col, 0, 255)   # 위로 갈수록 살짝 어둡게(둥근 입체감)
     a = np.concatenate([_top.astype(int), a[S + 1:]], axis=0); al = np.concatenate([np.full((PADT + S, W0), 255, np.uint8), al[S + 1:]], axis=0)
     _B = int(os.environ.get('CROWN_BLEND', '20')); _y0, _y1 = PADT + S - _B, PADT + S + _B; _seg = a[_y0:_y1].astype(float); _bl = ndi.gaussian_filter(_seg, (8, 0, 0))
@@ -245,9 +251,13 @@ if j > 0 and os.environ.get('BODY_TOPFIX', '1') == '1':
     top_rows = bsk[:16]
     if neck_col is not None and top_rows.any():
         bcol = np.median(bimg[:16][top_rows][:, :3], axis=0); dlt = np.clip(neck_col - bcol, -60, 60)
-        for y in range(min(24, hb)):
-            w = max(0.0, 1.0 - y / 24.0); bimg[y, bsk[y], :3] = np.clip(bimg[y, bsk[y], :3] + dlt * w, 0, 255)
+        for y in range(min(30, hb)):
+            w = 1.0 if y < 12 else max(0.0, 1.0 - (y - 12) / 18.0); rowc = bimg[y, bsk[y], :3]
+            if len(rowc): rowc = rowc.mean(0) + (rowc - rowc.mean(0)) * (1 - 0.5 * w)   # 목 그늘 대비를 줄여 얼굴처럼 매끈하게
+            bimg[y, bsk[y], :3] = np.clip(rowc + dlt * w, 0, 255)
     _ext = int(os.environ.get('BODY_DY', '0'))
-    if _ext > 0: bimg = np.concatenate([bimg] + [bimg[-1:]] * (_ext + 1), axis=0)          # 상체를 올린 만큼 아랫단을 늘려 화면 아래 빈 줄이 안 생기게
+    if _ext > 0:                                                                     # 아랫단 14줄을 세로로 살짝 늘려 빈 줄을 채운다(반복·거울은 줄무늬가 생김)
+        _n = _ext + 1; _k = 14; _tail = Image.fromarray(bimg[-_k:].astype(np.uint8), 'RGBA').resize((bimg.shape[1], _k + _n), Image.BICUBIC)
+        bimg = np.concatenate([bimg[:-_k], np.asarray(_tail).astype(float)], axis=0)          # 상체를 올린 만큼 아랫단을 늘려 화면 아래 빈 줄이 안 생기게
     bb = io.BytesIO(); Image.fromarray(bimg.astype(np.uint8), 'RGBA').save(bb, format='PNG', optimize=True)
     open(p, 'wb').write(raw[:j + 8] + bb.getvalue()); print('상체 윗부분 정리(머리 쐐기 제거·목 색 맞춤)')

@@ -89,6 +89,7 @@ internal abstract class MiniGame
 		// 지금 그리는 곳의 변환(배율·이동)을 그대로 따라가요: 카드처럼 옮기고 줄인 상태에서도 글씨가 제자리에 나와요
 		float[] el; using (Matrix mx = g.Transform) el = mx.Elements;
 		bool simple = Math.Abs(el[1]) < 1e-4f && Math.Abs(el[2]) < 1e-4f && el[0] > 0.05f && Math.Abs(el[0] - el[3]) < 1e-3f;
+		if (c.A >= 6 && simple && Defer != null) { DefT d; d.s = s; d.pt = pt; d.wt = wt; d.c = c; d.x = x; d.y = y; d.w = w; d.h = h; d.ha = ha; d.wrap = wrap; d.el = el; Defer.Add(d); return; }   // 낮은 해상도로 그리는 중이면 글씨는 나중에 화면 해상도로 따로 얹어서 선명하게 보여요
 		if (c.A >= 6 && simple)
 		{
 			int ca = c.A; if (ca < 8) return; c = Color.FromArgb(255, c);   // 투명도가 있는 글씨도 같은 그림을 재사용하고 찍을 때만 투명도를 입혀요
@@ -121,6 +122,8 @@ internal abstract class MiniGame
 		if (ia == null) { ia = new System.Drawing.Imaging.ImageAttributes(); ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new float[][] { new float[] { 1, 0, 0, 0, 0 }, new float[] { 0, 1, 0, 0, 0 }, new float[] { 0, 0, 1, 0, 0 }, new float[] { 0, 0, 0, q / 16f, 0 }, new float[] { 0, 0, 0, 0, 1 } })); alphaAttrs[q] = ia; }
 		return ia;
 	}
+	internal struct DefT { public string s; public float pt; public int wt; public Color c; public float x, y, w, h; public StringAlignment ha; public bool wrap; public float[] el; }
+	internal static List<DefT> Defer;
 	internal static float PS;   // 지금 그리는 화면 배율 (0이면 시스템 배율)
 	private static readonly Dictionary<string, Bitmap> txtCache = new Dictionary<string, Bitmap>();
 	public static readonly Dictionary<string, string> IconSpr = new Dictionary<string, string> {
@@ -1738,7 +1741,7 @@ internal sealed class MaryongGame : Form
 		if (wide) { S = Math.Max(0.35f, Math.Min(ch / (float)MiniGame.H, (cw - 220f) / vw)); gx = 0; gy = (int)((ch - MiniGame.H * S) / 2f); }
 		else { S = Math.Max(0.35f, Math.Min(cw / (float)vw, ch / (float)MiniGame.H)); gx = (int)((cw - vw * S) / 2f); gy = (int)((ch - MiniGame.H * S) / 2f); }
 		try { if (tb != null) tb.SetBounds(gx + (int)(20 * S), gy + (int)((g != null ? g.InputY : 516f) * S), (int)(360 * S), (int)(34 * S)); } catch { }
-		sideSig = ""; ql = Arcade.LowSpec ? 3 : 0; qSlow = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
+		sideSig = ""; ql = Arcade.LowSpec ? 4 : 0; qSlow = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
 	}
 	private void ToggleWide()
 	{
@@ -1799,6 +1802,17 @@ internal sealed class MaryongGame : Form
 		}
 		eg.DrawImageUnscaled(sideBmp, gw, 0);
 	}
+	private readonly List<MiniGame.DefT> defList = new List<MiniGame.DefT>();
+	private void FlushText(Graphics g, float k)
+	{
+		GraphicsState st = g.Save(); g.SetClip(new Rectangle(gx, gy, GW, GH));
+		foreach (MiniGame.DefT d in defList)
+		{
+			using (Matrix m = new Matrix(d.el[0] * k, 0, 0, d.el[3] * k, d.el[4] * k + gx, d.el[5] * k + gy)) g.Transform = m;
+			MiniGame.Txt(g, d.s, d.pt, d.wt, d.c, d.x, d.y, d.w, d.h, d.ha, d.wrap);
+		}
+		g.Restore(st);
+	}
 	private long pfT0, pfLast; private int pfN; private double pfCost, pfMaxCost, pfMaxGap;
 	protected override void OnPaint(PaintEventArgs e)
 	{
@@ -1811,6 +1825,7 @@ internal sealed class MaryongGame : Form
 		if (state == 2 && rs > 1f) rs = rs < 1.05f ? 1f : (float)Math.Floor(rs * 4f) / 4f;   // 창 크기를 끌어 바꿀 때 배율이 1픽셀마다 달라져 그림·배경을 매번 새로 만들던 문제: 배율을 0.25 단위로 맞춰요
 		if (state == 2 && rs > 1f && rs < 1.05f) rs = 1f;   // 게임 중 배율이 1.0x(예: 101%)처럼 1에 아주 가까우면 1배로 그려서 늘려 붙여요: 1:1이 아닌 그림 확대가 프레임마다 쌓여 14프레임/초까지 느려지던 로그(화면배율 1.011667) 대응
 		double tInner = 0, tBlit = 0; long tq = Stopwatch.GetTimestamp(); bool done = false;
+		bool lowRes = state == 2 && !paused && rs < S - 0.01f; defList.Clear(); float defK = 1f; MiniGame.Defer = lowRes ? defList : null;
 		if (useGdi && ClientSize.Width > 0 && ClientSize.Height > 0)
 		{
 			try
@@ -1818,14 +1833,14 @@ internal sealed class MaryongGame : Form
 				int ow = (int)Math.Ceiling(CW * rs), oh = (int)Math.Ceiling(MiniGame.H * rs);
 				if (dib == null || dib.W != ow || dib.H != oh) { if (dib != null) dib.Dispose(); dib = new GdiBuf(ow, oh); dib.Bmp.SetResolution(96f * rs, 96f * rs); }
 				using (Graphics og = Graphics.FromImage(dib.Bmp)) { MiniGame.PS = rs; paintScale = rs; try { OnPaintInner(og); DrawSpeaker(og); DrawRotate(og); } catch (Exception ex) { Program.LogErr(ex); } }
-				MiniGame.PS = 0; long tm1 = Stopwatch.GetTimestamp(); tInner = (tm1 - tq) * 1000.0 / Stopwatch.Frequency;
+				MiniGame.PS = 0; MiniGame.Defer = null; defK = GW / (float)ow; long tm1 = Stopwatch.GetTimestamp(); tInner = (tm1 - tq) * 1000.0 / Stopwatch.Frequency;
 				IntPtr hdc = e.Graphics.GetHdc();
 				try { done = dib.Blit(hdc, gx, gy, GW, GH, ow != GW || oh != GH, ql >= 3); }
 				finally { e.Graphics.ReleaseHdc(hdc); }
 				tBlit = (Stopwatch.GetTimestamp() - tm1) * 1000.0 / Stopwatch.Frequency;
 				if (!done) { useGdi = false; Anim.PerfNote("GDI 출력 실패 → 예전 방식으로 전환"); }
 			}
-			catch (Exception ex) { useGdi = false; MiniGame.PS = 0; Program.LogErr(ex); Anim.PerfNote("GDI 출력 오류 → 예전 방식으로 전환 (" + ex.GetType().Name + ")"); }
+			catch (Exception ex) { useGdi = false; MiniGame.PS = 0; MiniGame.Defer = null; defList.Clear(); Program.LogErr(ex); Anim.PerfNote("GDI 출력 오류 → 예전 방식으로 전환 (" + ex.GetType().Name + ")"); }
 		}
 		if (!done)
 		{
@@ -1833,12 +1848,15 @@ internal sealed class MaryongGame : Form
 			{
 				int ow = (int)Math.Ceiling(CW * rs), oh = (int)Math.Ceiling(MiniGame.H * rs);
 				if (offBmp == null || offBmp.Width != ow || offBmp.Height != oh) { if (offBmp != null) offBmp.Dispose(); offBmp = new Bitmap(ow, oh, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); offBmp.SetResolution(96f * rs, 96f * rs); }
+				defList.Clear(); MiniGame.Defer = lowRes ? defList : null; defK = GW / (float)ow;
 				using (Graphics og = Graphics.FromImage(offBmp)) { MiniGame.PS = rs; paintScale = rs; try { OnPaintInner(og); DrawSpeaker(og); DrawRotate(og); } catch (Exception ex) { Program.LogErr(ex); } }
 				MiniGame.PS = 0; Graphics eg = e.Graphics; eg.InterpolationMode = InterpolationMode.Bilinear; eg.PixelOffsetMode = PixelOffsetMode.Half; eg.CompositingMode = CompositingMode.SourceCopy;
 				eg.DrawImage(offBmp, new Rectangle(gx, gy, GW, GH), 0, 0, offBmp.Width, offBmp.Height, GraphicsUnit.Pixel); eg.CompositingMode = CompositingMode.SourceOver;
 			}
-			else { MiniGame.PS = 0; paintScale = S; GraphicsState gs0 = e.Graphics.Save(); e.Graphics.TranslateTransform(gx, gy); OnPaintInner(e.Graphics); try { DrawSpeaker(e.Graphics); DrawRotate(e.Graphics); } catch { } e.Graphics.Restore(gs0); }
+			else { MiniGame.PS = 0; MiniGame.Defer = null; defList.Clear(); paintScale = S; GraphicsState gs0 = e.Graphics.Save(); e.Graphics.TranslateTransform(gx, gy); OnPaintInner(e.Graphics); try { DrawSpeaker(e.Graphics); DrawRotate(e.Graphics); } catch { } e.Graphics.Restore(gs0); }
 		}
+		MiniGame.Defer = null;
+		if (defList.Count > 0) { try { FlushText(e.Graphics, defK); } catch (Exception ex) { Program.LogErr(ex); } defList.Clear(); }
 		pInner += tInner; pBlit += tBlit;
 		// 그리기가 오래 걸리는 PC(큰 창·고해상도)에서는 스스로 화질을 한 단계씩 낮춰서 끊김을 줄여요 (창 크기를 바꾸면 다시 처음부터 재 봐요)
 		if (state == 2 && g != null && !paused)
@@ -1859,7 +1877,7 @@ internal sealed class MaryongGame : Form
 				{
 					double qa = qSum / qN; qSum = 0; qN = 0;
 					if (qa > 12.0 && ql < (qa > 20.0 ? 6 : 1)) { qGood = 0; qBad++; if (qBad >= 3) { ql++; qBad = 0; if (ql >= 4 && !Arcade.LowSpec) { Arcade.LowSpec = true; Anim.PerfNote("계속 느려서 저사양 모드를 켰어요"); } Anim.PerfNote("화질 낮춤 → " + ql + " (평균 " + qa.ToString("0.0") + "ms)"); } }
-					else if (qa < 5.0 && ql > (Arcade.LowSpec ? 3 : 0)) { qBad = 0; qGood++; if (qGood >= 4) { ql--; qGood = 0; Anim.PerfNote("화질 되돌림 → " + ql); } }
+					else if (qa < 5.0 && ql > (Arcade.LowSpec ? 4 : 0)) { qBad = 0; qGood++; if (qGood >= 4) { ql--; qGood = 0; Anim.PerfNote("화질 되돌림 → " + ql); } }
 					else { qBad = 0; qGood = 0; }
 				}
 			}

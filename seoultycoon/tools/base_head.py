@@ -55,10 +55,27 @@ if PADT:
     cxm = (xl + xr) / 2.0; HW = (xr - xl) / 2.0 - 4; S = int(os.environ.get('CROWN_SRC', '60'))
     # 정수리: 원래 그림 맨 위 머리 띠(S줄, 실제 머리결)를 위로 길게 늘여 PADT+S 줄로 — 합성 무늬 대신 진짜 머리결이 위로 이어진다
     _top = Image.fromarray(a[1:S + 1].astype(np.uint8)).resize((W0, PADT + S), Image.BICUBIC); _top = np.asarray(_top).astype(float)
-    _u = (np.arange(PADT + S) / float(PADT + S))[:, None, None]; _top = np.clip(_top * (0.80 + 0.20 * _u), 0, 255)   # 위로 갈수록 살짝 어둡게(둥근 입체감)
+    _u = (np.arange(PADT + S) / float(PADT + S))[:, None, None]; _top = np.clip(_top * (0.80 + 0.20 * _u), 0, 255)
+    if os.environ.get('CROWN_MODE', 'stretch') == 'paint':                            # 늘리지 않고 여자 머리 모양으로 그린다: 가르마에서 퍼져 내려오는 머리결 + 둥근 윤기 띠 + 가장자리 그늘
+        Hh = PADT + S; yy, xx = np.mgrid[0:Hh, 0:W0].astype(float)
+        hp = a[:S + 120][(m[:S + 120]) & (a[:S + 120].mean(2) < 150)].astype(float); lum = hp.mean(1)
+        DK = hp[lum <= np.percentile(lum, 15)].mean(0); MD = hp[(lum > np.percentile(lum, 40)) & (lum < np.percentile(lum, 60))].mean(0); LT = hp[lum >= np.percentile(lum, 92)].mean(0)
+        CYp = 300 + PADT; TOPp = PADT - 98 - int(os.environ.get('HAIR_TH', '50')); RYp = CYp - max(0, TOPp)
+        px = cxm + float(os.environ.get('PART_X', '-0.2')) * HW; py = max(0, TOPp) + 0.10 * RYp
+        th = np.arctan2(yy - py, xx - px); rng = np.random.RandomState(3)
+        nz = ndi.gaussian_filter(rng.randn(Hh, W0), 18) * 30.0
+        st = np.sin(th * 46 + nz) * 0.6 + np.sin(th * 97 + nz * 1.7) * 0.4                       # 굵은 결 + 가는 결
+        e = np.sqrt(((xx - cxm) / HW) ** 2 + ((yy - CYp) / RYp) ** 2)
+        sheen = np.exp(-((e - 0.80) / 0.06) ** 2) * np.clip(1.2 - (xx - cxm + 0.3 * HW) / (1.6 * HW), 0, 1)   # 왼쪽 위에서 빛
+        edge = np.clip((e - 0.90) / 0.10, 0, 1)
+        k = np.clip(0.5 + 0.5 * st, 0, 1)[..., None]
+        col = MD * (1 - k) + DK * k * 0.95 + MD * k * 0.05
+        col = col + (LT - col) * (sheen[..., None] * (0.55 + 0.45 * (1 - k)))
+        col = col * (1 - 0.35 * edge[..., None])
+        _top = np.clip(col, 0, 255)   # 위로 갈수록 살짝 어둡게(둥근 입체감)
     a = np.concatenate([_top.astype(int), a[S + 1:]], axis=0); al = np.concatenate([np.full((PADT + S, W0), 255, np.uint8), al[S + 1:]], axis=0)
-    _y0, _y1 = PADT + S - 20, PADT + S + 20; _seg = a[_y0:_y1].astype(float); _bl = ndi.gaussian_filter(_seg, (8, 0, 0))
-    _w = np.exp(-((np.arange(_y1 - _y0) - 20) / 9.0) ** 2)[:, None, None]; a[_y0:_y1] = (_seg * (1 - _w) + _bl * _w).astype(int)
+    _B = int(os.environ.get('CROWN_BLEND', '20')); _y0, _y1 = PADT + S - _B, PADT + S + _B; _seg = a[_y0:_y1].astype(float); _bl = ndi.gaussian_filter(_seg, (8, 0, 0))
+    _w = np.exp(-((np.arange(_y1 - _y0) - _B) / (_B * 0.45)) ** 2)[:, None, None]; a[_y0:_y1] = (_seg * (1 - _w) + _bl * _w).astype(int)
     PADT = PADT - 1                                                                    # 맨 윗줄 하나를 버렸으므로 좌표 보정
     # 머리 윤곽(인체 비율): 눈(원본 y=431)은 두개골 꼭대기와 턱(960) 사이 한가운데 → 두개골 꼭대기 = 431-(960-431) = -98.
     # 머리카락 두께(머리 높이의 약 5%)를 더한 곳이 머리 윗선. 윤곽은 눈썹 높이(300)를 중심으로 한 타원(가로 반지름 = 머리 폭 절반)으로 둥글게.

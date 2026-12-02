@@ -135,6 +135,7 @@ class Output:
                     time.sleep(app.ui.get("insert_delay", min(0.45, max(0.12, 3.0 / n))))
             app.say("열려 있는 문서의 커서 위치에 넣었어요")
             # 빈 문서에 양식 하나를 넣은 상태라면 기억해 둔다 → 다른 보고서 양식을 누르면 쓴 내용을 그 양식으로 옮겨 준다
+            app.last_insert = {"fid": prefix, "steps": n + (1 if (empty and page) else 0) + (1 if replace else 0), "undone": False}
             sig = re.sub(r"\s+", "", "".join(t.text or "" for t in pkg.section(0).iter(HP + "t")))
             app.single_doc = {"fid": prefix, "key": br.doc_key() if hasattr(br, "doc_key") else None, "sig": sig} if (empty and not replace_partial) else None
         except Exception as e:                       # noqa: BLE001
@@ -1730,6 +1731,16 @@ class Widget(tk.Tk):
                                wraplength=WIDGET_W - 28, justify="left")
         self.status.pack(fill="x", side="bottom")
         tk.Frame(self, bg=C_LINE, height=1).pack(fill="x", side="bottom")
+        undo_bar = tk.Frame(self, bg=C_BG)
+        undo_bar.pack(fill="x", side="bottom", padx=10, pady=(2, 3))
+        for txt, cmd, tip in (("↶ 방금 넣은 양식 되돌리기", self.undo_last, "방금 한글에 넣은 양식을 한 번에 취소해요(여러 조각으로 넣었어도)"),
+                              ("↷ 다시 넣기", self.redo_last, "되돌린 양식을 다시 넣어요")):
+            b = tk.Label(undo_bar, text=txt, bg=C_BG, fg=C_SUB, font=FONT_S, cursor="hand2", padx=6, pady=3)
+            b.pack(side="left" if "되돌리기" in txt else "right")
+            b.bind("<Button-1>", lambda e, c=cmd: c())
+            b.bind("<Enter>", lambda e, w=b: w.config(fg=C_ACC))
+            b.bind("<Leave>", lambda e, w=b: w.config(fg=C_SUB))
+            Tip(b, tip)
         self.hint()
         self.update_conn()
 
@@ -2482,6 +2493,35 @@ class Widget(tk.Tk):
             fn()
         finally:
             self.config(cursor="")
+
+    def undo_last(self):
+        """방금 넣은 양식을 한 번에 되돌린다(넣을 때 쓴 조각 수만큼 실행 취소). 어긋나면 한글에서 Ctrl+Z 로 한 단계씩"""
+        li = getattr(self, "last_insert", None)
+        if not li or li.get("undone"):
+            self.say("되돌릴 방금 넣은 양식이 없어요 (한글에서는 Ctrl+Z)", ok=False)
+            return
+        if not self._need_hwp("되돌리기"):
+            return
+        try:
+            n = self.bridge.undo(li["steps"])
+            li["undone"] = True
+            self.say("‘%s’ 넣은 것을 되돌렸어요 (%d단계)" % (li["fid"], n))
+        except B.BridgeError as e:
+            self.say(str(e), ok=False)
+
+    def redo_last(self):
+        li = getattr(self, "last_insert", None)
+        if not li or not li.get("undone"):
+            self.say("다시 넣을 것이 없어요", ok=False)
+            return
+        if not self._need_hwp("다시 넣기"):
+            return
+        try:
+            n = self.bridge.redo(li["steps"])
+            li["undone"] = False
+            self.say("‘%s’를 다시 넣었어요 (%d단계)" % (li["fid"], n))
+        except B.BridgeError as e:
+            self.say(str(e), ok=False)
 
     def _need_hwp(self, title):
         br = self.bridge

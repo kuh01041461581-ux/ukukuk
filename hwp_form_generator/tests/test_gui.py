@@ -72,6 +72,14 @@ class FakeBridge:
         self.cleared = getattr(self, "cleared", []) + [whole]
         return True
 
+    def undo(self, n=1):
+        self.undos = getattr(self, "undos", []) + [n]
+        return n
+
+    def redo(self, n=1):
+        self.redos = getattr(self, "redos", []) + [n]
+        return n
+
     def run_action(self, *names):
         self.actions = getattr(self, "actions", []) + [names]
         return names[0]
@@ -324,6 +332,23 @@ class GuiTests(unittest.TestCase):
         finally:
             mb.askyesno, mb.showinfo = old
             tab.destroy()
+
+    def test_undo_and_redo_last_insert(self):
+        """방금 넣은 양식을 넣을 때 쓴 조각 수만큼 한 번에 되돌리고, 다시 넣기로 복구한다"""
+        w, br = self.widget, self.br
+        w.ui["insert_mode"] = "step"
+        n0 = len(br.inserted)
+        w.make_report("report_event")
+        k = len(br.inserted) - n0
+        self.assertGreaterEqual(w.last_insert["steps"], k)
+        w.undo_last()
+        self.assertEqual(br.undos[-1], w.last_insert["steps"])
+        self.assertTrue(w.last_insert["undone"])
+        w.undo_last()                                           # 두 번 눌러도 이미 되돌린 것은 다시 되돌리지 않는다
+        self.assertEqual(len(br.undos), 1)
+        w.redo_last()
+        self.assertEqual(br.redos[-1], w.last_insert["steps"])
+        self.assertFalse(w.last_insert["undone"])
 
     def test_symbols(self):
         self.widget.put_symbol('○')

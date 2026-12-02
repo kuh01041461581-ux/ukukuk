@@ -505,6 +505,31 @@ class HwpBridge:
         except Exception as e:                             # noqa: BLE001
             raise BridgeError("표를 만들지 못했어요: %s" % e)
 
+    def undo(self, n=1):
+        """한글의 실행 취소를 n 번(여러 조각으로 넣은 양식을 한 번에 되돌릴 때)"""
+        hwp = self._need()
+        done = 0
+        for _ in range(max(1, int(n))):
+            try:
+                if hwp.HAction.Run("Undo") is False:
+                    break
+                done += 1
+            except Exception as e:                             # noqa: BLE001
+                raise BridgeError("되돌리지 못했어요: %s" % e)
+        return done
+
+    def redo(self, n=1):
+        hwp = self._need()
+        done = 0
+        for _ in range(max(1, int(n))):
+            try:
+                if hwp.HAction.Run("Redo") is False:
+                    break
+                done += 1
+            except Exception as e:                             # noqa: BLE001
+                raise BridgeError("다시 하지 못했어요: %s" % e)
+        return done
+
     def doc_key(self):
         """지금 열려 있는 문서를 가리키는 값(문서가 바뀌었는지 알아보는 용). 알 수 없으면 None"""
         try:

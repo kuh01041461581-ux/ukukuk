@@ -1339,3 +1339,30 @@ table.t .hint{color:var(--text-2);font-size:12px}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--good-ink:#6fd49a}}
 :root[data-theme="dark"]{--good-ink:#6fd49a}
 @media (max-height:800px) and (min-width:1101px){.g4-v{font-size:26px}.nowt td.remv{font-size:19px}.nowt td.nm2{font-size:15px}}
+
+/* ===== 레이아웃 재배치: 위=4대 과목 카드+그래프, 아래=큰 표 ===== */
+.g4row.g5{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(250px,.95fr);margin-top:12px}
+.g4row.g5 .donutc{padding:10px 12px;min-width:0}
+.g4row.g5 .donutwrap{flex-direction:column;align-items:center;gap:4px}
+.g4row.g5 .dleg{width:100%;font-size:11.5px}.g4row.g5 .dleg .dv{display:none}
+.g4row.g5 .donutwrap svg{width:130px;height:130px}
+.gc0{--gc:#2a6fd6}.gc1{--gc:#c4561a}.gc2{--gc:#0f8a5f}.gc3{--gc:#a8780a}
+.g4[class*="gc"]{border-top:6px solid var(--gc)}.g4[class*="gc"] .g4-n{color:var(--gc)}
+.nowt tr.grp[class*="gc"] td{background:color-mix(in srgb,var(--gc) 13%,var(--surface,#fff))!important;border-top:3px solid var(--gc)}
+.nowt tr.grp[class*="gc"] td.nm2 .gname{color:var(--gc);font-size:22px}
+.nowt tr.grp td.remv{font-size:28px}
+.nowt td.nm2{font-size:18px}.nowt td.remv{font-size:24px}
+.nowt .nowbar .ezbar{height:18px}.nowt .nowbar b{font-size:18px}
+.now{grid-template-columns:minmax(0,1fr) 300px!important;margin-top:12px}
+.fit-now{max-height:calc(100vh - 400px)!important;min-height:360px}
+@media (min-width:1101px){.now-r{max-height:calc(100vh - 400px)!important;min-height:360px}}
+@media (max-width:1100px){.now{grid-template-columns:1fr!important}.g4row.g5{grid-template-columns:1fr 1fr}.fit-now{max-height:none!important}}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .gc0{--gc:#6aa6f5}:root:where(:not([data-theme="light"])) .gc1{--gc:#ef9560}:root:where(:not([data-theme="light"])) .gc2{--gc:#4fcf9b}:root:where(:not([data-theme="light"])) .gc3{--gc:#e5b84a}}
+:root[data-theme="dark"] .gc0{--gc:#6aa6f5}:root[data-theme="dark"] .gc1{--gc:#ef9560}:root[data-theme="dark"] .gc2{--gc:#4fcf9b}:root[data-theme="dark"] .gc3{--gc:#e5b84a}
+.g4row.g5{align-items:start}
+.g4-h{flex-wrap:nowrap}.g4 .ezs{white-space:nowrap;font-size:12px;padding:1px 7px}.g4-n{font-size:21px!important;white-space:nowrap}
+.g4s{white-space:nowrap;font-size:12px}.g4g{gap:3px 10px}
+.g4-v{font-size:30px!important}.g4-v small{font-size:12px}
+.g4row.g5 .donutc h2{font-size:14px}.g4row.g5 .donutwrap svg{width:110px;height:110px}.g4row.g5 .dleg .dl{padding:0}
+.fit-now{max-height:calc(100vh - 360px)!important}
+.g4row.g5 .dleg{display:none}.g4row.g5 .donutwrap svg{width:128px;height:128px}

@@ -98,6 +98,7 @@ table.t th,table.t td{padding-left:6px;padding-right:6px;}
 .paper .dcal th.lbl{width:12%;background:#fff;}
 .paper .dcal tr.dates th,.paper .dcal tr.dates td{background:#e8eef6;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-weight:700;font-size:9.5pt;height:9mm;}
 .paper .dcal tr.chk td{height:15mm;font-size:10pt;position:relative;}
+.paper .dlab{position:absolute;left:3px;top:2px;font-size:7.5pt;color:#555;}
 .paper .dcal tr.chk td.work{background:linear-gradient(to bottom right,transparent 49.4%,#444 49.5%,#444 50.5%,transparent 50.6%);}
 .paper h1.ct{text-align:center;font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:26pt;letter-spacing:.9em;margin:14mm 0 8mm;padding-left:.9em;}
 .paper p.intro{margin:0 0 14mm;font-size:11.5pt;}
@@ -307,6 +308,9 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
       <div class="field"><label>기본주소</label><input type="text" data-ih="addr"></div>
       <div class="field"><label>상세주소</label><input type="text" data-ih="addr2"></div>
       <div class="field"><label>입금명세(선택, 비우면 지출결의 것 적용)</label><input type="text" data-ih="memo"></div>
+      <div class="field"><label>공제액 보내는 방식</label><select data-ih="dedMode"><option value="split">항목별 (4대보험 · 소득세 · 지방소득세 줄 따로)</option><option value="single">한 줄 (세입세출외현금 공제전용계좌로 합계)</option></select></div>
+      <div class="field"><label>공제전용계좌 거래처명 (한 줄 방식)</label><input type="text" data-ih="singleName" placeholder="예: 익산시세입세출외현금"></div>
+      <div class="field"><label>공제전용계좌 은행 · 계좌 · 예금주</label><div class="row" style="gap:4px;flex-wrap:nowrap"><input type="text" data-ih="singleBank" placeholder="농협" style="width:70px"><input type="text" data-ih="singleNo" placeholder="계좌번호"><input type="text" data-ih="singleHolder" placeholder="예금주"></div></div>
     </div>
   </details>
 </section>
@@ -401,7 +405,7 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
 <section class="card" id="s6">
   <h2>서류 만들기</h2>
   <div id="checks"></div>
-  <div class="mk" id="mk"><label><input type="checkbox" data-mk="xlsx" checked>지급명세서 엑셀</label><label><input type="checkbox" data-mk="ihojo" checked>이호조 거래처입력 엑셀</label><label><input type="checkbox" data-mk="hwpxd" checked>일일점검부(한글)</label><label><input type="checkbox" data-mk="hwpxc" checked>청구서(한글)</label></div>
+  <div class="mk" id="mk"><label><input type="checkbox" data-mk="xlsx" checked>지급명세서 엑셀</label><label><input type="checkbox" data-mk="ihojo" checked>이호조 거래처입력 엑셀</label><label><input type="checkbox" data-mk="insangse" checked>이호조 인건비상세 엑셀</label><label><input type="checkbox" data-mk="hwpxd" checked>일일점검부(한글)</label><label><input type="checkbox" data-mk="hwpxc" checked>청구서(한글)</label></div>
   <div class="row big"><button class="btn" id="btnMakeAll" type="button">선택한 서류 한 번에 내려받기</button><span class="muted" style="font-size:12.5px">여러 파일이 내려받아집니다(브라우저가 허용을 물으면 '허용').</span></div>
   <p class="note" style="margin-top:14px"><b>개별로 만들기 · 인쇄</b></p>
   <div class="out">
@@ -409,6 +413,7 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
     <div class="o"><h3>일일점검부</h3><p>달력 날짜를 인식해 근로자별로 한 장씩 만듭니다. 근무일 칸은 도장 자리 사선이 그려지고 휴관일은 '휴관'으로 표시됩니다.</p><div class="row"><button class="btn" id="btnPrDaily" type="button">인쇄 / PDF</button><button class="btn outline" id="btnPvDaily" type="button">미리보기</button></div></div>
     <div class="o"><h3>청구서</h3><p>근로자별 청구서(청구금액 · 계좌 · 사역일수 · 기본급/주휴/월차 내역)를 만듭니다.</p><div class="row"><button class="btn" id="btnPrClaim" type="button">인쇄 / PDF</button><button class="btn outline" id="btnPvClaim" type="button">미리보기</button></div></div>
     <div class="o"><h3>일일점검부 + 청구서</h3><p>근로자별로 일일점검부 다음에 청구서가 오도록 한꺼번에 인쇄합니다.</p><button class="btn outline" id="btnPrBoth" type="button">함께 인쇄 / PDF</button></div>
+    <div class="o"><h3>이호조 인건비상세 엑셀</h3><p>근로자별 급여금액 · 소득세 · 지방소득세 · 기여금(국민연금) · 건강보험 · 장기요양 · 기타(고용보험)를 이호조 인건비상세 양식으로 만듭니다.</p><button class="btn" id="btnInsangse" type="button">엑셀 내려받기</button></div>
     <div class="o"><h3>이호조 거래처입력 엑셀</h3><p>근로자·4대보험·소득세·지방소득세 줄을 이호조 양식(거래처입력)에 맞춰 만듭니다. 은행 이름은 은행코드로 바꿔 넣습니다.</p><button class="btn" id="btnIhojo" type="button">엑셀 내려받기</button></div>
     <div class="o"><h3>한글(HWPX) 서류</h3><p>일일점검부와 청구서를 한글 파일로 만듭니다. 한글에서 열어 도장·내용을 고칠 수 있습니다.</p><div class="row"><button class="btn" id="btnHwpxDaily" type="button">일일점검부 .hwpx</button><button class="btn outline" id="btnHwpxClaim" type="button">청구서 .hwpx</button></div></div>
   </div>
@@ -1013,6 +1018,7 @@ function renderChecks(){
 /* ----- 일일점검부 / 청구서 (인쇄용 HTML) ----- */
 function monthLabel(){var p=ymParts();return p.y+'년 '+p.m+'월';}
 function dailyHtml(w){
+  var dc=WAGE.dayCodes(w,ctxS());
   var S2=ctxS(),p=ymParts(),dates=WAGE.monthDates(S.ym),worked={};WAGE.workDates(w,S2).forEach(function(d){worked[d]=1;});
   var wd=0,we=0;Object.keys(worked).forEach(function(d){var dow=new Date(d).getDay();(dow===0||dow===6)?we++:wd++;});
   var weeks=[],cur=new Array(7).fill(null),first=true;
@@ -1023,8 +1029,8 @@ function dailyHtml(w){
   var rows=weeks.map(function(wk){
     return '<tr class="dates"><th class="lbl">일자(요일)</th>'+wk.map(function(d){return '<td>'+(d?p.m+'/'+d.d+'('+DOWK[d.dow]+')':'')+'</td>';}).join('')+'</tr>'
       +'<tr class="chk"><th class="lbl">확인</th>'+wk.map(function(d){
-        if(!d)return '<td></td>';if(worked[d.iso])return '<td class="work"></td>';
-        return '<td>'+(isClosedDay(d.iso,d.dow)?'휴관':'')+'</td>';}).join('')+'</tr>';
+        if(!d)return '<td></td>';var cd=dc[d.iso],k=WAGE.codeKey(cd);if(worked[d.iso])return '<td class="work">'+(k==='H'||k==='L'||k==='E'||k==='W'||k==='w'?'<small class="dlab">'+codeLabel(cd)+'</small>':'')+'</td>';
+        return '<td>'+(k==='A'||k==='S'||k==='P'?codeLabel(cd):isClosedDay(d.iso,d.dow)?'휴관':'')+'</td>';}).join('')+'</tr>';
   }).join('');
   return '<div class="paper daily"><div class="box"><b>'+esc(S.site)+' '+kind+'<br>기간제근로자 일일점검부</b><span>('+monthLabel()+')</span></div>'
     +'<table class="dsum"><tr><th>평일근무일수</th><th>주말근무일수</th><th>비고</th></tr><tr><td>'+(wd||'-')+'</td><td>'+(we||'-')+'</td><td>'+esc(w.name)+'</td></tr></table>'
@@ -1035,7 +1041,7 @@ function claimHtml(w){
   if(w.hire&&w.hire.slice(0,7)===S.ym)startDay=+w.hire.slice(8,10)||1;
   var kind=w.kind==='weekday'?'(평일)':w.kind==='weekend'?'(주말)':'';
   var parts=['총 '+won(c.gross)+'원','(기본급 '+won(c.basePay)+'원)'];
-  if(c.juPay)parts.push('(주휴수당 '+won(c.juPay)+'원)');if(c.wolchaPay)parts.push('(월차수당 '+won(c.wolchaPay)+'원)');if(c.extraPay)parts.push('(추가근무수당 '+won(c.extraPay)+'원)');
+  if(c.juPay)parts.push('(주휴수당 '+won(c.juPay)+'원)');if(c.wolchaPay)parts.push('(월차수당 '+won(c.wolchaPay)+'원)');if(c.extraPay)parts.push('(추가근무수당 '+won(c.extraPay)+'원)');if(c.holidayPay)parts.push('(휴일수당 '+won(c.holidayPay)+'원)');if(c.snack)parts.push('(간식비 '+won(c.snack)+'원)');if(c.transport)parts.push('(교통비 '+won(c.transport)+'원)');if(c.otherAllow)parts.push('(기타수당 '+won(c.otherAllow)+'원)');if(c.holidayBonus)parts.push('(명절휴가비 '+won(c.holidayBonus)+'원)');
   return '<div class="paper claim"><h1 class="ct">청 구 서</h1>'
     +'<p class="intro">'+esc(S.site)+' 기간제 사역 인부임을 아래와 같이 청구합니다.</p>'
     +'<h3 class="sq">□ 인적사항</h3><table class="ctbl"><tr><th>성명</th><th>청구금액</th><th>은행</th><th>계좌번호</th><th>청구인</th></tr><tr><td>'+esc(w.name)+'</td><td>'+won(c.gross)+'</td><td>'+esc(w.bank)+'</td><td>'+esc(w.account)+'</td><td></td></tr></table>'
@@ -1090,11 +1096,11 @@ async function buildXlsx(){
     sumRows.push(R);baseRows.push(R1);netRows.push(R);if(n===3)specRows.push(R2);
     cell(ws1,'A'+R,i+1);cell(ws1,'B'+R,w.name+(kindTxt?'\n('+kindTxt+')':''));
     cell(ws1,'C'+R,'소계');cell(ws1,'C'+R1,'기본');
-    var baseK=c.basePay+c.extraPay,baseF=(c.basePay===c.days*c.dayRate&&c.extraPay===Math.round(c.extraHours*c.hourly)),specF=(c.juPay+c.wolchaPay===(c.joo+c.wolcha)*c.juUnit);
+    var baseK=c.basePay+c.extraPay,baseF=(c.basePay===c.days*c.dayRate&&c.extraPay===Math.round(c.extraHours*c.hourly)),specF=(c.juPay+c.wolchaPay===(c.joo+c.wolchaPaidDays)*c.juUnit);
     if(n===3){
-      cell(ws1,'D'+R,c.days+c.joo+c.wolcha,'SUM(E'+R+':G'+R+')');cell(ws1,'E'+R,c.joo,'E'+R2);cell(ws1,'F'+R,c.wolcha,'F'+R2);cell(ws1,'G'+R,c.days,'G'+R1);
-      cell(ws1,'H'+R,0);cell(ws1,'I'+R,0);cell(ws1,'J'+R,c.hourly);cell(ws1,'K'+R,c.gross,'K'+R1+'+K'+R2);
-      cell(ws1,'C'+R2,'특별');cell(ws1,'D'+R2,c.joo+c.wolcha,'E'+R2+'+F'+R2);cell(ws1,'E'+R2,c.joo);cell(ws1,'F'+R2,c.wolcha);cell(ws1,'G'+R2,'-');
+      cell(ws1,'D'+R,c.days+c.joo+c.wolchaPaidDays,'SUM(E'+R+':G'+R+')');cell(ws1,'E'+R,c.joo,'E'+R2);cell(ws1,'F'+R,c.wolchaPaidDays,'F'+R2);cell(ws1,'G'+R,c.days,'G'+R1);
+      cell(ws1,'H'+R,0);cell(ws1,'I'+R,0);cell(ws1,'J'+R,c.hourly);cell(ws1,'K'+R,c.gross,'K'+R1+'+K'+R2+(c.allow?'+'+c.allow:''));
+      cell(ws1,'C'+R2,'특별');cell(ws1,'D'+R2,c.joo+c.wolchaPaidDays,'E'+R2+'+F'+R2);cell(ws1,'E'+R2,c.joo);cell(ws1,'F'+R2,c.wolchaPaidDays);cell(ws1,'G'+R2,'-');
       cell(ws1,'H'+R2,c.juUnit);cell(ws1,'I'+R2,0);cell(ws1,'J'+R2,0);cell(ws1,'K'+R2,c.juPay+c.wolchaPay,specF?'SUM(E'+R2+':F'+R2+')*H'+R2:null);
     }else{
       cell(ws1,'D'+R,c.days);cell(ws1,'E'+R,0,'E'+R1);cell(ws1,'F'+R,0,'F'+R1);cell(ws1,'G'+R,c.days,'D'+R);cell(ws1,'H'+R,c.dayRate);cell(ws1,'I'+R,0);cell(ws1,'J'+R,0);cell(ws1,'K'+R,baseK,'K'+R1);
@@ -1107,13 +1113,13 @@ async function buildXlsx(){
     cell(ws1,'T'+R,c.er.health);cell(ws1,'U'+R,c.er.pension);cell(ws1,'V'+R,c.er.employ);cell(ws1,'W'+R,c.er.accident);cell(ws1,'X'+R,c.erTotal,'SUM(T'+R+':W'+Rend+')');
     'ABLMNOPQRSTUVWX'.split('').forEach(function(col){if(col!=='K')ws1.mergeCells(col+R+':'+col+Rend);});
   });
-  var tot=list.reduce(function(a,x){a.days+=x.c.days;a.joo+=x.c.joo;a.wolcha+=x.c.wolcha;a.gross+=x.c.gross;a.dedT+=x.c.dedTotal;a.net+=x.c.net;a.er+=x.c.erTotal;a.h+=x.c.ded.health;a.pn+=x.c.ded.pension;a.em+=x.c.ded.employ;a.it+=x.c.ded.incomeTax;a.lt+=x.c.ded.localTax;a.ex+=x.c.extraHours;a.spec+=x.c.juPay+x.c.wolchaPay;return a;},{days:0,joo:0,wolcha:0,gross:0,dedT:0,net:0,er:0,h:0,pn:0,em:0,it:0,lt:0,ex:0,spec:0});
+  var tot=list.reduce(function(a,x){a.days+=x.c.days;a.joo+=x.c.joo;a.wolcha+=x.c.wolchaPaidDays;a.gross+=x.c.gross;a.dedT+=x.c.dedTotal;a.net+=x.c.net;a.er+=x.c.erTotal;a.h+=x.c.ded.health;a.pn+=x.c.ded.pension;a.em+=x.c.ded.employ;a.it+=x.c.ded.incomeTax;a.lt+=x.c.ded.localTax;a.ex+=x.c.extraHours;a.spec+=x.c.juPay+x.c.wolchaPay;return a;},{days:0,joo:0,wolcha:0,gross:0,dedT:0,net:0,er:0,h:0,pn:0,em:0,it:0,lt:0,ex:0,spec:0});
   var sum=function(col,rows){return rows.length?rows.map(function(r){return col+r;}).join('+'):'0';};
   var firstSpec=list.filter(function(x){return x.n===3;})[0];
   cell(ws1,'B1','『'+S.site+' 기간제근로자』 인부임지급 내역');cell(ws1,'X2',S.org+' '+S.dept);
   cell(ws1,'B5',list.length+'명','COUNTA(B8:B'+last+')&"명"');
   cell(ws1,'D5',tot.days+tot.joo+tot.wolcha,sum('D',sumRows));cell(ws1,'E5',tot.joo,sum('E',sumRows));cell(ws1,'F5',tot.wolcha,sum('F',sumRows));cell(ws1,'G5',tot.days,sum('G',sumRows));
-  cell(ws1,'H5',dayRate);cell(ws1,'I5',0);cell(ws1,'J5',hourly);cell(ws1,'K5',tot.gross,'K6+K7');
+  cell(ws1,'H5',dayRate);cell(ws1,'I5',0);cell(ws1,'J5',hourly);cell(ws1,'K5',tot.gross,sum('K',sumRows));
   cell(ws1,'D6',tot.days,'G6');cell(ws1,'E6',0);cell(ws1,'F6',0);cell(ws1,'G6',tot.days,sum('G',baseRows));cell(ws1,'H6',dayRate);cell(ws1,'I6',tot.ex,sum('I',baseRows));cell(ws1,'J6',hourly);cell(ws1,'K6',list.reduce(function(a,x){return a+x.c.basePay+x.c.extraPay;},0),sum('K',baseRows));
   cell(ws1,'D7',tot.joo+tot.wolcha,'E7+F7');cell(ws1,'E7',tot.joo,sum('E',specRows));cell(ws1,'F7',tot.wolcha,sum('F',specRows));cell(ws1,'G7',0);cell(ws1,'H7',firstSpec?firstSpec.c.juUnit:0);cell(ws1,'I7',0);cell(ws1,'J7',0);cell(ws1,'K7',tot.spec,sum('K',specRows));
   [['L',tot.h],['M',tot.pn],['N',tot.em],['O',tot.it],['P',tot.lt]].forEach(function(a){cell(ws1,a[0]+'5',a[1],'SUM('+a[0]+'8:'+a[0]+last+')');});
@@ -1176,9 +1182,9 @@ async function buildXlsx(){
     if(x.n===3){
       cell(ws,'A12','초과근무');cell(ws,'B12',c.hourly,W1+'J'+R);cell(ws,'C12',c.extraHours,W1+'I'+R1);cell(ws,'D12',c.extraPay,c.extraPay===Math.round(c.hourly*c.extraHours)?'B12*C12':null);
       cell(ws,'A13','주휴수당');cell(ws,'B13',c.juUnit,W1+'H'+R2);cell(ws,'C13',c.joo,W1+'E'+R2);cell(ws,'D13',c.juPay,c.juPay===c.juUnit*c.joo?'B13*C13':null);
-      cell(ws,'A14','월차수당');cell(ws,'B14',c.juUnit,W1+'H'+R2);cell(ws,'C14',c.wolcha,W1+'F'+R2);cell(ws,'D14',c.wolchaPay,c.wolchaPay===c.juUnit*c.wolcha?'B14*C14':null);
+      cell(ws,'A14','월차수당');cell(ws,'B14',c.juUnit,W1+'H'+R2);cell(ws,'C14',c.wolchaPaidDays,W1+'F'+R2);cell(ws,'D14',c.wolchaPay,c.wolchaPay===c.juUnit*c.wolchaPaidDays?'B14*C14':null);
     }else{['A12','A13','A14'].forEach(function(a){ws.getCell(a).value=null;});}
-    cell(ws,'D10',c.gross,'SUM(D11:D14)');
+    cell(ws,'D10',c.gross,'SUM(D11:D14)'+(c.allow?'+'+c.allow:''));
     cell(ws,'F10',c.dedTotal,'SUM(F11:F16)');
     cell(ws,'F11',c.ded.health,W1+'L'+R);cell(ws,'F12',0);cell(ws,'F13',c.ded.pension,W1+'M'+R);cell(ws,'F14',c.ded.employ,W1+'N'+R);cell(ws,'F15',c.ded.incomeTax,W1+'O'+R);cell(ws,'F16',c.ded.localTax,W1+'P'+R);
   });
@@ -1228,11 +1234,15 @@ async function buildIhojo(){
     rows.push([w.name,'30:개인','','',w.account?'10:계좌이체':'',bank(w.bank,w.name),w.name,w.account||'',x.c.net,0,0,x.c.net,'','','',w.name,'','','','','',I.memo||'']);
   });
   var sumF=function(f){return list.reduce(function(a,x){return a+f(x.c);},0);};
+  if(I.dedMode==='single'){   // 참고 프로그램 방식: 근로자 공제액(소득세·지방소득세·4대보험 근로자분) 합계를 공제전용계좌 한 줄로
+    var dsum=sumF(function(c){return c.dedTotal;});
+    if(dsum>0)rows.unshift([I.singleName||'세입세출외현금','40:기타','','',I.singleNo?'10:계좌이체':'',bank(I.singleBank,I.singleName||'세입세출외현금'),I.singleHolder||I.rep||'',I.singleNo||'',dsum,0,0,dsum,'','','',I.singleHolder||I.rep||'','',I.addr,I.addr2,'','',I.memo||'']);
+  }else
   [['health',sumF(function(c){return c.ded.health+c.er.health;})],['pension',sumF(function(c){return c.ded.pension+c.er.pension;})],['employ',sumF(function(c){return c.ded.employ+c.er.employ;})],['accident',sumF(function(c){return c.er.accident;})]].forEach(function(f){
     if(f[1]<=0)return;var a=S.accts[f[0]]||{};
     rows.push([I.name,'10:법인사업자',I.bizno?+String(I.bizno).replace(/\D/g,''):'','',hasCol(a)?'10:계좌이체':'',bank(a.bank,I.name),I.name,a.no||'',f[1],0,0,f[1],'','','',I.rep,'',I.addr,I.addr2,'','',I.memo||'']);
   });
-  [['소득세','incomeTax','40:기타',sumF(function(c){return c.ded.incomeTax;})],['지방소득세','localTax','41:기타',sumF(function(c){return c.ded.localTax;})]].forEach(function(f){
+  if(I.dedMode!=='single')[['소득세','incomeTax','40:기타',sumF(function(c){return c.ded.incomeTax;})],['지방소득세','localTax','41:기타',sumF(function(c){return c.ded.localTax;})]].forEach(function(f){
     if(f[3]<=0)return;var a=S.accts[f[1]]||{};
     rows.push([f[0],f[2],'','',hasCol(a)?'10:계좌이체':'',bank(a.bank,f[0]),f[0],a.no||'',f[3],0,0,f[3],'','','',f[0],'',I.addr,I.addr2,'','',I.memo||'']);
   });
@@ -1262,6 +1272,7 @@ async function downloadIhojo(){
 
 /* ----- 한글(HWPX) 서류 ----- */
 function hwpxDailyBlocks(w){
+  var dcH=WAGE.dayCodes(w,ctxS());
   var H=SEOMU_HWPX,CS=H.CS,S2=ctxS(),p=ymParts(),dates=WAGE.monthDates(S.ym),worked={};WAGE.workDates(w,S2).forEach(function(d){worked[d]=1;});
   var wd=0,we=0;Object.keys(worked).forEach(function(d){var dow=new Date(d).getDay();(dow===0||dow===6)?we++:wd++;});
   var weeks=[],cur=new Array(7).fill(null);
@@ -1273,7 +1284,7 @@ function hwpxDailyBlocks(w){
   weeks.forEach(function(wk){
     rows.push({h:9,cells:[cell('일자(요일)',{cs:CS.SMALL,bf:H.BF.SHADE})].concat(wk.map(function(d){return cell(d?p.m+'/'+d.d+'('+DOWK[d.dow]+')':'',{cs:CS.SMALL,bf:H.BF.SHADE});}))});
     rows.push({h:15,cells:[cell('확인',{cs:CS.SMALL})].concat(wk.map(function(d){
-      if(!d)return cell('');if(worked[d.iso])return cell('',{bf:H.BF.DIAG});return cell(isClosedDay(d.iso,d.dow)?'휴관':'');}))});
+      if(!d)return cell('');if(worked[d.iso])return cell('',{bf:H.BF.DIAG});var cd2=dcH[d.iso],k2=WAGE.codeKey(cd2);return cell(k2==='A'||k2==='S'||k2==='P'?codeLabel(cd2):isClosedDay(d.iso,d.dow)?'휴관':'');}))});
   });
   return [{k:'p',text:'',space:0},{k:'p',text:''},
     {k:'tbl',al:'CENTER',widths:[112],rows:[{h:30,cells:[{lines:[{t:S.site+(kind?' '+kind:''),cs:CS.TITLE},{t:'기간제근로자 일일점검부',cs:CS.TITLE},{t:'('+monthLabel()+')',cs:CS.BODY12}],al:'CENTER',bf:H.BF.THICK}]}]},
@@ -1288,7 +1299,7 @@ function hwpxClaimBlocks(w){
   var kind=w.kind==='weekday'?'(평일)':w.kind==='weekend'?'(주말)':'';
   var cell=function(t,o){o=o||{};return {lines:(Array.isArray(t)?t:[t]).map(function(x){return {t:x,cs:o.cs||0};}),al:'CENTER',bf:H.BF.THIN};};
   var parts=['총 '+won(c.gross)+'원','(기본급 '+won(c.basePay)+'원)'];
-  if(c.juPay)parts.push('(주휴수당 '+won(c.juPay)+'원)');if(c.wolchaPay)parts.push('(월차수당 '+won(c.wolchaPay)+'원)');if(c.extraPay)parts.push('(추가근무수당 '+won(c.extraPay)+'원)');
+  if(c.juPay)parts.push('(주휴수당 '+won(c.juPay)+'원)');if(c.wolchaPay)parts.push('(월차수당 '+won(c.wolchaPay)+'원)');if(c.extraPay)parts.push('(추가근무수당 '+won(c.extraPay)+'원)');if(c.holidayPay)parts.push('(휴일수당 '+won(c.holidayPay)+'원)');if(c.snack)parts.push('(간식비 '+won(c.snack)+'원)');if(c.transport)parts.push('(교통비 '+won(c.transport)+'원)');if(c.otherAllow)parts.push('(기타수당 '+won(c.otherAllow)+'원)');if(c.holidayBonus)parts.push('(명절휴가비 '+won(c.holidayBonus)+'원)');
   var hd=function(a){return a.map(function(t){return cell(t,{cs:CS.BOLD});});};
   return [{k:'p',text:''},{k:'p',text:'청 구 서',al:'CENTER',cs:CS.BIG},{k:'p',text:''},
     {k:'p',text:S.site+' 기간제 사역 인부임을 아래와 같이 청구합니다.',cs:CS.BODY12},{k:'p',text:''},
@@ -1319,9 +1330,23 @@ async function makeAll(){
   if(!want.length){toast('만들 서류를 고르세요.');return;}
   if(!workers.some(function(w){return w.name;})){toast('근로자 명부를 먼저 넣어 주세요.');return;}
   for(var i=0;i<want.length;i++){var k=want[i];
-    if(k==='xlsx')await downloadXlsx();else if(k==='ihojo')await downloadIhojo();else if(k==='hwpxd')await downloadHwpx('daily');else if(k==='hwpxc')await downloadHwpx('claim');
+    if(k==='xlsx')await downloadXlsx();else if(k==='ihojo')await downloadIhojo();else if(k==='insangse')await downloadInsangse();else if(k==='hwpxd')await downloadHwpx('daily');else if(k==='hwpxc')await downloadHwpx('claim');
     await new Promise(function(r){setTimeout(r,600);});}
   toast(want.length+'개 서류를 내려받았습니다.');
+}
+
+/* ----- 이호조 인건비상세 엑셀 (참고 프로그램 '인건비상세' 양식) ----- */
+async function downloadInsangse(){
+  if(!workers.some(function(w){return w.name;})){toast('근로자 명부를 먼저 넣어 주세요.');return;}
+  if(!(await seomuLoad('xlsx'))){alert('엑셀 부품을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');return;}
+  var rows=[['번호','사용자명','급호봉수','급여금액','소득세','지방소득세','기여금','건강보험','장기요양','기타','계','비고내용']];
+  workers.filter(function(w){return w.name;}).forEach(function(w,i){
+    var c=calc(w),care=c.care!=null?c.care:0,health=c.ded.health-care,sum=c.ded.incomeTax+c.ded.localTax+c.ded.pension+health+care+c.ded.employ;
+    rows.push([i+1,w.name,'',c.gross,c.ded.incomeTax,c.ded.localTax,c.ded.pension,health,care,c.ded.employ,sum,'']);
+  });
+  var ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:6},{wch:12},{wch:8},{wch:12},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:16}];
+  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'인건비상세');var p=ymParts();
+  XLSX.writeFile(wb,('이호조 인건비상세('+p.y+'.'+String(p.m).padStart(2,'0')+').xlsx'));
 }
 window.__wage={scans:function(){return scans;},buildHwpx:buildHwpx,buildXlsx:buildXlsx,buildIhojo:buildIhojo,state:function(){return {S:S,workers:workers};},calc:calc,dailyHtml:dailyHtml,claimHtml:claimHtml};
 
@@ -1341,7 +1366,7 @@ $('#keepRoster').checked=S.keepRoster!==false;S.keepRoster=$('#keepRoster').chec
 $('#keepRoster').addEventListener('change',function(){S.keepRoster=$('#keepRoster').checked;saveS();saveRoster();toast(S.keepRoster?'명부를 이 컴퓨터에 기억합니다.':'기억한 명부를 지웠습니다.');});
 $('#forgetRoster').addEventListener('click',function(){try{localStorage.removeItem(RKEY);}catch(e){}toast('기억한 명부를 지웠습니다(화면의 명부는 그대로).');});
 bindDrop($('#dz1'),$('#f1'),loadRoster);bindDrop($('#dz2'),$('#f2'),loadInsurance);bindDrop($('#dz3'),$('#f3'),loadNotice);bindDrop($('#dz4'),$('#f4'),loadScan);
-$('#btnXlsx').addEventListener('click',downloadXlsx);$('#btnMakeAll').addEventListener('click',makeAll);$('#btnIhojo').addEventListener('click',downloadIhojo);$('#btnHwpxDaily').addEventListener('click',function(){downloadHwpx('daily');});$('#btnHwpxClaim').addEventListener('click',function(){downloadHwpx('claim');});
+$('#btnXlsx').addEventListener('click',downloadXlsx);$('#btnMakeAll').addEventListener('click',makeAll);$('#btnIhojo').addEventListener('click',downloadIhojo);$('#btnInsangse').addEventListener('click',downloadInsangse);$('#btnHwpxDaily').addEventListener('click',function(){downloadHwpx('daily');});$('#btnHwpxClaim').addEventListener('click',function(){downloadHwpx('claim');});
 $('#btnPrDaily').addEventListener('click',function(){printDocs('daily');});$('#btnPrClaim').addEventListener('click',function(){printDocs('claim');});$('#btnPrBoth').addEventListener('click',function(){printDocs('both');});
 $('#btnPvDaily').addEventListener('click',function(){preview('daily');});$('#btnPvClaim').addEventListener('click',function(){preview('claim');});
 $$('.wtabs .tabbtn').forEach(function(b){b.addEventListener('click',function(){

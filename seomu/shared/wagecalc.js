@@ -78,36 +78,67 @@ var WAGE = (function () {
      공휴일 제외를 켠 경우의 공휴일 + 설정에서 지정한 휴관 날짜 */
   function isOffHoliday(isoStr, S) { return (!!S.excludeHoliday && !!holidayName(isoStr)) || ((S.closedDates || []).indexOf(isoStr) >= 0); }
 
-  function workDates(w, S) {
-    var dows = scheduledDow(w, S), off = w.off || [], on = w.on || [], out = [];
-    var start = (w.hire && String(w.hire).slice(0, 7) === S.ym) ? w.hire : '';   // 이 달에 입사했으면 그 전 날짜는 근무일이 아님
+  /* ---------- 날짜별 근무 기호 (참고 프로그램 '기간제 인건비 프로그램'의 출퇴근 기호를 따름) ----------
+     O 정상(○) · Ln 지각 n시간(▼n) · En 조퇴 n시간(△n) · X 결근(Ｘ) · A 연차·월차 사용(★) · H 반차(연차 0.5일)
+     S 병가 · P 유급휴일(◈, 공휴일 쉬고 일급 지급) · W 휴일근무(■, 1.5배) · w 휴일 4시간 근무(□, 1.5배) · '' 근무 없음 */
+  var CODE_INFO = {
+    O: { sym: '○', label: '정상', att: 1 }, X: { sym: 'Ｘ', label: '결근', absent: 1 }, A: { sym: '★', label: '연차' }, H: { sym: '◐', label: '반차', att: 1 },
+    S: { sym: '병', label: '병가' }, P: { sym: '◈', label: '유급휴일' }, W: { sym: '■', label: '휴일근무', att: 1 }, w: { sym: '□', label: '휴일4h', att: 1 },
+    L: { sym: '▼', label: '지각', att: 1 }, E: { sym: '△', label: '조퇴', att: 1 }
+  };
+  function codeKey(c) { return c ? c.charAt(0) : ''; }
+  function codeSym(c) { var k = codeKey(c), i = CODE_INFO[k]; return i ? i.sym + ((k === 'L' || k === 'E') ? c.slice(1) : '') : ''; }
+  function contractRange(w, S) {
+    var start = w.hire ? String(w.hire) : '', end = w.end ? String(w.end) : '';
+    return { start: start, end: end };
+  }
+  function holidayMode(S) { return S.holidayMode || (S.excludeHoliday ? 'off' : 'work'); }
+  /* 설정·근로 요일로 정해지는 기본 기호 */
+  function defaultCode(w, S, d, dows, rng) {
+    if (dows.indexOf(d.dow) < 0) return '';
+    if (rng.start && d.iso < rng.start) return '';
+    if (rng.end && d.iso > rng.end) return '';
+    if ((S.closedDates || []).indexOf(d.iso) >= 0) return '';
+    if (holidayName(d.iso)) { var m = holidayMode(S); return m === 'premium' ? 'W' : m === 'paid' ? 'P' : m === 'off' ? '' : 'O'; }
+    return 'O';
+  }
+  function dayCodes(w, S) {
+    var dows = scheduledDow(w, S), rng = contractRange(w, S), codes = w.codes || {}, off = w.off || [], on = w.on || [], out = {};
     monthDates(S.ym).forEach(function (d) {
-      var worked = dows.indexOf(d.dow) >= 0 && !isOffHoliday(d.iso, S) && (!start || d.iso >= start);
-      if (off.indexOf(d.iso) >= 0) worked = false;
-      if (on.indexOf(d.iso) >= 0) worked = true;
-      if (worked) out.push(d.iso);
+      var c = defaultCode(w, S, d, dows, rng);
+      if (off.indexOf(d.iso) >= 0) c = c ? 'X' : '';      // 예전 방식(휴무 표시) 호환
+      if (on.indexOf(d.iso) >= 0) c = 'O';
+      if (codes[d.iso] != null) c = codes[d.iso] === '-' ? '' : codes[d.iso];
+      out[d.iso] = c;
     });
     return out;
   }
-  /* 이번 달의 소정근로일(개근 판단 기준) */
-  function scheduledDatesInMonth(w, S) {
-    var dows = scheduledDow(w, S);
-    return monthDates(S.ym).filter(function (d) { return dows.indexOf(d.dow) >= 0 && !isOffHoliday(d.iso, S); }).map(function (d) { return d.iso; });
+  /* 출근한 날(도장 찍는 날): 정상·지각·조퇴·반차·휴일근무 */
+  function workDates(w, S) {
+    var c = dayCodes(w, S); return Object.keys(c).filter(function (k) { var i = CODE_INFO[codeKey(c[k])]; return i && i.att; }).sort();
   }
-  /* 주휴수당 받는 주 수: 그 주의 소정근로일이 전부 이 달 안에 있고 전부 근무한 주 */
-  function countJoo(w, S, worked) {
+  /* 소정근로일(개근 판단 기준): 기본 기호가 근무인 날(유급휴일·쉬는 날 제외) */
+  function scheduledDatesInMonth(w, S) {
+    var dows = scheduledDow(w, S), rng = contractRange(w, S);
+    return monthDates(S.ym).filter(function (d) { var c = defaultCode(w, S, d, dows, rng); return c && c !== 'P'; }).map(function (d) { return d.iso; });
+  }
+  /* 결근(개근을 깨는 날): Ｘ 또는 소정근로일인데 근무 없음. 지각·조퇴·연차·반차·병가는 결근이 아님 */
+  function isAbsent(code) { return !code || codeKey(code) === 'X'; }
+  /* 주휴수당 받는 주 수: 그 주의 소정근로일이 전부 이 달 안에 있고 결근이 없는 주 */
+  function countJoo(w, S, codes) {
     var dows = scheduledDow(w, S); if (!dows.length) return 0;
     var p = parseYm(S.ym), first = new Date(p.y, p.m - 1, 1), last = new Date(p.y, p.m - 1, daysInMonth(p.y, p.m));
     var ws = new Date(first); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));   // 그 주 월요일
-    var ym = S.ym, n = 0, workedSet = {}; worked.forEach(function (x) { workedSet[x] = 1; });
+    var ym = S.ym, n = 0, rng = contractRange(w, S);
     for (; ws <= last; ws.setDate(ws.getDate() + 7)) {
       var sched = [];
       for (var k = 0; k < 7; k++) {
         var d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + k), s = isoOf(d);
-        if (dows.indexOf(d.getDay()) >= 0 && !isOffHoliday(s, S)) sched.push(s);
+        var dc = defaultCode(w, S, { iso: s, dow: d.getDay() }, dows, rng);
+        if (dc && dc !== 'P') sched.push(s);
       }
       if (!sched.length) continue;
-      if (sched.every(function (s) { return s.slice(0, 7) === ym && workedSet[s]; })) n++;
+      if (sched.every(function (s) { return s.slice(0, 7) === ym && !isAbsent(codes[s]); })) n++;
     }
     return n;
   }
@@ -140,18 +171,33 @@ var WAGE = (function () {
   /* ---------- 근로자 한 명 계산 ---------- */
   function hourlyOf(S) { var p = parseYm(S.ym); return +((S.hourlyByYear || {})[p.y]) || +S.hourly || 0; }
 
+  function ageAt(birth8, isoDate) { if (!birth8) return null; return yearsBetween(birth8, isoDate); }
   function calcWorker(w, S) {
     var hourly = hourlyOf(S), hpd = +S.hoursPerDay || 7;
     var dayRate = Math.round(hourly * hpd);
-    var worked = workDates(w, S), sched = scheduledDatesInMonth(w, S);
+    var codes = dayCodes(w, S), sched = scheduledDatesInMonth(w, S), dates = Object.keys(codes);
+    var cnt = function (k) { return dates.filter(function (d) { return codeKey(codes[d]) === k; }).length; };
+    var worked = workDates(w, S);
     var wd = scheduledDow(w, S).length, weeklyHours = wd * hpd;
     var juEligible = weeklyHours >= 15;
     var juUnit = juEligible ? floor10(Math.min(weeklyHours, 40) / 40 * 8 * hourly) : 0;
-    var joo = juEligible ? countJoo(w, S, worked) : 0;
-    var full = sched.length > 0 && sched.every(function (s) { return worked.indexOf(s) >= 0; });
+    var joo = juEligible ? countJoo(w, S, codes) : 0;
+    var full = sched.length > 0 && sched.every(function (s) { return !isAbsent(codes[s]); });
     var p = parseYm(S.ym), monthEnd = iso(p.y, p.m, daysInMonth(p.y, p.m));
     var firstYear = !(w.hire) || yearsBetween(w.hire, monthEnd) < 1;
     var wolcha = (juEligible && full && firstYear) ? 1 : 0;
+    // 연차(월차) 사용 · 병가
+    var used = cnt('A') + 0.5 * cnt('H'), sickDays = cnt('S');
+    var sickLeft = Math.max(0, (+S.sickPaidDays || 0) - (+w.sickUsedBefore || 0)), sickPaid = Math.min(sickDays, sickLeft);
+    // 유급 시간: 정상·연차·반차·유급휴일 = 하루, 지각·조퇴 n시간 = 하루 − n, 유급 병가 = 하루, 결근·무급 병가 = 0
+    var hours = 0, sickCount = 0;
+    dates.forEach(function (d) {
+      var c = codes[d], k = codeKey(c), n = +c.slice(1) || 0;
+      if (k === 'O' || k === 'A' || k === 'H' || k === 'P') hours += hpd;
+      else if (k === 'L' || k === 'E') hours += Math.max(0, hpd - n);
+      else if (k === 'S') { if (sickCount < sickPaid) hours += hpd; sickCount++; }
+    });
+    var holW = cnt('W'), holw = cnt('w');
     /* 직접 수정한 값(w.ovr)이 있으면 그 값을, 없으면 자동 값을 쓴다. edited 에 무엇을 고쳤는지 남긴다 */
     var ovr = w.ovr || {}, edited = [], has = function (k) { return ovr[k] != null && ovr[k] !== ''; };
     var pick = function (k, auto) { if (has(k)) { edited.push(k); return +ovr[k]; } return auto; };
@@ -159,30 +205,54 @@ var WAGE = (function () {
     var days = pick('days', worked.length);
     joo = pick('joo', joo); wolcha = pick('wolcha', wolcha);
     dayRate = pick('dayRate', dayRate); juUnit = pick('juUnit', juUnit);
+    var leaveMode = S.leaveMode || 'pay';
+    var wolchaPaidDays = leaveMode === 'pay' ? Math.max(0, wolcha - used) : 0;     // 매월 수당으로 줄 때: 이 달에 쓴 연차만큼은 빼고(이미 유급으로 쉼)
+    var leaveBalance = (+w.leaveBefore || 0) + (leaveMode === 'pay' ? 0 : wolcha) - (leaveMode === 'pay' ? Math.max(0, used - wolcha) : used);
     var extraHours = +w.extraHours || 0;
-    var basePay = pick('basePay', days * dayRate), juPay = pick('juPay', joo * juUnit), wolchaPay = pick('wolchaPay', wolcha * juUnit), extraPay = pick('extraPay', Math.round(extraHours * hourly));
-    var gross = basePay + juPay + wolchaPay + extraPay;
-    var ins = w.ins || { found: false, health: [0, 0], pension: [0, 0], employ: [0, 0], accident: 0 };
-    var st = simpleTax(gross, (+w.fam || 1) + (+w.kids || 0));
+    var baseAuto = has('days') ? days * dayRate : Math.round(hours * dayRate / hpd);
+    var basePay = pick('basePay', baseAuto), juPay = pick('juPay', joo * juUnit), wolchaPay = pick('wolchaPay', wolchaPaidDays * juUnit), extraPay = pick('extraPay', Math.round(extraHours * hourly));
+    var holidayPay = pick('holidayPay', floor10(dayRate * holW * 1.5) + floor10(hourly * 4 * holw * 1.5));
+    var attDays = worked.length;
+    var snack = pick('snack', Math.round((+S.snackPerDay || 0) * attDays)), transport = pick('transport', Math.round((+S.transportPerDay || 0) * attDays));
+    var otherAllow = pick('otherAllow', 0), holidayBonus = pick('holidayBonus', 0);
+    var allow = holidayPay + snack + transport + otherAllow + holidayBonus;
+    var gross = basePay + juPay + wolchaPay + extraPay + allow;
+    // 비과세: 간식비(식대 성격, 월 20만원까지) · 교통비(비과세로 지정한 경우, 월 20만원까지)
+    var nonTax = (S.snackTaxFree !== false ? Math.min(snack, 200000) : 0) + (S.transportTaxFree ? Math.min(transport, 200000) : 0);
+    var taxable = gross - nonTax;
+    var ins = w.ins || null, insOk = !!(ins && ins.found);
+    var age = ageAt(w.birth8, monthEnd);
+    var rng = contractRange(w, S), contractDays = (rng.start && rng.end) ? Math.round((new Date(rng.end) - new Date(rng.start)) / 86400000) : null;
+    var daily = contractDays != null && contractDays <= 92;     // 참고 프로그램: 근무기간 92일 이하 → 일용근로(소득세·주민세 없음)
+    var st = simpleTax(taxable, (+w.fam || 1) + (+w.kids || 0));
     var manual = (w.tax != null && w.tax !== '');
     var taxPct = (S.taxPct != null && S.taxPct !== '') ? +S.taxPct : 100;          // 간이세액표의 80/100/120% 중 선택(원천징수 선택)
-    var taxAuto = floor10(st.tax * taxPct / 100);
+    var taxAuto = daily ? 0 : floor10(st.tax * taxPct / 100);
     var incomeTax = manual ? (+w.tax || 0) : taxAuto, localAuto = floor10(incomeTax * 0.1);
     if (manual) edited.push('tax');
     var localTax = pick('localTax', localAuto);
-    var ded = { health: ins.health[0], pension: ins.pension[0], employ: ins.employ[0], incomeTax: incomeTax, localTax: localTax };
+    // 4대보험: 고지서 값. 고지서를 아직 안 넣었으면 고용보험만 (과세 급여 × 0.9%, 65세 이상 0) 으로 어림
+    var employEst = (!ins && S.estimateEmploy !== false) ? floor10(taxable * 0.009) * (age != null && age >= 65 ? 0 : 1) : null;
+    var h = ins ? ins.health : [0, 0], pe = ins ? ins.pension : [0, 0], em = ins ? ins.employ : [employEst || 0, 0];
+    var ded = { health: h[0], pension: pe[0], employ: em[0], incomeTax: incomeTax, localTax: localTax };
     var dedTotal = ded.health + ded.pension + ded.employ + ded.incomeTax + ded.localTax;
-    var er = { health: ins.health[1], pension: ins.pension[1], employ: ins.employ[1], accident: ins.accident };
+    var er = { health: h[1], pension: pe[1], employ: em[1], accident: ins ? ins.accident : 0 };
     var erTotal = er.health + er.pension + er.employ + er.accident;
+    var care = ins && ins.care != null ? ins.care : null;
     return {
       full: full, firstYear: firstYear, juRaw: Math.min(weeklyHours, 40) / 40 * 8 * hourly,
       hourly: hourly, hoursPerDay: hpd, dayRate: dayRate, worked: worked, days: days, weeklyDays: wd, weeklyHours: weeklyHours,
-      juEligible: juEligible, juUnit: juUnit, joo: joo, wolcha: wolcha, extraHours: extraHours,
+      juEligible: juEligible, juUnit: juUnit, joo: joo, wolcha: wolcha, wolchaPaidDays: wolchaPaidDays, extraHours: extraHours,
       basePay: basePay, juPay: juPay, wolchaPay: wolchaPay, extraPay: extraPay, gross: gross,
+      holidayPay: holidayPay, snack: snack, transport: transport, otherAllow: otherAllow, holidayBonus: holidayBonus, allow: allow,
+      nonTax: nonTax, taxable: taxable, paidHours: hours, codes: codes,
+      counts: { O: cnt('O'), L: cnt('L'), E: cnt('E'), X: cnt('X'), A: cnt('A'), H: cnt('H'), S: cnt('S'), P: cnt('P'), W: holW, w: holw },
+      used: used, sickDays: sickDays, sickPaid: sickPaid, leaveMode: leaveMode, leaveBalance: leaveBalance,
+      age: age, contractDays: contractDays, daily: daily, employEst: employEst, care: care,
       ded: ded, dedTotal: dedTotal, net: gross - dedTotal, er: er, erTotal: erTotal, total: gross + erTotal,
-      special: joo + wolcha > 0 || extraHours > 0,
-      tax: { auto: taxAuto, manual: manual, row: st.row, fam: st.fam, known: st.known, pct: taxPct, base: gross },
-      edited: edited, autoDayRate: autoRate, autoJuUnit: autoJu, localAuto: localAuto
+      special: joo + wolchaPaidDays > 0 || extraHours > 0 || allow > 0,
+      tax: { auto: taxAuto, manual: manual, row: st.row, fam: st.fam, known: st.known, pct: taxPct, base: taxable, daily: daily },
+      edited: edited, autoDayRate: autoRate, autoJuUnit: autoJu, localAuto: localAuto, baseAuto: baseAuto
     };
   }
   function calcAll(workers, S) {
@@ -247,6 +317,7 @@ var WAGE = (function () {
       var cols = {};
       if (kind === 'health') {
         cols.emp = colOf(rows, hdr, /근로자총부담금/); cols.er = colOf(rows, hdr, /사업장부담금/);
+        cols.hOnly = colOf(rows, hdr, /^건강고지보험료/); cols.care = colOf(rows, hdr, /^장기요양고지보험료/);
         if (cols.emp < 0) cols.emp = cols.er = colOf(rows, hdr, /고지보험료계/);
       } else if (kind === 'pension') {
         cols.emp = colOf(rows, hdr, /본인기여금/); cols.er = colOf(rows, hdr, /사용자부담금/);
@@ -270,7 +341,7 @@ var WAGE = (function () {
         var p = get(nm, b6); p.rows++; p.seen = p.seen || {}; if (p.seen[kind]) p.dup = true; p.seen[kind] = 1;
         if (cDept >= 0 && r[cDept]) p.dept = String(r[cDept]).trim();
         if (cHire >= 0) { var h = dateOnly(r[cHire]); if (h && (!p.hire || h < p.hire)) p.hire = h; }
-        if (kind === 'health') { p.health[0] += num(r[cols.emp]); p.health[1] += num(r[cols.er]); }
+        if (kind === 'health') { p.health[0] += num(r[cols.emp]); p.health[1] += num(r[cols.er]); if (cols.care >= 0) p.care = (p.care || 0) + num(r[cols.care]); }
         else if (kind === 'pension') { p.pension[0] += num(r[cols.emp]); p.pension[1] += num(r[cols.er]); }
         else if (kind === 'employ') { p.employ[0] += num(r[cols.emp]); p.employ[1] += cols.er.reduce(function (a, c) { return a + num(r[c]); }, 0); }
         else if (kind === 'accident') { p.accident += num(r[cols.er]); }
@@ -295,6 +366,7 @@ var WAGE = (function () {
       ins.health[0] += p.health[0]; ins.health[1] += p.health[1]; ins.pension[0] += p.pension[0]; ins.pension[1] += p.pension[1];
       ins.employ[0] += p.employ[0]; ins.employ[1] += p.employ[1]; ins.accident += p.accident;
       if (p.hire && (!ins.hire || p.hire < ins.hire)) ins.hire = p.hire; ins.dept = p.dept; ins.rows = (ins.rows || 0) + p.rows;
+      if (p.care != null) ins.care = (ins.care || 0) + p.care;
     });
     ins.dup = !!hit && hit.some(function (p) { return p.dup; });
     return ins;
@@ -304,7 +376,7 @@ var WAGE = (function () {
   var ROSTER_HEAD = {
     name: /^(성명|이름|근로자명|근로자|성함)$/, rrn: /^(주민등록번호|주민번호|주민등록|생년월일|생년|주민\(생년월일\))$/,
     bank: /^(은행|은행명|금융기관)$/, acct: /^(계좌번호|계좌|계좌\(번호\)|입금계좌)$/, kind: /^(구분|근무구분|근무형태|근무|평일주말)$/,
-    hire: /^(입사일|고용일|취득일|입사일자|근무시작일)$/, tax: /^(소득세|근로소득세)$/, note: /^(비고)$/,
+    hire: /^(입사일|고용일|취득일|입사일자|근무시작일|계약시작일|시작일)$/, end: /^(근무종료일|계약종료일|계약만료일|종료일|퇴사일)$/, tax: /^(소득세|근로소득세)$/, note: /^(비고)$/,
     fam: /^(공제대상가족|공제대상가족수|부양가족|부양가족수|가족수|공제가족)$/, kids: /^(자녀|자녀수|8세이상20세이하자녀|8~20세자녀)$/
   };
   var BANKS = ['국민', '신한', '우리', '하나', '농협', 'NH', '기업', 'IBK', 'SC', '제일', '씨티', '카카오', '케이', '토스', '새마을', '신협', '우체국', '수협', '산림', '부산', '대구', '경남', '광주', '전북', '제주', 'KDB', '산업'];
@@ -335,10 +407,10 @@ var WAGE = (function () {
       if (!bank && acct) { var sp = splitBankAccount(acct); if (sp.bank) { bank = sp.bank; acct = sp.acct; } }
       var kindTxt = map.kind != null ? String(row[map.kind] || '') : '';
       var kind = /주말|토|일/.test(kindTxt) && !/평일/.test(kindTxt) ? 'weekend' : 'weekday';
-      var hire = map.hire != null ? dateOnly(row[map.hire]) : '';
+      var hire = map.hire != null ? dateOnly(row[map.hire]) : '', end = map.end != null ? dateOnly(row[map.end]) : '';
       var tax = map.tax != null && row[map.tax] !== '' && row[map.tax] != null ? num(row[map.tax]) : null;
       var fam = map.fam != null && row[map.fam] !== '' ? Math.max(1, num(row[map.fam])) : 1, kids = map.kids != null && row[map.kids] !== '' ? Math.max(0, num(row[map.kids])) : 0;
-      out.push({ name: name, birth6: rr.birth6, birth8: rr.birth8, rrnOk: rr.ok, bank: bank, account: acct, kind: kind, hire: hire, tax: tax, fam: fam, kids: kids, note: map.note != null ? String(row[map.note] || '') : '' });
+      out.push({ name: name, birth6: rr.birth6, birth8: rr.birth8, rrnOk: rr.ok, bank: bank, account: acct, kind: kind, hire: hire, end: end, tax: tax, fam: fam, kids: kids, note: map.note != null ? String(row[map.note] || '') : '' });
     }
     return { workers: out, skipped: skipped };
   }
@@ -359,7 +431,7 @@ var WAGE = (function () {
   var api = {
     floor10: floor10, DOW_KO: DOW_KO, parseYm: parseYm, monthDates: monthDates, holidayName: holidayName, isoOf: isoOf, iso: iso,
     parseRrn: parseRrn, birth6Of: birth6Of, scheduledDow: scheduledDow, workDates: workDates, scheduledDatesInMonth: scheduledDatesInMonth,
-    calcWorker: calcWorker, calcAll: calcAll, simpleTax: simpleTax, hourlyOf: hourlyOf, parseInsurance: parseInsurance, matchInsurance: matchInsurance,
+    calcWorker: calcWorker, calcAll: calcAll, simpleTax: simpleTax, dayCodes: dayCodes, CODE_INFO: CODE_INFO, codeKey: codeKey, codeSym: codeSym, ageAt: ageAt, hourlyOf: hourlyOf, parseInsurance: parseInsurance, matchInsurance: matchInsurance,
     parseRoster: parseRoster, parsePayNotice: parsePayNotice, splitBankAccount: splitBankAccount
   };
   if (typeof module !== 'undefined') module.exports = api;

@@ -211,7 +211,7 @@ if j > 0 and os.environ.get('ALIGN_BODY', '0') == '1':
     if len(cols):
         mid = bimg.shape[1] / 2.0; cols = cols[np.abs(cols - mid) < bimg.shape[1] * 0.3]
         ncx = (cols.min() + cols.max()) / 2.0 if len(cols) else mid
-        face_cx = 232 + cx_ff; nbx = int(round(face_cx - 184 - ncx))
+        face_cx = 232 + cx_ff; nbx = int(round(face_cx - 184 - ncx)) - int(os.environ.get('HEAD_DX', '0'))   # HEAD_DX: 머리를 상체 대비 오른쪽으로(상체를 왼쪽으로) 옮김
         open(p, 'wb').write(raw[:j + 4] + int(nbx).to_bytes(2, 'big', signed=True) + int(oby).to_bytes(2, 'big', signed=True) + raw[j + 8:])
         print('상체 목 중심 맞춤: bx', nbx, '(목 중심', ncx, ')')
 

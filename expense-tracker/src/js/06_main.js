@@ -9,6 +9,7 @@ function renderSettings() {
     <div class="row"><button class="btn" data-act="xl-daily">엑셀 파일 선택 (일상경비·공공요금)</button><button class="btn" data-act="datadir">데이터 폴더 열기</button></div>
     <p class="muted" style="margin:8px 0 0">데이터는 자동으로 <b>내 PC의 일상경비관리 폴더(AppData)</b>에 저장되고, 하루 한 번 자동 백업(30일)됩니다.</p></div>` : ''}
   <div class="card"><h2>보여줄 화면</h2><p class="sub" style="margin:0 0 8px">기본은 <b>일상경비·공공요금</b>입니다. 켜면 <b>통계목별 조회 엑셀</b>에 있는 모든 사업(인건비·사업비 포함)의 예산·집행·잔액을 사업별로 볼 수 있는 <b>전체 사업 진척</b> 탭이 추가됩니다.</p>
+    <label class="row" style="gap:8px;margin-bottom:6px"><input type="checkbox" id="s-mgr" ${S.opt && S.opt.mgr ? 'checked' : ''}> <b>사업담당자 모드</b> <span class="muted">(일상경비·공공요금 탭을 숨기고 [사업담당자 예산관리]부터 시작 — 일상경비를 안 쓰는 담당자용)</span></label>
     <label class="row" style="gap:8px;margin-bottom:6px"><input type="checkbox" id="s-helper" ${S.opt && S.opt.helper ? 'checked' : ''}> <b>공익요원 모드</b> <span class="muted">(이 PC는 [고지서 분류]만 보이고 시작 화면도 그 탭 — 끄려면 [설정·백업]에서 해제)</span></label>
     <label class="row" style="gap:8px"><input type="checkbox" id="s-biz" ${S.opt && S.opt.biz === false ? '' : 'checked'}> <b>과 전체 예산</b> 탭 표시 (전체 사업 진척 · 과 요약 보고서) ${S.biz ? `<span class="muted">(불러온 자료: ${esc(S.biz.file)} · ${S.biz.entries.length}건)</span>` : '<span class="muted">(통계목별 조회 엑셀을 불러오면 채워집니다)</span>'}</label></div>
   ${chartThemeCardHTML()}
@@ -45,14 +46,15 @@ $('#p-settings').addEventListener('click', e => {
     S.utilBudget = { elec: null, water: null, tel: null }; UI.util.month = null; save(); init(); toast(`${y}년 장부를 시작했습니다`);
   }
 });
-$('#p-settings').addEventListener('change', e => { if (e.target.id === 's-thrlow' || e.target.id === 's-thrhot') { S.opt = S.opt || {}; const v = Math.round(+e.target.value); if (v > 0) { S.opt[e.target.id === 's-thrlow' ? 'thrLow' : 'thrHot'] = v; save(); toast('경고 기준을 저장했습니다'); } return; } if (e.target.id === 's-helper') { S.opt = S.opt || {}; S.opt.helper = e.target.checked; save(); init(); UI.tab = S.opt.helper ? 'sort' : 'settings'; showTab(UI.tab); toast(S.opt.helper ? '공익요원 모드를 켰습니다' : '공익요원 모드를 껐습니다'); return; } if (e.target.id === 's-biz') { S.opt = S.opt || {}; S.opt.biz = e.target.checked; save(); init(); UI.tab = 'settings'; showTab('settings'); toast(S.opt.biz ? '과 전체 예산 탭(전체 사업 진척 · 요약 보고서)을 켰습니다' : '과 전체 예산 탭을 껐습니다'); } if (e.target.id === 's-dept') { S.dept = e.target.value.trim(); save(); updateTitle(); } });
+$('#p-settings').addEventListener('change', e => { if (e.target.id === 's-thrlow' || e.target.id === 's-thrhot') { S.opt = S.opt || {}; const v = Math.round(+e.target.value); if (v > 0) { S.opt[e.target.id === 's-thrlow' ? 'thrLow' : 'thrHot'] = v; save(); toast('경고 기준을 저장했습니다'); } return; } if (e.target.id === 's-mgr') { S.opt = S.opt || {}; S.opt.mgr = e.target.checked; save(); renderTabBar(); UI.tab = S.opt.mgr ? 'mgr' : 'settings'; showTab(UI.tab); toast(S.opt.mgr ? '사업담당자 모드를 켰습니다' : '사업담당자 모드를 껐습니다'); return; } if (e.target.id === 's-helper') { S.opt = S.opt || {}; S.opt.helper = e.target.checked; save(); init(); UI.tab = S.opt.helper ? 'sort' : 'settings'; showTab(UI.tab); toast(S.opt.helper ? '공익요원 모드를 켰습니다' : '공익요원 모드를 껐습니다'); return; } if (e.target.id === 's-biz') { S.opt = S.opt || {}; S.opt.biz = e.target.checked; save(); init(); UI.tab = 'settings'; showTab('settings'); toast(S.opt.biz ? '과 전체 예산 탭(전체 사업 진척 · 요약 보고서)을 켰습니다' : '과 전체 예산 탭을 껐습니다'); } if (e.target.id === 's-dept') { S.dept = e.target.value.trim(); save(); updateTitle(); } });
 
 /* 숫자 칸을 떠날 때 콤마 형식 복원 */
 document.addEventListener('focusout', e => { const t = e.target; if (t.matches && t.matches('input.cellin[inputmode="numeric"]')) { const v = parseNum(t.value); if (v != null && !isNaN(v)) t.value = won(v); } });
 
-function tabList() { if (S.opt && S.opt.helper) return [['sort', '고지서 분류'], ['guide', '사용법'], ['settings', '설정·백업']]; const t = [['daily', '일상경비 집행현황'], ['util', '공공요금 집행현황'], ['sort', '고지서 분류']]; if (!(S.opt && S.opt.biz === false)) t.push(['biz', '전체 사업 진척'], ['report', '과 요약 보고서'], ['doc', '보고서 출력']); t.push(['import', '파일 불러오기'], ['guide', '사용법'], ['settings', '설정·백업']); return t; }
-const TABS_ALL = ['daily', 'util', 'sort', 'biz', 'report', 'doc', 'import', 'guide', 'settings'];
-const RENDER = { daily: renderDaily, util: renderUtil, sort: renderSort, biz: renderBiz, report: renderReport, doc: renderDoc, import: renderImport, guide: renderGuide, settings: renderSettings };
+function tabList() { if (S.opt && S.opt.helper) return [['sort', '고지서 분류'], ['guide', '사용법'], ['settings', '설정·백업']]; if (S.opt && S.opt.mgr) { const m = [['mgr', '사업담당자 예산관리']]; if (!(S.opt.biz === false)) m.push(['biz', '전체 사업 진척'], ['report', '과 요약 보고서'], ['doc', '보고서 출력']); m.push(['import', '파일 불러오기'], ['guide', '사용법'], ['settings', '설정·백업']); return m; }
+  const t = [['daily', '일상경비 집행현황'], ['util', '공공요금 집행현황'], ['sort', '고지서 분류'], ['mgr', '사업담당자 예산관리']]; if (!(S.opt && S.opt.biz === false)) t.push(['biz', '전체 사업 진척'], ['report', '과 요약 보고서'], ['doc', '보고서 출력']); t.push(['import', '파일 불러오기'], ['guide', '사용법'], ['settings', '설정·백업']); return t; }
+const TABS_ALL = ['daily', 'util', 'sort', 'mgr', 'biz', 'report', 'doc', 'import', 'guide', 'settings'];
+const RENDER = { daily: renderDaily, util: renderUtil, sort: renderSort, mgr: renderMgr, biz: renderBiz, report: renderReport, doc: renderDoc, import: renderImport, guide: renderGuide, settings: renderSettings };
 function showTab(t) {
   UI._noKeep = true; UI.tab = t; $$('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
   TABS_ALL.forEach(k => { $('#p-' + k).hidden = k !== t; }); RENDER[t](); UI._noKeep = false; window.scrollTo(0, 0);
@@ -62,7 +64,7 @@ function updateBackupChip() {
   c.textContent = lb ? '백업 ' + (lb.getMonth() + 1) + '/' + lb.getDate() : '백업 안 함'; c.classList.toggle('warn', days > 14); c.title = '[설정·백업] 탭에서 백업 파일을 저장하세요';
 }
 function updateTitle() { const t = `${S.year} ${S.dept ? S.dept + ' ' : ''}일상경비·공공요금 관리`; $('#ttl').textContent = t; document.title = t; }
-function renderTabBar() { $('#tabs').innerHTML = tabList().map(([k, n]) => `${k === 'biz' || k === 'import' ? '<span class="tabsep" aria-hidden="true"></span>' : ''}<button role="tab" data-t="${k}" aria-selected="${k === UI.tab}">${n}</button>`).join(''); }
+function renderTabBar() { $('#tabs').innerHTML = tabList().map(([k, n]) => `${k === 'mgr' || k === 'biz' || k === 'import' ? '<span class="tabsep" aria-hidden="true"></span>' : ''}<button role="tab" data-t="${k}" aria-selected="${k === UI.tab}">${n}</button>`).join(''); }
 function init() {
   for (const k in S.util) ensurePaid(S.util[k]);
   S.tx = S.tx || []; S.opt = S.opt || {}; applyChartTheme(); if (S.biz && !(S.hist || []).some(h => h.asOf === S.biz.asOf)) pushHist(S.biz); if (['biz', 'report', 'doc'].includes(UI.tab) && S.opt.biz === false) UI.tab = 'daily'; if (S.opt.helper && !['sort', 'guide', 'settings'].includes(UI.tab)) UI.tab = 'sort'; updateTitle();

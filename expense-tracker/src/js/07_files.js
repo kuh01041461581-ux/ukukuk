@@ -50,6 +50,7 @@ async function importExcelFile(file, intent) {
       S.biz = { asOf, file: file.name, entries: r.ledger.entries }; S.opt = S.opt || {}; pushHist(S.biz);
       if (S.opt.biz !== false) toast('과 전체 예산 자료를 불러왔습니다 — [전체 사업 진척]·[과 요약 보고서] 탭에서 볼 수 있습니다');
       save();   // 전체 사업 진척용(설정에서 켜면 보임)
+      if ((S.opt && S.opt.mgr) || UI.mgrImport) { UI.mgrImport = false; showTab('mgr'); toast('통계목별 조회를 불러왔습니다 — [사업 고르기]로 내 사업을 선택하세요'); return; }
       if (!S.lines.length) {   // 새 장부: 일상경비 항목을 자동으로 만든다
         const made = linesFromEntries(r.ledger.entries, asOf);
         if (made.length) { S.lines = made; S.asOf = asOf; $('#asof').value = asOf; save(); UI.dsub = 'now'; showTab('daily'); toast(`${S.dept || ''} 일상경비 ${made.length}개 항목을 만들었습니다 — 안 쓰는 항목은 숨겨 주세요`); setTimeout(listDialog, 300); return; }

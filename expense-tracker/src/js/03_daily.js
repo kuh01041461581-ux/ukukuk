@@ -2,7 +2,10 @@
 function openDlg(html, onMount) {
   const d = $('#dlg'); d.innerHTML = html;
   d.onclose = null;
+  /* 아래쪽 버튼 줄은 창이 길어져도 잘리지 않게 바닥에 붙여 둔다 */
+  [...d.children].filter(x => !x.matches('h3,p,.muted')).slice(-1).forEach(x => { if (x.querySelector('button') && !x.querySelector('input,textarea,select,table')) x.classList.add('dlg-foot'); });
   if (!d.open) d.showModal();
+  d.scrollTop = 0;
   onMount && onMount(d);
   return d;
 }

@@ -2,6 +2,11 @@
 """양식 파일(forms/*/template.hwpx) 안의 큰 서식 정의(header.xml)·그림(BinData)·바탕쪽이 다른 양식과 똑같으면
 forms/_shared/<해시> 에 한 번만 두고 양식에는 '.ref'(해시) 표시만 남겨 프로그램 용량을 줄인다. 다시 돌려도 안전.
    사용: python tools/dedupe_forms.py     (양식을 새로 만든 뒤에는 꼭 한 번 돌리세요)"""
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 import hashlib
 import io
 import os

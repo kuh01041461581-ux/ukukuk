@@ -315,6 +315,13 @@ if j > 0 and os.environ.get('ALIGN_BODY', '0') == '1':
         open(p, 'wb').write(raw[:j + 4] + int(nbx).to_bytes(2, 'big', signed=True) + int(oby).to_bytes(2, 'big', signed=True) + raw[j + 8:])
         print('상체 목 중심 맞춤: bx', nbx, '(목 중심', ncx, ')')
 
+_ndx = int(os.environ.get('NECK_DX', '0'))                                          # NECK_DX: 목(머리)을 상체 대비 오른쪽(+)/왼쪽(-)으로 — 상체를 반대로 옮김
+if _ndx:
+    p = f'{mod}/fb1.d'; raw = open(p, 'rb').read(); j = raw.find(b'BIGH')
+    if j > 0:
+        _bx = int.from_bytes(raw[j + 4:j + 6], 'big', signed=True) - _ndx
+        open(p, 'wb').write(raw[:j + 4] + _bx.to_bytes(2, 'big', signed=True) + raw[j + 6:])
+
 # 상체(fb1) 윗부분을 머리에 맞춘다: (1) 예전 쪽진 머리용으로 칠해 둔 위쪽 머리카락 쐐기는 지운다(새 단발과 겹쳐 검은 조각처럼 보임)
 # (2) 상체 목 살색을 머리 쪽 목 색에 맞춰(위에서 아래로 서서히) 목 이음새 색 차이를 없앤다.
 p = f'{mod}/fb1.d'; raw = open(p, 'rb').read(); j = raw.find(b'BIGH')

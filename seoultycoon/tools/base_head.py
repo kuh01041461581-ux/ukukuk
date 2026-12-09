@@ -263,7 +263,8 @@ def fit_ff(name):
             a[..., :3] = np.clip(a[..., :3] + diff * sk[..., None] * (0.75 + 0.25 * edge_w), 0, 255)
         _d0 = ndi.distance_transform_edt(np.pad(a[..., 3] > 30, 1))[1:-1, 1:-1]; _lum = a[..., :3].mean(2); _med = np.median(_lum[sk]) if sk.any() else 200
         _cont = (_d0 < 15.0 / k) & ((_lum < _med * 0.9) | (a[..., 0] - a[..., 2] < 70)) & ub & (a[..., 3] > 30)            # 표정 조각 바깥 윤곽선(어두운 얼굴선)이 베이스 살색 위에 남으면 베이스 색으로 바꾼다
-        _ebw = np.clip(1.0 - (np.abs(np.arange(a.shape[0])[:, None] - ey_ff * k / 2.0) - 4.0 * k / 2.0) / (4.0 * k / 2.0), 0, 1); _ebw = np.broadcast_to(_ebw, _cont.shape)   # 눈 줄 보호 가중치(위아래로 서서히)
+        _ebw = np.clip(1.0 - (np.abs(np.arange(a.shape[0])[:, None] - (ey_ff - 3.0) * k / 2.0) - 7.0 * k / 2.0) / (3.0 * k / 2.0), 0, 1);   # 눈썹(눈 위 6화소)까지 보호 띠를 넓힌다
+        _ebw = np.broadcast_to(_ebw, _cont.shape)   # 눈 줄 보호 가중치(위아래로 서서히)
         _eyeband = _ebw > 0.5
         _cont = _cont & ~_eyeband
         a[..., :3] = np.where(_cont[..., None], under[..., :3], a[..., :3])
@@ -271,7 +272,7 @@ def fit_ff(name):
         dist = ndi.distance_transform_edt(np.pad(a[..., 3] > 30, 1))[1:-1, 1:-1]; R = 11.0 / k          # 그림 경계도 바깥으로 본다(맨 끝 열이 안 흐려져 세로선이 남던 문제)                # 바깥 윤곽에서 R 화소 안쪽까지 서서히 불투명
         fade = np.clip(dist / R, 0, 1) ** 1.2
         h_ = a.shape[0]; top = np.clip((np.arange(h_)[:, None] - 1.0 / k) / (12.0 / k), 0, 1) ** 1.5   # 이마 쪽은 더 길게(12화소) 흐려 위 경계 띠를 없앤다
-        fade = np.minimum(fade, np.broadcast_to(top, fade.shape))
+        fade = np.minimum(fade, np.broadcast_to(top, fade.shape)); fade = np.maximum(fade, _ebw * np.clip(_d0 / (3.0 / k), 0, 1))   # 눈썹 줄은 이마 흐림에서 빼서 진하게 남긴다(맨 끝 2~3화소만 흐림)
         ubs = ndi.binary_erosion(ub, iterations=1)                                     # 아래가 머리카락(베이스 살색 아님)인 곳은 흐리지 않는다 — 흐리면 머리카락이 비쳐 턱에 검은 얼룩이 생긴다
         hh, ww = a.shape[:2]; yy, xx = np.mgrid[0:hh, 0:ww].astype(float); eyk = ey_ff * k / 2.0
         top = eyk - 15.0 * k / 2.0; bot = hh - 1.0; cyo = (top + bot) / 2 + (bot - top) * 0.08; ryo = (bot - top) / 2 + (bot - top) * 0.08; rxo = ww / 2.0 + 1.0

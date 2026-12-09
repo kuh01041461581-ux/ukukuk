@@ -52,7 +52,7 @@ def b15():                                                                   # �
 def b19():                                                                   # 메가박스 → 롯데시네마(원본 건물 그대로, 간판 글자만 교체)
     """간판판이 오른쪽 위로 기울어진(기울기 -0.5) 면이라, 조립된 화면 좌표에서 글자를 그린 뒤 조각 시트로 되돌려 쓴다 → 글자도 같은 대각선."""
     import yx_table as Y
-    T, _ = Y.load(root + '/st2android/mod/yx.d'); t = T[19]; fr = t['frames'][-1]; rs = t['rects']
+    T, _ = Y.load(root + '/st2android/mod/yx.d' if os.path.exists(root + '/st2android/mod/yx.d') else root + '/work/st2/yx.d'); t = T[19]; fr = t['frames'][-1]; rs = t['rects']
     im = Image.open('/tmp/pk/b19.d').convert('RGBA'); px = im.load(); CR = (219, 219, 171, 255); back = {}
     for p, x, y in fr:
         rx, ry, rw, rh = rs[p]

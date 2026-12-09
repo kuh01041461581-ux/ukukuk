@@ -9,3 +9,4 @@ cp $T/a/0000000007.msd work/st1/
 unzip -q -o original/seoul_tycoon2_skt.zip -d $T/b && unzip -q -o $T/b/01036924.jar -d work/st2
 cp $T/b/P/data1.pak $T/b/P/cc2 work/st2/
 echo "work/st1/jar: $(ls work/st1/jar | wc -l) files, work/st2: $(ls work/st2 | wc -l) files"
+mkdir -p work/gpt && cp assets/gpt/*.png work/gpt/ 2>/dev/null || true     # 사용자 GPT 그림(저장소 assets/gpt 에 보관)

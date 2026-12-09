@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageFilter, ImageDraw
 from scipy import ndimage as ndi
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); gp = root + '/work/gpt'; src = root + '/work/st2'; mod = root + '/st2android/mod'
-if not os.path.exists(gp + '/sheet.png'): print('gpt 이미지 없음 — 건너뜀'); sys.exit(0)
+if not os.path.exists(gp): print('gpt 이미지 없음 — 건너뜀'); sys.exit(0)
 K = 2
 
 def cut(im, box, bgc, thr=70):
@@ -119,6 +119,7 @@ if hair_src:
         out.alpha_composite(hairHD)
         i2 = raw0.find(b'IEND') + 8; b2 = io.BytesIO(); out.save(b2, format='PNG', optimize=True); open(f'{mod}/fh{i}.d', 'wb').write(raw0[:i2] + b2.getvalue()); n += 1
 S0 = None
+if not os.path.exists(gp + '/sheet.png'): print('GPT 그림 반영', n, '장 (sheet.png 없음 — 인물 초상·비서 얼굴은 원본)'); sys.exit(0)
 # 2) 초상·상체·장식(sheet.png): 행별로 서로 붙은 인물을 가장 좁은 열에서 나눈다
 S = Image.open(gp + '/sheet.png').convert('RGB'); bgS = np.median(np.asarray(S)[:8, :8].reshape(-1, 3), axis=0)
 def label_free(box):                                           # 칸 왼쪽 위의 번호 글자 자리를 배경색으로 덮는다

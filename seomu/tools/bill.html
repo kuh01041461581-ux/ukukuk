@@ -552,7 +552,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
           <div class="advanced-item">
             <label for="pacing" style="font-size:12px;font-weight:600;color:var(--text-secondary);">요청 간격(초)</label>
             <input type="number" id="pacing" min="0.5" step="0.5" value="7">
-            <div class="caption">Gemini 무료 등급은 분당 요청 수(RPM) 제한이 있어요. 간격을 늘릴수록 429 오류가 줄어듭니다.</div>
+            <div class="caption">요청이 <b>출발하는 간격</b>이에요. 응답을 기다리는 동안 다음 장이 함께 진행돼 장당 약 이 시간만 걸립니다. 무료 등급은 그대로 두고, <b>유료 키라면 1초</b>로 줄이면 훨씬 빨라요. 429가 나면 자동으로 간격을 늘려 다시 시도합니다.</div>
           </div>
           <div class="advanced-item">
             <label class="checkline"><input type="checkbox" id="tokenSaver">토큰 절약 모드</label>
@@ -1177,6 +1177,18 @@ function canvasToResizedBase64(canvas, maxDim = 1600, quality = 0.90){
   return src.toDataURL("image/jpeg", quality).split(",")[1];
 }
 
+// 미리보기(표 썸네일·확대 보기)용 — data URL 대신 blob URL을 써서 표를 다시 그려도 가볍게 유지
+function canvasToBlobUrl(canvas, maxDim = 1400, quality = 0.8){
+  let src = canvas;
+  if (canvas.width > maxDim || canvas.height > maxDim){
+    const k = maxDim / Math.max(canvas.width, canvas.height);
+    src = document.createElement("canvas");
+    src.width = Math.round(canvas.width * k); src.height = Math.round(canvas.height * k);
+    src.getContext("2d").drawImage(canvas, 0, 0, src.width, src.height);
+  }
+  return new Promise(res => src.toBlob(b => res(b ? URL.createObjectURL(b) : ""), "image/jpeg", quality));
+}
+
 async function addPdfFile(file){
   if (typeof pdfjsLib === "undefined"){
     pdfStatusEl.style.display = "block";
@@ -1207,7 +1219,7 @@ async function addPdfFile(file){
         kind: "pdfpage",
         base64,
         hiBase64,
-        thumb: canvas.toDataURL("image/jpeg", 0.6),
+        thumb: await canvasToBlobUrl(canvas, 1400, 0.8),
         status: "대기",
         error: "",
         data: defaultRowData(),
@@ -1433,6 +1445,13 @@ async function callClaude(base64, apiKey, systemPrompt, crops = []){
   return extractJson(textBlock.text);
 }
 
+const noThinkingModels = new Set();
+function geminiThinkingConfig(model){
+  if (noThinkingModels.has(model)) return null;
+  if (/2\.5/.test(model)) return /pro/.test(model) ? { thinkingBudget: 128 } : { thinkingBudget: 0 };
+  return { thinkingLevel: /flash/.test(model) ? "minimal" : "low" };
+}
+
 async function callGemini(base64, apiKey, systemPrompt, crops = []){
   const model = $("#geminiModel").value || "gemini-3.6-flash";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1447,16 +1466,23 @@ async function callGemini(base64, apiKey, systemPrompt, crops = []){
     parts.push({ text: `[확대 영역: ${c.label}]` });
     parts.push({ inline_data: { mime_type: "image/jpeg", data: c.base64 } });
   });
+  const thinking = geminiThinkingConfig(model);
+  const send = withThinking => fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: Object.assign({ responseMimeType: "application/json", temperature: 0.1 },
+        withThinking && thinking ? { thinkingConfig: thinking } : {})
+    })
+  });
   let res;
   try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
-      })
-    });
+    res = await send(true);
+    if (thinking && res.status === 400){
+      const peek = await res.clone().text().catch(() => "");
+      if (/thinking/i.test(peek)){ noThinkingModels.add(model); res = await send(false); }
+    }
   } catch (networkErr){
     throw new Error(`Gemini API 요청 실패(네트워크): ${networkErr.message}`);
   }
@@ -1486,9 +1512,29 @@ async function recognizeBill(base64, systemPrompt, crops = []){
 
 function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
 
+// 모든 AI 호출(1차 인식·계좌 재확인)이 거치는 출발 간격 조절기.
+// 예전에는 한 장의 응답을 다 기다린 뒤 다시 N초를 쉬어서 장당 (응답시간 + N초)이 걸렸다.
+// 지금은 요청이 "출발"하는 간격만 N초로 지키고 응답은 겹쳐서 기다리므로 장당 약 N초로 줄어든다.
+// 429(한도 초과)를 한 번이라도 만나면 이번 작업 동안 간격을 1.5배로 늘려 다시 막히지 않게 한다.
+const rateGate = { nextAt: 0, intervalMs: 7000, pauseUntil: 0 };
+async function acquireSlot(){
+  while (true){
+    const now = Date.now();
+    const at = Math.max(rateGate.nextAt, rateGate.pauseUntil);
+    if (now >= at){ rateGate.nextAt = now + rateGate.intervalMs; return; }
+    await sleep(Math.min(at - now, 1000));
+  }
+}
+function noteRateLimited(waitMs){
+  rateGate.pauseUntil = Math.max(rateGate.pauseUntil, Date.now() + waitMs);
+  rateGate.intervalMs = Math.min(30000, Math.round(rateGate.intervalMs * 1.5));
+}
+
 // ---- 인식 처리 ----
 async function getRowBase64(row){
-  return row.kind === "pdfpage" ? row.base64 : fileToResizedBase64(row.file);
+  if (row.kind === "pdfpage") return row.base64;
+  if (!row.base64) row.base64 = await fileToResizedBase64(row.file);
+  return row.base64;
 }
 
 // 429(요청 한도 초과)를 만나면 곧바로 실패 처리하지 않고, 안내된 대기시간(또는 지수 백오프)만큼
@@ -1497,11 +1543,13 @@ async function recognizeWithRetry(row, base64, prompt, crops, maxRetries = 4){
   let attempt = 0;
   while (true){
     try {
+      await acquireSlot();
       return await recognizeBill(base64, prompt, crops);
     } catch (err){
       if (err.isRateLimit && attempt < maxRetries){
         attempt += 1;
         const waitMs = Math.min(60000, err.retryAfterMs || 4000 * Math.pow(2, attempt));
+        noteRateLimited(waitMs);
         row.status = "인식중";
         row.error = `요청 한도(429) 초과 — ${Math.ceil(waitMs / 1000)}초 후 자동 재시도 (${attempt}/${maxRetries})`;
         render();
@@ -1517,7 +1565,8 @@ async function recognizeWithRetry(row, base64, prompt, crops, maxRetries = 4){
 // (기본 1600px 이미지를 3배 확대해봐야 새 디테일이 생기지 않아 5/6 구분이 개선되지 않는다.)
 async function getRowHiBase64(row){
   if (row.kind === "pdfpage") return row.hiBase64 || row.base64;
-  return fileToResizedBase64(row.file, 3200, 0.92);
+  if (!row.hiBase64) row.hiBase64 = await fileToResizedBase64(row.file, 3200, 0.92);
+  return row.hiBase64;
 }
 
 // 1차 결과의 농협 계좌 위치를 고해상도 원본에서 잘라 확대한 뒤, 그 부분만 다시 읽어 교차 검증한다.
@@ -1627,12 +1676,19 @@ async function processAll(){
   const btn = $("#processBtn");
   btn.disabled = true;
   const targets = rows.filter(r => r.status === "대기" || r.status === "오류" || r.status === "확인필요");
-  const pacingMs = Math.max(300, Math.round((parseFloat(pacingInput.value) || 7) * 1000));
-  for (const row of targets){
-    // eslint-disable-next-line no-await-in-loop
-    await processOne(row);
-    await sleep(pacingMs); // 연속 호출 시 API 속도 제한(429) 방지용 지연 — "요청 간격" 설정값 사용
-  }
+  rateGate.intervalMs = Math.max(300, Math.round((parseFloat(pacingInput.value) || 7) * 1000));
+  rateGate.nextAt = 0;
+  targets.forEach(r => { r.status = "대기"; });
+  // 여러 장을 동시에 진행(최대 6장). 실제 요청 출발은 acquireSlot()이 "요청 간격"대로 줄 세운다.
+  const queue = targets.slice();
+  const workers = Array.from({ length: Math.min(6, queue.length) }, async () => {
+    while (queue.length){
+      const row = queue.shift();
+      // eslint-disable-next-line no-await-in-loop
+      await processOne(row);
+    }
+  });
+  await Promise.all(workers);
   btn.disabled = false;
 }
 

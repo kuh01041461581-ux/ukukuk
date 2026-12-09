@@ -158,9 +158,14 @@ def make_pixel_chunpo():
     # 지붕(앞 경사 밝음 / 옆 경사 어두움) + 마름모 기와 + 용마루
     R = 7; o = 0.04; bm = (B0 + B1) / 2
     front = [(A0 - o, B1 + o, H), (A1 + o, B1 + o, H), (A1 - 0.06, bm, H + R), (A0 + 0.06, bm, H + R)]; ry = p.G(A0, bm, H + R)[1]
-    checker(p, front, hx('6cb496'), hx('4f9a80'), 0, bands=[(ry - 2, ry + 3, hx('9adcbc'), hx('78c0a2')), (ry + 3, ry + 7, hx('78c0a2'), hx('5ca88c')), (ry + 7, ry + 12, hx('5ca88c'), hx('46907a')), (ry + 12, ry + 40, hx('46907a'), hx('367a66'))])
+    checker(p, front, hx('66747e'), hx('5a6872'), 0, bands=[(ry - 2, ry + 3, hx('808e98'), hx('74828c')), (ry + 3, ry + 7, hx('6e7c86'), hx('64727c')), (ry + 7, ry + 12, hx('606e78'), hx('56646e')), (ry + 12, ry + 40, hx('56646e'), hx('4c5a64'))])   # 사진: 회청색 슬레이트
     side_r = [(A1 + o, B0 - o, H), (A1 + o, B1 + o, H), (A1 - 0.06, bm, H + R)]
-    checker(p, side_r, hx('3a7e68'), hx('2d6a58'), 1, bands=[(ry - 2, ry + 8, hx('467e72'), hx('366a60')), (ry + 8, ry + 40, hx('366a60'), hx('2a5650'))])
+    checker(p, side_r, hx('48545e'), hx('3e4a54'), 1, bands=[(ry - 2, ry + 8, hx('505c66'), hx('46525c')), (ry + 8, ry + 40, hx('424e58'), hx('38444e'))])
+    _fm = mask_of(p, front); _sm = mask_of(p, side_r)                                                                       # 흰 마름모 무늬(슬레이트 위 사선 격자 교차점)
+    for yy in range(p.Hc):
+        for xx in range(96):
+            if _fm.getpixel((xx, yy)) and (xx + 2 * yy) % 6 == 0 and (xx - 2 * yy) % 12 == 0: p.im.putpixel((xx, yy), hx('d8e0e6'))
+            elif _sm.getpixel((xx, yy)) and (xx + 2 * yy) % 6 == 0 and (xx - 2 * yy) % 12 == 0: p.im.putpixel((xx, yy), hx('a8b2ba'))
     p.line((A0 - o, B1 + o, H), (A1 + o, B1 + o, H), hx('3a5450')); p.line((A1 + o, B0 - o, H), (A1 + o, B1 + o, H), hx('2f4744'))
     p.line((A0 + 0.06, bm, H + R), (A1 - 0.06, bm, H + R), hx('d4e8e0'))
     for i in range(1, 5):                                                                                                    # 옆 경사 기와 줄

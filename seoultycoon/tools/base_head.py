@@ -225,13 +225,14 @@ for _c in range(3): _last[:, _c] = np.where(_sk1, ndi.uniform_filter1d(_last[:, 
 _last[_sk1, 3] = 255
 _ext = np.zeros((EXT, out.shape[1], 4))
 for _i in range(EXT):
-    _mk = ndi.binary_dilation(_sk1, iterations=_i // 2) if _i >= 2 else _sk1          # 아래로 갈수록 어깨 쪽으로 조금씩 넓어지는 목(직사각형 방지)
+    _fl = _i // 2 + max(0, _i - EXT // 2)                                              # 아래쪽 절반은 어깨 쪽으로 더 빨리 벌어진다(목→어깨 곡선)
+    _mk = ndi.binary_dilation(_sk1, iterations=_fl) if _fl >= 1 else _sk1          # 아래로 갈수록 어깨 쪽으로 조금씩 넓어지는 목(직사각형 방지)
     _xs0 = np.where(_sk1)[0]; _row = _last.copy()
     if len(_xs0):
         for _x in np.where(_mk & ~_sk1)[0]: _row[_x] = _last[_xs0.min()] if _x < _xs0.min() else _last[_xs0.max()]
         _cx = (_xs0.min() + _xs0.max()) / 2.0; _hw = max(1.0, (_xs0.max() - _xs0.min()) / 2.0 + _i // 2)
         _row[:, :3] = _row[:, :3] * (1.0 - 0.18 * np.clip(np.abs(np.arange(out.shape[1]) - _cx) / _hw, 0, 1) ** 2)[:, None]   # 목 양옆 그늘(둥근 입체감)
-    _ext[_i] = np.where(_mk[:, None], _row, 0); _a = 1.0 if _i < EXT - 4 else (EXT - _i) / 5.0; _ext[_i, :, 3] *= _a; _dm = ndi.distance_transform_edt(np.pad(_mk, 1))[1:-1]; _ext[_i, :, 3] *= np.clip(_dm / 4.0, 0, 1)   # 목 양옆 가장자리도 4화소에 걸쳐 부드럽게   # 목은 불투명하게 이어지고 마지막 4줄만 상체로 서서히
+    _ext[_i] = np.where(_mk[:, None], _row, 0); _a = 1.0 if _i < EXT - 7 else (EXT - _i) / 8.0; _ext[_i, :, 3] *= _a; _dm = ndi.distance_transform_edt(np.pad(_mk, 1))[1:-1]; _ext[_i, :, 3] *= np.clip(_dm / 5.0, 0, 1)   # 목 양옆 가장자리도 4화소에 걸쳐 부드럽게   # 목은 불투명하게 이어지고 마지막 4줄만 상체로 서서히
     _xs = np.where(_sk1)[0]
     if len(_xs): _sd = np.minimum(np.arange(out.shape[1]) - _xs.min(), _xs.max() - np.arange(out.shape[1])); _ext[_i, :, 3] *= np.clip((_sd + 1) / 3.0, 0, 1)   # 목 양옆도 부드럽게
 out = np.concatenate([out, _ext], axis=0)

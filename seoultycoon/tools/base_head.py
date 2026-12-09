@@ -231,7 +231,8 @@ for _i in range(EXT):
     if len(_xs0):
         for _x in np.where(_mk & ~_sk1)[0]: _row[_x] = _last[_xs0.min()] if _x < _xs0.min() else _last[_xs0.max()]
         _cx = (_xs0.min() + _xs0.max()) / 2.0; _hw = max(1.0, (_xs0.max() - _xs0.min()) / 2.0 + _i // 2)
-        _row[:, :3] = _row[:, :3] * (1.0 - 0.18 * np.clip(np.abs(np.arange(out.shape[1]) - _cx) / _hw, 0, 1) ** 2)[:, None]   # 목 양옆 그늘(둥근 입체감)
+        _row[:, :3] = _row[:, :3] * (1.0 - (0.38 if os.environ.get('NECK_STYLE') == 'C' else 0.18) * np.clip(np.abs(np.arange(out.shape[1]) - _cx) / _hw, 0, 1) ** 2)[:, None]
+        if os.environ.get('NECK_STYLE') == 'B' and EXT - 7 <= _i <= EXT - 5: _row[:, :3] = _row[:, :3] * (0.86 + 0.14 * np.clip(np.abs(np.arange(out.shape[1]) - _cx) / (_hw * 0.9), 0, 1))[:, None]   # 쇄골 위 옅은 그늘선   # 목 양옆 그늘(둥근 입체감)
     _ext[_i] = np.where(_mk[:, None], _row, 0); _a = 1.0 if _i < EXT - 7 else (EXT - _i) / 8.0; _ext[_i, :, 3] *= _a; _dm = ndi.distance_transform_edt(np.pad(_mk, 1))[1:-1]; _ext[_i, :, 3] *= np.clip(_dm / 5.0, 0, 1)   # 목 양옆 가장자리도 4화소에 걸쳐 부드럽게   # 목은 불투명하게 이어지고 마지막 4줄만 상체로 서서히
     _xs = np.where(_sk1)[0]
     if len(_xs): _sd = np.minimum(np.arange(out.shape[1]) - _xs.min(), _xs.max() - np.arange(out.shape[1])); _ext[_i, :, 3] *= np.clip((_sd + 1) / 3.0, 0, 1)   # 목 양옆도 부드럽게

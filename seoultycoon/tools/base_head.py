@@ -220,6 +220,9 @@ BOT = int(os.environ.get('BASE_BOTTOM_CUT', '1')) * 2
 if BOT: out = out[:-BOT]                                                              # 베이스 그림 맨 아래 1줄(저해상도) 잘라 냄 — 목 끝의 경계 줄
 EXT = int(os.environ.get('NECK_EXT', '8'))                                         # 목을 아래로 EXT 줄 늘려 상체 윗부분(어두운 목 그늘·머리끝)을 덮는다, 마지막 5줄만 서서히 투명
 _last = out[-1].copy(); _sk1 = (_last[:, 3] > 120) & (_last[:, 0] > 120) & (_last[:, 0] > _last[:, 2] + 30) & (_last[:, :3].mean(1) > 110)
+_wk = _sk1.astype(float); _den = ndi.uniform_filter1d(_wk, 7) + 1e-6
+for _c in range(3): _last[:, _c] = np.where(_sk1, ndi.uniform_filter1d(_last[:, _c] * _wk, 7) / _den, _last[:, _c])   # 살색 화소끼리만 가로로 부드럽게(배경 회색이 섞이지 않게)
+_last[_sk1, 3] = 255
 _ext = np.zeros((EXT, out.shape[1], 4))
 for _i in range(EXT):
     _mk = ndi.binary_dilation(_sk1, iterations=_i // 2) if _i >= 2 else _sk1          # 아래로 갈수록 어깨 쪽으로 조금씩 넓어지는 목(직사각형 방지)
@@ -228,7 +231,7 @@ for _i in range(EXT):
         for _x in np.where(_mk & ~_sk1)[0]: _row[_x] = _last[_xs0.min()] if _x < _xs0.min() else _last[_xs0.max()]
         _cx = (_xs0.min() + _xs0.max()) / 2.0; _hw = max(1.0, (_xs0.max() - _xs0.min()) / 2.0 + _i // 2)
         _row[:, :3] = _row[:, :3] * (1.0 - 0.18 * np.clip(np.abs(np.arange(out.shape[1]) - _cx) / _hw, 0, 1) ** 2)[:, None]   # 목 양옆 그늘(둥근 입체감)
-    _ext[_i] = np.where(_mk[:, None], _row, 0); _a = 1.0 - _i / float(EXT); _ext[_i, :, 3] *= _a ** 0.8
+    _ext[_i] = np.where(_mk[:, None], _row, 0); _a = 1.0 if _i < EXT - 4 else (EXT - _i) / 5.0; _ext[_i, :, 3] *= _a; _dm = ndi.distance_transform_edt(np.pad(_mk, 1))[1:-1]; _ext[_i, :, 3] *= np.clip(_dm / 4.0, 0, 1)   # 목 양옆 가장자리도 4화소에 걸쳐 부드럽게   # 목은 불투명하게 이어지고 마지막 4줄만 상체로 서서히
     _xs = np.where(_sk1)[0]
     if len(_xs): _sd = np.minimum(np.arange(out.shape[1]) - _xs.min(), _xs.max() - np.arange(out.shape[1])); _ext[_i, :, 3] *= np.clip((_sd + 1) / 3.0, 0, 1)   # 목 양옆도 부드럽게
 out = np.concatenate([out, _ext], axis=0)
@@ -317,6 +320,11 @@ if j > 0 and os.environ.get('BODY_TOPFIX', '1') == '1':
     bimg = np.asarray(Image.open(io.BytesIO(raw[j + 8:])).convert('RGBA')).astype(float)
     hb = bimg.shape[0]; lum = bimg[..., :3].mean(2)
     for y in range(min(12, hb)): bimg[y, (bimg[y, :, 3] > 0) & (lum[y] < 95), 3] = 0
+    _op = bimg[..., 3] > 0; _lab, _nn = ndi.label(_op[:22])                        # 윗부분 떠다니는 작은 점(지운 머리카락 찌꺼기) 제거
+    if _nn:
+        _sz = ndi.sum(_op[:22], _lab, range(1, _nn + 1))
+        for _ci, _cs in enumerate(_sz):
+            if _cs < 40: bimg[:22][_lab == _ci + 1, 3] = 0
     bsk = (bimg[..., 3] > 100) & (bimg[..., 0] > 170) & (bimg[..., 0] > bimg[..., 2] + 40) & (bimg[..., 1] > 110)
     G0 = np.asarray(big).astype(float); gsk = (G0[..., 3] > 200) & (G0[..., 0] > 170) & (G0[..., 0] > G0[..., 2] + 40)
     neck_col = np.median(G0[-14:][gsk[-14:]][:, :3], axis=0) if gsk[-14:].any() else None
@@ -327,6 +335,14 @@ if j > 0 and os.environ.get('BODY_TOPFIX', '1') == '1':
             w = 1.0 if y < 12 else max(0.0, 1.0 - (y - 12) / 18.0); rowc = bimg[y, bsk[y], :3]
             if len(rowc): rowc = rowc.mean(0) + (rowc - rowc.mean(0)) * (1 - 0.5 * w)   # 목 그늘 대비를 줄여 얼굴처럼 매끈하게
             bimg[y, bsk[y], :3] = np.clip(rowc + dlt * w, 0, 255)
+    # 상체 전체 살색을 얼굴 살색에 맞춘다(평균·대비를 얼굴 쪽으로): 목·어깨·가슴이 얼굴과 같은 피부로 보이게
+    fsk = (G0[..., 3] > 200) & (G0[..., 0] > 190) & (G0[..., 0] > G0[..., 2] + 40) & (G0[..., :3].mean(2) > 160)
+    bsk2 = (bimg[..., 3] > 100) & (bimg[..., 0] > 150) & (bimg[..., 0] > bimg[..., 2] + 35) & (bimg[..., 1] > 95) & (bimg[..., 0] - bimg[..., 1] < 110)
+    if fsk.sum() > 50 and bsk2.sum() > 50:
+        fm, fs = G0[fsk][:, :3].mean(0), G0[fsk][:, :3].std(0) + 1; bm, bs = bimg[bsk2][:, :3].mean(0), bimg[bsk2][:, :3].std(0) + 1
+        tr = (bimg[..., :3] - bm) * np.clip(fs / bs, 0.6, 1.3) + fm
+        wgt = float(os.environ.get('SKIN_MATCH', '0.85'))
+        bimg[..., :3] = np.where(bsk2[..., None], np.clip(bimg[..., :3] * (1 - wgt) + tr * wgt, 0, 255), bimg[..., :3])
     _ext = int(os.environ.get('BODY_DY', '0'))
     if _ext > 0:                                                                     # 아랫단 14줄을 세로로 살짝 늘려 빈 줄을 채운다(반복·거울은 줄무늬가 생김)
         _n = _ext + 1; _k = 14; _tail = Image.fromarray(bimg[-_k:].astype(np.uint8), 'RGBA').resize((bimg.shape[1], _k + _n), Image.BICUBIC)

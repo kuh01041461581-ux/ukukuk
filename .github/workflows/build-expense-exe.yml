@@ -37,6 +37,11 @@ jobs:
         run: python -m PyInstaller --noconfirm --clean --onefile --upx-dir "C:\ProgramData\chocolatey\bin" --upx-exclude vcruntime140.dll --upx-exclude python312.dll --upx-exclude ucrtbase.dll --windowed --name ExpenseManager --icon assets/icon.ico --add-data "app/ui.html;app" --hidden-import seedlib --collect-all webview --exclude-module tkinter --exclude-module _tkinter --exclude-module numpy --exclude-module pandas --exclude-module PIL --exclude-module matplotlib --exclude-module scipy --exclude-module setuptools --exclude-module pkg_resources --exclude-module pydoc --exclude-module doctest --exclude-module lib2to3 --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide2 --exclude-module PySide6 --exclude-module gi --exclude-module cefpython3 --exclude-module lxml app.py
       - name: Build 폴더형 (압축을 풀지 않아 실행이 훨씬 빠름)
         run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name ExpenseManager --icon assets/icon.ico --add-data "app/ui.html;app" --hidden-import seedlib --collect-all webview --exclude-module tkinter --exclude-module _tkinter --exclude-module numpy --exclude-module pandas --exclude-module PIL --exclude-module matplotlib --exclude-module scipy --exclude-module setuptools --exclude-module pkg_resources --exclude-module pydoc --exclude-module doctest --exclude-module lib2to3 --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide2 --exclude-module PySide6 --exclude-module gi --exclude-module cefpython3 --exclude-module lxml --workpath build_dir app.py
+      - name: 용량 분석 (큰 파일 상위 40)
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse dist/ExpenseManager -File | Sort-Object Length -Descending | Select-Object -First 40 | ForEach-Object { '{0,10:N0}  {1}' -f $_.Length, $_.FullName.Replace((Get-Location).Path + '\dist\ExpenseManager\', '') }
+          $t = (Get-ChildItem -Recurse dist/ExpenseManager -File | Measure-Object Length -Sum).Sum; 'TOTAL {0:N0}' -f $t
       - name: 폴더형 확인 후 zip
         shell: pwsh
         run: |

@@ -17,8 +17,6 @@ def keep(name):
     base = n.rsplit('/', 1)[-1]
     if base.startswith('api-ms-win-') or base == 'ucrtbase.dll':      # 윈도우 10 이상에는 기본으로 들어 있음
         return False
-    if '/win-arm64/' in n or '/win-x86/' in n or base.endswith('.x86.dll') or base.endswith('.arm64.dll'):   # 64비트 윈도우 전용
-        return False
     if base.endswith('.xml') and 'pythonnet' in n:                    # 설명 파일
         return False
     return True

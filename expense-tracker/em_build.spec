@@ -8,7 +8,7 @@ d, b, h = collect_all('webview')
 
 EXCL = ['tkinter', '_tkinter', 'numpy', 'pandas', 'PIL', 'matplotlib', 'scipy', 'setuptools', 'pkg_resources',
         'pydoc', 'doctest', 'lib2to3', 'PyQt5', 'PyQt6', 'PySide2', 'PySide6', 'gi', 'cefpython3', 'lxml',
-        'ssl', '_ssl', 'lzma', '_lzma', 'bz2', '_bz2', 'unittest', 'test', 'distutils',
+        'ssl', '_ssl', 'lzma', '_lzma', 'bz2', '_bz2', 'unittest', 'test',
         'webview.platforms.cocoa', 'webview.platforms.qt', 'webview.platforms.gtk', 'webview.platforms.android', 'webview.platforms.cef']
 
 

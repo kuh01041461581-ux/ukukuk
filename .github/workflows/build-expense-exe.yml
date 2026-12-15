@@ -33,10 +33,12 @@ jobs:
       - name: UPX 설치 (exe 용량 줄이기)
         shell: pwsh
         run: choco install upx -y --no-progress
-      - name: Build exe (파일 하나짜리)
-        run: python -m PyInstaller --noconfirm --clean --onefile --upx-dir "C:\ProgramData\chocolatey\bin" --upx-exclude vcruntime140.dll --upx-exclude python312.dll --upx-exclude ucrtbase.dll --windowed --name ExpenseManager --icon assets/icon.ico --add-data "app/ui.html;app" --hidden-import seedlib --collect-all webview --exclude-module tkinter --exclude-module _tkinter --exclude-module numpy --exclude-module pandas --exclude-module PIL --exclude-module matplotlib --exclude-module scipy --exclude-module setuptools --exclude-module pkg_resources --exclude-module pydoc --exclude-module doctest --exclude-module lib2to3 --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide2 --exclude-module PySide6 --exclude-module gi --exclude-module cefpython3 --exclude-module lxml app.py
+      - name: Build exe (파일 하나짜리, 용량 줄임)
+        run: python -m PyInstaller --noconfirm --clean --upx-dir "C:\ProgramData\chocolatey\bin" ExpenseManager.spec
       - name: Build 폴더형 (압축을 풀지 않아 실행이 훨씬 빠름)
-        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name ExpenseManager --icon assets/icon.ico --add-data "app/ui.html;app" --hidden-import seedlib --collect-all webview --exclude-module tkinter --exclude-module _tkinter --exclude-module numpy --exclude-module pandas --exclude-module PIL --exclude-module matplotlib --exclude-module scipy --exclude-module setuptools --exclude-module pkg_resources --exclude-module pydoc --exclude-module doctest --exclude-module lib2to3 --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide2 --exclude-module PySide6 --exclude-module gi --exclude-module cefpython3 --exclude-module lxml --workpath build_dir app.py
+        env:
+          EM_ONEDIR: "1"
+        run: python -m PyInstaller --noconfirm --clean --workpath build_dir ExpenseManager.spec
       - name: 용량 분석 (큰 파일 상위 40)
         shell: pwsh
         run: |
@@ -56,14 +58,21 @@ jobs:
           if (-not $p.WaitForExit(90000)) { $p.Kill(); Get-Content "$env:APPDATA/일상경비관리/app.log" -ErrorAction SilentlyContinue; throw "점검 1: 시간 초과(90초)" }
           Get-Content "$env:APPDATA/일상경비관리/app.log" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "점검 1 실패 (종료 코드 $($p.ExitCode))" }
-      - name: 점검 2 - 창을 실제로 띄워 화면이 연결되는가 (실패해도 배포는 계속, 기록만 남김)
-        continue-on-error: true
+      - name: 점검 2 - 창을 실제로 띄워 화면이 연결되는가 (실패하면 배포하지 않음)
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "dist/ExpenseManager/ExpenseManager.exe" -ArgumentList "--selftest-gui" -PassThru
           if (-not $p.WaitForExit(110000)) { $p.Kill(); Get-Content "$env:APPDATA/일상경비관리/app.log" -ErrorAction SilentlyContinue; throw "점검 2: 창이 110초 안에 끝나지 않음" }
           Get-Content "$env:APPDATA/일상경비관리/app.log" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "점검 2 실패 (종료 코드 $($p.ExitCode))" }
+      - name: 점검 3 - 파일 하나짜리 exe 도 창이 뜨고 화면이 연결되는가
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/ExpenseManager.exe" -ArgumentList "--selftest-gui" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Get-Content "$env:APPDATA/일상경비관리/app.log" -ErrorAction SilentlyContinue; throw "점검 3: 시간 초과" }
+          Get-Content "$env:APPDATA/일상경비관리/app.log" -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "점검 3 실패 (종료 코드 $($p.ExitCode))" }
+          Get-Item dist/ExpenseManager.exe | ForEach-Object { 'EXE SIZE {0:N0} bytes ({1:N1} MB)' -f $_.Length, ($_.Length/1MB) }
       - uses: actions/upload-artifact@v4
         with:
           name: ExpenseManager-windows

@@ -2,7 +2,7 @@
 const TX_NAME_CODE = { '사무관리비': '20101', '공공운영비': '20102', '행사운영비': '20103', '국내여비': '20201', '국외업무여비': '20203', '시책추진업무추진비': '20303', '부서운영업무추진비': '20304', '기관운영업무추진비': '20301', '연구용역비': '20701', '재료비': '20601', '시설비': '40101', '시설부대비': '40103', '자산및물품취득비': '40501' };
 const TX_RE = {
   date: /지급명령일|지급일|결의일|집행일|지출일|전표일|일자|날짜/,
-  biz: /세부사업/,
+  biz: /세부사업|사업명/,
   code: /통계목|편성목|세목/,
   amt: /집행액|지급명령액|지급액|지출액|결의액|금액/,
   memo: /적요|지출건명|건명|내용|제목|사유|용도/,
@@ -16,6 +16,7 @@ function txAutoMap(headers) {
   for (const key of ['date', 'biz', 'code', 'amt', 'memo', 'vendor']) {
     let idx = -1;
     if (key === 'amt') { for (const re of [/집행액/, /지급명령액/, /지급액/, /지출액/, /결의액/, /금액/]) { idx = hs.findIndex(h => re.test(h) && !/예산|배정|누계|잔액/.test(h)); if (idx >= 0) break; } }
+    else if (key === 'biz') { for (const re of [/세부사업/, /사업명/, /^사업$/, /사업/]) { idx = hs.findIndex(h => re.test(h) && !/정책|단위|관리사업|코드|번호/.test(h)); if (idx >= 0) break; } }
     else idx = hs.findIndex(h => TX_RE[key].test(h));
     m[key] = idx;
   }
@@ -40,6 +41,7 @@ function txParse(rows, map) {
     if (!d || amt == null || amt === 0) continue;
     const codeCell = map.code >= 0 ? String(r.cells[map.code] || '') : '';
     let code = (codeCell.match(/\d{5}/) || [])[0] || ''; let name = codeCell.replace(/\d{5}/, '').trim();
+    if (!code) { const m3 = codeCell.match(/(\d{3})\s*[-.]\s*(\d{2})/); if (m3) { code = m3[1] + m3[2]; name = codeCell.replace(m3[0], '').trim(); } }
     if (!code) { const k = Object.keys(TX_NAME_CODE).find(n => hnorm(codeCell).includes(n)); if (k) code = TX_NAME_CODE[k]; }
     out.push({ d, biz: map.biz >= 0 ? String(r.cells[map.biz] || '').trim() : '', code, name, amt,
       memo: map.memo >= 0 ? String(r.cells[map.memo] || '').trim() : '', vendor: map.vendor >= 0 ? String(r.cells[map.vendor] || '').trim() : '' });
@@ -92,10 +94,14 @@ $('#dlg').addEventListener('click', e => {
 });
 
 /* ---- 화면 ---- */
+const txCodeKey = t => t.code || normName(t.name) || '(통계목 없음)';
+const txCodeName = t => (t.name || '').replace(/^[-\s]+/, '') || t.code || '(통계목 없음)';
 function txScope() {
   const u = UI.tx; const q = String(u.q || '').split(/\s+/).map(normQ).filter(Boolean);
   return (S.tx || []).filter(t => {
     const l = txLineOf(t);
+    if (u.code && txCodeKey(t) !== u.code) return false;
+    if (u.biz && (t.biz || '(사업명 없음)') !== u.biz) return false;
     if (u.line !== 'all') { if (!l || l.id !== u.line) return false; }
     else if (u.group !== 'all') { if (!l || l.group !== u.group) return false; }
     if (q.length) { const hay = normQ([t.memo, t.vendor, t.biz, t.name, t.code, l ? l.label : '', String(t.amt)].join(' ')); if (!q.every(x => hay.includes(x))) return false; }
@@ -115,8 +121,20 @@ function txMonthChart(list, sel) {
   });
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="월별 지급명령 금액">${g}<line class="ax" x1="${L}" x2="${W - R}" y1="${Tp + ih}" y2="${Tp + ih}"/></svg>`;
 }
+function txCodeSelect(u) {
+  const m = new Map(); (S.tx || []).forEach(t => { const k = txCodeKey(t); if (!m.has(k)) m.set(k, txCodeName(t)); });
+  return `<label class="muted">통계목 <select class="fsel" data-txf="code"><option value="">전체</option>${[...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'ko')).map(([k, n]) => `<option value="${esc(k)}" ${u.code === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+}
+function txSummaryCard(list, u) {
+  const agg = (keyf, namef) => { const m = new Map(); list.forEach(t => { const k = keyf(t); const r = m.get(k) || { k, n: namef(t), amt: 0, cnt: 0, code: t.code }; r.amt += t.amt; r.cnt++; m.set(k, r); }); return [...m.values()].sort((a, b) => b.amt - a.amt); };
+  const codes = agg(txCodeKey, txCodeName), bizs = agg(t => t.biz || '(사업명 없음)', t => t.biz || '(사업명 없음)');
+  const tot = sum(list, t => t.amt) || 1;
+  const tbl = (rows, act, sel, head) => `<div class="tbl-wrap" style="max-height:300px"><table class="t"><thead><tr><th>${head}</th><th>건수</th><th>합계</th><th style="width:34%">비율</th></tr></thead><tbody>${rows.map(r => `<tr class="clk ${sel === r.k ? 'on' : ''}" data-act="${act}" data-k="${esc(r.k)}"><td class="nm2" style="font-size:14px">${esc(r.n)}${r.code && act === 'txcode' ? `<span class="hint">${esc(r.code)}</span>` : ''}</td><td class="num">${r.cnt}</td><td class="num"><b>${won(r.amt)}</b></td><td><div class="ezbar" style="height:10px"><i class="f" style="width:${(r.amt / tot * 100).toFixed(1)}%"></i></div></td></tr>`).join('') || '<tr><td colspan="4" class="empty">내역 없음</td></tr>'}</tbody></table></div>`;
+  return `<div class="txgrid" style="margin-top:12px"><div class="card" style="margin:0"><h2>통계목별 합계 <span class="muted" style="font-weight:400;font-size:12px">누르면 그 통계목만 봅니다${u.code ? '' : ''}</span></h2>${tbl(codes, 'txcode', u.code, '통계목')}</div>
+    <div class="card" style="margin:0"><h2>사업별 합계 <span class="muted" style="font-weight:400;font-size:12px">누르면 그 사업만 봅니다</span></h2>${tbl(bizs, 'txbiz', u.biz, '사업명')}</div></div>`;
+}
 function dailyTxTab() {
-  UI.tx = UI.tx || { group: 'all', line: 'all', month: null, q: '' }; const u = UI.tx;
+  UI.tx = UI.tx || { group: 'all', line: 'all', month: null, q: '', code: '', biz: '' }; const u = UI.tx;
   if (!(S.tx || []).length) return `<div class="card" style="margin-top:12px;text-align:center;padding:34px 20px"><h2 style="font-size:17px">지출 내역(지급명령)을 불러오면 월별 소비량과 사용처가 보입니다</h2>
     <p class="sub">e-호조에서 <b>지급명령(실집행) 내역</b>을 엑셀로 내려받아 올리세요. 날짜 · 세부사업 · 통계목 · 적요(내용) · 거래처 · 금액 열을 자동으로 찾습니다.</p>
     <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="txpick">지급명령 내역 엑셀 불러오기</button></div></div>`;
@@ -133,6 +151,7 @@ function dailyTxTab() {
   return `<div class="row noprint txbar-top">
       <label class="muted">구분 <select class="fsel" data-txf="group"><option value="all">전체</option>${groups.map(g => `<option ${u.group === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
       <label class="muted">사업 <select class="fsel" data-txf="line" style="max-width:240px"><option value="all">전체</option>${lines.map(l => `<option value="${l.id}" ${u.line === l.id ? 'selected' : ''}>${esc(l.label)}${l.group === '공공운영비' || l.group === '사무관리비' ? ' (' + l.group + ')' : ''}</option>`).join('')}</select></label>
+      ${txCodeSelect(u)}${u.biz ? `<span class="badge warn">사업: ${esc(u.biz.slice(0, 18))} <button class="btn sm" data-act="txbiz" data-k="${esc(u.biz)}" style="margin-left:4px">해제</button></span>` : ''}
       <input type="search" data-txf="q" data-nav="txq" value="${esc(u.q)}" placeholder="적요·거래처 검색" style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface-2);width:200px">
       ${u.month != null ? `<span class="badge warn">${MON[u.month]}만 보는 중 <button class="btn sm" data-act="txmonth" data-m="${u.month}" style="margin-left:4px">해제</button></span>` : ''}
       <span class="spacer"></span><span class="muted">전체 ${(S.tx || []).length.toLocaleString('ko-KR')}건${unlinked ? ` · 내 항목과 안 이어진 ${unlinked}건` : ''}</span>
@@ -146,6 +165,7 @@ function dailyTxTab() {
       <div class="card" style="margin:0"><h2>월별 소비량 <span class="muted" style="font-weight:400;font-size:12px">막대를 누르면 그 달만 봅니다</span></h2>${txMonthChart(base, u.month)}</div>
       <div class="card" style="margin:0"><h2>어디에 썼나 <span class="muted" style="font-weight:400;font-size:12px">${(S.tx || []).some(t => t.vendor) ? '거래처' : '적요'} 기준 상위 8</span></h2>
         ${top.map(([k, v]) => `<div class="usage"><div class="un" title="${esc(k)}">${esc(k)}</div><div class="bar"><span class="seg paid" style="width:${(v / topMax * 100).toFixed(1)}%"></span></div><div class="uv"><b>${won(v)}</b><span class="muted"> ${pct(v, total).toFixed(0)}%</span></div></div>`).join('') || '<div class="empty">내역이 없습니다</div>'}</div></div>
+    ${txSummaryCard(base, u)}
     <div class="card" style="margin-top:12px"><h2>지급명령 내역 <span class="muted" style="font-weight:400;font-size:12px">${list.length.toLocaleString('ko-KR')}건${list.length > (u.limit || 150) ? ' · 최근 ' + (u.limit || 150) + '건만 표시' : ''}</span></h2>
       <div class="tbl-wrap fit fit-tx"><table class="t"><thead><tr><th>날짜</th><th>사업</th><th>통계목</th><th>적요</th><th>거래처</th><th>금액</th></tr></thead><tbody>${list.slice(-(u.limit || 150)).reverse().map(t => { const l = txLineOf(t); return `<tr><td>${t.d}</td><td>${l ? esc(l.label) : `<span class="muted">${esc(t.biz || '-')}</span>`}</td><td class="muted">${esc(t.name || (l ? l.group : t.code))}</td><td>${esc(t.memo)}</td><td>${esc(t.vendor)}</td><td class="num"><b>${won(t.amt)}</b></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">조건에 맞는 내역이 없습니다</td></tr>'}</tbody></table></div>${list.length > (u.limit || 150) ? `<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="txmore">더 보기 (+300건)</button></div>` : ''}</div>`;
 }
@@ -156,7 +176,9 @@ $('#p-daily').addEventListener('change', e => {
 $('#p-daily').addEventListener('input', e => { if (e.target.dataset.txf === 'q') { UI.tx.q = e.target.value; pendingFocus = 'txq'; UI._noKeep = true; renderDaily(); } });
 $('#p-daily').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
-  if (a === 'txmonth') { UI.tx.month = UI.tx.month === +b.dataset.m ? null : +b.dataset.m; UI._noKeep = true; renderDaily(); }
+  if (a === 'txcode') { UI.tx.code = UI.tx.code === b.dataset.k ? '' : b.dataset.k; UI._noKeep = true; renderDaily(); }
+  else if (a === 'txbiz') { UI.tx.biz = UI.tx.biz === b.dataset.k ? '' : b.dataset.k; UI._noKeep = true; renderDaily(); }
+  else if (a === 'txmonth') { UI.tx.month = UI.tx.month === +b.dataset.m ? null : +b.dataset.m; UI._noKeep = true; renderDaily(); }
   else if (a === 'txmore') { UI.tx.limit = (UI.tx.limit || 150) + 300; renderDaily(); }
   else if (a === 'txpick') pickFiles('.xlsx,.xlsm', 'tx');
   else if (a === 'txclear') { if (confirm(`불러온 지급명령 내역 ${(S.tx || []).length.toLocaleString('ko-KR')}건을 모두 지웁니다. 계속할까요?`)) { S.tx = []; save(); renderDaily(); } }

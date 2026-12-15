@@ -34,11 +34,11 @@ jobs:
         shell: pwsh
         run: choco install upx -y --no-progress
       - name: Build exe (파일 하나짜리, 용량 줄임)
-        run: python -m PyInstaller --noconfirm --clean --upx-dir "C:\ProgramData\chocolatey\bin" ExpenseManager.spec
+        run: python -m PyInstaller --noconfirm --clean --upx-dir "C:\ProgramData\chocolatey\bin" em_build.spec
       - name: Build 폴더형 (압축을 풀지 않아 실행이 훨씬 빠름)
         env:
           EM_ONEDIR: "1"
-        run: python -m PyInstaller --noconfirm --clean --workpath build_dir ExpenseManager.spec
+        run: python -m PyInstaller --noconfirm --clean --workpath build_dir em_build.spec
       - name: 용량 분석 (큰 파일 상위 40)
         shell: pwsh
         run: |

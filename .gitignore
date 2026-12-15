@@ -3,3 +3,4 @@ dist/
 *.spec
 __pycache__/
 expense-tracker/app/
+!expense-tracker/em_build.spec

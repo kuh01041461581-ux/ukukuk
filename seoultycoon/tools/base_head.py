@@ -236,6 +236,7 @@ for _i in range(EXT):
     _ext[_i] = np.where(_mk[:, None], _row, 0); _a = 1.0 if _i < EXT - 7 else (EXT - _i) / 8.0; _ext[_i, :, 3] *= _a; _dm = ndi.distance_transform_edt(np.pad(_mk, 1))[1:-1]; _ext[_i, :, 3] *= np.clip(_dm / 5.0, 0, 1)   # 목 양옆 가장자리도 4화소에 걸쳐 부드럽게   # 목은 불투명하게 이어지고 마지막 4줄만 상체로 서서히
     _xs = np.where(_sk1)[0]
     if len(_xs): _sd = np.minimum(np.arange(out.shape[1]) - _xs.min(), _xs.max() - np.arange(out.shape[1])); _ext[_i, :, 3] *= np.clip((_sd + 1) / 3.0, 0, 1)   # 목 양옆도 부드럽게
+_H0 = out.shape[0]; _NXS = np.where(_sk1)[0]
 out = np.concatenate([out, _ext], axis=0)
 big = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
 bx = round(FF_DX + cx_ff - ccx - PADX); by = round(FF_DY + ey_ff - ey_b * f)
@@ -358,3 +359,24 @@ if j > 0 and os.environ.get('BODY_TOPFIX', '1') == '1':
         bimg = np.concatenate([bimg[:-_k], np.asarray(_tail).astype(float)], axis=0)          # 상체를 올린 만큼 아랫단을 늘려 화면 아래 빈 줄이 안 생기게
     bb = io.BytesIO(); Image.fromarray(bimg.astype(np.uint8), 'RGBA').save(bb, format='PNG', optimize=True)
     open(p, 'wb').write(raw[:j + 8] + bb.getvalue()); print('상체 윗부분 정리(머리 쐐기 제거·목 색 맞춤)')
+
+# NECK_BLEND: 늘린 목(목 끝 EXT 줄)의 색을 아래로 갈수록 그 자리 상체 살색으로 바꾼다 — 머리 맨 아랫줄 색(턱 그늘·회색 기운)이 세로 줄무늬로 늘어나 얼룩처럼 보이는 것 방지
+_nb = float(os.environ.get('NECK_BLEND', '0'))
+p = f'{mod}/fb1.d'; raw = open(p, 'rb').read(); j = raw.find(b'BIGH')
+if _nb > 0 and j > 0 and EXT > 0:
+    obx = int.from_bytes(raw[j + 4:j + 6], 'big', signed=True); oby = int.from_bytes(raw[j + 6:j + 8], 'big', signed=True)
+    bimg = np.asarray(Image.open(io.BytesIO(raw[j + 8:])).convert('RGBA')).astype(float)
+    sk = (bimg[..., 3] > 200) & (bimg[..., 0] > 150) & (bimg[..., 0] > bimg[..., 2] + 30)
+    col = np.zeros_like(bimg[..., :3])
+    for c in range(3): col[..., c] = ndi.gaussian_filter(np.where(sk, bimg[..., c], 0), 2) / (ndi.gaussian_filter(sk.astype(float), 2) + 1e-6)
+    hp = f'{mod}/fd1.d'; hraw = open(hp, 'rb').read(); hj = hraw.find(b'BIGH')
+    H = np.asarray(Image.open(io.BytesIO(hraw[hj + 8:])).convert('RGBA')).astype(float)
+    dx = 214 + bx - (184 + obx); dy = 270 + by - (324 + oby); K = int(_nb)                  # 머리 좌표 → 상체 좌표
+    for r in range(max(0, _H0 - K), H.shape[0]):
+        t = np.clip((r - (_H0 - K) + 1) / (H.shape[0] - (_H0 - K)), 0, 1) ** 0.7; Y = r + dy
+        if not (0 <= Y < bimg.shape[0]): continue
+        for x in range(H.shape[1]):
+            X = x + dx
+            if H[r, x, 3] > 0 and 0 <= X < bimg.shape[1] and sk[Y, X] and H[r, x, 0] > 120 and H[r, x, 0] > H[r, x, 2] + 25: H[r, x, :3] = H[r, x, :3] * (1 - t) + col[Y, X] * t
+    hb = io.BytesIO(); Image.fromarray(np.clip(H, 0, 255).astype(np.uint8), 'RGBA').save(hb, format='PNG', optimize=True)
+    open(hp, 'wb').write(hraw[:hj + 8] + hb.getvalue()); print('목 끝 색을 상체 살색으로 이음', K)

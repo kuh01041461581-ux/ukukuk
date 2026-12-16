@@ -81,7 +81,7 @@ function drawTxImport() {
     <p class="sub" style="margin:6px 0 10px">열 이름을 보고 자동으로 맞췄습니다. 틀리면 아래에서 바꾸세요. 같은 내역을 여러 번 불러와도 중복되지 않습니다.</p>
     <div class="txmap">${['date', 'amt', 'memo', 'vendor', 'biz', 'code'].map(k => `<label class="fld" style="margin:0">${TX_LABEL[k]}${sel(k)}</label>`).join('')}</div>
     ${need ? '<p class="note-box" style="margin-top:10px">날짜와 금액 열을 찾지 못했습니다. 위에서 직접 골라 주세요.</p>' : ''}
-    <div class="kpis" style="margin:12px 0 8px"><div class="kpi"><div class="k">읽은 건수</div><div class="v">${parsed.length.toLocaleString('ko-KR')}건</div></div><div class="kpi"><div class="k">금액 합계</div><div class="v">${won(sumAmt)}원</div></div><div class="kpi"><div class="k">기간</div><div class="v" style="font-size:15px">${ds[0] || '-'} ~ ${ds[ds.length - 1] || '-'}</div></div><div class="kpi"><div class="k">내 항목과 연결</div><div class="v">${linked}건</div></div></div>
+    <div class="kpis" style="margin:12px 0 8px"><div class="kpi"><div class="k">읽은 건수</div><div class="v">${parsed.length.toLocaleString('ko-KR')}건</div></div><div class="kpi"><div class="k">금액 합계</div><div class="v">${won(sumAmt)}원</div></div><div class="kpi"><div class="k">기간</div><div class="v" style="font-size:15px">${ds[0] || '-'} ~ ${ds[ds.length - 1] || '-'}</div></div><div class="kpi"><div class="k">사업 · 통계목</div><div class="v">${new Set(parsed.map(t => t.biz)).size}개 · ${new Set(parsed.map(t => t.code || t.name)).size}종</div></div></div>
     <div class="tbl-wrap" style="max-height:26vh;overflow:auto"><table class="t"><thead><tr><th>날짜</th><th>세부사업</th><th>통계목</th><th>적요</th><th>거래처</th><th>금액</th></tr></thead><tbody>${parsed.slice(0, 8).map(t => `<tr><td>${t.d}</td><td>${esc(t.biz)}</td><td>${esc(t.code)} ${esc(t.name)}</td><td>${esc(t.memo)}</td><td>${esc(t.vendor)}</td><td class="num">${won(t.amt)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">읽을 수 있는 줄이 없습니다</td></tr>'}</tbody></table></div>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-txa="close">닫기</button><button class="btn primary" data-txa="apply" ${parsed.length ? '' : 'disabled'}>${parsed.length.toLocaleString('ko-KR')}건 불러오기</button></div></div>`,
     d => { d.classList.add('pfbox'); d.onclose = () => d.classList.remove('pfbox'); });
@@ -94,6 +94,7 @@ $('#dlg').addEventListener('click', e => {
 });
 
 /* ---- 화면 ---- */
+const txGroupOf = t => { const c = t.code || ''; return c === '20101' ? '사무관리비' : c === '20102' ? '공공운영비' : c.startsWith('202') ? '여비' : c.startsWith('203') ? '업무추진비' : c ? '기타(' + txCodeName(t) + ')' : '(통계목 없음)'; };
 const txCodeKey = t => t.code || normName(t.name) || '(통계목 없음)';
 const txCodeName = t => (t.name || '').replace(/^[-\s]+/, '') || t.code || '(통계목 없음)';
 function txScope() {
@@ -102,8 +103,7 @@ function txScope() {
     const l = txLineOf(t);
     if (u.code && txCodeKey(t) !== u.code) return false;
     if (u.biz && (t.biz || '(사업명 없음)') !== u.biz) return false;
-    if (u.line !== 'all') { if (!l || l.id !== u.line) return false; }
-    else if (u.group !== 'all') { if (!l || l.group !== u.group) return false; }
+    if (u.group !== 'all' && txGroupOf(t) !== u.group) return false;
     if (q.length) { const hay = normQ([t.memo, t.vendor, t.biz, t.name, t.code, l ? l.label : '', String(t.amt)].join(' ')); if (!q.every(x => hay.includes(x))) return false; }
     return true;
   });
@@ -124,6 +124,13 @@ function txMonthChart(list, sel) {
 function txCodeSelect(u) {
   const m = new Map(); (S.tx || []).forEach(t => { const k = txCodeKey(t); if (!m.has(k)) m.set(k, txCodeName(t)); });
   return `<label class="muted">통계목 <select class="fsel" data-txf="code"><option value="">전체</option>${[...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'ko')).map(([k, n]) => `<option value="${esc(k)}" ${u.code === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+}
+function txPivotCard(list, u) {
+  const cols = new Map(), rows = new Map();
+  list.forEach(t => { const ck = txCodeKey(t); cols.set(ck, txCodeName(t)); const b = t.biz || '(사업명 없음)'; const r = rows.get(b) || { b, tot: 0, c: {} }; r.tot += t.amt; r.c[ck] = (r.c[ck] || 0) + t.amt; rows.set(b, r); });
+  const cl = [...cols.entries()].sort((a, b) => a[0].localeCompare(b[0])); const rl = [...rows.values()].sort((a, b) => b.tot - a.tot);
+  const ct = {}; list.forEach(t => { const k = txCodeKey(t); ct[k] = (ct[k] || 0) + t.amt; });
+  return `<div class="card" style="margin-top:12px"><h2>사업명 × 통계목 <span class="muted" style="font-weight:400;font-size:12px">엑셀 그대로의 분류 · 금액을 누르면 그 내역만 봅니다</span></h2><div class="tbl-wrap" style="max-height:340px"><table class="t"><thead><tr><th>사업명</th>${cl.map(([k, n]) => `<th class="num">${esc(n)}</th>`).join('')}<th class="num">합계</th></tr></thead><tbody>${rl.map(r => `<tr><td>${esc(r.b)}</td>${cl.map(([k]) => `<td class="num">${r.c[k] ? `<a href="#" class="clk" data-act="txcell" data-b="${esc(r.b)}" data-k="${esc(k)}">${won(r.c[k])}</a>` : '<span class="muted">-</span>'}</td>`).join('')}<td class="num"><b>${won(r.tot)}</b></td></tr>`).join('')}<tr><td><b>합계</b></td>${cl.map(([k]) => `<td class="num"><b>${won(ct[k] || 0)}</b></td>`).join('')}<td class="num"><b>${won(sum(list, t => t.amt))}</b></td></tr></tbody></table></div></div>`;
 }
 function txSummaryCard(list, u) {
   const agg = (keyf, namef) => { const m = new Map(); list.forEach(t => { const k = keyf(t); const r = m.get(k) || { k, n: namef(t), amt: 0, cnt: 0, code: t.code }; r.amt += t.amt; r.cnt++; m.set(k, r); }); return [...m.values()].sort((a, b) => b.amt - a.amt); };
@@ -147,11 +154,11 @@ function dailyTxTab() {
   // 사용처 순위: 거래처가 있으면 거래처, 없으면 적요 앞부분
   const agg = new Map(); list.forEach(t => { const k = (t.vendor || t.memo || '(내용 없음)').slice(0, 22); agg.set(k, (agg.get(k) || 0) + t.amt); });
   const top = [...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8), topMax = top.length ? top[0][1] : 1;
-  const unlinked = (S.tx || []).filter(t => !txLineOf(t)).length;
+  const unlinked = 0;
   return `<div class="row noprint txbar-top">
-      <label class="muted">구분 <select class="fsel" data-txf="group"><option value="all">전체</option>${groups.map(g => `<option ${u.group === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
-      <label class="muted">사업 <select class="fsel" data-txf="line" style="max-width:240px"><option value="all">전체</option>${lines.map(l => `<option value="${l.id}" ${u.line === l.id ? 'selected' : ''}>${esc(l.label)}${l.group === '공공운영비' || l.group === '사무관리비' ? ' (' + l.group + ')' : ''}</option>`).join('')}</select></label>
-      ${txCodeSelect(u)}${u.biz ? `<span class="badge warn">사업: ${esc(u.biz.slice(0, 18))} <button class="btn sm" data-act="txbiz" data-k="${esc(u.biz)}" style="margin-left:4px">해제</button></span>` : ''}
+      <label class="muted">구분 <select class="fsel" data-txf="group"><option value="all">전체</option>${[...new Set((S.tx || []).map(txGroupOf))].sort().map(g => `<option ${u.group === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
+      <label class="muted">사업 <select class="fsel" data-txf="biz" style="max-width:260px"><option value="">전체</option>${[...new Set((S.tx || []).map(t => t.biz || '(사업명 없음)'))].sort((a, b) => a.localeCompare(b, 'ko')).map(b => `<option value="${esc(b)}" ${u.biz === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+      ${txCodeSelect(u)}${false ? `<span class="badge warn">사업: ${esc(u.biz.slice(0, 18))} <button class="btn sm" data-act="txbiz" data-k="${esc(u.biz)}" style="margin-left:4px">해제</button></span>` : ''}
       <input type="search" data-txf="q" data-nav="txq" value="${esc(u.q)}" placeholder="적요·거래처 검색" style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface-2);width:200px">
       ${u.month != null ? `<span class="badge warn">${MON[u.month]}만 보는 중 <button class="btn sm" data-act="txmonth" data-m="${u.month}" style="margin-left:4px">해제</button></span>` : ''}
       <span class="spacer"></span><span class="muted">전체 ${(S.tx || []).length.toLocaleString('ko-KR')}건${unlinked ? ` · 내 항목과 안 이어진 ${unlinked}건` : ''}</span>
@@ -165,9 +172,9 @@ function dailyTxTab() {
       <div class="card" style="margin:0"><h2>월별 소비량 <span class="muted" style="font-weight:400;font-size:12px">막대를 누르면 그 달만 봅니다</span></h2>${txMonthChart(base, u.month)}</div>
       <div class="card" style="margin:0"><h2>어디에 썼나 <span class="muted" style="font-weight:400;font-size:12px">${(S.tx || []).some(t => t.vendor) ? '거래처' : '적요'} 기준 상위 8</span></h2>
         ${top.map(([k, v]) => `<div class="usage"><div class="un" title="${esc(k)}">${esc(k)}</div><div class="bar"><span class="seg paid" style="width:${(v / topMax * 100).toFixed(1)}%"></span></div><div class="uv"><b>${won(v)}</b><span class="muted"> ${pct(v, total).toFixed(0)}%</span></div></div>`).join('') || '<div class="empty">내역이 없습니다</div>'}</div></div>
-    ${txSummaryCard(base, u)}
+    ${txPivotCard(base, u)}${txSummaryCard(base, u)}
     <div class="card" style="margin-top:12px"><h2>지급명령 내역 <span class="muted" style="font-weight:400;font-size:12px">${list.length.toLocaleString('ko-KR')}건${list.length > (u.limit || 150) ? ' · 최근 ' + (u.limit || 150) + '건만 표시' : ''}</span></h2>
-      <div class="tbl-wrap fit fit-tx"><table class="t"><thead><tr><th>날짜</th><th>사업</th><th>통계목</th><th>적요</th><th>거래처</th><th>금액</th></tr></thead><tbody>${list.slice(-(u.limit || 150)).reverse().map(t => { const l = txLineOf(t); return `<tr><td>${t.d}</td><td>${l ? esc(l.label) : `<span class="muted">${esc(t.biz || '-')}</span>`}</td><td class="muted">${esc(t.name || (l ? l.group : t.code))}</td><td>${esc(t.memo)}</td><td>${esc(t.vendor)}</td><td class="num"><b>${won(t.amt)}</b></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">조건에 맞는 내역이 없습니다</td></tr>'}</tbody></table></div>${list.length > (u.limit || 150) ? `<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="txmore">더 보기 (+300건)</button></div>` : ''}</div>`;
+      <div class="tbl-wrap fit fit-tx"><table class="t"><thead><tr><th>날짜</th><th>사업</th><th>통계목</th><th>적요</th><th>거래처</th><th>금액</th></tr></thead><tbody>${list.slice(-(u.limit || 150)).reverse().map(t => { const l = txLineOf(t); return `<tr><td>${t.d}</td><td>${esc(t.biz || '-')}</td><td class="muted">${esc(txCodeName(t))}</td><td>${esc(t.memo)}</td><td>${esc(t.vendor)}</td><td class="num"><b>${won(t.amt)}</b></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">조건에 맞는 내역이 없습니다</td></tr>'}</tbody></table></div>${list.length > (u.limit || 150) ? `<div style="text-align:center;margin-top:8px"><button class="btn sm" data-act="txmore">더 보기 (+300건)</button></div>` : ''}</div>`;
 }
 $('#p-daily').addEventListener('change', e => {
   const k = e.target.dataset.txf; if (!k) return; UI.tx = UI.tx || { group: 'all', line: 'all', month: null, q: '' };
@@ -178,6 +185,7 @@ $('#p-daily').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a === 'txcode') { UI.tx.code = UI.tx.code === b.dataset.k ? '' : b.dataset.k; UI._noKeep = true; renderDaily(); }
   else if (a === 'txbiz') { UI.tx.biz = UI.tx.biz === b.dataset.k ? '' : b.dataset.k; UI._noKeep = true; renderDaily(); }
+  else if (a === 'txcell') { e.preventDefault(); UI.tx.biz = b.dataset.b; UI.tx.code = b.dataset.k; UI._noKeep = true; renderDaily(); }
   else if (a === 'txmonth') { UI.tx.month = UI.tx.month === +b.dataset.m ? null : +b.dataset.m; UI._noKeep = true; renderDaily(); }
   else if (a === 'txmore') { UI.tx.limit = (UI.tx.limit || 150) + 300; renderDaily(); }
   else if (a === 'txpick') pickFiles('.xlsx,.xlsm', 'tx');

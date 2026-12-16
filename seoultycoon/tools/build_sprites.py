@@ -19,7 +19,9 @@ import pixel_direct as PXD, pixel_buildings as PB
 PIXEL = {21, 2, 38, 42, 33, 20, 13, 26}                                                       # 직접 도트로 찍은 건물(평면 색 + 윤곽선)
 import dotify as DT
 def old_mireuksa():
-    F = LM.mireuksa(); DT.LAST_HD = DT.flatdot(Sc.LAST_HD, 28, (0.78, 0.76, 0.72)) if Sc.LAST_HD is not None else None; return DT.flatdot(F, 24, (0.78, 0.76, 0.72))          # 옛 모양 그대로 도트화(디더 없음), 2배 층은 Scale2x
+    F = LM.mireuksa(); H = Sc.LAST_HD; DT.LAST_HD = DT.flatdot(H, 28, (0.78, 0.76, 0.72)) if H is not None else None          # 옛 모양 그대로 도트화(디더 없음)
+    if H is not None: return DT.flatdot(H.resize(F.size, Image.LANCZOS), 18, (0.78, 0.76, 0.72))                         # 1배 도트는 2배 그림을 고급 축소해서 도트화(질감 얼룩 줄이고 층·기둥 또렷하게)
+    return DT.flatdot(F, 24, (0.78, 0.76, 0.72))
 def old_baekje():
     F = MO.baekje(); DT.LAST_HD = DT.flatdot(Sc.LAST_HD, 30, (1.0, 0.80, 0.52)) if Sc.LAST_HD is not None else None; return DT.flatdot(F, 28, (1.0, 0.80, 0.52))
 ITEMS = {2: old_mireuksa, 13: PB.church, 20: PB.library, 21: PXD.make_pixel_chunpo, 33: PB.baseball, 38: old_baekje, 42: PB.arts, 26: PB.jeonsu}

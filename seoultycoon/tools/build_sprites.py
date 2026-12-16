@@ -24,7 +24,13 @@ def old_mireuksa():
     return DT.flatdot(F, 24, (0.78, 0.76, 0.72))
 def old_baekje():
     F = MO.baekje(); DT.LAST_HD = DT.flatdot(Sc.LAST_HD, 30, (1.0, 0.80, 0.52)) if Sc.LAST_HD is not None else None; return DT.flatdot(F, 28, (1.0, 0.80, 0.52))
-ITEMS = {2: old_mireuksa, 13: PB.church, 20: PB.library, 21: PXD.make_pixel_chunpo, 33: PB.baseball, 38: old_baekje, 42: PB.arts, 26: PB.jeonsu}
+def _dot_orig(fn):                                                                             # 사진 기준 원래 그림을 석탑과 같은 방식으로 도트화(2배 그림 → 2배 도트 / 고급 축소 → 1배 도트)
+    def f():
+        F = fn(); H = Sc.LAST_HD
+        if H is None: DT.LAST_HD = None; return DT.flatdot(F, 24)
+        DT.LAST_HD = DT.flatdot(H, 28); return DT.flatdot(H.resize(F.size, Image.LANCZOS), 24)
+    return f
+ITEMS = {2: old_mireuksa, 13: PB.church, 20: _dot_orig(CV.library), 21: PXD.make_pixel_chunpo, 33: PB.baseball, 38: old_baekje, 42: _dot_orig(AR.arts), 26: _dot_orig(JS.jeonsu)}
 # 롯데시네마·코스트코·테슬라·하림·농협은행·공설운동장·방송국·마룡이식당은 원본 도트에 간판만 고친다(make_iksan_retouch) → 아래에서 퀄리티 보정까지 받는다
 yx = bytearray(open(root + '/work/st2/yx.d', 'rb').read()); show = []; hd_show = []
 def on_tile(F, yc, s=1):
@@ -55,7 +61,7 @@ for k, fn in sorted(ITEMS.items()):
     F = on_tile(F, yc)
     if k in PIXEL:                                                     # 직접 찍은 도트·도트화한 석탑: 2배 층을 뭉개지 않고 또렷하게(석탑은 고해상도에서 도트화한 판, 나머지는 Scale2x)
         import pc_hd as _PH, numpy as _np2
-        F2 = DT.LAST_HD if (k in (2, 38) and DT.LAST_HD is not None and DT.LAST_HD.size == (192, Hc * 2)) else Image.fromarray(_PH.scale2x(_np2.asarray(F.convert('RGBA'))), 'RGBA')
+        F2 = DT.LAST_HD if (k in (2, 38, 20, 42, 26) and DT.LAST_HD is not None and DT.LAST_HD.size == (192, Hc * 2)) else Image.fromarray(_PH.scale2x(_np2.asarray(F.convert('RGBA'))), 'RGBA')
         DT.LAST_HD = None
     if k != 9 and k not in PIXEL:
         F = PS.stylize(F)

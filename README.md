@@ -4,6 +4,6 @@
 
 - 내려받기: [LawFinder.exe](https://github.com/kuh01041461581-ux/ukukuk/raw/lawfinder/download/LawFinder.exe) 또는 [LawFinder.zip](https://github.com/kuh01041461581-ux/ukukuk/raw/lawfinder/download/LawFinder.zip) (Windows 10/11 64비트)
 - 직접 빌드: `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o LawFinder.exe .`
-- 시험: `go test -run "TestMock|TestRefRe|TestSSE" .` (`TestLive` 는 법제처 서버에 접속합니다)
+- 시험: `go test -run "TestMock|TestHeritage|TestConcepts|TestRefRe|TestSSE" .` (`TestLive` 는 법제처 서버에 접속합니다)
 
 참고용이며 법률 자문이 아닙니다.

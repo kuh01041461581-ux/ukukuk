@@ -123,6 +123,16 @@ func subPart(l string) string {
 // resolveMention 은 법제처 법령명 목록과 맞춰 정식 이름을 찾는다. 못 찾으면 ok=false.
 func (c *MCPClient) resolveMention(m lawMention) (Law, bool) {
 	ctx := strings.TrimSpace(m.Ctx)
+	// 옛 이름과 줄임말을 지금 이름으로 바꾼다 (문화재보호법 → 문화유산의 보존 및 활용에 관한 법률).
+	for old, now := range renamed {
+		for _, s := range []string{"", "시행령", "시행규칙"} {
+			if b := squash(ctx); b == old+s || strings.HasSuffix(b, old+s) && strings.HasSuffix(squash(strings.Join(lastWords(ctx, 1+min(len(s), 1)), "")), old+s) {
+				l := c.lawInfo(strings.TrimSpace(now + " " + s))
+				l.Short = strings.TrimSpace(old + " " + s)
+				return l, true
+			}
+		}
+	}
 	words := strings.Fields(ctx)
 	if len(words) == 0 {
 		return Law{}, false
@@ -525,4 +535,20 @@ func (c *MCPClient) TOC(law string, offset int) ([]map[string]string, error) {
 	}
 	walk(d)
 	return out, nil
+}
+
+func lastWords(s string, n int) []string {
+	w := strings.Fields(s)
+	return w[max(0, len(w)-n):]
+}
+
+// lawInfo 는 정식 이름을 아는 법령의 시행일 등을 채운다.
+func (c *MCPClient) lawInfo(name string) Law {
+	ls, _ := c.lawNames(name, 20)
+	for _, l := range ls {
+		if normLaw(l.Name) == normLaw(name) {
+			return l
+		}
+	}
+	return Law{Name: name}
 }

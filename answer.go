@@ -71,7 +71,7 @@ func buildAnswer(core, cited []obj, ks []kw) Answer {
 	}
 	nCited := len(seen)
 	for _, r := range core {
-		if len(seen)-nCited >= 5 {
+		if len(seen)-nCited >= 7 {
 			break
 		}
 		if g := str(r["관련도"]); g == "낮음" {

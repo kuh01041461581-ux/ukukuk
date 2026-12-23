@@ -16,6 +16,9 @@ type obj = map[string]interface{}
 type kw struct {
 	w      string
 	weight float64
+	alt    []string // 법령에서 같은 뜻으로 쓰는 말
+	topic  bool     // 분야 이름 (쟁점이 아님)
+	added  bool     // 글에 없지만 덧붙인 말
 }
 
 // ───────── 범위 ─────────
@@ -78,7 +81,7 @@ var (
 )
 
 func init() {
-	for _, w := range strings.Fields("그리고 그러나 하지만 그런데 경우 관련 관한 대한 대하여 대해 있는 없는 있다 없다 있을 없을 있어 없어 어떻게 무엇 어떤 이것 그것 저것 우리 저희 제가 내가 너무 정말 갑자기 계속 다음 해당 사항 등의 등을 등에 같은 따른 따라 위한 위해 통해 그러면 어디 언제 이하 이상 각호 어느 하나 하나에 때문에 때문 내용 부분 정도 여부 위의 아래 및 또는 해야 하는 되는 한다 된다 인한 의한 의하여 의해 관하여 넣어야 받은 받는 받을 많은 모든 이런 그런 저런 지금 이번 작성 붙임 참고 끝 안녕하세요 문의 질문 궁금 알려 알고 싶어 싶습니다 가능 방법 법률 법령 시행령 시행규칙 규정 조항 조문 본문 단서 제정 개정 개정안 신설 시행") {
+	for _, w := range strings.Fields("그리고 그러나 하지만 그런데 경우 관련 관한 대한 대하여 대해 있는 없는 있다 없다 있을 없을 있어 없어 어떻게 무엇 어떤 이것 그것 저것 우리 저희 제가 내가 너무 정말 갑자기 계속 다음 해당 사항 등의 등을 등에 같은 따른 따라 위한 위해 통해 그러면 어디 언제 이하 이상 각호 어느 하나 하나에 때문에 때문 내용 부분 정도 여부 위의 아래 및 또는 해야 하는 되는 한다 된다 인한 의한 의하여 의해 관하여 넣어야 받은 받는 받을 많은 모든 이런 그런 저런 지금 이번 작성 붙임 참고 끝 안녕하세요 문의 질문 궁금 알려 알고 싶어 싶습니다 받아야 받아 지으려 지으려는데 없이 하려는 하려고 해야하는지 주변 받아야하는지 가능 방법 법률 법령 시행령 시행규칙 규정 조항 조문 본문 단서 제정 개정 개정안 신설 시행") {
 		stop[w] = true
 	}
 	for _, w := range strings.Fields("신청 기준 대상 절차 사업 관리 지원 기관 업무 처리 운영 실시 계획 필요 사용 이용 변경 결정 제출 검토 자료 사람 기간 금액 국가 시장 군수 장관 대통령령 거짓 부정 부과") {
@@ -163,7 +166,7 @@ func extractKeywords(text string, max int) []kw {
 		if x := m[w]; x != nil {
 			x.weight += 0.25
 		} else {
-			m[w] = &e{kw{w, wt}, i}
+			m[w] = &e{kw{w: w, weight: wt, alt: aliases[w], topic: topicWords[w]}, i}
 		}
 	}
 	var l []*e
@@ -267,26 +270,50 @@ type Passage struct {
 	Items []string `json:"items,omitempty"`
 }
 
-// keyHit 는 낱말이 글에 있으면 1, 합성어가 나뉘어 있으면 0.6 을 준다 ("개발행위허가" ↔ "개발행위의 허가").
-func keyHit(sq, w string) float64 {
+// wordHit 는 낱말이 그대로 있으면 1, 조사만 끼어 있으면 0.9 ("현상변경" ↔ "현상을 변경"),
+// 떨어져 있으면 0.4 를 준다.
+func wordHit(sq, w string) float64 {
 	w = squash(w)
 	if strings.Contains(sq, w) {
 		return 1
 	}
 	r := []rune(w)
-	for i := 2; i <= len(r)-2 && len(r) >= 5; i++ {
-		if strings.Contains(sq, string(r[:i])) && strings.Contains(sq, string(r[i:])) && len(r[:i]) >= 2 {
-			return 0.6
+	best := 0.0
+	for i := 2; i <= len(r)-2; i++ {
+		a, b := string(r[:i]), string(r[i:])
+		for rest := sq; ; {
+			j := strings.Index(rest, a)
+			if j < 0 {
+				break
+			}
+			rest = rest[j+len(a):]
+			near := []rune(rest[:min(len(rest), 40)])
+			if strings.Contains(string(near[:min(len(near), len(r)-i+2)]), b) {
+				return 0.9
+			}
+			if len(r) >= 5 && strings.Contains(rest, b) {
+				best = 0.4
+			}
 		}
 	}
-	return 0
+	return best
+}
+
+func keyHit(sq string, k kw) float64 {
+	h := wordHit(sq, k.w)
+	for _, a := range k.alt {
+		if h < 0.9 && strings.Contains(sq, squash(a)) {
+			h = 0.9
+		}
+	}
+	return h
 }
 
 func scoreText(t string, ks []kw) float64 {
 	sq := squash(t)
 	s := 0.0
 	for _, k := range ks {
-		s += k.weight * keyHit(sq, k.w)
+		s += k.weight * keyHit(sq, k)
 	}
 	return s
 }
@@ -451,6 +478,8 @@ type row struct {
 	score  float64
 	cover  float64
 	titled bool
+	pin    float64
+	issue  bool
 	text   string
 	hits   []string
 }
@@ -460,6 +489,7 @@ type pool struct {
 	rows map[string]*row
 	errs []error
 	ok   int
+	home map[string]bool // 알아본 제도의 근거 법령
 }
 
 func (p *pool) add(list []obj, w float64) {
@@ -576,17 +606,38 @@ func (p *pool) rank(ks []kw, q string, main map[string]bool) []*row {
 	for i, x := range l {
 		sq[i] = squash(str(x.r["조문제목"]) + " " + x.text)
 		for j, k := range ks {
-			if keyHit(sq[i], k.w) > 0 {
+			if keyHit(sq[i], k) > 0 {
 				df[j]++
 			}
 		}
 	}
 	w := make([]float64, len(ks))
 	tot := 0.0
+	// 주제(분야)와 쟁점을 나눈다. 법령 이름에 거듭 나오면서 후보 절반 이상에 든 말은 주제로 본다.
+	topic := make([]bool, len(ks))
+	issues := 0
+	for j, k := range ks {
+		names := map[string]bool{}
+		for _, x := range l {
+			if n := squash(baseLaw(str(x.r["법령명"]))); strings.Contains(n, squash(k.w)) {
+				names[n] = true
+			}
+		}
+		topic[j] = k.topic || !k.added && len(names) >= 2 && df[j] >= 0.5*float64(len(l))
+		if !topic[j] && k.weight >= 0.65 {
+			issues++
+		}
+	}
+	if issues == 0 {
+		topic = make([]bool, len(ks))
+	}
 	for j, k := range ks {
 		w[j] = k.weight * (0.4 + math.Log(1+float64(len(l))/(1+df[j]))/2)
 		if df[j] == 0 {
 			w[j] = 0
+		}
+		if topic[j] {
+			w[j] *= 0.35
 		}
 		tot += w[j]
 	}
@@ -595,23 +646,41 @@ func (p *pool) rank(ks []kw, q string, main map[string]bool) []*row {
 		cov, ti, dens := 0.0, 0.0, 0.0
 		norm := 0.4 + 0.6*float64(len(x.text))/avg
 		x.hits = nil
+		x.issue = issues == 0
+		// 낱말들이 조문 여기저기가 아니라 한 항 안에서 함께 나오는지 본다.
+		unit := 0.0
+		if len(ks) > 1 {
+			for _, u := range reCircled.Split(x.text, -1) {
+				us, s := squash(u), 0.0
+				for j, k := range ks {
+					s += w[j] * keyHit(us, k)
+				}
+				unit = math.Max(unit, s)
+			}
+		}
 		for j, k := range ks {
-			h := keyHit(sq[i], k.w)
+			h := keyHit(sq[i], k)
 			if h > 0 {
 				x.hits = append(x.hits, k.w)
+				if h >= 0.9 && !topic[j] && k.weight >= 0.65 {
+					x.issue = true
+				}
 			}
 			cov += w[j] * h
 			// 긴 조문에 한 번 스친 낱말보다, 조문 전체가 그 이야기인 쪽을 높인다.
 			tf := math.Max(float64(strings.Count(sq[i], squash(k.w))), h)
+			for _, a := range k.alt {
+				tf += float64(strings.Count(sq[i], squash(a)))
+			}
 			dens += w[j] * tf / (tf + 1.2*norm)
-			ti += w[j] * keyHit(title, k.w)
+			ti += w[j] * keyHit(title, k)
 		}
 		// 제목이 핵심어로 얼마나 설명되는지 ("보조금수령자에 대한 보조금의 환수" ← 보조금, 환수)
 		tl, strong := 0.0, false
 		if n := len([]rune(title)); n > 0 {
 			cut := title
-			for _, k := range ks {
-				if w := squash(k.w); strings.Contains(cut, w) {
+			for j, k := range ks {
+				if w := squash(k.w); !topic[j] && strings.Contains(cut, w) {
 					cut = strings.ReplaceAll(cut, w, "")
 					strong = strong || k.weight >= 0.9
 				}
@@ -620,7 +689,10 @@ func (p *pool) rank(ks []kw, q string, main map[string]bool) []*row {
 		}
 		x.titled = strong
 		if tot > 0 {
-			cov /= tot
+			cov = (cov + math.Max(unit, cov*0.5)) / 2 / tot
+			if len(ks) == 1 {
+				cov = math.Min(1, cov*2)
+			}
 			ti /= tot
 			dens /= tot
 		}
@@ -636,6 +708,16 @@ func (p *pool) rank(ks []kw, q string, main map[string]bool) []*row {
 		// 다른 조문 번호만 죽 늘어놓은 조문은 여러 낱말이 걸려도 답이 되는 경우가 드물다.
 		if !strong && len(reArticle.FindAllString(x.text, 8)) >= 5 {
 			x.score *= 0.7
+		}
+		if !x.issue {
+			x.score *= 0.35 // 분야만 같고 물어본 쟁점은 없는 조문
+		}
+		if strong && x.pin < 0.9 && p.home[normLaw(baseLaw(law))] {
+			x.pin = 0.9 // 근거 법령에서 제목에 그 쟁점이 적힌 조문
+		}
+		if x.pin > 0 {
+			x.score = 0.75 + 0.35*x.pin + 0.1*x.score
+			x.issue = true
 		}
 		if t := str(x.r["조문제목"]); t == "목적" {
 			x.score *= 0.6
@@ -694,13 +776,17 @@ func present(l []*row, ks []kw, limit int) (core, all []obj) {
 		r["일치"] = x.hits
 		r["역할"] = classify(str(r["조문제목"]), x.text)
 		r["관련도"] = "낮음"
-		if x.cover >= 0.6 && (x.titled || len(ks) <= 2) || x.titled && x.cover >= 0.35 {
+		if x.pin > 0 {
+			r["관련도"], r["근거조문"] = "높음", true
+		} else if !x.issue {
+			// 낮음
+		} else if x.cover >= 0.6 && (x.titled || len(ks) <= 2) || x.titled && x.cover >= 0.35 {
 			r["관련도"] = "높음"
 		} else if x.titled || x.cover >= 0.3 {
 			r["관련도"] = "보통"
 		}
 		all = append(all, r)
-		if len(core) < limit && x.score >= top*0.5 && (len(ks) == 0 || len(x.hits) > 0) {
+		if len(core) < limit && x.score >= math.Min(top, 0.9)*0.5 && (len(ks) == 0 || x.issue && (len(x.hits) > 0 || x.pin > 0)) {
 			core = append(core, r)
 		}
 	}
@@ -740,12 +826,18 @@ func (c *MCPClient) Search(in Input, emit func(string, interface{}), alive func(
 	ks := extractKeywords(rest, 10)
 	for _, t := range strings.FieldsFunc(in.Terms, func(r rune) bool { return r == ',' || r == ' ' || r == '/' }) {
 		if len([]rune(t)) >= 2 {
-			ks = append([]kw{{t, 2.2}}, ks...)
+			ks = append([]kw{{w: t, weight: 2.2, alt: aliases[t]}}, ks...)
 		}
 	}
 	if len(ks) > 0 && in.Terms == "" {
 		for _, t := range strings.Fields(legalTerms(oneline)) {
-			ks = append(ks, kw{t, 0.7})
+			ks = append(ks, kw{w: t, weight: 0.7, added: true})
+		}
+	}
+	cons := matchConcepts(oneline)
+	for _, cc := range cons {
+		for _, w := range cc.words {
+			ks = append(ks, kw{w: w, weight: 0.9, alt: aliases[w], added: true})
 		}
 	}
 	ks = uniqKw(ks)
@@ -772,6 +864,16 @@ func (c *MCPClient) Search(in Input, emit func(string, interface{}), alive func(
 	}
 	if !alive() {
 		return
+	}
+	if len(cards) == 0 {
+		// 제도의 근거 법령을 바로 열 수 있게 보여준다.
+		for _, cc := range cons {
+			for _, r := range cc.refs {
+				if len(cards) < 4 {
+					addCard(c.lawInfo(r.law))
+				}
+			}
+		}
 	}
 	emit("laws", cards)
 
@@ -812,7 +914,7 @@ func (c *MCPClient) Search(in Input, emit func(string, interface{}), alive func(
 		main[normLaw(baseLaw(l.Law.Name))] = true
 	}
 
-	base := obj{"범위": label, "좁힘": narrowed, "키워드": kwWords(ks)}
+	base := obj{"범위": label, "좁힘": narrowed, "키워드": kwWords(ks), "강조": kwAlts(ks), "이해": conceptNames(cons)}
 	if len(ks) == 0 {
 		// 법령명이나 조문번호만 적은 경우: 의미검색으로 엉뚱한 조문을 늘어놓지 않는다.
 		cwg.Wait()
@@ -840,9 +942,38 @@ func (c *MCPClient) Search(in Input, emit func(string, interface{}), alive func(
 
 	// 5) 여러 갈래로 한꺼번에 검색
 	p := newPool()
+	p.home = map[string]bool{}
+	outside := len(cons) > 0 && keep != nil
+	for _, cc := range cons {
+		for i, r := range cc.refs {
+			if i == 0 {
+				p.home[normLaw(r.law)] = true
+			}
+			if keep != nil && keep(r.law) {
+				outside = false
+			}
+		}
+	}
 	var wg sync.WaitGroup
 	run := func(f func()) { wg.Add(1); go func() { defer wg.Done(); f() }() }
 	run(func() { c.semantic(p, truncate(oneline, 600), in.Terms, 1.3, keep) })
+	for _, cc := range cons {
+		run(func() { c.semantic(p, cc.query, "", 0.8, keep) })
+		run(func() { c.pinConcept(p, cc, keep) })
+	}
+	// 법령에서 쓰는 말로 바꿔 한 번 더 ("국가유산 현상변경" → "문화유산 현상변경")
+	alt := rest
+	for _, k := range ks {
+		if len(k.alt) > 0 && !k.added {
+			alt = strings.ReplaceAll(alt, k.w, k.alt[0])
+		}
+	}
+	if alt != rest {
+		run(func() { c.semantic(p, truncate(alt, 300), "", 0.8, keep) })
+	}
+	if len(targets) == 0 && len(cons) == 0 && len(ks) > 1 {
+		run(func() { c.topicLaws(p, ks) })
+	}
 	kwq := strings.Join(kwWords(ks[:min(len(ks), 6)]), " ")
 	if squash(kwq) != squash(oneline) {
 		run(func() { c.semantic(p, kwq, "", 0.9, keep) })
@@ -928,6 +1059,10 @@ func (c *MCPClient) Search(in Input, emit func(string, interface{}), alive func(
 		base["안내"] = "이 범위에서 맞는 조문을 찾지 못했어요. 범위를 '전체 법령'으로 바꾸거나 핵심 낱말만 넣어 보세요."
 	} else if len(p.errs) > 0 {
 		base["안내"] = "법제처 서버가 일부 요청에 응답하지 않아 결과가 덜 나왔을 수 있어요."
+	}
+	if outside {
+		base["안내"] = "지금 고른 검색 범위에 이 제도의 근거 법령(" + cons[0].refs[0].law + ")이 들어 있지 않아요. 범위를 '전체 법령'으로 바꿔 보세요."
+		base["좁힘"] = narrowed
 	}
 	emit("result", base)
 	emit("answer", buildAnswer(core, cited, ks))
@@ -1031,4 +1166,21 @@ func sortLinked(l []obj) {
 		}
 		return bn < bm
 	})
+}
+
+func conceptNames(cs []concept) []string {
+	o := []string{}
+	for _, c := range cs {
+		o = append(o, c.name)
+	}
+	return o
+}
+
+func kwAlts(ks []kw) []string {
+	o := []string{}
+	for _, k := range ks {
+		o = append(o, k.w)
+		o = append(o, k.alt...)
+	}
+	return uniq(o)
 }

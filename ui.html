@@ -282,7 +282,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = s => String(s||"").replace(/\s+/g,"");
-let kws = [], inQ = "", tocLaw = "", tocItems = [], extra = [], lastTerms = "", results = [], coreResults = [], allResults = [], resMode = "core", filter = null, typeFilter = null, showAll = false, cfg = {}, cited = [];
+let kws = [], hlw = [], inQ = "", tocLaw = "", tocItems = [], extra = [], lastTerms = "", results = [], coreResults = [], allResults = [], resMode = "core", filter = null, typeFilter = null, showAll = false, cfg = {}, cited = [];
 let favs = {laws: [], articles: []};
 let scope = {mode: "all", law: "", laws: [], sub: true};
 
@@ -369,7 +369,7 @@ $("#scopeSub").onchange = applyScope;
 /* ───────── 표시 도우미 ───────── */
 function hl(t){
   let h = esc(t);
-  const ws = (inQ ? [inQ, ...kws] : kws).filter(w => w && w.length > 1).sort((a,b) => b.length - a.length).map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const ws = (inQ ? [inQ, ...hlw] : hlw).filter(w => w && w.length > 1).sort((a,b) => b.length - a.length).map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   if (ws.length) h = h.replace(new RegExp("(" + ws.join("|") + ")", "g"), "<mark>$1</mark>");
   return h;
 }
@@ -405,7 +405,7 @@ function cardHTML(r, i, prefix){
   const law = r["법령명"], art = r["조문"], k = keyOf(prefix, law, art), fk = norm(law)+"|"+norm(art), on = isFavArt(law, art);
   return `<div class="card${prefix==="c"?" cited":""}" id="card_${esc(k)}">
     <button class="star ${on?"on":""}" data-k="${esc(fk)}" data-act="star" data-p="${prefix}" data-i="${i}" title="조문 즐겨찾기">${on?"★":"☆"}</button>
-    <div class="head">${prefix==="r"?`<span class="rank">${i+1}</span>`:""}<button class="law" data-act="law" data-p="${prefix}" data-i="${i}" title="법령 메뉴">「${esc(law)}」</button><span class="art">${esc(art)}</span><span class="ttl">${esc(r["조문제목"]||"")}</span>${r["역할"]?`<span class="role">${esc(r["역할"])}</span>`:""}${r["관련도"]?`<span class="rel ${r["관련도"]==="높음"?"h":""}">관련 ${esc(r["관련도"])}</span>`:""}</div>
+    <div class="head">${prefix==="r"?`<span class="rank">${i+1}</span>`:""}<button class="law" data-act="law" data-p="${prefix}" data-i="${i}" title="법령 메뉴">「${esc(law)}」</button><span class="art">${esc(art)}</span><span class="ttl">${esc(r["조문제목"]||"")}</span>${r["역할"]?`<span class="role">${esc(r["역할"])}</span>`:""}${r["근거조문"]?`<span class="rel h">근거 조문</span>`:r["관련도"]?`<span class="rel ${r["관련도"]==="높음"?"h":""}">관련 ${esc(r["관련도"])}</span>`:""}</div>
     ${r["요지"] && r["요지"].length ? `<div class="yoji">${passHTML(r["요지"])}</div>` : ""}
     <div class="meta">
       <span class="date">${r["시행일자"]||r.ef_yd ? "시행 "+esc(fmtDate(r["시행일자"]||r.ef_yd)) : ""}</span>
@@ -555,9 +555,10 @@ window.app = {
   on_result(d){
     const done = d["단계"] === "끝";
     if (done) $("#btnGo").disabled = false;
-    kws = d["키워드"] || [];
+    kws = d["키워드"] || []; hlw = d["강조"] || kws;
     coreResults = d["결과"] || []; allResults = d["전체결과"] || [];
-    const chips = kws.length ? `<div class="kwline">핵심어 ${kws.map(k => `<span class="chip" data-kw="${esc(k)}" title="이 낱말이 든 조문만 보기">${esc(k)}</span>`).join("")}</div>` : "";
+    const und = (d["이해"]||[]).length ? `<div class="kwline"><b>${d["이해"].map(esc).join(", ")}</b> 제도로 이해하고 근거 조문부터 찾았어요.</div>` : "";
+    const chips = und + (kws.length ? `<div class="kwline">핵심어 ${kws.map(k => `<span class="chip" data-kw="${esc(k)}" title="이 낱말이 든 조문만 보기">${esc(k)}</span>`).join("")}</div>` : "");
     setStatus((done ? "" : `<div class="spin"></div> 조문 전문을 읽고 순위를 다시 매기는 중… `) + `<span class="scopebadge">${esc(d["범위"])} 안에서 찾음</span>` +
       (d["좁힘"] && kws.length ? ` <button class="ghost" id="btnWide">전체 법령에서 찾기</button>` : "") + (d["안내"] ? ` <span>${esc(d["안내"])}</span>` : "") + chips);
     const any = allResults.length > 0;

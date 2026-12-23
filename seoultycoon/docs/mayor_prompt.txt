@@ -1,0 +1,10 @@
+Use your built-in image generation tool to create exactly ONE image, then copy the resulting PNG to ./out/mayor1.png. Do not write code to draw it. Do not generate more than one image.
+
+Image: high-quality pixel art character sheet in the style of mid-2000s Korean mobile management games. A grid of 3 columns x 3 rows, the SAME woman nine times. Head size, position, hair, pose and clothes are identical in all nine cells; only the facial expression changes. Generous empty space between cells.
+Subject: Korean woman in her early 40s, a city mayor, intelligent and warm, natural shoulder-length brown bob hair softly swept to the side, small pearl earrings.
+Outfit: deep pink business suit jacket with a white open-collar blouse.
+Framing of each cell: bust portrait from top of the head to mid-chest, body turned slightly, face almost frontal, looking at the viewer. Whole hair and both shoulders fully visible.
+Proportions: realistic adult proportions. Shoulder width at least 2.2 times the head width including hair. Clearly visible natural neck. Do not make the head large; no chibi, no anime.
+Expressions in order: 1 gentle smile, 2 bright smile, 3 open-mouth smile, 4 calm, 5 talking, 6 eyes closed laughing, 7 angry, 8 worried, 9 surprised and delighted.
+Rendering: crisp chunky pixels, each portrait as if drawn at about 140 pixels wide, limited palette of about 32 colours, warm skin tones. NO black outline around the figure: edges are only a slightly darker shade of the same colour (selective outlining). No blur, no dithering noise.
+Background: one flat solid blue (#3050D0). No text, no frame, no shadow.

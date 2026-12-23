@@ -104,6 +104,7 @@ for k, fn in sorted(ITEMS.items()):
     for fi in range(len(ST.TABLE[k]['frames'])): show.append((k, F, ST.compose(k, S, rects, frame=fi, pos=pos)))
 open(root + '/st2android/mod/yx.d', 'wb').write(yx)
 import bld_tone; bld_tone.apply(out)                                    # 새 건물 색을 원본 건물 색에 맞춘다
+import bld_edge; bld_edge.apply(out)                                    # 검은 외곽선 풀기(간판보다 먼저)
 import bld_sign; bld_sign.apply(out)                                    # 읽히는 간판 글씨
 import enhance_orig as EN
 # 승마장(b9): 말이 울타리 안을 천천히 도는 12단계 동작을 고해상도 층에 넣는다(작게 움직여서 튀지 않게)

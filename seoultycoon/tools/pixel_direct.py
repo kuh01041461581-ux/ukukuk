@@ -161,7 +161,7 @@ def make_pixel_chunpo():
     checker(p, front, hx('66747e'), hx('5a6872'), 0, bands=[(ry - 2, ry + 3, hx('808e98'), hx('74828c')), (ry + 3, ry + 7, hx('6e7c86'), hx('64727c')), (ry + 7, ry + 12, hx('606e78'), hx('56646e')), (ry + 12, ry + 40, hx('56646e'), hx('4c5a64'))])   # 사진: 회청색 슬레이트
     side_r = [(A1 + o, B0 - o, H), (A1 + o, B1 + o, H), (A1 - 0.06, bm, H + R)]
     checker(p, side_r, hx('48545e'), hx('3e4a54'), 1, bands=[(ry - 2, ry + 8, hx('505c66'), hx('46525c')), (ry + 8, ry + 40, hx('424e58'), hx('38444e'))])
-    ROOF = os.environ.get('CHUNPO_ROOF', 'dots')                                                                            # 지붕 무늬: ribs 세로 골 / courses 가로 슬레이트 단 / diamond 옅은 마름모 격자 / dots 예전 흰 점
+    ROOF = os.environ.get('CHUNPO_ROOF', 'courses')                                                                            # 지붕 무늬: ribs 세로 골 / courses 가로 슬레이트 단 / diamond 옅은 마름모 격자 / dots 예전 흰 점
     def _tint(pts, f):                                                                                                       # 면 위 선 화소의 밝기만 바꾼다
         for (x, y) in pts:
             if 0 <= x < 96 and 0 <= y < p.Hc and p.im.getpixel((x, y))[3]: p.im.putpixel((x, y), shade(p.im.getpixel((x, y)), f))

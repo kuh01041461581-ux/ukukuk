@@ -124,14 +124,26 @@ function nowBarCell(spent, sch, budget, rate, el, res) {
   const tip = `지출 ${won(spent)}원 (${pct1(rate)})${sch ? `\n지급예정 ${won(sch)}원` : ''}${res != null ? `\n교부(결의) ${won(res)}원 · 교부잔액 ${won(res - spent)}원` : ''}\n지금쯤(경과율 ${pct1(el)}) ${won(want)}원은 써야 하는 기준${lag ? `\n→ ${won(Math.max(0, want - spent))}원 부족` : ''}`;
   return `<div class="nowbar" data-tip="${esc(tip)}">${easyBar({ rate, gap: sch, budget, res }, el, false, over ? 'bad' : '', !lag)}<b class="${over ? 'ov' : lag ? 'lg' : ''}">${pct1(rate)}</b></div>`;
 }
+/* 일상경비 항목을 사업명(가나다순)으로 묶는다. 사업 안에서는 과목 순서 */
+function linesByBiz(lines) {
+  const m = new Map();
+  lines.forEach(l => { const n = (l.biz || l.label || '(사업명 없음)').trim(), k = normName(n) || n; if (!m.has(k)) m.set(k, { k, n, Ls: [] }); m.get(k).Ls.push(l); });
+  return [...m.values()].map(b => ({ ...b, Ls: b.Ls.slice().sort((x, y) => GROUPS.indexOf(x.group) - GROUPS.indexOf(y.group)) })).sort((a, b) => a.n.localeCompare(b.n, 'ko'));
+}
+/* 항목 이름이 사업명·과목명과 다를 때만 덧붙인다 */
+const lineSub = (l, n) => l.label && normName(l.label) !== normName(n) && l.label !== l.group ? `<span class="lsub">${esc(l.label)}</span>` : '';
 function dailyNow(T, el, diff, alerts) {
   const TG = groupGrant(visLines());
-  const rows = GROUPS.map(g => {
-    const Ls = visLines().filter(l => l.group === g); if (!Ls.length) return ''; if (UI.gf && UI.gf !== g) return ''; const gt = groupTotals(Ls);
-    const gg = groupGrant(Ls), col = !!(UI.gcol || {})[g];
-    const tipG = x => `예산 ${won(x.budget)}원 · 실집행 ${won(x.spent)}원${x.sch ? ` · 지급예정 ${won(x.sch)}원` : ''}`;
-    return `<tr class="grp gc${GROUPS.indexOf(g)} clk" data-act="gtoggle" data-g="${g}" data-tip="${col ? '누르면 사업 목록을 펼칩니다' : '누르면 사업 목록을 접습니다'}"><td class="nm2"><b class="gname"><span class="car">${col ? '▸' : '▾'}</span> ${g}</b><span class="gcnt">${Ls.length}개 사업</span></td><td class="num bud">${won(gt.budget)}</td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el, gg ? gg.res : undefined)}</td></tr>` +
-      (col ? '' : Ls.map(l => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${remCls(l)}" data-act="goline" data-id="${l.id}" data-tip="${esc(`${tipG({ budget: l.budget, spent: l.spent, sch: c.sch })}${lg ? ` · 교부 ${won(lg.res)}원 · 교부잔액 ${won(lg.remain)}원` : ''}${c.sch ? ` · 예정 반영 잔액 ${won(c.remainAfter)}원` : ''}`)}"><td class="nm2">${esc(l.label)}${statusBadges(l)}${(l.note || (l.scheduled || []).length) ? `<div class="nchips inl" data-act="gonote" data-id="${l.id}" data-tip="누르면 비고를 고칠 수 있어요">${noteChips(l.note, l.scheduled)}</div>` : ''}</td><td class="num bud">${won(l.budget)}</td><td class="num remv">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; }).join(''));
+  const tipG = x => `예산 ${won(x.budget)}원 · 실집행 ${won(x.spent)}원${x.sch ? ` · 지급예정 ${won(x.sch)}원` : ''}`;
+  const chips = l => (l.note || (l.scheduled || []).length) ? `<div class="nchips inl" data-act="gonote" data-id="${l.id}" data-tip="누르면 비고를 고칠 수 있어요">${noteChips(l.note, l.scheduled)}</div>` : '';
+  const gtag = l => `<span class="gtag gc${GROUPS.indexOf(l.group)}">${l.group}</span>`;
+  const lineTr = (l, cls, nm) => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${cls} ${remCls(l)}" data-act="goline" data-id="${l.id}" data-tip="${esc(`${tipG({ budget: l.budget, spent: l.spent, sch: c.sch })}${lg ? ` · 교부 ${won(lg.res)}원 · 교부잔액 ${won(lg.remain)}원` : ''}${c.sch ? ` · 예정 반영 잔액 ${won(c.remainAfter)}원` : ''}`)}"><td class="nm2">${nm}${statusBadges(l)}${chips(l)}</td><td class="num bud">${won(l.budget)}</td><td class="num remv ${c.remain < 0 ? 'neg' : ''}">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; };
+  // 사업명으로 묶고 그 아래에 과목별 줄. 과목이 하나뿐인 사업은 한 줄로 보인다.
+  const rows = linesByBiz(visLines().filter(l => !UI.gf || l.group === UI.gf)).map(({ k, n, Ls }) => {
+    if (Ls.length === 1) return lineTr(Ls[0], 'bzr', `<b class="gname">${esc(n)}</b>${gtag(Ls[0])}${lineSub(Ls[0], n)}`);
+    const gt = groupTotals(Ls), gg = groupGrant(Ls), col = !!(UI.gcol || {})[k];
+    return `<tr class="grp bzr clk" data-act="gtoggle" data-g="${esc(k)}" data-tip="${esc(tipG(gt))}\n${col ? '누르면 과목별 줄을 펼칩니다' : '누르면 과목별 줄을 접습니다'}"><td class="nm2"><b class="gname"><span class="car">${col ? '▸' : '▾'}</span>${esc(n)}</b></td><td class="num bud">${won(gt.budget)}</td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el, gg ? gg.res : undefined)}</td></tr>` +
+      (col ? '' : Ls.map(l => lineTr(l, 'bzs', gtag(l) + lineSub(l, n))).join(''));
   }).join('');
   const nAl = UI.alertsAll ? 99 : 3;
   return alertBar(alerts) + dashStrip(T, el, diff, alerts) + `<div class="now">

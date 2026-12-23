@@ -55,3 +55,9 @@
 - 한 PDF에 여러 명이 들어 있으면 쪽마다 나눠 읽는다.
 - 관내여비·급식비·관외출장 명단·인부임 명부: "성  명/이름", "직 급", 줄바꿈 제목, "홍 길 동" 표기, 여러 날짜 표기를 읽는다. 엑셀 날짜 칸은 시간대 때문에 하루 밀리지 않게 일련번호로 계산한다.
 - 시험: `node tests/test_certform.js`, `tests/e2e_cert.mjs`, `tests/e2e_import.mjs` (모두 가짜 이름)
+
+## 화면 통일(v3) · 홈
+- 디자인 규칙은 `shared/common.css`, 공통 동작은 `shared/common.js` 한 벌뿐이다. 도구에는 `/*@include common.css*/`, `/*@include common.js*/` 로만 넣는다(복사 금지).
+- 같이 쓰는 이름: 파일 상자 `.dropzone`(단추 줄이 든 것은 `.dz-bar`), 단계 번호 `.step-badge`, 접는 칸 `details.fold`, 빈 화면 `.empty-state`, 선택 표시 `.opt-badge`, 요약 숫자 `.stat/.summary-card/.summary-box`.
+- 제목 줄·폭·"사용 방법"·홈 카드·알림 창은 `shell.html` 이 맡는다. 도구를 추가하면 `INFO` 에 넣을 것(i)/나오는 것(o)/순서(s)를 적는다. 도구의 `alert()`·`seomuToast()` 는 셸이 한 모양으로 띄운다.
+- 시험: `node tests/e2e_ui.mjs`

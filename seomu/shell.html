@@ -86,6 +86,8 @@ html.dark{
   header.topbar{height:var(--top-h);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;background:color-mix(in srgb,var(--u-bg) 88%,transparent);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5;}
   .crumb{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;color:var(--u-text2);}
   .crumb b{font-weight:500;color:var(--u-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .crumb-home{border:0;background:transparent;padding:2px 6px;margin:0 -4px;border-radius:4px;color:inherit;font-size:13px;cursor:pointer;}
+  .crumb-home:hover{background:var(--u-hover);color:var(--u-text);}
   .crumb i{font-style:normal;color:var(--u-text3);}
   .topbar-right{display:flex;align-items:center;gap:2px;flex-shrink:0;}
   .icon-btn{width:30px;height:30px;border-radius:6px;border:0;background:transparent;color:var(--u-text2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s,color .12s;}
@@ -99,27 +101,55 @@ html.dark{
   .help-pop .kbd{color:var(--u-text);}
 
   /* ---------- 쪽 머리(노션식 큰 제목) + 도구 ---------- */
-  main.content{padding:8px 40px 40px;min-width:0;width:100%;max-width:1280px;margin:0 auto;}
-  .page-head{display:flex;align-items:center;gap:14px;padding:16px 0 20px;}
-  .page-ico{width:40px;height:40px;border-radius:10px;background:var(--u-tint);color:var(--u-primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-  .page-ico svg{width:20px;height:20px;}
-  .page-head h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.25;}
-  .page-head p{margin:3px 0 0;font-size:13.5px;color:var(--u-text2);}
+  main.content{padding:0 28px 32px;min-width:0;width:100%;max-width:1640px;margin:0 auto;}
+  .page-head{display:flex;align-items:center;gap:12px;padding:8px 0 14px;}
+  .page-ico{width:34px;height:34px;border-radius:9px;background:var(--u-tint);color:var(--u-primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .page-ico svg{width:18px;height:18px;}
+  .page-tt{min-width:0;flex:1;}
+  .page-head h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em;line-height:1.3;}
+  .page-head p{margin:1px 0 0;font-size:13px;line-height:1.5;color:var(--u-text2);}
+  .how-btn{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--u-border2);border-radius:6px;background:var(--u-card);color:var(--u-text);font-size:13px;font-weight:500;cursor:pointer;}
+  .how-btn:hover{background:var(--u-hover);}
+  .how-btn[aria-expanded=true]{background:var(--u-tint);border-color:var(--u-primary);color:var(--u-primary);}
+  .how{display:none;margin:0 0 14px;padding:16px 18px;border:1px solid var(--u-border);border-radius:8px;background:var(--u-sub);}
+  .how.open{display:block;}
+  .how ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 22px;counter-reset:h;}
+  .how li{counter-increment:h;position:relative;padding-left:32px;font-size:13px;line-height:1.6;color:var(--u-text2);}
+  .how li::before{content:counter(h);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:var(--u-tint);color:var(--u-primary);font-size:11.5px;font-weight:600;line-height:22px;text-align:center;}
+  .how li b{display:block;color:var(--u-text);font-weight:600;}
+  .how p{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--u-border);font-size:12.5px;color:var(--u-text2);}
+  /* 시작 화면 */
+  .home h2{margin:18px 0 8px;font-size:13px;font-weight:600;color:var(--u-text2);}
+  .home h2:first-child{margin-top:2px;}
+  .home-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;}
+  .home-card{appearance:none;text-align:left;display:flex;gap:12px;padding:16px;border:1px solid var(--u-border);border-radius:8px;background:var(--u-card);color:var(--u-text);cursor:pointer;transition:background .12s,border-color .12s;}
+  .home-card:hover{background:var(--u-sub);border-color:var(--u-primary);}
+  .home-card b{display:block;font-size:14.5px;font-weight:600;line-height:1.4;}
+  .home-card dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:12.5px;line-height:1.55;}
+  .home-card dt{color:var(--u-text3);} .home-card dd{margin:0;color:var(--u-text2);}
+  body.at-home .how-btn{display:none;}
+  /* 알림: 도구가 달라도 같은 모양 */
+  .toasts{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;z-index:80;pointer-events:none;}
+  .toast{max-width:min(440px,86vw);padding:10px 16px;border-radius:8px;background:var(--u-text);color:var(--u-bg);font-size:13px;line-height:1.5;box-shadow:var(--u-pop);animation:rise .16s ease;}
+  .msg-bg{position:fixed;inset:0;background:rgba(15,15,15,.4);display:none;align-items:center;justify-content:center;z-index:70;padding:20px;}
+  .msg-bg.open{display:flex;}
+  .msg{width:420px;max-width:100%;max-height:80vh;display:flex;flex-direction:column;background:var(--u-card);border-radius:12px;box-shadow:var(--u-pop);padding:20px;animation:rise .12s ease;}
+  .msg h3{margin:0 0 8px;font-size:15px;font-weight:600;}
+  .msg div{overflow:auto;white-space:pre-line;font-size:13.5px;line-height:1.7;color:var(--u-text);overflow-wrap:anywhere;}
+  .msg button{align-self:flex-end;margin-top:16px;height:34px;padding:0 20px;border:0;border-radius:6px;background:var(--u-primary);color:#fff;font-size:13.5px;font-weight:500;cursor:pointer;}
+  .msg button:hover{background:var(--u-primary-hover);}
   .tab-panel{display:none;}
   .tab-panel.active{display:block;animation:rise .16s ease;}
   @keyframes rise{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:none;}}
   .frame-card{position:relative;}
   .frame-card iframe{width:100%;height:600px;border:0;display:block;background:transparent;color-scheme:normal;opacity:0;transition:opacity .18s ease;}
   .frame-card.ready iframe{opacity:1;}
-  .frame-card.fixed iframe{height:calc(100vh - var(--top-h) - 140px);min-height:520px;}
-  /* 높이가 고정인 도구(관외출장·얼굴 블러·수료증): 제목 줄을 얇게 하고 도구가 화면 높이를 꽉 채워 위쪽 공간 낭비와 이중 스크롤을 없앤다 */
-  body.fixed-tab main.content{padding:0 20px 8px;max-width:none;}
-  body.fixed-tab .page-head{padding:8px 0;gap:10px;}
-  body.fixed-tab .page-ico{width:28px;height:28px;border-radius:8px;}
-  body.fixed-tab .page-ico svg{width:15px;height:15px;}
-  body.fixed-tab .page-head h1{font-size:17px;}
-  body.fixed-tab .page-head p{display:none;}
-  body.fixed-tab .frame-card.fixed iframe{height:calc(100vh - var(--top-h) - 52px);min-height:480px;}
+  /* 안에서 스크롤하는 도구(관외출장·얼굴 블러·수료증): 남은 화면 높이를 꽉 채워 이중 스크롤을 없앤다 */
+  body.fixed-tab .main-col{height:100vh;}
+  body.fixed-tab main.content{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:8px;}
+  body.fixed-tab .tab-panel.active{flex:1;min-height:360px;display:flex;}
+  body.fixed-tab .frame-card.fixed{flex:1;}
+  body.fixed-tab .frame-card.fixed iframe{height:100%;}
   .frame-load{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:center;gap:10px;height:140px;color:var(--u-text3);font-size:13px;pointer-events:none;}
   .frame-card.ready .frame-load{display:none;}
   .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--u-border2);border-top-color:var(--u-primary);animation:spin .7s linear infinite;}
@@ -143,7 +173,7 @@ html.dark{
   .pal-item svg{color:var(--u-text2);}
   .pal-empty{padding:18px;text-align:center;color:var(--u-text3);font-size:13px;}
 
-  @media (max-width:1024px){main.content{padding:8px 16px 32px;}.page-head h1{font-size:20px;}.page-head p{display:none;}}
+  @media (max-width:1024px){main.content{padding:0 16px 24px;}.how-btn span{display:none;}}
   @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important;}}
 </style>
 </head>
@@ -155,15 +185,15 @@ html.dark{
       <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></div>
       <div class="logo-text">
         <strong>서무 종합프로그램</strong>
-        <span>General Affairs Suite</span>
       </div>
     </div>
 
     <button type="button" class="search-btn" id="searchBtn" title="도구 빠르게 찾기 (Ctrl+K)"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>빠른 이동</span><span class="kbd">Ctrl K</span></button>
     <nav class="sidebar-nav" aria-label="도구 목록">
-<div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">여비·정산</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><button class="tab-btn active" data-tab="travel" data-label="관내여비 지급명세서" data-desc="출장 월별집계 엑셀을 올리면 사람별 관내여비 지급명세서를 만들어 줍니다." data-key="1"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 6v12M18 6v12"/></svg><span class="lbl">관내여비</span><span class="kbd">1</span></button><button class="tab-btn" data-tab="outtrip" data-label="관외출장 여비지출결의서" data-desc="부서원·출장 내역을 입력하면 여비를 계산해 지출결의서(HWPX)까지 만들어 줍니다." data-key="2"><svg class="ic" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg><span class="lbl">관외출장</span><span class="kbd">2</span></button><button class="tab-btn" data-tab="meal" data-label="급식비 정산" data-desc="초과근무 내역 엑셀로 급식비(맞춤) 정산 파일을 만들어 줍니다." data-key="3"><svg class="ic" viewBox="0 0 24 24"><path d="M6 2v7a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3V2"/><path d="M9 12v10"/><path d="M17 2c-1.7 0-3 2-3 5s1.3 5 3 5v10"/></svg><span class="lbl">급식비</span><span class="kbd">3</span></button><button class="tab-btn" data-tab="wage" data-label="기간제 인부임" data-desc="근로자 명부와 4대보험 고지서 엑셀로 최저시급 기준 인부임을 계산하고, 지급명세서 엑셀·일일점검부·청구서를 만듭니다." data-key="9"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 15h2"/><path d="M14 15h2"/></svg><span class="lbl">기간제 인부임</span><span class="kbd">9</span></button></div></div>
-<div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">문서·이미지</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><button class="tab-btn" data-tab="imgzip" data-label="HWPX 이미지 압축" data-desc="HWPX 문서 속 이미지를 줄여 파일 용량을 낮춥니다." data-key="4"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span class="lbl">이미지 압축</span><span class="kbd">4</span></button><button class="tab-btn" data-tab="blur" data-label="얼굴·개인정보 블러" data-desc="HWPX·PDF 속 얼굴과 개인정보(주민번호·전화번호 등)를 자동으로 찾아 가립니다. 글자는 네모 박스로 직접 가릴 수도 있습니다." data-key="5"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg><span class="lbl">얼굴·글자 블러</span><span class="kbd">5</span></button><button class="tab-btn" data-tab="stamp" data-label="도장 추출" data-desc="스캔한 문서에서 도장만 투명 배경으로 추출합니다." data-key="6"><svg class="ic" viewBox="0 0 24 24"><path d="M5 22h14"/><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z"/><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-3-3c-1.66 0-3 1-3 3s1 2 1 3.5V13"/></svg><span class="lbl">도장 추출</span><span class="kbd">6</span></button></div></div>
-<div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">취합·인식</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><button class="tab-btn" data-tab="cert" data-label="교육 수료증 취합" data-desc="수료증 PDF의 내용을 읽어 엑셀 한 장으로 취합합니다." data-key="7"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg><span class="lbl">수료증 취합</span><span class="kbd">7</span></button><button class="tab-btn" data-tab="bill" data-label="공과금 고지서 인식" data-desc="상하수도·전기·통신 고지서를 인식해 거래처입력 양식으로 정리합니다." data-key="8"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span class="lbl">고지서 인식</span><span class="kbd">8</span></button></div></div>
+<button class="tab-btn" data-tab="home" data-label="홈" data-desc="할 일을 고르세요. 무엇을 넣고 무엇이 나오는지 적어 두었습니다." data-key="0" style="margin-bottom:8px"><svg class="ic" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="lbl">홈</span></button>
+<div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">여비·정산</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><button class="tab-btn" data-tab="travel" data-label="관내여비 지급명세서" data-desc="출장 월별집계 엑셀을 넣으면 사람별 지급명세서를 만듭니다." data-key="1"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 6v12M18 6v12"/></svg><span class="lbl">관내여비</span><span class="kbd">1</span></button><button class="tab-btn" data-tab="outtrip" data-label="관외출장 여비지출결의서" data-desc="출장 내역을 넣으면 여비를 계산해 지출결의서(HWPX)까지 만듭니다." data-key="2"><svg class="ic" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg><span class="lbl">관외출장</span><span class="kbd">2</span></button><button class="tab-btn" data-tab="meal" data-label="급식비 정산" data-desc="초과근무 내역 엑셀을 넣으면 급식비 정산 파일을 만듭니다." data-key="3"><svg class="ic" viewBox="0 0 24 24"><path d="M6 2v7a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3V2"/><path d="M9 12v10"/><path d="M17 2c-1.7 0-3 2-3 5s1.3 5 3 5v10"/></svg><span class="lbl">급식비</span><span class="kbd">3</span></button><button class="tab-btn" data-tab="wage" data-label="기간제 인부임" data-desc="명부와 4대보험 고지서를 넣으면 급여를 계산하고 지급 서류를 만듭니다." data-key="9"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 15h2"/><path d="M14 15h2"/></svg><span class="lbl">기간제 인부임</span><span class="kbd">9</span></button></div></div>
+<div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">문서·이미지</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><button class="tab-btn" data-tab="imgzip" data-label="HWPX 이미지 압축" data-desc="한글 문서 속 사진을 줄여 파일 용량을 낮춥니다." data-key="4"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span class="lbl">이미지 압축</span><span class="kbd">4</span></button><button class="tab-btn" data-tab="blur" data-label="얼굴·개인정보 블러" data-desc="문서 속 얼굴과 주민번호·전화번호 같은 개인정보를 찾아 가립니다." data-key="5"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg><span class="lbl">얼굴·글자 블러</span><span class="kbd">5</span></button><button class="tab-btn" data-tab="stamp" data-label="도장 추출" data-desc="스캔한 문서에서 도장만 투명 배경으로 뽑아냅니다." data-key="6"><svg class="ic" viewBox="0 0 24 24"><path d="M5 22h14"/><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z"/><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-3-3c-1.66 0-3 1-3 3s1 2 1 3.5V13"/></svg><span class="lbl">도장 추출</span><span class="kbd">6</span></button></div></div>
+<div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">취합·인식</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><button class="tab-btn" data-tab="cert" data-label="교육 수료증 취합" data-desc="수료증 PDF를 읽어 우리 부서 엑셀 양식에 정리합니다." data-key="7"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg><span class="lbl">수료증 취합</span><span class="kbd">7</span></button><button class="tab-btn" data-tab="bill" data-label="공과금 고지서 인식" data-desc="상하수도·전기·통신 고지서를 읽어 거래처입력 엑셀로 정리합니다." data-key="8"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span class="lbl">고지서 인식</span><span class="kbd">8</span></button></div></div>
 </nav>
 
     <div class="sidebar-foot">파일은 브라우저 안에서만 처리합니다.<br>AI 인식을 쓸 때만 AI 서비스로 보냅니다.</div>
@@ -171,7 +201,7 @@ html.dark{
 
   <div class="main-col">
     <header class="topbar">
-      <div class="crumb"><button class="icon-btn" id="sideToggle" title="메뉴 접기/펴기 (Ctrl+B)" aria-label="메뉴 접기/펴기"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><span>서무 종합프로그램</span><i>/</i><b id="currentMenuName"></b></div>
+      <div class="crumb"><button class="icon-btn" id="sideToggle" title="메뉴 접기/펴기 (Ctrl+B)" aria-label="메뉴 접기/펴기"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button type="button" class="crumb-home" id="crumbHome">서무 종합프로그램</button><i>/</i><b id="currentMenuName"></b></div>
       <div class="topbar-right">
         <div class="help-wrap">
           <button class="icon-btn" id="helpBtn" title="도움말 · 단축키" aria-label="도움말" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.2"/><path d="M12 17.5h.01"/></svg></button>
@@ -179,7 +209,7 @@ html.dark{
             <h4>개인정보</h4>
             <ul><li>파일은 이 브라우저 안에서만 처리되고 서버로 전송되지 않습니다.</li><li>AI 인식(수료증·고지서)을 쓸 때만 입력한 키로 해당 AI 서비스에 내용이 전달됩니다.</li></ul>
             <h4>단축키</h4>
-            <ul><li><span class="kbd">Alt</span> + <span class="kbd">1</span>~<span class="kbd">9</span> 도구 바꾸기</li><li><span class="kbd">Ctrl</span> + <span class="kbd">K</span> 도구 빠르게 찾기</li><li><span class="kbd">Ctrl</span> + <span class="kbd">B</span> 메뉴 접기/펴기</li><li><span class="kbd">Esc</span> 이 창 닫기</li></ul>
+            <ul><li><span class="kbd">Alt</span> + <span class="kbd">1</span>~<span class="kbd">9</span> 도구 바꾸기</li><li><span class="kbd">Alt</span> + <span class="kbd">0</span> 홈으로</li><li><span class="kbd">Ctrl</span> + <span class="kbd">K</span> 도구 빠르게 찾기</li><li><span class="kbd">Ctrl</span> + <span class="kbd">B</span> 메뉴 접기/펴기</li><li><span class="kbd">Esc</span> 이 창 닫기</li></ul>
             <h4>이럴 땐</h4>
             <ul style="margin-bottom:0"><li>화면이 멈춘 듯하면 인터넷 연결을 확인하고 새로고침(F5)하세요. 필요한 부품은 처음 쓸 때 한 번만 내려받습니다.</li></ul>
           </div>
@@ -191,8 +221,10 @@ html.dark{
     </header>
 
     <main class="content">
-      <div class="page-head"><div class="page-ico" id="pageIco"></div><div><h1 id="pageTitle"></h1><p id="pageDesc"></p></div></div>
-      <div class="tab-panel active" id="panel-travel">
+      <div class="page-head"><div class="page-ico" id="pageIco"></div><div class="page-tt"><h1 id="pageTitle"></h1><p id="pageDesc"></p></div><button type="button" class="how-btn" id="howBtn" aria-expanded="false" aria-controls="how"><svg class="ic" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 6h.01M4 12h.01M4 18h.01"/></svg><span>사용 방법</span></button></div>
+      <div class="how" id="how"></div>
+      <div class="tab-panel home" id="panel-home"></div>
+      <div class="tab-panel" id="panel-travel">
         <div class="frame-card"><div class="frame-load" aria-live="polite"><span class="spin"></span><span>불러오는 중…</span></div><iframe id="frame-travel" title="관내여비 지급명세서"></iframe></div>
       </div>
       <div class="tab-panel" id="panel-outtrip">
@@ -223,6 +255,8 @@ html.dark{
   </div>
 </div>
 
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="msg-bg" id="msgBg"><div class="msg" role="alertdialog" aria-modal="true" aria-labelledby="msgT"><h3 id="msgT">알림</h3><div id="msgB"></div><button type="button" id="msgOk">확인</button></div></div>
 <div class="pal-bg" id="palBg"><div class="pal" role="dialog" aria-label="빠른 이동"><input class="pal-in" id="palIn" placeholder="이동할 도구나 명령을 입력하세요" autocomplete="off"><div class="pal-list" id="palList"></div></div></div>
 <script type="text/plain" id="b64-travel">{{B64:travel}}</script>
 <script type="text/plain" id="b64-outtrip">{{B64:outtrip}}</script>
@@ -259,6 +293,51 @@ html.dark{
     fr.srcdoc=b64ToHtml('b64-'+tab);
   }
 
+  /* ---------- 도구 안내: 홈 카드(넣을 것/나오는 것)와 '사용 방법' ---------- */
+  var INFO={
+    travel:{i:'출장 월별집계 엑셀',o:'지급명세서 · e호조 지출폼',s:[['엑셀 넣기','새올의 출장 월별집계 엑셀을 넣습니다. 지급대상자 목록과 배차대장은 있을 때만 넣으세요.'],['대상자 확인','받을 사람만 체크하고 은행·계좌를 확인합니다.'],['내려받기','제목·부서·대조자를 적고 엑셀로 받습니다.']],n:'지급 기준(1일 2만 원, 월 14만 원 등)은 첫 카드의 "지급 산정 규칙 설정"에서 바꿀 수 있습니다.'},
+    outtrip:{i:'출장 집계표·내역서 (엑셀·PDF)',o:'지출결의서(한글) · 지급폼 · 상세입력폼',s:[['부서원 계좌','한 번 넣어 두면 이 컴퓨터에 남아 다음에도 씁니다.'],['출장 내역','집계표 파일을 끌어다 놓거나 직접 추가합니다.'],['거리 · 여비 확인','자차 출장은 거리를 계산하고, 금액을 표에서 확인합니다.'],['서식 받기','결의서와 입력폼을 내려받습니다.']]},
+    meal:{i:'인사랑 초과근무 내역 엑셀',o:'급식확인서 · 상세내역 · 초과근무내역 (엑셀 1개)',s:[['엑셀 넣기','인사랑에서 받은 초과근무 내역을 넣습니다. 지난달 정산 파일을 함께 넣으면 직원 순서를 이어받습니다.'],['급식처 입력','식당 이름과 인원을 적습니다.'],['내려받기','정산 엑셀을 받습니다.']],n:'평일은 19:30 이후 퇴근, 휴일은 1시간 이상 근무한 사람을 대상으로 봅니다.'},
+    wage:{i:'근로자 명부 · 4대보험 고지서',o:'지급명세서 · 일일점검부 · 청구서 · 이호조 엑셀',s:[['기본 설정','지급하는 달과 휴관일, 현장명을 정합니다.'],['파일 넣기','명부·고지서·스캔·납부서를 한꺼번에 놓으면 알아서 나눠 읽습니다.'],['급여 확정','근무일과 금액을 확인하고 다르면 고칩니다.'],['서류 받기','필요한 서류를 내려받습니다.']]},
+    imgzip:{i:'한글 문서 (.hwpx)',o:'용량을 줄인 새 .hwpx',s:[['파일 넣기','.hwpx 파일을 넣습니다.'],['강도 고르기','보통은 "균형"이면 됩니다.'],['압축 · 내려받기','줄어든 크기를 확인하고 받습니다.']],n:'옛 .hwp 파일은 한글에서 [다른 이름으로 저장 → HWPX]로 바꾼 뒤 넣어 주세요. 화면에 보이는 크기보다 큰 사진만 줄이고, 더 커지는 사진은 원본을 그대로 둡니다.'},
+    blur:{i:'한글(.hwpx) · PDF 문서',o:'얼굴·개인정보를 가린 문서',s:[['파일 넣기','.hwpx 또는 .pdf 파일을 넣습니다.'],['가릴 대상 고르기','얼굴, 주민번호, 전화번호 등을 고릅니다.'],['자동 인식','찾은 곳을 가린 문서를 만듭니다.'],['확인 · 보정','놓친 곳은 네모를 그려 추가하고 다시 만듭니다.']],n:'자동으로 놓치는 곳이 있을 수 있으니 내보내기 전에 꼭 눈으로 확인하세요.'},
+    stamp:{i:'도장이 찍힌 스캔 이미지',o:'투명 배경 도장 PNG',s:[['이미지 넣기','끌어다 놓거나 Ctrl+V로 붙여넣습니다.'],['도장 종류 고르기','색과 상태를 고르고 결과를 봅니다. 원본 위에서 끌면 그 부분만 뽑습니다.'],['내려받기','PNG로 받거나 바로 복사해 문서에 붙입니다.']]},
+    cert:{i:'교육 수료증 PDF · 우리 부서 엑셀 양식',o:'직급·성명이 채워진 취합 엑셀',s:[['수료증 넣기','PDF를 여러 개 한꺼번에 넣습니다.'],['양식 고르기','우리 부서 엑셀을 넣으면 열 제목을 알아보고 빈칸을 채웁니다.'],['확인','표시된 줄은 원본과 나란히 놓고 고칩니다.'],['내려받기','채워진 엑셀을 받습니다.']],n:'AI 보정을 쓸 때만 해당 수료증이 AI 서비스로 전송됩니다.'},
+    bill:{i:'고지서 사진 · PDF',o:'거래처입력 엑셀',s:[['종류 고르기','상하수도·전기·통신 가운데 고릅니다.'],['AI 연결','Gemini 또는 Claude API 키를 넣습니다.'],['고지서 넣고 인식','여러 장이 든 PDF도 쪽마다 나눠 읽습니다.'],['확인 · 내려받기','계좌와 금액을 확인하고 엑셀로 받습니다.']],n:'고지서 그림은 고른 AI 서비스로 전송됩니다.'}
+  };
+  var howBtn=document.getElementById('howBtn'),how=document.getElementById('how');
+  function howShow(tab,open){
+    var x=INFO[tab];how.classList.toggle('open',!!(x&&open));howBtn.setAttribute('aria-expanded',String(!!(x&&open)));
+    how.innerHTML=x?'<ol>'+x.s.map(function(q){return '<li><b>'+q[0]+'</b>'+q[1]+'</li>';}).join('')+'</ol>'+(x.n?'<p>'+x.n+'</p>':''):'';
+  }
+  howBtn.addEventListener('click',function(){howShow(st.last,!how.classList.contains('open'));});
+  document.getElementById('panel-home').innerHTML=[].map.call(document.querySelectorAll('.nav-group'),function(g){
+    return '<h2>'+g.querySelector('.gl').textContent+'</h2><div class="home-grid">'+[].map.call(g.querySelectorAll('.tab-btn'),function(b){
+      var t=b.getAttribute('data-tab'),x=INFO[t];
+      return '<button type="button" class="home-card" data-go="'+t+'"><span class="page-ico">'+b.querySelector('svg').outerHTML+'</span><span><b>'+b.getAttribute('data-label')+'</b><dl><dt>넣기</dt><dd>'+x.i+'</dd><dt>받기</dt><dd>'+x.o+'</dd></dl></span></button>';
+    }).join('')+'</div>';
+  }).join('');
+  document.getElementById('panel-home').addEventListener('click',function(e){var c=e.target.closest('[data-go]');if(c)activate(c.getAttribute('data-go'));});
+  document.getElementById('crumbHome').addEventListener('click',function(){activate('home');});
+
+  /* ---------- 알림 (도구들이 보내는 안내를 한 모양으로) ---------- */
+  var msgBg=document.getElementById('msgBg'),msgQ=[];
+  function msgNext(){
+    if(!msgQ.length){msgBg.classList.remove('open');return;}
+    document.getElementById('msgB').textContent=msgQ[0];msgBg.classList.add('open');document.getElementById('msgOk').focus();
+  }
+  function msgClose(){if(!msgQ.length)return;msgQ.shift();msgNext();}
+  document.getElementById('msgOk').addEventListener('click',msgClose);
+  window.addEventListener('message',function(e){
+    var d=e.data;if(!d)return;
+    if(d.__seomuAlert){msgQ.push(d.__seomuAlert);if(msgQ.length===1)msgNext();}
+    if(d.__seomuToast){
+      var t=document.createElement('div');t.className='toast';t.textContent=d.__seomuToast;
+      var box=document.getElementById('toasts');box.appendChild(t);while(box.children.length>3)box.removeChild(box.firstChild);
+      setTimeout(function(){t.remove();},Math.min(12000,Math.max(3200,d.__seomuToast.length*70))); /* 긴 안내는 더 오래 */
+    }
+  });
+
   /* ---------- 탭 전환 ---------- */
   var btns=[].slice.call(document.querySelectorAll('.tab-btn'));
   function activate(tab){
@@ -266,7 +345,8 @@ html.dark{
     if(!btn)return;
     btns.forEach(function(b){b.classList.toggle('active',b===btn);});
     document.querySelectorAll('.tab-panel').forEach(function(p){p.classList.toggle('active',p.id==='panel-'+tab);});
-    loadTab(tab);
+    if(tab!=='home')loadTab(tab);
+    body.classList.toggle('at-home',tab==='home');howShow(tab,false);
     body.classList.toggle('fixed-tab',!!document.querySelector('#panel-'+tab+' .frame-card.fixed'));
     document.getElementById('currentMenuName').textContent=btn.getAttribute('data-label');
     document.getElementById('pageTitle').textContent=btn.getAttribute('data-label');
@@ -279,11 +359,11 @@ html.dark{
   }
   btns.forEach(function(btn){
     btn.addEventListener('click',function(){activate(btn.getAttribute('data-tab'));});
-    btn.addEventListener('mouseenter',function(){loadTab(btn.getAttribute('data-tab'));},{once:true}); /* 누르기 전에 미리 준비 */
+    if(btn.getAttribute('data-tab')!=='home')btn.addEventListener('mouseenter',function(){loadTab(btn.getAttribute('data-tab'));},{once:true}); /* 누르기 전에 미리 준비 */
     btn.title=btn.getAttribute('data-label')+' (Alt+'+btn.getAttribute('data-key')+')';
   });
   var start=(location.hash||'').replace('#','');
-  activate(IDS.indexOf(start)>=0?start:(IDS.indexOf(st.last)>=0?st.last:IDS[0]));
+  activate(IDS.indexOf(start)>=0?start:(IDS.indexOf(st.last)>=0&&start!=='home'?st.last:'home'));
 
   /* 첫 화면이 다 뜬 뒤 한가할 때 자주 쓰는 가벼운 도구를 미리 준비 → 눌렀을 때 바로 열림.
      (얼굴 블러·수료증은 무거운 부품(AI 모델)이 있어 마우스를 올릴 때만) */
@@ -351,7 +431,7 @@ html.dark{
   /* ---------- 빠른 이동 팔레트 (Ctrl+K) ---------- */
   var palBg=document.getElementById('palBg'),palIn=document.getElementById('palIn'),palList=document.getElementById('palList'),palSel=0,palItems=[];
   function palCmds(){
-    var c=btns.map(function(b){return {t:b.getAttribute('data-label'),g:b.closest('.nav-group').querySelector('.gl').textContent,ic:b.querySelector('svg').outerHTML,run:function(){activate(b.getAttribute('data-tab'));}};});
+    var c=btns.map(function(b){return {t:b.getAttribute('data-label'),g:(b.closest('.nav-group')?b.closest('.nav-group').querySelector('.gl').textContent:''),ic:b.querySelector('svg').outerHTML,run:function(){activate(b.getAttribute('data-tab'));}};});
     c.push({t:root.classList.contains('dark')?'라이트 모드로 바꾸기':'다크 모드로 바꾸기',g:'명령',ic:'<svg class="ic" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>',run:function(){darkBtn.click();}});
     c.push({t:'메뉴 접기/펴기',g:'명령',ic:'<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>',run:function(){setCollapsed(!collapsed);}});
     return c;
@@ -383,10 +463,10 @@ html.dark{
   helpBtn.addEventListener('click',function(e){e.stopPropagation();helpOpen(!helpPop.classList.contains('open'));});
   document.addEventListener('click',function(e){if(!helpPop.contains(e.target))helpOpen(false);});
   document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'){helpOpen(false);palOpen(false);}
+    if(e.key==='Escape'){if(msgQ.length){msgClose();return;}helpOpen(false);palOpen(false);}
     if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();palOpen(!palBg.classList.contains('open'));}
     if((e.ctrlKey||e.metaKey)&&(e.key==='b'||e.key==='B')){e.preventDefault();setCollapsed(!collapsed);}
-    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[1-9]$/.test(e.key)){e.preventDefault();activate(IDS[+e.key-1]);}
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[0-9]$/.test(e.key)){e.preventDefault();activate(e.key==='0'?'home':IDS[+e.key-1]);}
   });
 })();
 </script>

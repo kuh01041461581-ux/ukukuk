@@ -214,280 +214,16 @@
 .page{max-width:none !important;margin:0 !important;padding:0 0 60px !important;}
 .hero{margin:0 0 16px !important;}
 .hero .eyebrow,.hero h1{display:none !important;}
-.hero p.sub,#subText{max-width:none !important;}
+.hero{display:none !important;}
+html body .checkline input[type=checkbox]{appearance:auto;-webkit-appearance:auto;width:15px;height:15px;}
+html body .checkline input[type=checkbox]::after{display:none !important;}
 </style>
 <style id="seomu-common">
-/* ============================================================
-   서무 종합프로그램 · 공통 디자인 v2 (모든 도구 화면에 같이 들어간다)
-
-   디자인 언어
-   - Notion  : 따뜻한 회색 바탕, 그림자 없는 납작한 카드, 얇은 선, 글자 위주, 연한 호버
-   - Linear  : 촘촘한 32px 컨트롤, 13px 글자, 선명한 한 가지 포인트색(인디고), 절제된 모션
-   - Win 11  : 8px 카드·6px 컨트롤, 세그먼트/피벗 탭, 선택 항목 왼쪽 알약 표시, 부드러운 포커스
-
-   규칙 (도구가 달라도 이것만 쓴다)
-   - 글자  : 본문 13.5 / 섹션 제목 15·600 / 라벨 13·500 / 보조 12.5
-   - 모서리: 컨트롤 6 · 카드 8 · 팝업 12     - 높이: 컨트롤 32 · 큰 단추 36
-   - 카드  : 흰 바탕 + 1px 선 + 그림자 없음   - 포인트색: --u-primary 하나
-   ============================================================ */
-:root{
-  --u-bg:#FFFFFF;--u-sub:#F7F7F5;--u-card:#FFFFFF;
-  --u-primary:#5E6AD2;--u-primary-hover:#4F5BC4;--u-tint:#EEF0FB;--u-tint2:#DDE1F7;
-  --u-text:#37352F;--u-text2:#787774;--u-text3:#9B9A97;
-  --u-border:#E9E9E7;--u-border2:#DEDDDA;--u-hover:#F1F1EF;
-  --u-ok:#0F7B6C;--u-ok-tint:#EDF3EC;--u-warn:#B7791F;--u-warn-tint:#FBF3DB;--u-danger:#D44C47;--u-danger-tint:#FDEBEC;
-  --u-r-ctl:6px;--u-r-card:8px;--u-r-pop:12px;
-  --u-r-btn:6px;--u-r-input:6px;
-  --u-shadow:none;
-  --u-pop:0 12px 40px rgba(15,15,15,.18),0 0 0 1px rgba(15,15,15,.06);
-  --u-ring:0 0 0 3px rgba(94,106,210,.22);
-  --u-font:'Pretendard Variable',Pretendard,'Segoe UI Variable Text','Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
-}
-:root.seomu-dark{
-  --u-bg:#101113;--u-sub:#16171A;--u-card:#16171A;
-  --u-primary:#7B86E6;--u-primary-hover:#939CF0;--u-tint:#1D2040;--u-tint2:#282C58;
-  --u-text:#ECEDEF;--u-text2:#8B8F97;--u-text3:#62666E;
-  --u-border:#26282D;--u-border2:#33363C;--u-hover:#1F2024;
-  --u-ok:#4FB8A5;--u-ok-tint:#10261F;--u-warn:#E0B04A;--u-warn-tint:#2B2411;--u-danger:#F0706B;--u-danger-tint:#2E1717;
-  --u-pop:0 12px 40px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06);
-  --u-ring:0 0 0 3px rgba(123,134,230,.32);
-  color-scheme:dark;
-}
-
-/* ---------- 바탕 · 글꼴 · 스크롤 ---------- */
-html{scrollbar-width:thin;scrollbar-color:var(--u-border2) transparent;-webkit-text-size-adjust:100%;}
-*::-webkit-scrollbar{width:12px;height:12px;}
-*::-webkit-scrollbar-track{background:transparent;}
-*::-webkit-scrollbar-thumb{background:var(--u-border2);border-radius:999px;border:3px solid transparent;background-clip:content-box;}
-*::-webkit-scrollbar-thumb:hover{background:var(--u-text3);background-clip:content-box;}
-html body{font-family:var(--u-font) !important;font-size:14px;line-height:1.6;background:transparent !important;color:var(--u-text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:-.006em;word-break:keep-all;overflow-wrap:break-word;}
-/* 금액·숫자는 자릿수가 맞게 */
-td,th,input[type=number],.amt,.num,.amt-input{font-variant-numeric:tabular-nums;}
-button,input,select,textarea{font-family:inherit;}
-.seal,.app-icon,.brand-mark{display:none !important;}
-:focus-visible{outline:2px solid var(--u-primary);outline-offset:2px;}
-::selection{background:var(--u-tint2);}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important;}}
-
-/* ---------- 글자 규칙 ---------- */
-/* 섹션 제목: 도구마다 12~18px 제각각이던 것을 하나로 */
-html body .card h2,html body .card-head h2,html body .card-head h3,html body .step-title,html body .card-title,
-html body .section-head h2,html body .panel > h2,html body .panel h2,html body .box > h3,html body .panel h3{
-  font-size:15px !important;font-weight:600 !important;line-height:1.4;letter-spacing:-.01em;text-transform:none !important;
-  color:var(--u-text) !important;margin:0 0 4px !important;padding:0 !important;border:0 !important;
-}
-html body .panel > h2{margin-bottom:12px !important;}
-/* 섹션 설명 */
-html body .card .sub,html body .step-desc,html body .section-sub,html body .card-sub{
-  font-size:13px !important;line-height:1.65;color:var(--u-text2) !important;margin:0 0 14px !important;
-}
-/* 라벨 */
-html body .field-label,html body .control-label,html body .formrow > label,html body .box > label,html body .ctrl > label,html body .panel label:not(.chk):not(.checkline){
-  font-size:13.5px !important;font-weight:500 !important;color:var(--u-text) !important;
-}
-/* 번호 배지: 흐린 회색 동그라미 */
-html body .step-no,html body .step-badge{
-  display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;min-width:20px;border-radius:50% !important;
-  background:var(--u-hover) !important;color:var(--u-text2) !important;font-size:11.5px !important;font-weight:600 !important;margin-right:8px;
-}
-html body .section-head,html body .step-head{display:flex;align-items:center;gap:0;margin:0 0 10px;}
-
-/* ---------- 버튼 (역할별 한 벌) ---------- */
-html body .btn,html body .btn-primary,html body .btn-ghost,html body .btn-outline,html body .btn-secondary,html body .btn-export,html body .run,html body .mini-btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  min-height:32px;padding:0 12px;border-radius:var(--u-r-ctl);font-family:inherit;font-size:13.5px;font-weight:500;letter-spacing:-.005em;
-  line-height:1.2;cursor:pointer;white-space:nowrap;text-decoration:none;border:1px solid transparent;box-shadow:none;
-  transition:background .12s ease,border-color .12s ease,color .12s ease,transform .06s ease;
-}
-html body .btn.sm{min-height:28px;padding:0 10px;font-size:12.5px;}
-html body .btn:active,html body .btn-primary:active,html body .btn-ghost:active,html body .btn-outline:active,html body .btn-secondary:active,html body .btn-export:active,html body .run:active{transform:scale(.985);}
-/* 주 동작 */
-html body .btn:not(.outline):not(.ghost):not(.danger):not(.gold):not(.btn-ghost):not(.btn-outline):not(.btn-secondary),
-html body .btn-primary,html body .btn-export,html body .run{
-  background:var(--u-primary);color:#fff;border-color:var(--u-primary);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
-}
-html body .btn:not(.outline):not(.ghost):not(.danger):not(.gold):not(.btn-ghost):not(.btn-outline):not(.btn-secondary):hover,
-html body .btn-primary:hover,html body .btn-export:hover,html body .run:hover{background:var(--u-primary-hover);border-color:var(--u-primary-hover);}
-/* 보조 */
-html body .btn.outline,html body .btn-outline,html body .btn-secondary,html body .btn.gold,html body .mini-btn{
-  background:var(--u-card);color:var(--u-text);border-color:var(--u-border2);
-}
-html body .btn.outline:hover,html body .btn-outline:hover,html body .btn-secondary:hover,html body .btn.gold:hover,html body .mini-btn:hover{background:var(--u-hover);}
-/* 약한: 보조와 같은 테두리에 글자만 흐리게 */
-html body .btn.ghost,html body .btn-ghost{background:var(--u-card);color:var(--u-text2);border-color:var(--u-border2);}
-html body .btn.ghost:hover,html body .btn-ghost:hover{background:var(--u-hover);color:var(--u-text);}
-/* 위험 */
-html body .btn.danger{background:transparent;color:var(--u-danger);border-color:transparent;}
-html body .btn.danger:hover{background:var(--u-danger-tint);}
-/* 꺼짐 */
-html body .btn:disabled,html body .btn-primary:disabled,html body .btn-ghost:disabled,html body .btn-outline:disabled,html body .btn-secondary:disabled,html body .btn-export:disabled,html body .run:disabled,
-html body .btn[disabled],html body .btn.disabled{opacity:.45;cursor:not-allowed;transform:none;}
-html body .btn-block{width:100%;}
-html body .btn-lg,html body .run{min-height:36px;font-size:13.5px;padding:0 16px;}
-/* 아이콘 단추 */
-html body .icon-btn,html body .btn-icon{border-radius:var(--u-r-ctl);color:var(--u-text2);}
-html body .icon-btn:hover,html body .btn-icon:hover{background:var(--u-hover);color:var(--u-text);}
-
-/* ---------- 입력칸 (32px · 6px · 포커스 시 포인트색 테두리 + 은은한 링) ---------- */
-html body input[type=text],html body input[type=number],html body input[type=password],html body input[type=search],html body input[type=email],
-html body input[type=date],html body input[type=time],html body input[type=datetime-local],html body input[type=month],html body input:not([type]),html body select,html body textarea{
-  font-family:inherit;font-size:13.5px;color:var(--u-text);background:var(--u-card);
-  border:1px solid var(--u-border2);border-radius:var(--u-r-input);box-shadow:none;
-  transition:border-color .12s ease,box-shadow .12s ease,background .12s ease;
-}
-html body input[type=text],html body input[type=number],html body input[type=password],html body input[type=search],html body input[type=email],
-html body input[type=date],html body input[type=time],html body input[type=datetime-local],html body input[type=month],html body input:not([type]),html body select{min-height:32px;padding:0 10px;}
-html body textarea{padding:8px 10px;line-height:1.55;}
-html body select:not([multiple]){
-  appearance:none;-webkit-appearance:none;padding-right:28px;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23878580' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 9px center;
-}
-html body input:hover:not(:disabled):not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]),html body select:hover:not(:disabled),html body textarea:hover:not(:disabled){border-color:var(--u-text3);}
-html body input:focus:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]),html body select:focus,html body textarea:focus{outline:none;border-color:var(--u-primary);box-shadow:var(--u-ring);}
-input::placeholder,textarea::placeholder{color:var(--u-text3);}
-html body input:disabled,html body select:disabled,html body textarea:disabled,html body input[readonly]{background:var(--u-sub);color:var(--u-text2);}
-input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--u-primary);}
-input[type=checkbox],input[type=radio]{width:15px;height:15px;cursor:pointer;}
-input[type=file]{font-size:13px;color:var(--u-text2);}
-input[type=file]::file-selector-button{font:inherit;font-size:13px;font-weight:500;min-height:30px;padding:0 12px;margin-right:10px;border-radius:var(--u-r-ctl);border:1px solid var(--u-border2);background:var(--u-card);color:var(--u-text);cursor:pointer;}
-input[type=file]::file-selector-button:hover{background:var(--u-hover);}
-
-/* ---------- 카드 · 안내 상자 (납작하게: 선 1px, 그림자 없음) ---------- */
-html body .card,html body .box,html body .panel,html body .step,html body .launcher-card,html body .summary-card{
-  background:var(--u-card);border:1px solid var(--u-border);border-radius:var(--u-r-card) !important;box-shadow:none !important;
-}
-html body .card,html body .step,html body .box,html body .panel:not(.ctrl){padding:20px !important;margin-bottom:12px;}
-html body .launcher-card{padding:28px 28px 24px !important;}
-/* 안내(Notion 콜아웃): 회색 바탕, 선 없음 */
-header.top .title-block p,.app-header p,body > p.muted,body > p.sub,.hero p.sub,.seomu-intro{
-  margin:0 0 14px !important;padding:12px 14px;max-width:none !important;
-  background:var(--u-sub);border:1px solid var(--u-border);border-radius:var(--u-r-card);
-  color:var(--u-text2) !important;font-size:13px !important;line-height:1.7 !important;
-}
-header.top .title-block p b,.app-header p b,body > p.muted b,.hero p.sub b{color:var(--u-text);font-weight:600;}
-.hint,.small{color:var(--u-text2);}
-a{color:var(--u-primary);text-decoration-color:color-mix(in srgb,var(--u-primary) 40%,transparent);text-underline-offset:2px;}
-
-/* ---------- 파일 끌어놓는 곳: 전 도구 같은 모양 ---------- */
-html body .dropzone,html body .drop-zone,html body .opt-dropzone,html body #drop,html body .dz{
-  border:1px dashed var(--u-border2) !important;border-radius:var(--u-r-card) !important;background:var(--u-sub) !important;
-  color:var(--u-text2) !important;opacity:1 !important;transition:border-color .12s ease,background .12s ease;
-}
-html body .dropzone:hover,html body .drop-zone:hover,html body .opt-dropzone:hover,html body #drop:hover,html body .dz:hover,
-html body .dropzone.drag,html body .dropzone.dragover,html body .drop-zone.dragover,html body #drop.on,html body #drop.drag{
-  border-color:var(--u-primary) !important;background:var(--u-tint) !important;
-}
-html body .dropzone b,html body .dz-title,html body .dropzone strong{color:var(--u-text) !important;font-size:13.5px !important;font-weight:600 !important;}
-
-/* ---------- 탭 · 세그먼트 ---------- */
-/* 세그먼트(알약 묶음): 고지서 종류, 블러 방식 */
-html body .typetabs,html body .segmented{display:flex;gap:2px;padding:3px;background:var(--u-hover);border:0;border-radius:8px;flex-wrap:wrap;}
-html body .typebtn{min-width:0;min-height:30px;padding:0 14px;border-radius:6px;font-size:13px;font-weight:500;color:var(--u-text2);background:transparent;box-shadow:none;}
-html body .typebtn:hover{background:transparent;color:var(--u-text);}
-html body .typebtn.active{background:var(--u-card);color:var(--u-text);box-shadow:0 1px 2px rgba(15,15,15,.12);}
-html body .segmented-option span{border-radius:6px;font-size:13px;font-weight:500;}
-html body .segmented-option input:checked + span{background:var(--u-card);color:var(--u-text);box-shadow:0 1px 2px rgba(15,15,15,.12);}
-
-/* ---------- 표 (Notion 표: 머리 글자만 흐리게, 행 사이 얇은 선) ---------- */
-table{border-collapse:collapse;}
-html body thead th{background:transparent !important;color:var(--u-text2);font-weight:500;font-size:12px;text-align:left;border-bottom:1px solid var(--u-border2) !important;padding:8px 10px;}
-html body tbody td{border-bottom:1px solid var(--u-border) !important;padding:7px 10px;}
-html body tbody tr:hover td{background:var(--u-sub);}
-html body .tablewrap{border:1px solid var(--u-border);border-radius:var(--u-r-card);overflow:auto;background:var(--u-card);}
-
-/* ---------- 팝업 ---------- */
-html body .modal,html body .modal-box{border-radius:var(--u-r-pop) !important;box-shadow:var(--u-pop) !important;background:var(--u-card) !important;border:0 !important;}
-html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !important;backdrop-filter:none !important;}
-
-/* ---------- 도구 안 도우미 ---------- */
-/* 단계 이동(이전/다음) 줄 */
-.seomu-stepnav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 0;padding-top:14px;border-top:1px solid var(--u-border);}
-.seomu-stepnav .mid{font-size:12px;color:var(--u-text3);}
+/*@include common.css*/
 
 </style>
 <script>
-/* 서무 종합프로그램 공통 스크립트 (모든 도구 화면에 같이 들어간다) */
-(function(){
-  /* 1) 셸의 다크모드 신호 받기 */
-  window.addEventListener('message',function(e){
-    var d=e.data;if(!d||!d.__seomuTheme)return;
-    document.documentElement.classList.toggle('seomu-dark',d.__seomuTheme==='dark');
-    /* 자체 data-theme 를 쓰는 도구(수료증 취합)도 같이 맞춘다 */
-    if(document.documentElement.hasAttribute('data-theme'))document.documentElement.setAttribute('data-theme',d.__seomuTheme==='dark'?'dark':'light');
-  });
-  try{window.parent.postMessage({__seomuReady:1},'*');}catch(e){}
-
-  /* 2) 큰 라이브러리는 필요할 때만 내려받는다 (첫 화면이 CDN 때문에 멈추지 않게)
-        같은 주소는 도구끼리 브라우저 캐시를 같이 쓴다 */
-  var CD='https://cdnjs.cloudflare.com/ajax/libs/';
-  var LIBS={
-    xlsx:{u:CD+'xlsx/0.18.5/xlsx.full.min.js',g:'XLSX'},
-    jszip:{u:CD+'jszip/3.10.1/jszip.min.js',g:'JSZip'},
-    exceljs:{u:CD+'exceljs/4.4.0/exceljs.min.js',g:'ExcelJS'},
-    pdf:{u:CD+'pdf.js/3.11.174/pdf.min.js',g:'pdfjsLib',after:function(){
-      try{window.pdfjsLib.GlobalWorkerOptions.workerSrc=CD+'pdf.js/3.11.174/pdf.worker.min.js';}catch(e){}
-    }}
-  };
-  var pending={};
-  window.seomuLoad=function(name){
-    var L=LIBS[name];
-    if(!L)return Promise.resolve(false);
-    if(window[L.g]){if(L.after)L.after();return Promise.resolve(true);}
-    if(pending[name])return pending[name];
-    pending[name]=new Promise(function(res){
-      var s=document.createElement('script');
-      s.src=L.u;s.async=true;
-      s.onload=function(){if(L.after)L.after();res(!!window[L.g]);};
-      s.onerror=function(){delete pending[name];res(false);};
-      document.head.appendChild(s);
-    });
-    return pending[name];
-  };
-
-  /* 3) 화면 밖에 파일을 놓아도 브라우저가 파일을 열어 버려 작업이 날아가지 않게 */
-  ['dragover','drop'].forEach(function(t){
-    window.addEventListener(t,function(e){
-      if(e.dataTransfer&&Array.prototype.indexOf.call(e.dataTransfer.types||[],'Files')>=0)e.preventDefault();
-    });
-  });
-
-  /* 4) 글꼴(Pretendard, 필요한 글자만 조각으로 받음)은 첫 그림을 막지 않게 뒤늦게 불러온다 (그 전엔 윈도우 기본 한글 글꼴) */
-  var f=document.createElement('link');
-  f.rel='stylesheet';f.media='print';
-  f.href='https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css';
-  f.onload=function(){f.media='all';};
-  document.head.appendChild(f);
-
-  /* 5) 단계가 있는 도구(.tabbtn 단계 + .tab 화면)에는 아래쪽에 '이전 · 다음' 단추를 붙인다 */
-  window.seomuStepNav=function(opt){
-    var btns=[].slice.call(document.querySelectorAll(opt.btns));
-    if(btns.length<2)return;
-    var host=document.querySelector(opt.host);if(!host)return;
-    var bar=document.createElement('div');bar.className='seomu-stepnav';
-    bar.innerHTML='<button type="button" class="btn outline" data-d="-1">← 이전 단계</button><span class="mid"></span><button type="button" class="btn" data-d="1">다음 단계 →</button>';
-    host.appendChild(bar);
-    var prev=bar.querySelector('[data-d="-1"]'),next=bar.querySelector('[data-d="1"]'),mid=bar.querySelector('.mid');
-    function cur(){for(var i=0;i<btns.length;i++)if(btns[i].classList.contains('active'))return i;return 0;}
-    function sync(){
-      var i=cur(),b=btns[i];
-      prev.style.visibility=i===0?'hidden':'visible';
-      next.style.visibility=i===btns.length-1?'hidden':'visible';
-      mid.textContent=(i+1)+' / '+btns.length+' 단계';
-      if(i>0)prev.textContent='← '+(btns[i-1].getAttribute('data-title')||btns[i-1].textContent.trim());
-      if(i<btns.length-1)next.textContent=(btns[i+1].getAttribute('data-title')||btns[i+1].textContent.trim())+' →';
-      var sc=document.scrollingElement||document.documentElement;
-      if(opt.scroller)opt.scroller.scrollTop=0;else sc.scrollTop=0;
-    }
-    bar.addEventListener('click',function(e){
-      var t=e.target.closest('button');if(!t)return;
-      var j=cur()+parseInt(t.getAttribute('data-d'),10);
-      if(btns[j])btns[j].click();
-    });
-    btns.forEach(function(b){b.addEventListener('click',function(){setTimeout(sync,0);});});
-    sync();
-  };
-})();
+/*@include common.js*/
 
 </script></head>
 <body>
@@ -512,13 +248,13 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   </header>
 
   <div class="panel">
-    <h2>고지서 종류</h2>
+    <h2><span class="step-badge">1</span>고지서 종류 고르기</h2>
     <div class="typetabs" id="typeTabs"></div>
-    <div class="type-hint">종류를 바꾸면 표에 담긴 인식 결과가 초기화돼요. 먼저 필요한 종류를 고른 뒤 고지서를 올려주세요.</div>
+    <div class="type-hint">종류를 바꾸면 아래 인식 결과가 지워집니다. 종류부터 고르고 고지서를 넣어 주세요.</div>
   </div>
 
   <div class="panel">
-    <h2>AI 인식 설정</h2>
+    <h2><span class="step-badge">2</span>AI 연결 <span class="opt-badge ok" id="keyState" hidden>키 저장됨</span></h2>
     <div class="field-row">
       <div class="field">
         <label for="provider">AI 공급자</label>
@@ -576,23 +312,26 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     </div>
   </div>
 
+  <div class="panel">
+  <h2><span class="step-badge">3</span>고지서 넣기</h2>
   <div id="dropzone" class="dropzone">
     <div class="scantrack" id="scantrack"></div>
     <div class="drop-icon">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
     </div>
-    <div class="droptext" id="dropText">상하수도요금 고지서 이미지 또는 PDF를 끌어다 놓거나 클릭해서 선택하세요</div>
+    <div class="droptext" id="dropText">상하수도요금 고지서 이미지 또는 PDF를 끌어다 놓거나 눌러서 고르세요</div>
     <div class="dropsub" id="dropSub">여러 장 모은 PDF는 페이지별로 자동 분리됩니다 · JPG, PNG, PDF</div>
     <input type="file" id="fileInput" accept="image/*,application/pdf" multiple style="display:none">
   </div>
   <div class="caption" id="pdfStatus" style="display:none;margin-top:8px;"></div>
+  </div>
 
   <div class="toolbar" id="toolbar" style="display:none;">
     <div class="stats" id="stats"></div>
     <div class="toolbtns">
       <button class="btn-ghost" id="clearBtn">전체 지우기</button>
       <button class="btn-primary" id="processBtn">일괄 인식 시작</button>
-      <button class="btn-export" id="exportBtn">엑셀 내보내기 (거래처입력 양식)</button>
+      <button class="btn-export" id="exportBtn">거래처입력 엑셀 내려받기</button>
     </div>
   </div>
 
@@ -609,7 +348,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     <div class="empty-icon">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--text-tertiary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
     </div>
-    <p>아직 올라온 고지서가 없어요. 위 영역에 이미지나 PDF를 올려보세요.</p>
+    <p>고지서를 넣으면 인식 결과가 여기에 나옵니다.</p>
   </div>
 
 </div>
@@ -834,7 +573,7 @@ const BILL_TYPES = {
       회계 프로그램 "거래처입력" 양식(은행코드 참고자료 포함 3개 시트 그대로)에 맞춰 표로 정리합니다.<br>
       여러 장을 모은 PDF 하나를 올려도 페이지별로 자동 분리해서 각각 인식합니다. 표에서 값은 언제든 직접 수정할 수 있습니다.`,
     accountNoticeHtml: `고지서마다 <b>전북은행</b>과 <b>농협</b> 가상계좌가 나란히 표시되는데, 이 도구는 그중 <b>농협 계좌번호만</b> 자동으로 골라 추출하도록 설계되어 있습니다.`,
-    dropText: "상하수도요금 고지서 이미지 또는 PDF를 끌어다 놓거나 클릭해서 선택하세요",
+    dropText: "상하수도요금 고지서 이미지 또는 PDF를 끌어다 놓거나 눌러서 고르세요",
     dropSub: "여러 장 모은 PDF는 페이지별로 자동 분리됩니다 · JPG, PNG, PDF",
     prompt: WATER_PROMPT,
     // 실제 고지서 샘플로 좌표를 측정해서 캘리브레이션한 확대 영역.
@@ -886,7 +625,7 @@ const BILL_TYPES = {
       회계 프로그램 "거래처입력" 양식(은행코드 참고자료 포함 3개 시트 그대로)에 맞춰 표로 정리합니다.<br>
       여러 장을 모은 PDF 하나를 올려도 페이지별로 자동 분리해서 각각 인식합니다. 표에서 값은 언제든 직접 수정할 수 있습니다.`,
     accountNoticeHtml: `고지서마다 우리·신한·국민·농협·하나·기업·우체국·전북·광주은행 가상계좌가 나란히 표시되는데, 이 도구는 그중 <b>농협 계좌번호만</b> 자동으로 골라 추출하도록 설계되어 있습니다.`,
-    dropText: "전기요금 고지서 이미지 또는 PDF를 끌어다 놓거나 클릭해서 선택하세요",
+    dropText: "전기요금 고지서 이미지 또는 PDF를 끌어다 놓거나 눌러서 고르세요",
     dropSub: "여러 장 모은 PDF는 페이지별로 자동 분리됩니다 · JPG, PNG, PDF",
     prompt: KEPCO_PROMPT,
     verifyAccount: true, // 농협 계좌번호를 확대 크롭으로 한 번 더 읽어 교차 검증
@@ -938,7 +677,7 @@ const BILL_TYPES = {
       <b>농협 계좌번호</b>와 <b>이번 달 납부금액</b>을 읽어온 뒤, 회계 프로그램 "거래처입력" 양식(은행코드 참고자료 포함 3개 시트 그대로)에 맞춰 표로 정리합니다.<br>
       여러 장을 모은 PDF 하나를 올려도 페이지별로 자동 분리해서 각각 인식합니다. 표에서 값은 언제든 직접 수정할 수 있습니다.`,
     accountNoticeHtml: `고지서마다 케이뱅크·농협·신한·국민·카카오뱅크 등 여러 은행 계좌가 나란히 표시되는데, 이 도구는 그중 <b>농협(농협은행) 계좌번호만</b> 자동으로 골라 추출하도록 설계되어 있습니다. 같은 배치 안에 SK 요금안내서와 KT 명세서가 섞여 있어도 각 장마다 자동으로 구분해서 처리합니다.`,
-    dropText: "SK Telecom 요금안내서 또는 KT 명세서 이미지·PDF를 끌어다 놓거나 클릭해서 선택하세요",
+    dropText: "SK Telecom 요금안내서 또는 KT 명세서 이미지·PDF를 끌어다 놓거나 눌러서 고르세요",
     dropSub: "여러 장 모은 PDF는 페이지별로 자동 분리됩니다 · JPG, PNG, PDF",
     prompt: TELECOM_PROMPT,
     // SK와 KT는 계좌 표 위치가 서로 다르므로 두 템플릿의 영역을 모두 잘라서 함께 제공한다.
@@ -1072,8 +811,9 @@ geminiModelSelect.addEventListener("change", syncProviderUI);
 {
   const keyEl = $("#apikey"), saveEl = $("#saveKey"), slot = () => "bill_apikey_" + providerSel.value;
   const ls = fn => { try { return fn(); } catch (e) { return null; } };
-  const load = () => { const v = ls(() => localStorage.getItem(slot())); saveEl.checked = !!v; keyEl.value = v || ""; };
-  const store = () => ls(() => saveEl.checked && keyEl.value.trim() ? localStorage.setItem(slot(), keyEl.value.trim()) : localStorage.removeItem(slot()));
+  const mark = () => { $("#keyState").hidden = !saveEl.checked || !keyEl.value.trim(); };
+  const load = () => { const v = ls(() => localStorage.getItem(slot())); saveEl.checked = !!v; keyEl.value = v || ""; mark(); };
+  const store = () => ls(() => saveEl.checked && keyEl.value.trim() ? localStorage.setItem(slot(), keyEl.value.trim()) : localStorage.removeItem(slot())) || mark();
   saveEl.addEventListener("change", store);
   keyEl.addEventListener("input", store);
   providerSel.addEventListener("change", load);

@@ -44,6 +44,6 @@ def cut_plain(a):
 def build(style):
     if not os.path.exists(SHEET): print('portraits.png 없음 — 인물 초상은 원본'); return
     for n, a in {**{f'f{i}': a for i, a in cuts().items()}, **extras()}.items():
-        o = MS.orig(n); b = io.BytesIO(); fit(a, o.width * 2, o.height * 2, style, 0.97 if n[1:].isdigit() else 0.5).save(b, format='PNG', optimize=True); open(f'{MS.mod}/{n}.d', 'wb').write(MS.first_png(f'{MS.src}/{n}.d') + b.getvalue())
+        MS.use_palette([n], [(255, 255, 255)] if n[1:].isdigit() else []); o = MS.orig(n); b = io.BytesIO(); fit(a, o.width * 2, o.height * 2, style, 0.97 if n[1:].isdigit() else 0.5).save(b, format='PNG', optimize=True); open(f'{MS.mod}/{n}.d', 'wb').write(MS.first_png(f'{MS.src}/{n}.d') + b.getvalue())
     print('인물 초상 16명·장식', style)
 if __name__ == '__main__': build(os.environ.get('PORTRAIT', 'crisp'))

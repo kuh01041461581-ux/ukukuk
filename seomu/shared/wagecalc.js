@@ -54,7 +54,9 @@ var WAGE = (function () {
   }
   /* 고지서의 생년월일 칸(990916, 19990916, 1999-09-16, 엑셀 날짜) → 'yymmdd' */
   function birth6Of(v) {
-    if (v instanceof Date) return P2(v.getFullYear() % 100) + P2(v.getMonth() + 1) + P2(v.getDate());
+    if (v instanceof Date) { v = new Date(v.getTime() + 90000); return P2(v.getFullYear() % 100) + P2(v.getMonth() + 1) + P2(v.getDate()); }
+    var ymd = /^\s*(\d{4}|\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(v == null ? '' : v));
+    if (ymd) return ymd[1].slice(-2) + P2(+ymd[2]) + P2(+ymd[3]);
     var s = String(v == null ? '' : v).replace(/[^0-9]/g, '');
     if (s.length === 8) return s.slice(2);
     if (s.length === 5) return '0' + s;
@@ -62,7 +64,9 @@ var WAGE = (function () {
     return '';
   }
   function dateOnly(v) {   // 취득일자·고용일 → 'YYYY-MM-DD'
-    if (v instanceof Date) return isoOf(v);
+    if (v instanceof Date) return isoOf(new Date(v.getTime() + 90000)); // 엑셀 날짜가 52초 모자라 전날로 밀리는 것 보정
+    var ymd = /^\s*(\d{4}|\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(String(v == null ? '' : v)); // 2026.9.1 / 26. 9. 1.
+    if (ymd) { var Y = ymd[1].length === 2 ? '20' + ymd[1] : ymd[1]; return Y === '9999' ? '' : Y + '-' + P2(+ymd[2]) + '-' + P2(+ymd[3]); }
     var s = String(v == null ? '' : v).replace(/[^0-9]/g, '');
     if (s.length === 8 && s !== '99991231') return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
     return '';
@@ -376,7 +380,7 @@ var WAGE = (function () {
   var ROSTER_HEAD = {
     name: /^(성명|이름|근로자명|근로자|성함)$/, rrn: /^(주민등록번호|주민번호|주민등록|생년월일|생년|주민\(생년월일\))$/,
     bank: /^(은행|은행명|금융기관)$/, acct: /^(계좌번호|계좌|계좌\(번호\)|입금계좌)$/, kind: /^(구분|근무구분|근무형태|근무|평일주말)$/,
-    hire: /^(입사일|고용일|취득일|입사일자|근무시작일|계약시작일|시작일)$/, end: /^(근무종료일|계약종료일|계약만료일|종료일|퇴사일)$/, tax: /^(소득세|근로소득세)$/, note: /^(비고)$/,
+    hire: /^(입사일|채용일|채용일자|임용일|계약일|계약시작|고용일|취득일|입사일자|근무시작일|계약시작일|시작일)$/, end: /^(근무종료일|계약종료|만료일|종료일자|계약종료일|계약만료일|종료일|퇴사일)$/, tax: /^(소득세|근로소득세)$/, note: /^(비고)$/,
     fam: /^(공제대상가족|공제대상가족수|부양가족|부양가족수|가족수|공제가족)$/, kids: /^(자녀|자녀수|8세이상20세이하자녀|8~20세자녀)$/
   };
   var BANKS = ['국민', '신한', '우리', '하나', '농협', 'NH', '기업', 'IBK', 'SC', '제일', '씨티', '카카오', '케이', '토스', '새마을', '신협', '우체국', '수협', '산림', '부산', '대구', '경남', '광주', '전북', '제주', 'KDB', '산업'];

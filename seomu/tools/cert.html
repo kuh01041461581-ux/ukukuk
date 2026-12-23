@@ -586,12 +586,13 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
         </div>
         <div class="radio-card" id="tplCardCustom">
           <label><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:15px;height:15px;flex-shrink:0;"><path d="M12 16V4M7 9l5-5 5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>사용자 서식 업로드 (.xlsx)</label>
-          <p>보유하신 엑셀 양식의 열 제목을 그대로 사용합니다</p>
+          <p>우리 부서 양식을 올리면 성명·직급·부서 열을 알아보고 그 자리에 채웁니다</p>
         </div>
       </div>
-      <input type="file" id="tplFileInput" accept=".xlsx" hidden>
+      <input type="file" id="tplFileInput" accept=".xlsx,.xlsm" hidden>
       <div class="tpl-foot-row">
         <div class="hint" id="tplCustomInfo" style="margin-top:0;"></div>
+        <button class="btn btn-ghost" id="tplColsBtn" type="button" style="padding:6px 12px;font-size:12px;" hidden>열 연결 확인</button>
         <button class="btn btn-ghost" id="manageTplBtn" type="button" style="padding:6px 12px;font-size:12px;"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>서식 관리</button>
       </div>
       <div class="field" style="margin-top:14px;">
@@ -1001,11 +1002,11 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       </section>
 
       <section class="card">
-        <div class="card-head"><h2>Smart Summary</h2></div>
+        <div class="card-head"><h2>요약</h2></div>
         <div class="summary-grid">
           <div class="summary-cell">
             <div class="summary-icon ic-total"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 3.5h6.5L18 8v12a1 1 0 01-1 1H7a1 1 0 01-1-1V4.5a1 1 0 011-1z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 3.5V8H18" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
-            <div class="summary-text"><div class="num" id="sumTotal">0</div><div class="lbl">전체 파일</div></div>
+            <div class="summary-text"><div class="num" id="sumTotal">0</div><div class="lbl">전체 수료증</div></div>
           </div>
           <div class="summary-cell">
             <div class="summary-icon ic-text"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 3.5h6.5L18 8v12a1 1 0 01-1 1H7a1 1 0 01-1-1V4.5a1 1 0 011-1z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 12h7M8.5 15.3h7M8.5 8.7h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
@@ -1048,7 +1049,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
         <div class="table-scroll">
           <table class="results">
             <thead>
-              <tr><th>연번</th><th>부서명</th><th>성명</th><th>직급</th><th>과정명</th><th>이수일</th><th>비고</th><th>제출</th><th>작업</th></tr>
+              <tr><th>연번</th><th>부서명</th><th>성명</th><th>직급</th><th>과정명</th><th>이수일</th><th>비고</th><th>명단 대조</th><th>작업</th></tr>
             </thead>
             <tbody id="resultsTableBody"></tbody>
           </table>
@@ -1059,7 +1060,10 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
           <button class="btn btn-gold" id="downloadBtn" type="button"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3.5" y="4" width="17" height="16" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 9.7h17M3.5 14.7h17M9.6 4v16M15.2 4v16" stroke="currentColor" stroke-width="1.3"/></svg>엑셀 다운로드</button>
           <button class="btn btn-ghost" id="clearResultsBtn" type="button"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 12a8 8 0 10-2.34 5.66M20 8v5h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>결과 초기화</button>
           <span class="tpl-badge" id="tplExportBadge"></span>
+          <button class="btn btn-ghost" id="tplPickBtn2" type="button">내 엑셀 양식 넣기</button>
+          <button class="btn btn-ghost" id="tplColsBtn2" type="button" hidden>열 연결 확인</button>
         </div>
+        <div class="export-report" id="exportReport" hidden></div>
         <p class="privacy-note">행을 클릭하면 오른쪽에서 원본 PDF와 나란히 확인·수정할 수 있습니다 · Ctrl+Z / Ctrl+Y로 수정을 되돌리거나 다시 적용할 수 있습니다.</p>
       </section>
     </main>
@@ -1096,13 +1100,14 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
         <div class="split-body-scroll" id="splitFieldForm" style="display:none;"></div>
         <div class="ai-suggest-box" id="aiSuggestionPanel" hidden></div>
         <div class="split-footer">
+          <button class="btn btn-primary btn-block" id="splitOkBtn" type="button" style="margin-bottom:6px;">확인 완료 · 다음</button>
           <button class="btn btn-ghost btn-block" id="splitAiBtn" type="button"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 3c.6 3.4 2.6 5.4 6 6-3.4.6-5.4 2.6-6 6-.6-3.4-2.6-5.4-6-6 3.4-.6 5.4-2.6 6-6z" fill="currentColor"/></svg>AI로 다시 인식</button>
         </div>
       </div>
     </aside>
   </div>
 
-  <footer style="text-align:center; color:var(--muted-2); font-size:11.5px; margin:20px 0 40px;">브라우저에서 로컬로 동작합니다 · PDF 원본은 서버로 전송되지 않습니다</footer>
+  <footer style="text-align:center; color:var(--muted-2); font-size:11.5px; margin:20px 0 40px;">브라우저에서 로컬로 동작합니다 · AI 보정을 켰을 때만 해당 수료증 그림을 AI 서비스로 보냅니다</footer>
 </div>
 
 <!-- ================= SETTINGS MODAL ================= -->
@@ -1169,11 +1174,43 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 <div class="modal-overlay" id="tplManageModal" hidden>
   <div class="modal-box">
     <h3>서식 관리</h3>
-    <p class="modal-sub">엑셀 다운로드에 사용할 서식을 관리합니다. 사용자 서식은 열 제목을 인식해 매칭되는 항목만 채웁니다.</p>
+    <p class="modal-sub">엑셀 다운로드에 사용할 서식을 관리합니다. 사용자 서식은 열 제목을 알아보고 빈칸만 채웁니다.</p>
     <div id="tplList"></div>
     <button class="btn btn-ghost btn-block" id="tplUploadAnotherBtn" type="button"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 16V4M7 9l5-5 5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>새 서식 업로드</button>
     <div class="modal-close-row">
       <button class="btn btn-primary" id="tplManageCloseBtn" type="button"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 열 연결 확인 ================= -->
+<style>
+  html body .search-input-wrap input[type=search]{ padding-left:34px !important; }
+  html body .log-box:not(.show){ display:none !important; }
+  html body table.results{ min-width:860px !important; }
+  html body table.results tbody td{ vertical-align:middle !important; }
+  html body table.results tbody td.dept-cell{ width:150px; }
+  html body table.results tbody td.dept-cell input{ min-width:130px; }
+  html body table.results tbody td.remark:empty{ min-width:40px; }
+  html body #launcherScreen .dropzone{ max-width:none; }
+  .cols-table{ width:100%; border-collapse:collapse; font-size:13px; }
+  .cols-table th,.cols-table td{ padding:7px 8px; border-bottom:1px solid var(--line, rgba(128,128,128,.25)); text-align:left; vertical-align:middle; }
+  .cols-table select{ width:100%; min-width:130px; }
+  .cols-sample{ max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.7; }
+  .cols-scroll{ max-height:52vh; overflow:auto; }
+  .export-report{ margin-top:12px; padding:12px 14px; border:1px solid var(--line, rgba(128,128,128,.25)); border-radius:8px; font-size:13px; line-height:1.7; }
+  .export-report ul{ margin:4px 0 0; padding-left:18px; }
+</style>
+<div class="modal-overlay" id="colsModal" hidden>
+  <div class="modal-box">
+    <h3>열 연결 확인</h3>
+    <p class="modal-sub" id="colsSub"></p>
+    <div class="cols-scroll"><table class="cols-table"><thead><tr><th>열</th><th>양식의 제목</th><th>적힌 예</th><th>넣을 내용</th></tr></thead><tbody id="colsBody"></tbody></table></div>
+    <label class="checkbox-line" id="colsSubmitLine" style="margin-top:10px;"><input type="checkbox" id="colsAddSubmit"> 명단 오른쪽에 제출여부(o/x) 열 붙이기</label>
+    <p class="hint">이미 적힌 글자와 수식은 지우지 않고 빈칸만 채웁니다. 고친 내용은 같은 양식을 다시 올릴 때 그대로 씁니다.</p>
+    <div class="modal-close-row">
+      <button class="btn btn-ghost" id="colsCancelBtn" type="button">취소</button>
+      <button class="btn btn-primary" id="colsSaveBtn" type="button">적용</button>
     </div>
   </div>
 </div>
@@ -1194,6 +1231,10 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   </div>
 </div>
 
+<script>
+/*@include personname.js*/
+/*@include certform.js*/
+</script>
 <script>
 (function(){
   "use strict";
@@ -1220,6 +1261,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   function convertGrade(raw){
     if(!raw) return "";
     let text = raw.trim().split("지방").join("");
+    text = text.replace(/^([가-힣]+)\s+(\d)\s*급$/, "$1$2급");
     if(/^\d\s*급$/.test(text)) return text.replace(/\s+/g,"");
     for(const [suffix, grade] of GRADE_SUFFIXES){
       if(text.endsWith(suffix)){
@@ -1596,28 +1638,19 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   /* =========================================================
    * 4. 파일명에서 성명 추정 (Python guess_name_from_filename 포팅)
    * =======================================================*/
-  // 서식에 이미 있는 이름과 인식된 이름을 비교할 때 쓰는 정규화 — 공백 제거("홍 길 동" = "홍길동")에 더해
-  // "한시임기제" 같은 고용형태 표현이 어느 한쪽에만 남아 있어도 매칭이 깨지지 않도록 이중으로 제거한다.
-  // (splitNameFromTrailingText에서 이미 분리했더라도, 혹시 분리되지 않은 값이 들어오는 경우의 안전장치)
-  function normalizeNameForMatch(s){
-    let t = (s || "").replace(/\s+/g, "");
-    EMPLOYMENT_TYPE_WORDS.forEach(w => { t = t.split(w).join(""); });
-    return t;
-  }
-  // 직급 값끼리 비교할 때 쓰는 정규화 — normalizeNameForMatch와 달리 "한시임기제" 같은 고용형태 단어를
-  // 지우면 안 된다. 동명이인(예: "홍길동" 행정7급 vs "홍길동" 한시임기제)을 구분하는 유일한 단서가
-  // 바로 이 직급 값이므로, 공백만 지우고 나머지는 그대로 비교해야 한다.
-  function normalizeGradeForMatch(s){
-    return (s || "").replace(/\s+/g, "");
-  }
-  // 현재 선택된 서식에 사람 이름이 미리 적힌 명단(existingNameRows)이 있는 경우에만 자동으로 대조해,
-  // 이 행의 이름이 그 명단에서 발견되는지(=제출됨) 알려준다. 대조할 명단이 없으면 null(판정 불가).
-  function getRosterMatchStatus(row){
+  function currentForm(){
     const tpl = state.templates.find(t => t.id === state.selectedTemplateId);
-    if(!tpl || tpl.builtin || !(tpl.existingNameRows && tpl.existingNameRows.length)) return null;
-    const key = normalizeNameForMatch(row.성명 || "");
-    if(!key) return false;
-    return tpl.existingNameRows.some(en => normalizeNameForMatch(en.name) === key);
+    return tpl && !tpl.builtin ? tpl : null;
+  }
+  // 모든 행을 명단과 한꺼번에 짝지어(동명이인·한 사람이 여러 장 낸 경우까지) id -> {person, guess} 로 돌려준다.
+  // 엑셀에 채울 때와 똑같은 함수를 쓰므로 화면 표시와 파일 결과가 어긋나지 않는다.
+  function rosterMatches(){
+    const tpl = currentForm();
+    if(!tpl || !tpl.analysis || !tpl.analysis.people.length) return null;
+    const res = CERTFORM.match(tpl.analysis.people, state.rows);
+    const map = new Map();
+    state.rows.forEach((r, i) => map.set(r.id, res[i]));
+    return map;
   }
   const FILENAME_STOPWORDS = [
     "장애인식개선교육","장애인인식개선교육","장애인식교육","장애인교육",
@@ -1627,13 +1660,15 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   ];
   function guessNameFromFilename(filename){
     const base = (filename||"").replace(/\.[^.]+$/, "");
-    const m = base.match(/[\(（]([가-힣]{2,4})[\)）]/);
-    if(m) return m[1];
+    // 사람 이름처럼 보이는 낱말만 고른다 — "총무과_홍길동.pdf" 에서 '총무과'를, "행정주사 홍길동" 에서 직급을 이름으로 읽지 않게
+    const isName = c => /^[가-힣]{2,4}$/.test(c) && seomuLooksLikePerson(c) && looksLikeKoreanSurname(c) && !/(주사|주사보|서기|서기보|사무관|서기관|주무관|이수|수료|교육|과정|완료|제출|파일|스캔|사본|최종|수정)$/.test(c);
+    const inParen = (base.match(/[\(（]\s*[가-힣]{2,4}\s*[\)）]/g) || []).map(x => x.replace(/[^가-힣]/g, "")).filter(isName);
+    if(inParen.length) return inParen[0];
     let remainder = base;
-    for(const kw of FILENAME_STOPWORDS){ remainder = remainder.split(kw).join(" "); }
+    for(const kw of FILENAME_STOPWORDS){ if(kw.length > 1) remainder = remainder.split(kw).join(" "); }
     remainder = remainder.replace(/[^가-힣\s]/g, " ");
-    const candidates = remainder.split(/\s+/).filter(c => c.length >= 2 && c.length <= 4);
-    return candidates.length ? candidates[0] : null;
+    const words = remainder.split(/\s+/);
+    return words.find(w => w.length === 3 && isName(w)) || words.find(isName) || null;
   }
 
   /* =========================================================
@@ -1753,6 +1788,11 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   /* =========================================================
    * 5. 한 건의 필드 -> 표 행
    * =======================================================*/
+  function tidyPeriod(t){
+    const ds = datesInText(t);
+    if(ds.length >= 2) return ds[0] === ds[1] ? ds[0] : `${ds[0]} ~ ${ds[1]}`;
+    return ds[0] || "";
+  }
   function buildRow(fields, usedOcr, filename, defaultDept, unifyDept){
     let name = (fields["성명"] || "").trim();
     let dept = (fields["소속"] || fields["부서"] || fields["기관명"] || "").trim();
@@ -1805,6 +1845,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     return {
       id: "r" + Math.random().toString(36).slice(2) + Date.now().toString(36),
       부서명: dept, 성명: name, 직급: grade, 과정명: course, 이수일: completeDate,
+      교육기간: tidyPeriod(fields["기간"] || fields["학습기간"] || ""), 교육시간: (fields["교육시간"] || "").trim(),
       비고: remarks.join(", "),
       __file__: filename,
       __org__: orgRaw,
@@ -2465,7 +2506,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     selectedTemplateId: "default",
     exportedOnce: false
   };
-  const EXCLUDE_KEYWORDS = ["교육 추진 계획", "붙임"];
+  const EXCLUDE_KEYWORDS = ["교육 추진 계획"];
   const undoStack = [];
   const redoStack = [];
 
@@ -2501,7 +2542,6 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 
   function log(msg){
     const el = $("logEl");
-    el.classList.add("show");
     const time = new Date().toLocaleTimeString("ko-KR", { hour12: false });
     const div = document.createElement("div");
     div.className = "log-line";
@@ -2516,22 +2556,24 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 
   function setStage(n, done, total){
     const pct = total ? Math.round(done/total*100) : 0;
-    $("stageCount"+n).textContent = `${done}/${total}`;
+    $("stageCount"+n).textContent = total ? `${done}/${total}` : "해당 없음";
     $("stageBar"+n).style.width = pct + "%";
     const item = document.querySelector(`.stage-item[data-stage="${n}"]`);
     item.classList.toggle("done", total > 0 && done >= total);
     item.classList.toggle("active", total > 0 && done < total && done > 0);
   }
   function updateStages(){
+    // 한 PDF에 여러 사람이 들어 있을 수 있으므로 1단계는 파일 수로, 나머지는 수료증 수로 센다
     const totalFiles = state.files.length;
     const doneFiles = state.rows.length;
+    const readFiles = state.files.filter(f => state.rows.some(r => r.__filehandle__ === f)).length;
     const ocrDone = state.rows.filter(r => r.usedOcr).length;
     const aiDone = state.rows.filter(r => r._aiApplied).length;
     const exported = state.exportedOnce ? doneFiles : 0;
-    setStage(1, doneFiles, totalFiles);
-    setStage(2, ocrDone, doneFiles || totalFiles);
-    setStage(3, aiDone, doneFiles || totalFiles);
-    setStage(4, exported, totalFiles);
+    setStage(1, readFiles, totalFiles);
+    setStage(2, ocrDone, ocrDone); // 스캔본만 해당
+    setStage(3, aiDone, aiDone);
+    setStage(4, exported, doneFiles);
   }
 
   function computeSummary(){
@@ -2565,11 +2607,13 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   /* ---- 파일 선택 (Launcher) ---- */
   function addFiles(fileListLike){
     const incoming = Array.from(fileListLike).filter(f => /\.pdf$/i.test(f.name));
+    const skipped = Array.from(fileListLike).filter(f => !/\.pdf$/i.test(f.name) && !/^(\.|~\$|Thumbs\.db|desktop\.ini)/i.test(f.name)).map(f => f.name);
     for(const f of incoming){
-      if(EXCLUDE_KEYWORDS.some(kw => f.name.includes(kw))) continue;
+      if(EXCLUDE_KEYWORDS.some(kw => f.name.includes(kw))){ skipped.push(f.name); continue; }
       const dup = state.files.some(existing => existing.name === f.name && existing.size === f.size);
       if(!dup) state.files.push(f);
     }
+    state.skipped = skipped;
     renderFileList();
   }
   function renderFileList(){
@@ -2591,6 +2635,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     $("fileSummary").textContent = state.files.length
       ? `총 ${state.files.length}개 파일 선택됨 (${(totalSize/1024/1024).toFixed(1)}MB)`
       : "";
+    if(state.skipped && state.skipped.length) $("fileSummary").textContent += ` · 뺀 파일 ${state.skipped.length}개(PDF 아님·계획서): ${state.skipped.slice(0, 3).join(", ")}${state.skipped.length > 3 ? " …" : ""}`;
   }
 
   const SFC_ICON_TEXT = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 3.5h6.5L18 8v12a1 1 0 01-1 1H7a1 1 0 01-1-1V4.5a1 1 0 011-1z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 3.5V8H18" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 12h7M8.5 15h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
@@ -2661,7 +2706,24 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     }
   }
 
+  // 고쳐서 이미 해결된 안내는 비고에서 뺀다 (예: 직급을 적었는데도 "직급 미기재"가 계속 남던 문제)
+  function tidyRemarks(){
+    const m = rosterMatches();
+    state.rows.forEach(r => {
+      if(!r.비고) return;
+      const hit = m && m.get(r.id), person = hit && hit.person;
+      const full = r.성명 && r.부서명 && r.과정명 && r.이수일;
+      r.비고 = r.비고.split(", ").filter(x => {
+        if(/^증명서에 직급 미기재/.test(x)) return !(r.직급 || (person && person.grade));
+        if(/^자동 인식 실패/.test(x)) return !full;
+        if(/^부서 인식 실패/.test(x) && person && person.dept) return false;
+        if(/^(성명이 파일명|OCR 인식명|성명 인식 실패)/.test(x)) return !(person && !hit.guess); // 명단에서 같은 이름을 찾았으면 이름은 맞다
+        return true;
+      }).join(", ");
+    });
+  }
   function refreshAll(){
+    tidyRemarks();
     renderTable();
     renderSummary();
     updateStages();
@@ -2672,54 +2734,62 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   /* =========================================================
    * 10. 처리 파이프라인
    * =======================================================*/
+  // PDF 하나 → 행 여러 개. 여러 사람의 수료증을 한 PDF로 묶어 낸 경우(스캔 묶음 포함) 쪽마다 따로 읽는다.
   async function processOneFile(file, opts){
     const buf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     const { allLines, fullText } = await extractPdfLines(pdf);
+    if(pdf.numPages === 1) return [await processPages(pdf, file, opts, allLines, fullText, 1, false)];
 
+    const pages = [];
+    for(let p = 1; p <= pdf.numPages; p++){
+      const lines = allLines.filter(l => l.page === p), text = lines.map(l => l.text).join("\n");
+      const hasText = text.trim().length > 20;
+      pages.push({ p, lines, text, hasText, name: hasText ? (parseNormalLines(lines).fields["성명"] || "") : "" });
+    }
+    const allText = pages.every(x => x.hasText || !x.text.trim() && allLines.length > 0);
+    if(allText && pages.filter(x => x.name).length <= 1) return [await processPages(pdf, file, opts, allLines, fullText, 1, false)];
+
+    const out = [];
+    for(const x of pages){
+      if(allText && !x.name) continue; // 이름 없는 쪽(뒷면·안내문)
+      updateProgress(state.rows.length, state.files.length, `처리 중: ${file.name} (${x.p}/${pdf.numPages}쪽)`);
+      const row = await processPages(pdf, file, opts, x.lines, x.text, x.p, true);
+      if(row.성명 || row.과정명) out.push(row);
+    }
+    return out.length ? out : [await processPages(pdf, file, opts, allLines, fullText, 1, false)];
+  }
+
+  async function processPages(pdf, file, opts, allLines, fullText, pageNo, multi){
     let usedOcr = false;
     let fields, bboxes = null, ocrConf = null, ocrPreview = null;
 
     if(fullText.trim().length > 20){
-      console.log(`[텍스트 레이어] 사용함 — OCR 생략 (파일: ${file.name})`);
       const parsed = parseNormalLines(allLines);
-      fields = parsed.fields;
       const withDate = extractCompletionDateLines(parsed.fields, parsed.bboxes, allLines);
       fields = withDate.fields;
       bboxes = withDate.bboxes;
       fields = fillMissingFieldsHeuristic(fields, allLines.map(l => l.text));
     } else {
       usedOcr = true;
-      console.log(`[텍스트 레이어] 없음 — OCR 수행 (파일: ${file.name})`);
-      const canvas = await renderPageToCanvas(pdf, 1, 3.0);
+      const canvas = await renderPageToCanvas(pdf, pageNo, 3.0);
       const ocrResult = await ocrCanvasKorean(canvas);
       fields = parseOcr(ocrResult.text);
       fields = extractCompletionDate(fields, ocrResult.text);
-      // 성명/기관명/직급 전용 OCR 결과를 반영한다.
-      //  - 성명: 전용 OCR에 성공했다면 본문 OCR 값을 절대 재사용하지 않고 항상 덮어쓴다.
-      //  - 기관명/직급: 본문 값이 비어 있을 때만 덮어쓴다.
-      if(ocrResult.fieldOverrides){
-        const ov = ocrResult.fieldOverrides;
-        if(ov.성명){
-          log(`성명 최종 채택: 전용 크롭 OCR 결과 "${ov.성명}" 사용 (본문 OCR 추정값: "${fields["성명"] || "(없음)"}")`);
-          fields["성명"] = ov.성명;
-        } else {
-          log(`성명 최종 채택: 전용 크롭 OCR 후보 없음/기각 - 본문 OCR 값 "${fields["성명"] || "(없음)"}" 유지`);
-        }
-        if(ov.기관명){
-          const bodyDept = (fields["소속"] || fields["부서"] || fields["기관명"] || "").trim();
-          if(!bodyDept) fields["소속"] = ov.기관명;
-        }
-        if(ov.직급){
-          const bodyGrade = (fields["직급"] || "").trim();
-          if(!bodyGrade) fields["직급"] = ov.직급;
-        }
+      // 성명은 전용 OCR 결과를 우선하고, 기관명·직급은 본문 값이 비어 있을 때만 쓴다.
+      const ov = ocrResult.fieldOverrides;
+      if(ov){
+        if(ov.성명) fields["성명"] = ov.성명;
+        if(ov.기관명 && !(fields["소속"] || fields["부서"] || fields["기관명"] || "").trim()) fields["소속"] = ov.기관명;
+        if(ov.직급 && !(fields["직급"] || "").trim()) fields["직급"] = ov.직급;
       }
       ocrConf = ocrResult.confidence;
       ocrPreview = canvas.toDataURL("image/jpeg", 0.85);
     }
 
-    let row = buildRow(fields, usedOcr, file.name, opts.defaultDept, opts.unifyDept);
+    let row = buildRow(fields, usedOcr, multi ? "" : file.name, opts.defaultDept, opts.unifyDept);
+    row.__file__ = file.name + (multi ? ` (${pageNo}쪽)` : "");
+    row.__page__ = pageNo;
     row.__filehandle__ = file;
     row.usedOcr = usedOcr;
     row._bboxes = usedOcr ? null : bboxes;
@@ -2731,7 +2801,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       try{
         let aiCanvas;
         if(usedOcr && ocrPreview){ aiCanvas = await dataUrlToCanvas(ocrPreview); }
-        else { aiCanvas = await renderPageToCanvas(pdf, 1, 2.0); }
+        else { aiCanvas = await renderPageToCanvas(pdf, pageNo, 2.0); }
         const aiFields = await callGeminiVision(opts.apiKey, aiCanvas, opts.model);
         row = Object.assign({}, mergeAiFields(row, aiFields, opts.defaultDept, opts.unifyDept), {
           id: row.id, __filehandle__: file, usedOcr, _bboxes: row._bboxes, _ocrConf: row._ocrConf, _ocrPreview: row._ocrPreview
@@ -2765,15 +2835,17 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       updateProgress(i, total, `처리 중: ${file.name}`);
       renderSideFileList(i);
       try{
-        const row = await processOneFile(file, { useAI, apiKey, model, defaultDept, unifyDept });
-        state.rows.push(row);
-        log(`완료 — ${row.성명 || "(이름 인식 실패)"} | ${row.부서명 || "-"} | ${row.직급 || "-"} | ${row.이수일 || "-"}${row.비고 ? "  ⚠ " + row.비고 : ""}`);
+        const got = await processOneFile(file, { useAI, apiKey, model, defaultDept, unifyDept });
+        got.forEach(row => {
+          state.rows.push(row);
+          log(`완료 — ${row.성명 || "(이름 인식 실패)"} | ${row.부서명 || "-"} | ${row.직급 || "-"} | ${row.이수일 || "-"}${row.비고 ? "  ⚠ " + row.비고 : ""}`);
+        });
       } catch(err){
         state.rows.push({
           id: "r" + Math.random().toString(36).slice(2),
           부서명: "", 성명: "", 직급: "", 과정명: "", 이수일: "",
           비고: `처리 오류: ${err.message}`,
-          __filehandle__: file, usedOcr: false, _fallbackFields: [], _aiApplied:false, _ocrConf:null, _bboxes:null, _ocrPreview:null
+          __file__: file.name, __filehandle__: file, usedOcr: false, _fallbackFields: [], _aiApplied:false, _ocrConf:null, _bboxes:null, _ocrPreview:null
         });
         log(`오류 — ${file.name}: ${err.message}`);
       }
@@ -2802,15 +2874,17 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       updateProgress(state.rows.length, state.files.length, `처리 중: ${file.name}`);
       renderSideFileList(state.files.indexOf(file));
       try{
-        const row = await processOneFile(file, { useAI, apiKey, model, defaultDept, unifyDept });
-        state.rows.push(row);
-        log(`완료 — ${row.성명 || "(이름 인식 실패)"} | ${row.부서명 || "-"} | ${row.직급 || "-"} | ${row.이수일 || "-"}${row.비고 ? "  ⚠ " + row.비고 : ""}`);
+        const got = await processOneFile(file, { useAI, apiKey, model, defaultDept, unifyDept });
+        got.forEach(row => {
+          state.rows.push(row);
+          log(`완료 — ${row.성명 || "(이름 인식 실패)"} | ${row.부서명 || "-"} | ${row.직급 || "-"} | ${row.이수일 || "-"}${row.비고 ? "  ⚠ " + row.비고 : ""}`);
+        });
       } catch(err){
         state.rows.push({
           id: "r" + Math.random().toString(36).slice(2),
           부서명: "", 성명: "", 직급: "", 과정명: "", 이수일: "",
           비고: `처리 오류: ${err.message}`,
-          __filehandle__: file, usedOcr: false, _fallbackFields: [], _aiApplied:false, _ocrConf:null, _bboxes:null, _ocrPreview:null
+          __file__: file.name, __filehandle__: file, usedOcr: false, _fallbackFields: [], _aiApplied:false, _ocrConf:null, _bboxes:null, _ocrPreview:null
         });
       }
       refreshAll();
@@ -2842,18 +2916,19 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     tbody.innerHTML = "";
     const flagCount = state.rows.filter(r => r.비고).length;
     const rows = getFilteredRows();
+    const matches = rosterMatches();
 
     rows.forEach((r, i) => {
       const tr = document.createElement("tr");
       tr.className = "results-row";
       tr.dataset.id = r.id;
       if(r.비고) tr.classList.add("flag-row");
-      const rosterMatch = getRosterMatchStatus(r);
-      const submitBadgeHtml = rosterMatch === null
-        ? `<span class="submit-badge na" title="선택된 서식에 이름이 적힌 명단이 없어 대조할 수 없습니다">-</span>`
-        : rosterMatch
-          ? `<span class="submit-badge ok" title="서식 명단에서 이 이름을 찾았습니다">제출</span>`
-          : `<span class="submit-badge miss" title="서식 명단에서 이 이름을 찾지 못했습니다. 명단에 없는 사람이거나 이름 인식 오류일 수 있습니다">확인필요</span>`;
+      const hit = matches ? matches.get(r.id) : null;
+      const submitBadgeHtml = !matches
+        ? `<span class="submit-badge na" title="선택한 서식에 이름이 적힌 명단이 없어 대조하지 않습니다">-</span>`
+        : hit.person
+          ? `<span class="submit-badge ok" title="서식 명단 ${hit.person.row}행 '${escapeHtml(hit.person.name)}'${hit.guess ? " — 한 글자가 달라 추정한 결과이니 확인해 주세요" : ""}">${hit.guess ? "추정" : "명단 " + hit.person.row + "행"}</span>`
+          : `<span class="submit-badge miss" title="서식 명단에 없는 이름입니다. 이름이 잘못 읽혔는지 확인하세요. 그대로 두면 빈 줄(없으면 표 끝)에 추가합니다">명단에 없음</span>`;
       tr.innerHTML = `
         <td class="col-num">${i + 1}</td>
         <td class="dept-cell" data-field="부서명"><input type="text" class="dept-input" list="deptDatalist" autocomplete="off" value="${escapeHtml(r.부서명)}" placeholder="부서명"></td>
@@ -2952,7 +3027,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       else if(row.__filehandle__){
         const buf = await row.__filehandle__.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-        canvas = await renderPageToCanvas(pdf, 1, 2.0);
+        canvas = await renderPageToCanvas(pdf, row.__page__ || 1, 2.0);
       } else { throw new Error("원본 PDF를 찾을 수 없습니다."); }
       const aiFields = await callGeminiVision(apiKey, canvas, model);
       const merged = mergeAiFields(row, aiFields, defaultDept, unifyDept);
@@ -3028,6 +3103,17 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     openSplitViewByIndex(splitState.list, newIdx);
   }
 
+  // 원본과 대조를 마친 행: 비고(확인 필요)를 지우고 다음 확인 대상으로 넘어간다
+  function confirmSplitRow(){
+    const row = splitState.row;
+    if(!row) return;
+    if(row.비고){ pushUndo(row.id, "비고", row.비고, ""); row.비고 = ""; }
+    const order = state.rows, at = order.indexOf(row);
+    refreshAll();
+    const next = order.slice(at + 1).concat(order.slice(0, at)).find(r => r.비고);
+    if(next){ if(!getFilteredRows().includes(next)) return closeSplitView(); openSplitView(next.id); } else closeSplitView();
+  }
+
   function closeSplitView(){
     $("splitView").hidden = true;
     splitState.row = null; splitState.pdf = null;
@@ -3069,7 +3155,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       const buf = await row.__filehandle__.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
       splitState.pdf = pdf;
-      splitState.pageNum = 1;
+      splitState.pageNum = row.__page__ || 1;
       await renderSplitPage();
     } catch(err){
       wrap.innerHTML = `<p class="split-pdf-empty">PDF를 불러오지 못했습니다: ${escapeHtml(err.message)}</p>`;
@@ -3232,7 +3318,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       else if(row.__filehandle__){
         const buf = await row.__filehandle__.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-        canvas = await renderPageToCanvas(pdf, 1, 2.0);
+        canvas = await renderPageToCanvas(pdf, row.__page__ || 1, 2.0);
       } else { throw new Error("원본 PDF를 찾을 수 없습니다."); }
       const aiFields = await callGeminiVision(apiKey, canvas, model);
       const merged = mergeAiFields(row, aiFields, defaultDept, unifyDept);
@@ -3283,93 +3369,76 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   /* =========================================================
    * 13. 서식(템플릿) — 기본 서식 / 사용자 xlsx 업로드
    * =======================================================*/
-  const TPL_SYNONYMS = {
-    "부서명": ["부서명","부서","소속","기관명"],
-    "성명": ["성명","이름"],
-    "직급": ["직급","직위"],
-    "과정명": ["과정명","과정","교육명","교육과정"],
-    "이수일": ["이수일","수료일","교육일","이수일자","발급일","교육기간"],
-    "제출여부": ["제출여부","제출","제출유무","이수여부","참석여부"],
-    "비고": ["비고","비고사항","메모"]
-  };
-
+  // 양식 읽기·채우기는 shared/certform.js(CERTFORM)가 맡는다. 여기서는 화면과 연결만 한다.
+  const FORM_MEMO_KEY = "cert_tool_form_cols"; // 손으로 고친 열 연결을 양식(열 제목)별로 기억 — 사람 이름은 저장하지 않는다
+  function formSig(a){ return a.sheet + "|" + a.blocks.map(b => b.map(c => c.text).join(",")).join("|"); }
+  function readMemo(){ try{ return JSON.parse(localStorage.getItem(FORM_MEMO_KEY) || "{}"); } catch(e){ return {}; } }
   async function handleTemplateUpload(file){
+    if(/\.xls$/i.test(file.name)) throw new Error("옛 형식(.xls)입니다. 엑셀에서 [다른 이름으로 저장 → Excel 통합 문서(.xlsx)]로 저장한 뒤 올려 주세요.");
     const buf = await file.arrayBuffer();
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf.slice(0));
-    const ws = wb.worksheets[0];
-    if(!ws) throw new Error("워크시트를 찾을 수 없습니다.");
-
-    let bestRowIdx = 1, bestScore = -1, bestHeaders = [], bestCols = [];
-    const scanRows = Math.min(6, ws.rowCount || 1);
-    for(let r = 1; r <= scanRows; r++){
-      const row = ws.getRow(r);
-      const headers = [];
-      const cols = [];
-      let score = 0;
-      row.eachCell({ includeEmpty:false }, (cell, colNumber) => {
-        const v = (cell.value != null ? cell.value.toString() : "").trim();
-        if(!v) return;
-        headers.push(v);
-        cols.push(colNumber);
-        for(const key in TPL_SYNONYMS){
-          if(TPL_SYNONYMS[key].some(s => v.includes(s))){ score++; break; }
-        }
-      });
-      if(headers.length && score > bestScore){ bestScore = score; bestRowIdx = r; bestHeaders = headers; bestCols = cols; }
-    }
-    const mapping = {};
-    bestHeaders.forEach((h, idx) => {
-      let matched = null;
-      for(const key in TPL_SYNONYMS){
-        if(TPL_SYNONYMS[key].some(s => h.includes(s))){ matched = key; break; }
-      }
-      mapping[idx] = matched;
-    });
-
-    // 서식에 이미 채워진 데이터 행이 있고, 그중 '성명' 열이 있다면 기존에 적힌 이름(+직급)들을 미리 읽어둔다.
-    // 내보내기 시 새로 인식한 사람의 이름이 이 목록과 일치하면, 그 사람이 원래 있던 자리(같은 행)에 그대로 채워 넣는다.
-    // 이름/직급은 서식(명단)에 이미 적혀 있던 값을 항상 기본으로 삼고, 새로 인식한 값으로 덮어쓰지 않는다.
-    const nameColIdx = bestHeaders.findIndex((h, idx) => mapping[idx] === "성명");
-    const gradeColIdx = bestHeaders.findIndex((h, idx) => mapping[idx] === "직급");
-    const gradeCol = gradeColIdx >= 0 ? bestCols[gradeColIdx] : null;
-    const existingNameRows = [];
-    if(nameColIdx >= 0){
-      const nameCol = bestCols[nameColIdx];
-      for(let r = bestRowIdx + 1; r <= (ws.rowCount || 0); r++){
-        const v = ws.getRow(r).getCell(nameCol).value;
-        const rawName = (v != null ? v.toString() : "").trim();
-        if(!rawName) continue;
-        let grade = "";
-        let gradeFromCell = false;
-        if(gradeCol != null){
-          const gv = ws.getRow(r).getCell(gradeCol).value;
-          grade = (gv != null ? gv.toString() : "").trim();
-          if(grade) gradeFromCell = true; // 서식의 실제 직급 칸에 원래 있던 값
-        }
-        // 서식에 이미 "홍길동 한시임기제"처럼 이름+직급이 한 칸에 같이 적혀 있는 경우도 있다.
-        // buildRow에서 새로 인식한 이름과 같은 규칙으로 정리해야 서로 어긋나지 않고 정확히 매칭된다.
-        const nameSplit = splitNameFromTrailingText(rawName);
-        const name = nameSplit.name;
-        if(nameSplit.extra && !grade) grade = nameSplit.extra; // 직급 칸이 비어 있으면 이름 칸에서 나온 값으로 채움 (gradeFromCell은 false로 유지 — 출력 시 이 칸에 실제로 써줘야 함)
-        existingNameRows.push({ rowNum: r, name, grade, gradeFromCell });
-      }
-    }
-
-    const tpl = {
-      id: "tpl_" + Date.now(),
-      name: file.name.replace(/\.xlsx$/i, ""),
-      headers: bestHeaders,
-      headerCols: bestCols,
-      headerRowIdx: bestRowIdx,
-      mapping,
-      matchedCount: bestScore,
-      existingNameRows,
-      builtin: false,
-      originalBuffer: buf // 원본 서식 파일 그대로 보관 — 내보내기 시 이 서식을 다시 불러와 그 위에 값만 채운다 (서식 자체는 건드리지 않음)
-    };
+    const analysis = CERTFORM.analyze(wb);
+    if(!analysis) throw new Error("성명·직급·부서 같은 열 제목이 있는 줄을 찾지 못했습니다. 표가 들어 있는 양식인지 확인해 주세요.");
+    const memo = readMemo()[formSig(analysis)];
+    if(memo) analysis.blocks.forEach((b, bi) => b.forEach((c, ci) => { const f = (memo[bi] || [])[ci]; if(f !== undefined && !c.course) c.field = f; }));
+    const tpl = { id: "tpl_" + Date.now(), name: file.name.replace(/\.(xlsx|xlsm)$/i, ""), analysis, builtin: false, originalBuffer: buf, addSubmit: undefined };
+    await rereadPeople(tpl);
     state.templates.push(tpl);
     return tpl;
+  }
+  async function rereadPeople(tpl){
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(tpl.originalBuffer.slice(0));
+    const ws = wb.getWorksheet(tpl.analysis.sheet);
+    tpl.analysis.people = CERTFORM.readPeople(ws, tpl.analysis);
+    tpl.samples = tpl.analysis.blocks.map(b => b.map(c => {
+      for(let r = tpl.analysis.headerRow + 1; r <= Math.min(ws.rowCount, tpl.analysis.headerRow + 40); r++){ const t = CERTFORM.cellText(ws.getCell(r, c.col)); if(t) return t; }
+      return "";
+    }));
+    const used = new Set();
+    tpl.analysis.blocks.forEach(b => b.forEach(c => { if(c.course) used.add(c.course); else if(c.field) used.add(c.field); }));
+    tpl.matchedCount = used.size;
+    tpl.hasName = used.has("성명") || used.has("직급+성명");
+  }
+  function describeForm(tpl){
+    const a = tpl.analysis, n = a.people.length;
+    return `'${tpl.name}' — ${a.sheets.length > 1 ? `[${a.sheet}] 시트 ` : ""}${a.headerRow}행 제목, 열 ${tpl.matchedCount}개 인식` + (n ? `, 명단 ${n}명` : ", 빈 양식");
+  }
+  function showFormInfo(){
+    const tpl = currentForm();
+    $("tplCustomInfo").textContent = tpl ? describeForm(tpl) + (tpl.hasName ? "" : " · 성명 열을 찾지 못했습니다. 열 연결을 확인해 주세요.") : "";
+    $("tplColsBtn").hidden = !tpl;
+    $("tplColsBtn2").hidden = !tpl;
+    $("exportReport").hidden = true;
+  }
+
+  // 열 연결 확인창: 양식의 각 열에 무엇을 넣을지 보여 주고, 틀렸으면 고르게 한다.
+  function openColsModal(){
+    const tpl = currentForm();
+    if(!tpl) return;
+    const a = tpl.analysis;
+    $("colsSub").textContent = describeForm(tpl);
+    const opts = f => ["", ...CERTFORM.FIELDS].map(x => `<option value="${x}"${x === f ? " selected" : ""}>${x === "" ? "건드리지 않음" : x === "비고" ? "비고 (그대로 둠)" : x}</option>`).join("");
+    $("colsBody").innerHTML = a.blocks.map((b, bi) => b.map((c, ci) => `
+      <tr><td>${CERTFORM.colName(c.col)}열</td><td><b>${escapeHtml(c.text)}</b></td><td class="cols-sample" title="${escapeHtml(tpl.samples[bi][ci])}">${escapeHtml(tpl.samples[bi][ci]) || "-"}</td>
+      <td>${c.course ? `과정 '${escapeHtml(c.course.replace(/\s+/g, " "))}'${c.field === "이수표시" ? " 이수 표시" : " " + c.field}` : `<select data-b="${bi}" data-c="${ci}">${opts(c.field)}</select>`}</td></tr>`).join("")).join("");
+    const hasSubmit = a.blocks.some(b => b.some(c => c.field === "제출여부")), can = a.people.length > 0 && a.blocks.length === 1 && !hasSubmit;
+    $("colsSubmitLine").style.display = can ? "" : "none";
+    $("colsAddSubmit").checked = tpl.addSubmit === undefined ? !a.blocks.some(b => b.some(c => c.course)) : tpl.addSubmit;
+    $("colsModal").hidden = false;
+  }
+  async function saveCols(){
+    const tpl = currentForm();
+    if(!tpl) return;
+    const a = tpl.analysis;
+    $("colsBody").querySelectorAll("select").forEach(s => { a.blocks[+s.dataset.b][+s.dataset.c].field = s.value; });
+    tpl.addSubmit = $("colsSubmitLine").style.display === "none" ? undefined : $("colsAddSubmit").checked;
+    try{ const m = readMemo(); m[formSig(a)] = a.blocks.map(b => b.map(c => c.field)); localStorage.setItem(FORM_MEMO_KEY, JSON.stringify(m)); } catch(e){}
+    await rereadPeople(tpl);
+    $("colsModal").hidden = true;
+    showFormInfo();
+    refreshAll();
   }
 
   function selectTemplate(id){
@@ -3377,8 +3446,10 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     $("tplCardDefault").classList.toggle("active", id === "default");
     $("tplCardCustom").classList.toggle("active", id !== "default");
     const tpl = state.templates.find(t => t.id === id);
-    $("tplExportBadge").textContent = tpl && !tpl.builtin ? `서식: ${tpl.name}` : "";
+    $("tplExportBadge").textContent = tpl && !tpl.builtin ? `서식: ${tpl.name}` : "서식: 기본";
     updateAutoFilename();
+    showFormInfo();
+    if(state.rows.length) refreshAll();
   }
 
   /* =========================================================
@@ -3404,6 +3475,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   // 그 그룹에서 가장 많이 등장한 표기를 대표 표기로 채택한다.
   // 예: "가나동" 24건, "가내동" 1건 -> "가내동"은 OCR 오인식으로 보고 "가나동"으로 자동 보정.
   // (사전에 없는 지명·기관명도, 같은 배치 안에서 서로 대조해 스스로 바로잡을 수 있다는 점이 핵심)
+  const KNOWN_DEPT_RE = new RegExp("^(" + SEOMU_ORG_STEMS + ")+(과|팀|국|실|담당관|센터|사업소|본부)$");
   function clusterSimilarNames(counts){
     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
     const clusters = [];
@@ -3411,8 +3483,10 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     for(const [name, count] of entries){
       let matched = null;
       for(const c of clusters){
-        const maxDist = name.length <= 3 ? 1 : (name.length <= 6 ? 2 : 3);
-        if(levenshteinDistance(name, c.canonical) <= maxDist){ matched = c; break; }
+        // 한 글자만 다르고, 다수 쪽이 3배 이상 많고, 실제로 있는 부서 이름(세무과·교육과 …)이 아니며, 숫자(1동/2동) 차이가 아닐 때만 오인식으로 본다
+        const digits = t => t.replace(/\D/g, "");
+        if(name.length >= 3 && c.totalCount >= count * 3 && !KNOWN_DEPT_RE.test(name) && digits(name) === digits(c.canonical) &&
+           name.length === c.canonical.length && levenshteinDistance(name, c.canonical) === 1){ matched = c; break; }
       }
       if(matched){
         matched.totalCount += count;
@@ -3440,6 +3514,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 
     // 소수 표기(OCR 오인식으로 추정)를 다수 표기 기준으로 행별 부서명에 자동 반영
     state.rows.forEach(r => {
+      if(!r.usedOcr) return; // 글자가 들어 있는 PDF는 잘못 읽을 일이 없다
       const { institution, department } = splitOrgLevels(r.__org__ || "");
       const guess = department || institution;
       if(!guess) return;
@@ -3465,7 +3540,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     const deptRaw = sanitizeForFilename($("deptNameInput").value.trim());
     const deptLabel = deptRaw ? `(${deptRaw})` : "";
     const tpl = state.templates.find(t => t.id === state.selectedTemplateId);
-    const useCustomTpl = tpl && !tpl.builtin && tpl.matchedCount >= 2;
+    const useCustomTpl = tpl && !tpl.builtin;
     if(useCustomTpl){
       return `${sanitizeForFilename(stripFormatMarkers(tpl.name))}${deptLabel}.xlsx`;
     }
@@ -3511,9 +3586,11 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     const title = $("titleInput").value.trim() || computeAutoTitle();
 
     const tpl = state.templates.find(t => t.id === state.selectedTemplateId);
-    const useCustomTpl = tpl && !tpl.builtin && tpl.matchedCount >= 2;
-    if(tpl && !tpl.builtin && !useCustomTpl){
-      alert("업로드한 서식에서 인식 가능한 열을 충분히 찾지 못해 기본 서식으로 대체합니다.");
+    const useCustomTpl = tpl && !tpl.builtin;
+    if(useCustomTpl && !tpl.hasName){
+      alert("이 서식에서 성명 열을 찾지 못했습니다. 어느 열이 성명인지 골라 주세요.");
+      openColsModal();
+      return;
     }
 
     let outName = $("outFileNameInput").value.trim() || computeDefaultOutName();
@@ -3526,198 +3603,19 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     });
 
     const border = { top:{style:"thin"}, left:{style:"thin"}, bottom:{style:"thin"}, right:{style:"thin"} };
-    let wb, ws;
+    let wb, ws, report = null;
 
     if(useCustomTpl){
-      // 업로드한 참조 서식 파일을 그대로 다시 불러와, 그 위에 값만 채운다.
-      // 글꼴·테두리·열너비·병합·제목 등 기존 서식은 절대 다시 만들거나 덮어쓰지 않는다.
+      // 업로드한 양식을 그대로 다시 불러와 빈칸만 채운다(이미 적힌 글자·수식·모르는 열·비고는 건드리지 않음).
       wb = new ExcelJS.Workbook();
       await wb.xlsx.load(tpl.originalBuffer.slice(0));
-      ws = wb.worksheets[0];
-
-      const headers = tpl.headers.slice();
-      let cols = (tpl.headerCols && tpl.headerCols.length === headers.length) ? tpl.headerCols.slice() : headers.map((_, i) => i + 1);
-      const mapping = headers.map((_, i) => tpl.mapping[i]); // 위치 기반 배열로 복사 (원본 tpl.mapping은 건드리지 않음 — 재사용 시 누적 오류 방지)
-      const styleRowIdx = tpl.headerRowIdx + 1;
-      const existingDataRows = Math.max(0, ws.rowCount - tpl.headerRowIdx);
-
-      // 서식에 "제출여부" 열이 원래 없으면 새로 만들어 덧붙인다.
-      // 기존 열 "사이"에 끼워 넣으면(엑셀 열 삽입) 병합된 제목 셀 등에서 파일이 손상될 위험이 있어,
-      // 안전하게 기존 열들 오른쪽 끝에 새 열을 추가한다 — 비고가 서식의 마지막 열인 일반적인 명단
-      // 서식에서는 결과적으로 "비고 옆"과 동일한 위치가 된다.
-      if(!mapping.includes("제출여부")){
-        const remarkIdx = mapping.indexOf("비고");
-        const anchorColNum = cols.length ? Math.max(...cols) : 1;
-        const submitColNum = anchorColNum + 1;
-        headers.push("제출여부");
-        cols.push(submitColNum);
-        mapping.push("제출여부");
-
-        const headerRowObj = ws.getRow(tpl.headerRowIdx);
-        const styleRefColNum = remarkIdx !== -1 ? cols[remarkIdx] : anchorColNum;
-        const styleRefCell = headerRowObj.getCell(styleRefColNum);
-        const newHeaderCell = headerRowObj.getCell(submitColNum);
-        newHeaderCell.value = "제출여부";
-        try{ newHeaderCell.font = Object.assign({}, styleRefCell.font); newHeaderCell.fill = styleRefCell.fill; }catch(e){}
-        newHeaderCell.alignment = { horizontal:"center", vertical:"middle" };
-        newHeaderCell.border = border;
-
-        const refColObj = ws.getColumn(styleRefColNum);
-        ws.getColumn(submitColNum).width = (refColObj && refColObj.width) ? refColObj.width : 10;
-      }
-
-      // ★ 새 요구사항: 서식 파일 자체가 앞쪽 몇 행만 셀 크기(행 높이)·글꼴·테두리가 갖춰져 있고
-      // 뒤쪽 행(예: 20행 근처)은 그런 서식이 적용 안 되어 있는 경우가 있다. 데이터를 채워 넣을 때
-      // 모든 데이터 행이 동일하게 서식을 갖추도록, 서식 안에서 실제로 테두리가 적용된 행을 찾아
-      // "기준 행"으로 삼고, 그 행의 글꼴·테두리·정렬·행 높이를 모든 데이터 행(뒤쪽 행 포함, 새로
-      // 추가되는 행 포함)에 동일하게 강제 적용한다. 제목·열 순서·열너비 등 서식 전체의 디자인은
-      // 그대로 두고, 행 단위 서식만 앞쪽의 잘 갖춰진 행과 동일하게 맞추는 것이다.
-      function pickRefCell(colNum){
-        for(let rn = styleRowIdx; rn < styleRowIdx + Math.max(existingDataRows, 1); rn++){
-          const c = ws.getRow(rn).getCell(colNum);
-          if(c.border && (c.border.top || c.border.bottom || c.border.left || c.border.right)) return c;
+      const heads = tpl.analysis.blocks[0].map(c => c.field), bothOrg = heads.includes("기관명") && heads.includes("부서명");
+      report = CERTFORM.fill(wb, tpl.analysis, sorted, {
+        dept: deptDefault, addSubmit: tpl.addSubmit,
+        org: (field, r) => {
+          const v = resolveOrgUnitForHeader(field === "기관명" ? "기관" : "부서", r, deptDefault);
+          return field === "기관명" && bothOrg && !ORG_INST_SUFFIX_RE.test(v) ? "" : v;
         }
-        return ws.getRow(styleRowIdx).getCell(colNum); // 테두리가 적용된 행을 못 찾으면 첫 데이터 행을 기준으로
-      }
-      const DEFAULT_DATA_FONT = { name:"맑은 고딕", size:10 };
-      let refRowHeight = null;
-      for(let rn = styleRowIdx; rn < styleRowIdx + Math.max(existingDataRows, 1); rn++){
-        const h = ws.getRow(rn).height;
-        if(h){ refRowHeight = h; break; }
-      }
-      const colStyleRef = cols.map(colNum => {
-        const c = pickRefCell(colNum);
-        return {
-          font: (c.font && c.font.name) ? Object.assign({}, c.font) : DEFAULT_DATA_FONT,
-          border: (c.border && (c.border.top || c.border.bottom || c.border.left || c.border.right)) ? Object.assign({}, c.border) : border,
-          alignment: c.alignment ? Object.assign({}, c.alignment) : null
-        };
-      });
-
-      // 서식에 이미 이름이 적혀 있던 행이 있으면(예: 부서에서 미리 배부한 명단 서식),
-      // 인식된 이름과 같은 사람은 원래 있던 그 행 자리에 그대로 채운다. 순서가 흐트러지지 않는다.
-      //
-      // ★ 동명이인 주의: 서식에 같은 이름이 여러 번 나올 수 있다(예: "홍길동" 행정7급 한 명,
-      // "홍길동" 한시임기제 한 명 — 실제로는 서로 다른 두 사람). 이름 하나에 행 번호를 하나만
-      // 저장하면 두 번째 이후의 동명이인은 영영 매칭될 자리가 없어 매번 새로운 사람으로 취급되어
-      // 명단에 없던 행이 추가되는 버그가 생긴다. 그래서 이름별로 서식에 등장한 모든 행 번호를
-      // 순서대로 큐에 담아 두고, 매칭될 때마다 그 큐에서 하나씩 꺼내 쓴다.
-      const nameToRowNums = new Map(); // key -> [rowNum, rowNum, ...] (서식에 등장한 순서)
-      const existingByRow = new Map();
-      (tpl.existingNameRows || []).forEach(en => {
-        existingByRow.set(en.rowNum, en);
-        const key = normalizeNameForMatch(en.name);
-        if(!key) return;
-        if(!nameToRowNums.has(key)) nameToRowNums.set(key, []);
-        nameToRowNums.get(key).push(en.rowNum);
-      });
-      const usedRowNums = new Set();
-      const rowNumFor = new Map();
-      const unmatched = [];
-      sorted.forEach(r => {
-        const key = normalizeNameForMatch(r.성명 || "");
-        const candidates = key ? (nameToRowNums.get(key) || []) : [];
-        let rn = null;
-        // 동명이인이 두 명 이상이면, 이번에 인식된 직급이 서식의 직급과 정확히 일치하는 자리를
-        // 먼저 찾는다(예: 인식된 직급 "한시임기제" ↔ 서식의 "한시임기제" 자리).
-        const rGrade = normalizeGradeForMatch(r.직급 || "");
-        if(rGrade){
-          rn = candidates.find(cn => !usedRowNums.has(cn) &&
-            normalizeGradeForMatch((existingByRow.get(cn) || {}).grade || "") === rGrade) || null;
-        }
-        // 직급으로 특정하지 못했으면(직급 미기재 등) 서식에 등장한 순서대로 아직 채워지지 않은
-        // 다음 자리를 채운다 — 같은 이름의 첫 번째 사람 자리만 반복해서 채워지는 일을 막는다.
-        if(rn == null){
-          rn = candidates.find(cn => !usedRowNums.has(cn)) || null;
-        }
-        if(rn != null){
-          rowNumFor.set(r, rn);
-          usedRowNums.add(rn);
-        } else {
-          unmatched.push(r);
-        }
-      });
-      // 이름이 서식에 없던(=매칭되지 않은) 나머지는, 완전히 빈 행부터 채우고 모자라면 새 행을 이어붙인다.
-      // 서식에 이름이 있었지만 이번에 매칭되지 않은 행(=미제출자)은 다른 사람의 자리로 재사용하지 않는다.
-      const freeExistingRowNums = [];
-      for(let rn = styleRowIdx; rn < styleRowIdx + existingDataRows; rn++){
-        if(usedRowNums.has(rn) || existingByRow.has(rn)) continue;
-        freeExistingRowNums.push(rn);
-      }
-      const extraNeeded = Math.max(0, unmatched.length - freeExistingRowNums.length);
-      if(extraNeeded > 0){
-        // 마지막 행이 아니라 서식이 갖춰진 기준 행(styleRowIdx)을 복제한다 — 서식 뒤쪽 행 자체가
-        // 서식이 빠져 있는 경우 그 행을 복제하면 새로 추가되는 행에도 서식이 없는 채로 이어지기 때문.
-        const dupSourceIdx = styleRowIdx;
-        ws.duplicateRow(dupSourceIdx, extraNeeded, true);
-      }
-      let nextNewRowNum = styleRowIdx + existingDataRows;
-      unmatched.forEach(r => {
-        const rn = freeExistingRowNums.length ? freeExistingRowNums.shift() : nextNewRowNum++;
-        rowNumFor.set(r, rn);
-        usedRowNums.add(rn);
-      });
-
-      // 서식(명단)에 원래 있던 이름·직급은 항상 기본값으로 유지하고, 새로 인식한 값으로 덮어쓰지 않는다.
-      // 이름이 매칭된 행은 '제출', 서식에 이름은 있었지만 이번에 매칭되지 않은 행은 '미제출'로 표시한다.
-      // 연번은 매칭 여부와 무관하게 서식상 행 순서 그대로 다시 매긴다(제출/미제출 전체 현황표이므로).
-      const dataForRowNum = new Map();
-      rowNumFor.forEach((rn, r) => dataForRowNum.set(rn, r));
-      const allRowNums = new Set(usedRowNums);
-      existingByRow.forEach((_, rn) => allRowNums.add(rn));
-      const orderedRowNums = [...allRowNums].sort((a, b) => a - b);
-
-      orderedRowNums.forEach((rowNum, seqIdx) => {
-        const r = dataForRowNum.get(rowNum); // 없으면 명단엔 있으나 이번에 매칭되지 않은(미제출) 행
-        const existing = existingByRow.get(rowNum);
-        const row = ws.getRow(rowNum);
-        if(refRowHeight) row.height = refRowHeight; // 행 높이(셀 크기)도 기준 행과 동일하게 맞춘다
-        headers.forEach((h, i) => {
-          const field = mapping[i];
-          let val = "";
-          let skipValue = false; // true면 셀 값은 서식에 원래 있던 값을 그대로 두되, 스타일은 아래에서 항상 적용한다
-          if(field === "성명"){
-            if(existing && existing.name){ skipValue = true; }
-            else{ val = r ? (r.성명 || "") : ""; }
-          } else if(field === "직급"){
-            if(existing && existing.gradeFromCell){ skipValue = true; }
-            else{ val = r ? (r.직급 || "") : (existing ? (existing.grade || "") : ""); }
-          } else if(field === "제출여부"){
-            // o(제출) / x(미제출) — 서식에 이미 이름이 있던 사람 중 이번에 인식된 사람과 이름이
-            // 매칭되면 o, 명단엔 있지만 이번에 매칭되지 않았으면 x로 표시한다.
-            val = r ? "o" : (existing ? "x" : "");
-          } else if(field === null || field === undefined){
-            if(/연번|no\.?$|번호/i.test(h)) val = seqIdx + 1;
-          } else if(field === "비고"){
-            val = ""; // 비고란은 출력 시 항상 비워둔다
-          } else if(field === "부서명"){
-            // 열 제목이 "기관"이면 도·시 단위, "부서"(소속 포함)이면 동·과 단위로 채운다
-            val = r ? resolveOrgUnitForHeader(h, r, deptDefault) : "";
-          } else if(field === "이수일" && /기간/.test(h)){
-            val = (r && r.이수일) ? `${r.이수일} ~ ${r.이수일}` : "";
-          } else {
-            val = r ? (r[field] || "") : "";
-          }
-          try{
-            const cell = row.getCell(cols[i]);
-            if(!skipValue) cell.value = val; // 값 유지 대상(skipValue)이 아닐 때만 값을 갱신한다
-            // 기준 행의 글꼴·테두리·정렬은 값 유지 여부와 무관하게 모든 셀에 항상 강제 적용한다.
-            // (서식에 이미 있던 성명·직급 칸도 값은 그대로 두되, 뒤쪽 행이라 서식이 빠져 있었다면
-            // 여기서 채워 넣는다 — 값을 건드리지 않는 것과 서식을 갖추는 것은 별개다.)
-            const ref = colStyleRef[i];
-            cell.font = Object.assign({}, ref.font);
-            cell.border = Object.assign({}, ref.border);
-            // 서식은 그대로 두고, 줄바꿈만 꺼서 글자가 잘리지 않고 한 줄로 셀 안에 다 보이도록 축소맞춤만 적용
-            cell.alignment = Object.assign({}, ref.alignment, { wrapText:false, shrinkToFit:true });
-            if(field === "제출여부" && val){
-              // o는 초록, x는 빨강 배경으로 칠해 제출 여부를 한눈에 구분할 수 있게 한다.
-              cell.alignment = Object.assign({}, cell.alignment, { horizontal:"center" });
-              cell.border = border;
-              cell.font = Object.assign({}, cell.font, { bold:true, color:{ argb: val === "o" ? "FF16794F" : "FFB0271E" } });
-              cell.fill = { type:"pattern", pattern:"solid", fgColor:{ argb: val === "o" ? "FFE7F7EE" : "FFFDEDED" } };
-            }
-          } catch(e){ /* 병합 셀 등 값을 쓸 수 없는 셀은 건너뜀 */ }
-        });
       });
     } else {
       wb = new ExcelJS.Workbook();
@@ -3764,7 +3662,8 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       });
     }
 
-    const buf = await wb.xlsx.writeBuffer();
+    let buf = await wb.xlsx.writeBuffer();
+    if(useCustomTpl) buf = await keepFormFont(buf, tpl.originalBuffer);
     const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -3774,6 +3673,32 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 
     state.exportedOnce = true;
     updateStages();
+    showExportReport(report);
+  }
+  // ExcelJS는 저장할 때 통합문서 기본 글꼴을 Calibri로 바꿔 열 너비가 달라진다 → 원래 양식의 기본 글꼴로 되돌린다
+  async function keepFormFont(buf, orig){
+    try{
+      if(!(await window.seomuLoad("jszip"))) return buf;
+      const src = await JSZip.loadAsync(orig.slice(0)), dst = await JSZip.loadAsync(buf);
+      const a = await src.file("xl/styles.xml").async("string"), b = await dst.file("xl/styles.xml").async("string");
+      const f = a.match(/<fonts[^>]*>\s*(<font>[\s\S]*?<\/font>)/);
+      if(!f) return buf;
+      dst.file("xl/styles.xml", b.replace(/(<fonts[^>]*>)<font>[\s\S]*?<\/font>/, (m, h) => h + f[1]));
+      return await dst.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
+    } catch(e){ return buf; }
+  }
+  function showExportReport(rep){
+    const el = $("exportReport");
+    if(!rep){ el.hidden = true; return; }
+    const names = (l) => escapeHtml(l.slice(0, 30).join(", ")) + (l.length > 30 ? ` 외 ${l.length - 30}명` : "");
+    const li = [];
+    if(rep.people) li.push(`명단 ${rep.people}명 중 <b>${rep.matched + rep.earlier.length}명 제출</b>${rep.earlier.length ? ` (전에 낸 사람 ${rep.earlier.length}명 포함)` : ""}`);
+    if(rep.missing.length) li.push(`<b>미제출 ${rep.missing.length}명</b>: ${names(rep.missing)}`);
+    if(rep.added.length) li.push(rep.people ? `<b>명단에 없어 새 줄에 넣은 ${rep.added.length}명</b>: ${names(rep.added)}` : `${rep.added.length}줄을 채웠습니다`);
+    if(rep.guessed.length) li.push(`한 글자가 달라 추정해 넣은 사람(확인 필요): ${names(rep.guessed)}`);
+    if(rep.noCourse.length) li.push(`해당하는 과정 열이 없어 넣지 못한 수료증: ${names(rep.noCourse)}`);
+    el.innerHTML = `<b>엑셀에 넣은 결과</b><ul>${li.map(x => `<li>${x}</li>`).join("")}</ul>`;
+    el.hidden = false;
   }
 
   /* =========================================================
@@ -3857,7 +3782,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     selectTemplate("default");
     $("tplCardDefault").addEventListener("click", () => selectTemplate("default"));
     $("tplCardCustom").addEventListener("click", () => {
-      const existing = state.templates.find(t => t.id === state.selectedTemplateId && !t.builtin);
+      const existing = !currentForm() && state.templates.filter(t => !t.builtin).pop();
       if(existing){ selectTemplate(existing.id); } else { $("tplFileInput").click(); }
     });
     $("tplFileInput").addEventListener("change", async (e) => {
@@ -3867,13 +3792,17 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       try{
         const tpl = await handleTemplateUpload(f);
         selectTemplate(tpl.id);
-        $("tplCustomInfo").textContent = tpl.matchedCount >= 2
-          ? `'${tpl.name}' 인식됨 (열 ${tpl.matchedCount}개 매칭)`
-          : `'${tpl.name}' 업로드됨 — 인식 가능한 열 부족, 다운로드 시 기본 서식으로 대체될 수 있습니다.`;
+        if(!tpl.hasName) openColsModal();
       } catch(err){
-        alert("서식 파일을 읽는 중 오류가 발생했습니다: " + err.message);
+        alert("서식을 읽지 못했습니다.\n" + err.message);
       }
     });
+    $("tplColsBtn").addEventListener("click", openColsModal);
+    $("tplColsBtn2").addEventListener("click", openColsModal);
+    $("tplPickBtn2").addEventListener("click", () => $("tplFileInput").click());
+    $("colsCancelBtn").addEventListener("click", () => { $("colsModal").hidden = true; });
+    $("colsSaveBtn").addEventListener("click", saveCols);
+    $("splitOkBtn").addEventListener("click", confirmSplitRow);
     $("manageTplBtn").addEventListener("click", openTplManageModal);
     $("tplManageCloseBtn").addEventListener("click", closeTplManageModal);
     $("tplUploadAnotherBtn").addEventListener("click", () => { closeTplManageModal(); $("tplFileInput").click(); });
@@ -3906,7 +3835,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       renderTable();
     });
     $("bulkAiBtn").addEventListener("click", bulkAiReprocess);
-    $("downloadBtn").addEventListener("click", exportExcel);
+    $("downloadBtn").addEventListener("click", () => exportExcel().catch(err => alert("엑셀을 만들지 못했습니다: " + err.message)));
     $("clearResultsBtn").addEventListener("click", () => {
       if(confirm("결과를 모두 지우시겠습니까?")){ state.rows = []; refreshAll(); closeSplitView(); }
     });

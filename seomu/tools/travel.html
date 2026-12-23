@@ -153,7 +153,7 @@ details.opt summary{
 }
 details.opt summary::-webkit-details-marker{display:none;}
 details.opt summary::before{
-  content:'\25B8';color:var(--primary);font-size:10px;display:inline-block;
+  content:'\25B6';color:var(--primary);font-size:9px;display:inline-block;
   transition:transform .15s ease;width:9px;
 }
 details.opt[open] summary::before{transform:rotate(90deg);}
@@ -587,13 +587,13 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     <div class="card">
       <div class="dropzone" id="dropzone">
         <b>여기에 파일을 놓거나 클릭해서 선택하세요</b>
-        <span>.xlsx 파일 · 클라이언트(브라우저) 내에서만 처리되며 서버로 전송되지 않습니다</span>
+        <span>.xlsx · .xls 파일 · 이 브라우저 안에서만 처리합니다</span>
         <input type="file" id="fileInput" accept=".xlsx,.xls">
       </div>
       <div id="fileChipWrap"></div>
 
       <details class="rules">
-        <summary>지급 산정 규칙 설정 (기본값: 요청하신 기준)</summary>
+        <summary>지급 산정 규칙 설정 (보통은 그대로 두면 됩니다)</summary>
         <div class="rules-grid">
           <div class="rule-field"><label>1인 월 최대 지급액 (원, 300,000원 초과 불가)</label><input type="number" id="ruleMonthlyCap" value="140000" step="10000" max="300000" min="0"></div>
           <div class="rule-field"><label>1일 최대 지급액 (원)</label><input type="number" id="ruleDailyCap" value="20000" step="10000"></div>
@@ -745,7 +745,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 <footer class="note">
   <b>참고 사항</b>
   <ul>
-    <li>이 프로그램은 브라우저(클라이언트)에서만 동작하며, 업로드한 파일은 외부 서버로 전송되지 않습니다.</li>
+    <li>올린 파일은 이 브라우저 안에서만 처리하며 밖으로 보내지 않습니다.</li>
     <li>은행명/계좌번호/출장목적은 원본 파일에 없는 경우가 많아 자동 채움 값(추정)이며, 다운로드 전 반드시 직접 확인·수정해 주세요.</li>
     <li>월 한도는 날짜 오름차순으로 채우다 중간에 끊지 않고, 금액이 큰 날부터 우선 채운 뒤 남는 한도를 반액짜리 날로 메워 월 최대 지급액을 최대한 꽉 채우는 방식으로 계산합니다. 실제 규정과 다르면 위 "지급 산정 규칙 설정"에서 값을 바꿔 다시 계산할 수 있습니다.</li>
     <li>"지급대상자 목록"을 올리면 그 파일의 <b>가장 오른쪽(최신) 시트</b>를 기준으로, 그 시트에 있는 사람만 자동 선택되고(연번 순서로 정렬), 은행명·계좌번호도 그 시트 값으로 자동 채워집니다. 올리지 않으면 원본 집계표에 처음 등장하는 순서를 사용하고 은행/계좌는 직접 입력해야 합니다.</li>
@@ -903,8 +903,12 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 
   // 지급대상자 목록 최신 시트에서 '연번'/'성명' 헤더를 찾아
   // 그 아래 성명들을 등장 순서대로, 그리고 같은 행의 은행명·계좌번호를 함께 추출
+  // 열 제목 비교용: 띄어쓰기·줄바꿈("성  명")을 무시하고, 같은 뜻의 다른 말도 알아본다
+  const HEAD_ALIAS = {'이름':'성명','순번':'연번','번호':'연번','No':'연번','No.':'연번','NO':'연번','은행':'은행명','입금은행':'은행명','계좌':'계좌번호','입금계좌':'계좌번호','입금계좌번호':'계좌번호','출장일시':'출장기간','기간':'출장기간','목적':'출장목적','소속직급':'소속/직급','소속(직급)':'소속/직급'};
+  function headLabel(v){ const t = v==null ? '' : String(v).replace(/_x000D_/g,'').replace(/\s+/g,''); return HEAD_ALIAS[t] || t; }
+  function normPerson(v){ const s = String(v==null?'':v).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim(); return /^([가-힣]\s){1,3}[가-힣]$/.test(s) ? s.replace(/\s/g,'') : s; }
   function parseOrderFile(rows){
-    const cleanLabel = v => v==null ? '' : String(v).trim().replace(/[\r\n]/g,'');
+    const cleanLabel = headLabel;
     let headerRow = -1, nameIdx = -1, bankIdx = -1, accIdx = -1;
     for(let r=0; r<rows.length; r++){
       const row = rows[r];
@@ -912,7 +916,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       const nIdx = row.findIndex(v=>cleanLabel(v)==='성명');
       if(nIdx === -1) continue;
       const noIdx = row.findIndex(v=>cleanLabel(v)==='연번');
-      if(noIdx === -1) continue;
+      if(noIdx === -1 && !row.some(v=>/^(은행명|계좌번호)$/.test(cleanLabel(v)))) continue;
       headerRow = r; nameIdx = nIdx;
       bankIdx = row.findIndex(v=>cleanLabel(v)==='은행명');
       accIdx = row.findIndex(v=>cleanLabel(v)==='계좌번호');
@@ -926,8 +930,9 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       if(!row) continue;
       const cell = row[nameIdx];
       if(cell == null) continue;
-      const name = String(cell).trim();
-      if(!name || name === '계') continue;
+      const withId = parseName(cell);
+      const name = withId ? withId.name : normPerson(cell);
+      if(!name || /^(계|합계|소계|총계|성명)$/.test(name.replace(/\s/g,''))) continue;
       names.push(name);
       const bank = (bankIdx>=0 && row[bankIdx]!=null) ? String(row[bankIdx]).trim() : '';
       const account = (accIdx>=0 && row[accIdx]!=null) ? String(row[accIdx]).trim() : '';
@@ -1000,7 +1005,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   // 그 날짜(들)의 차량 이용과 그때의 "목적지" 텍스트를 함께 기록한다(관내/관외 판정은 계산 시점에 수행).
   // 다만 배차여부/운행상황이 취소·미운행 등으로 보이면 제외.
   function parseVehicleFile(rows){
-    const cleanLabel = v => v==null ? '' : String(v).trim().replace(/[\r\n]/g,'');
+    const cleanLabel = headLabel;
     const DATE_LABELS = ['사용일시','배차일자','운행일자','사용일자','출장일자','배차일','운행일','사용일','날짜','일자','배차기간','운행기간'];
     const NAME_LABELS = ['사용자','성명','신청자','신청인','운전자','이름'];
 
@@ -1090,7 +1095,10 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       .map(s=>{
         const t = s.trim();
         const withId = parseName(t);
-        return withId ? withId.name : t;
+        if(withId) return withId.name;
+        // "홍길동 외 2명", "홍길동 주무관" → 이름만
+        const p = normPerson(t.replace(/외\s*\d+\s*(명|인)?\s*$/,''));
+        return p.replace(/\s*(주무관|팀장|과장|계장|국장|주사보|주사|서기보|서기|공무직|기간제)$/,'') || p;
       })
       .filter(n=>n && !PLACEHOLDER.includes(n));
   }
@@ -1171,7 +1179,9 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
         const sheet = wb.Sheets[wb.SheetNames[0]];
         allRows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:null, raw:false});
         parseEmployees();
+        syncTitleMonth();
         computeAll();
+        if(!empOrder.length && detectColumns(allRows)) alert('제목 줄은 찾았지만 읽을 수 있는 출장 기록이 없습니다. "출장기간" 칸이 "2026-07-01 09:00 ~ 2026-07-01 13:00" 처럼 시작 ~ 끝으로 적혀 있는지 확인해 주세요.');
         renderAll();
       }catch(err){
         alert('파일을 읽는 중 오류가 발생했습니다: '+err.message);
@@ -1186,7 +1196,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     if(!cell) return null;
     const m = String(cell).trim().match(/^(.+?)\(([^)]+)\)\s*$/);
     if(!m) return null;
-    return {name:m[1].trim(), id:m[2].trim()};
+    return {name:normPerson(m[1]), id:m[2].trim()};
   }
 
   function parsePeriod(cell){
@@ -1202,7 +1212,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   }
 
   function parseDT(s){
-    const m = s.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+    const m = s.match(/(\d{4})\s*[-.\/]\s*(\d{1,2})\s*[-.\/]\s*(\d{1,2})\.?\s+(\d{1,2}):(\d{2})/);
     if(!m) return null;
     return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]);
   }
@@ -1210,7 +1220,7 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   // 헤더 행을 찾아 '성명','출장기간','소속/직급','출장목적' 컬럼의 실제 위치를 동적으로 감지.
   // (엑셀마다 사용범위 시작열이 A열/B열 등으로 달라질 수 있어 고정 인덱스는 어긋나기 쉬움)
   function detectColumns(rows){
-    const cleanLabel = v => v==null ? '' : String(v).trim().replace(/[\r\n]/g,'');
+    const cleanLabel = headLabel;
     for(let r=0; r<rows.length; r++){
       const row = rows[r];
       if(!row) continue;
@@ -1243,7 +1253,9 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
       const periodCell = row[cols.period];
       const deptCell = cols.dept >= 0 ? row[cols.dept] : null;
       const purposeCell = cols.purpose >= 0 ? row[cols.purpose] : null;
-      const parsedName = parseName(nameCell);
+      // 이름 뒤에 (식별번호)가 없는 파일도 읽는다 — 이때는 이름을 구분값으로 쓴다
+      const bare = normPerson(nameCell);
+      const parsedName = parseName(nameCell) || (/^[가-힣]{2,5}$/.test(bare) && !/^(성명|합계|소계|총계)$/.test(bare) ? {name:bare, id:bare} : null);
       if(!parsedName) continue;
       const period = parsePeriod(periodCell);
       if(!period) continue;
@@ -1272,6 +1284,15 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
     }
   }
 
+  // 문서 제목의 연·월을 올린 파일의 출장 날짜에 맞춘다(직접 고쳤으면 그대로 둔다)
+  function syncTitleMonth(){
+    const el = $('metaTitleYM');
+    if(el.dataset.touched) return;
+    const n = {};
+    empOrder.forEach(id=>employees[id].records.forEach(r=>{ const k = r.date.slice(0,7); n[k] = (n[k]||0)+1; }));
+    const top = Object.keys(n).sort((a,b)=>n[b]-n[a])[0];
+    if(top) el.value = top.slice(0,4)+'년 '+(+top.slice(5))+'월';
+  }
   function mostCommonPurpose(emp){
     let best=null, bestN=-1;
     for(const p in emp.purposeCounts){
@@ -1508,6 +1529,14 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
   $('searchBox').addEventListener('input', renderEmpTable);
   $('btnRecalc').addEventListener('click', ()=>{
     computeAll(); renderStats(); renderEmpTable(); renderPreview();
+  });
+  { // 처음엔 이번 달, 파일을 올리면 그 파일의 달로 바뀐다
+    const now = new Date(); $('metaTitleYM').value = now.getFullYear()+'년 '+(now.getMonth()+1)+'월'; $('ledgerTitle').textContent = $('metaTitleYM').value+' 국내여비 지급 명세서';
+    $('metaTitleYM').addEventListener('input', ()=>{ $('metaTitleYM').dataset.touched = '1'; });
+  }
+  ['metaDept','metaApproverRank','metaApproverName'].forEach(id=>{ // 부서·결재자는 매달 같으므로 기억한다
+    try{ const v = localStorage.getItem('travel_'+id); if(v) $(id).value = v; }catch(e){}
+    $(id).addEventListener('input', ()=>{ try{ localStorage.setItem('travel_'+id, $(id).value); }catch(e){} });
   });
   ['metaTitleYM','metaDept','metaApproverRank','metaApproverName'].forEach(id=>{
     $(id).addEventListener('input', renderPreview);

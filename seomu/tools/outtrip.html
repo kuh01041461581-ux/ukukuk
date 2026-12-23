@@ -984,8 +984,14 @@ function renderStaffTable(){
 }
 function updStaff(i,field,val){ staffDB[i][field]=val; saveStaff(); }
 function delStaff(i){ staffDB.splice(i,1); saveStaff(); renderStaffTable(); }
+/* 부서 기본값: 이미 적어 둔 부서 중 가장 많이 쓴 것 → 없으면 자리표시 글자 */
+function defDept(){
+  const n = {};
+  staffDB.concat(tripDB).forEach(x=>{ const d = String(x.dept||'').trim(); if(d && !/0{3,}/.test(d)) n[d] = (n[d]||0)+1; });
+  return Object.keys(n).sort((a,b)=>n[b]-n[a])[0] || '익산시 '+'00000과';
+}
 function addStaffRow(){
-  staffDB.push({name:'',bureau:'',dept:'익산시 00000과',position:'',bankCode:'',bankName:'',account:''});
+  staffDB.push({name:'',bureau:'',dept:defDept(),position:'',bankCode:'',bankName:'',account:''});
   saveStaff(); renderStaffTable();
 }
 function clearStaff(){
@@ -1000,25 +1006,39 @@ function importStaffExcel(ev){
 function handleStaffFile(file){
   const reader = new FileReader();
   reader.onload = e=>{
+   try{
     const wb = XLSX.read(e.target.result, {type:'array'});
     const wsName = wb.SheetNames.find(n=>n.includes('거래처입력') && !n.includes('설명')) || wb.SheetNames[0];
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wsName], {header:1, defval:''});
-    let added = 0;
-    for(let i=1;i<rows.length;i++){
-      const r = rows[i];
-      if(!r[0]) continue;
-      if(!seomuLooksLikePerson(r[0], null)) continue;   // 이름 밑에 붙은 과 이름·직급은 사람이 아님
-      const bank = (r[5]||'').toString();
-      const bankCode = bank.includes(':') ? bank.split(':')[0] : '';
-      const bankName = bank.includes(':') ? bank.split(':')[1] : bank;
-      staffDB.push({
-        name: seomuNormName(r[0]), position:'', bureau:'', dept:'익산시 00000과',
-        bankCode, bankName, account: r[7]||''
-      });
-      added++;
+    // 거래처입력 양식이면 정해진 칸, 그 밖의 명단이면 열 제목(성명·직급·부서·은행·계좌)을 찾아 읽는다
+    const H = c => String(c==null?'':c).replace(/_x000D_/g,'').replace(/\s+/g,'').replace(/[\(（].*$/,'');
+    const PAT = {name:/^(거래처명|예금주|예금주명|성명|이름|직원명)$/, position:/^(직급|직위|직급명|직책)$/, dept:/^(부서|부서명|소속|소속부서|과|팀)$/, bureau:/^(실국|국|국실)$/, bank:/^(은행|은행명|은행코드|입금은행|금융기관)/, account:/^(계좌|계좌번호|입금계좌|입금계좌번호)$/};
+    let hdr = 0, col = null;
+    for(let i=0;i<Math.min(rows.length,15) && !col;i++){
+      const m = {}; (rows[i]||[]).forEach((c,j)=>{ for(const k in PAT) if(m[k]==null && PAT[k].test(H(c))) { m[k] = j; break; } });
+      if(m.name!=null && Object.keys(m).length>=2){ col = m; hdr = i; }
+    }
+    if(!col) col = {name:0, bank:5, account:7};
+    const get = (r,k)=> col[k]==null ? '' : String(r[col[k]]==null?'':r[col[k]]).trim();
+    let added = 0, updated = 0; const skipped = [];
+    for(let i=hdr+1;i<rows.length;i++){
+      const r = rows[i], raw = get(r,'name');
+      if(!raw) continue;
+      const nm = seomuExtractPerson(raw, null).name || (seomuLooksLikePerson(raw, null) ? seomuNormName(raw) : '');
+      if(!nm){ skipped.push(raw.replace(/\s+/g,' ')); continue; }   // 이름 밑에 붙은 과 이름·직급은 사람이 아님
+      const bank = get(r,'bank');
+      const rec = { name:nm, position:get(r,'position'), bureau:get(r,'bureau'), dept:get(r,'dept'),
+        bankCode: bank.includes(':') ? bank.split(':')[0].trim() : '', bankName: bank.includes(':') ? bank.split(':')[1].trim() : bank, account:get(r,'account') };
+      // 이미 있는 사람(같은 이름, 계좌가 같거나 한쪽이 비어 있음)은 또 추가하지 않고 빈 칸·계좌만 갱신
+      const dg = v=>String(v||'').replace(/\D/g,'');
+      const same = staffDB.filter(s=>s.name===nm), old = same.find(s=>dg(s.account)===dg(rec.account)) || same.find(s=>!dg(s.account) || !dg(rec.account));
+      if(old){ Object.keys(rec).forEach(k=>{ if(rec[k]) old[k] = rec[k]; }); updated++; }
+      else { if(!rec.dept) rec.dept = defDept(); staffDB.push(rec); added++; }
     }
     saveStaff(); renderStaffTable();
-    toast(added+'명을 불러왔습니다.');
+    toast(added+'명을 불러왔습니다.'+(updated?' 이미 있던 '+updated+'명은 갱신했습니다.':'')+(skipped.length?' (이름이 아니어서 건너뜀: '+skipped.slice(0,4).join(', ')+')':''));
+    if(!added && !updated) alert('명단에서 사람 이름을 찾지 못했습니다. 성명(거래처명) 열이 있는 엑셀인지 확인해 주세요.');
+   }catch(err){ alert('엑셀을 읽지 못했습니다: '+err.message); }
   };
   reader.readAsArrayBuffer(file);
 }
@@ -1080,7 +1100,7 @@ function openTripModal(id){
     document.querySelectorAll('input[name=m_carRole]').forEach(r=>r.checked=(r.value===(t.carRole||'driver')));
   } else {
     ['m_name','m_position','m_dest','m_purpose','m_notes'].forEach(id=>document.getElementById(id).value='');
-    document.getElementById('m_dept').value='익산시 00000과';
+    document.getElementById('m_dept').value=defDept();
     document.getElementById('m_bureau').value='';
     document.getElementById('m_grade').value='제2호';
     document.getElementById('m_transport').value='공무용차량';
@@ -1121,7 +1141,7 @@ function onStaffPick(){
   const s = staffDB[i];
   document.getElementById('m_name').value = s.name;
   document.getElementById('m_position').value = s.position||'';
-  document.getElementById('m_dept').value = s.dept||'익산시 00000과';
+  document.getElementById('m_dept').value = s.dept||defDept();
   document.getElementById('m_bureau').value = s.bureau||'';
 }
 function toggleTransportFields(){
@@ -1300,7 +1320,7 @@ function guessLodgeRegion(dest){
 /* 신규 출장자 레코드를 만드는 공통 헬퍼. staffDB에 등록된 인원이면 직급/부서를 자동으로 채웁니다. */
 function makeTripRecord(f){
   const s = staffDB.find(x=>x.name===f.name) || {};
-  let bureau = f.bureau || s.bureau || '', dept = f.dept || s.dept || '익산시 00000과';
+  let bureau = f.bureau || s.bureau || '', dept = f.dept || s.dept || defDept();
   if(!bureau){ const sp = splitBureauDept(dept); if(sp.bureau){ bureau = sp.bureau; dept = sp.dept || s.dept || dept; } }
   const nightsAuto = Math.max(0, tripDays({start:f.start,end:f.end})-1);   // 2일 이상 출장이면 박수 = 일수-1 (영수증 첨부 시에만 지급)
   return {
@@ -1610,7 +1630,7 @@ function parseTripListRows(rows){
     if(gubun !== '근무지외') continue; // 관외출장 대상만 반영
     const name = pickPerson(r[1]).name;
     if(!name) continue;
-    const dept = String(r[3]||'')||'익산시 00000과';
+    const dept = String(r[3]||'')||defDept();
     const position = String(r[4]||'');
     const carUsed = String(r[6]||'').trim()==='사용';
     const purpose = String(r[7]||'');
@@ -2719,7 +2739,7 @@ function buildDetailRows(t){
   const codes = getTransportCodes();
   return [[t.name, s.account||'', t.position||'', t.purpose||'', '002:실비', startDate, '익산', '', t.dest||'',
     codes[tp]||codes['기타'], DETAIL_MEANS_LABEL[tp]||'', t.grade||'',
-    (isCar && dist>0) ? dist : '', trans, startDate, endDate, meal, lodge, daily, '', '', total, total, t.bureau||s.bureau||'', t.dept||'익산시 00000과']];
+    (isCar && dist>0) ? dist : '', trans, startDate, endDate, meal, lodge, daily, '', '', total, total, t.bureau||s.bureau||'', t.dept||defDept()]];
 }
 function exportDetailForm(){
   if(tripDB.length===0){ alert('출장 내역이 없습니다.'); return; }
@@ -2924,9 +2944,9 @@ function buildReceiptDoc(t){
   /* ---------- 1쪽: 여비지출결의서 (14열 표, 내장 서식 section0.xml 표1과 동일한 셀 구성) ---------- */
   const page1Rows = [
     `<tr style="height:3.36%">${td('증제       호',6,1)}${td('',8,1)}</tr>`,
-    `<tr style="height:5.08%">${td('계  장',1,1)}${td('분임재무관',3,1)}${td('재무관',2,1)}${td('',1,1)}${td('2026년도\n일반회계',2,1)}${td('취급자',3,1)}${td('지출원',2,1)}</tr>`,
+    `<tr style="height:5.08%">${td('계  장',1,1)}${td('분임재무관',3,1)}${td('재무관',2,1)}${td('',1,1)}${td((p.startY||new Date().getFullYear())+'년도\n일반회계',2,1)}${td('취급자',3,1)}${td('지출원',2,1)}</tr>`,
     `<tr style="height:7.47%">${td('',1,1)}${td('   전결',3,1)}${td('',2,1)}${td('',1,1)}${td('세출과목',2,1)}${td('',3,1)}${td('',2,1)}</tr>`,
-    `<tr style="height:4.66%">${td('발    의',3,2)}${td('',2,2)}${td('인',1,2)}${td('조  직',1,1)}${td('00000과',2,1)}${td('발      의',2,2)}${td('',2,2)}${td('인',1,2)}</tr>`,
+    `<tr style="height:4.66%">${td('발    의',3,2)}${td('',2,2)}${td('인',1,2)}${td('조  직',1,1)}${td(escapeXml(String(p.dept||'').trim().split(/\s+/).pop()||''),2,1)}${td('발      의',2,2)}${td('',2,2)}${td('인',1,2)}</tr>`,
     `<tr style="height:2.10%">${td('정  책',1,2)}${td('00000',2,2)}</tr>`,
     `<tr style="height:3.38%">${td('원인행위부\n기재',3,2)}${td('',2,2)}${td('인',1,2)}${td('지출부기재',2,2)}${td('',2,2)}${td('인',1,2)}</tr>`,
     `<tr style="height:4.66%">${td('단  위',1,1)}${td('00000',2,1)}</tr>`,
@@ -3825,7 +3845,12 @@ function buildFilledSectionXml(masterXml, people, fo){
   unitT = unitT.replace(/^(<hp:p [^>]*?)pageBreak="0"/, '$1pageBreak="1"');
   let out = '';
   people.forEach((p,i)=>{
-    out += fillHwpxBlockV3(i===0 ? headT : unitT, p, fo);
+    let one = fillHwpxBlockV3(i===0 ? headT : unitT, p, fo);
+    // 회계연도는 출장 연도로, '조직' 칸의 자리표시(00000과)는 실제 과 이름으로
+    if(/^20\d\d$/.test(String(p.startY))) one = one.replace(/(<hp:t>\s*)20\d\d년도/g, '$1'+p.startY+'년도');
+    const unit = String(p.dept||'').trim().split(/\s+/).pop();
+    if(unit && !/0{3,}/.test(unit)) one = one.replace(/<hp:t>\s*0{3,}과\s*<\/hp:t>/g, ()=>'<hp:t>'+escapeXml(unit)+'</hp:t>');
+    out += one;
   });
   out += sp.tail;
   return hwpxUniquifyTableIds(out);
@@ -3848,7 +3873,7 @@ function buildPersonDataForHwpx(t){
   const s = dateKorParts(t.start), e = dateKorParts(t.end);
   const staffInfo = staffDB.find(x=>x.name===t.name) || {};
   return {
-    name: t.name, position: t.position||'', bureau: t.bureau||'', deptFull: (t.bureau||'00000국')+' '+(t.dept||'익산시 00000과'), dept: (t.dept||'익산시 00000과'),
+    name: t.name, position: t.position||'', bureau: t.bureau||'', deptFull: (t.bureau||'00000국')+' '+(t.dept||defDept()), dept: (t.dept||defDept()),
     dest: t.dest||'', purpose: t.purpose||'',
     bankName: staffInfo.bankName||'', account: staffInfo.account||'',
     startY: s.y, startM: s.m, startD: s.d, endY: e.y, endM: e.m, endD: e.d,
@@ -4003,8 +4028,9 @@ renderCalcTable();
 renderDocSelectList();
 initHwpxTemplate();
 initCarSpecSelects();
-// 페이지를 열면 거리계산용 유가를 자동으로 한 번 조회(실패해도 마지막 성공값 유지)
-setTimeout(()=>{ try{
+// 이 도구를 실제로 열었을 때 거리계산용 유가를 한 번 조회(실패해도 마지막 성공값 유지).
+// 다른 도구만 쓰는 동안(미리 준비 상태, 화면 폭 0)에는 인터넷 조회를 하지 않는다.
+setTimeout(function oilStart(){ if(!window.innerWidth){ setTimeout(oilStart, 700); return; } try{
   onCarFuelChange('distOilPrice','distFuelType','distRate','distOilUnit').then(()=>{
     // 위 조회가 끝나면 저장된 값으로 출장 입력창 유가도 바로 채움(추가 요청 없음)
     try{ onCarFuelChange('m_oilPrice','m_fuelType','m_rate','m_oilUnit'); }catch(e){}

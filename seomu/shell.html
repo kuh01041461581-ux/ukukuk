@@ -50,6 +50,7 @@ html.dark{
   .search-btn{appearance:none;display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;margin:0 0 10px;border:1px solid var(--u-border2);background:var(--u-card);border-radius:6px;color:var(--u-text3);font-size:13px;cursor:pointer;text-align:left;transition:background .12s,border-color .12s;}
   .search-btn:hover{background:var(--u-hover);border-color:var(--u-border2);color:var(--u-text2);}
   .search-btn span{flex:1;white-space:nowrap;}
+  .search-btn .kbd{flex:none;}
   .search-btn kbd,.kbd{font-family:inherit;font-size:11px;font-weight:500;color:var(--u-text3);background:var(--u-hover);border-radius:4px;padding:0 5px;line-height:17px;white-space:nowrap;}
 
   .sidebar-nav{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:0;}
@@ -165,7 +166,7 @@ html.dark{
 <div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">취합·인식</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items"><button class="tab-btn" data-tab="cert" data-label="교육 수료증 취합" data-desc="수료증 PDF의 내용을 읽어 엑셀 한 장으로 취합합니다." data-key="7"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg><span class="lbl">수료증 취합</span><span class="kbd">7</span></button><button class="tab-btn" data-tab="bill" data-label="공과금 고지서 인식" data-desc="상하수도·전기·통신 고지서를 인식해 거래처입력 양식으로 정리합니다." data-key="8"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span class="lbl">고지서 인식</span><span class="kbd">8</span></button></div></div>
 </nav>
 
-    <div class="sidebar-foot">모든 처리는 브라우저 안에서만<br>이뤄지며 서버로 전송되지 않습니다.</div>
+    <div class="sidebar-foot">파일은 브라우저 안에서만 처리합니다.<br>AI 인식을 쓸 때만 AI 서비스로 보냅니다.</div>
   </aside>
 
   <div class="main-col">

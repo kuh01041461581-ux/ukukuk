@@ -546,10 +546,10 @@ $('#btnTpl').addEventListener('click',async function(){
 });
 async function loadRoster(file){
   if(!(await seomuLoad('xlsx'))){alert('엑셀 부품을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');return;}
-  var wb;try{wb=XLSX.read(await readBuf(file),{type:'array',cellDates:true,raw:false});}catch(e){alert('엑셀을 읽지 못했습니다: '+e.message);return;}
+  var wb;try{wb=XLSX.read(await readBuf(file),{type:'array',dateNF:'yyyy-mm-dd'});}catch(e){alert('엑셀을 읽지 못했습니다: '+e.message);return;}
   var best=null;
   wb.SheetNames.forEach(function(n){
-    var rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false});
+    var rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false,dateNF:'yyyy-mm-dd'});
     var res=WAGE.parseRoster(rows,function(v){return seomuExtractPerson(v,null).name;});
     if(!best||res.workers.length>best.res.workers.length)best={n:n,res:res};
   });

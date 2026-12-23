@@ -73,9 +73,9 @@ def body(k, head_hair):
         im = np.asarray(Image.open(gp + '/body_c.png').convert('RGB')).astype(int); bg = np.median(im[:6, :6].reshape(-1, 3), axis=0); m = np.abs(im - bg).sum(2) > 50; lab, n = ndi.label(ndi.binary_closing(m)); m = ndi.binary_fill_holes(lab == 1 + int(np.argmax(ndi.sum(m, lab, range(1, n + 1)))))
         m[:, :2] = False; lum = im.mean(2); hr = m & (lum < 135) & (np.arange(im.shape[0])[:, None] < 26) & (im[..., 0] < 190) & (im[..., 2] < 110); hr = ndi.binary_dilation(hr, iterations=2) & (np.arange(im.shape[0])[:, None] < 26); m &= ~hr   # 그림에 딸린 갈색 머리 끝은 뺀다(새 머리가 덮는다)
         W = int(os.environ.get('DRESS_W', '134')); H = round(im.shape[0] * W / im.shape[1]); rgb, mm = shrink(np.dstack([im, m * 255]).astype(np.uint8), W, H)
-        DY = int(os.environ.get('DRESS_DY', '5')); up = 14; cx = round(W * 0.557); x = OX + (c['ffx'] + 12) * 2 - cx + int(os.environ.get('DRESS_DX', '0')); y = OY + 94 - H + DY
-        E = np.zeros((H + up, W, 3)); M = np.zeros((H + up, W), bool); E[up:] = rgb; M[up:] = mm; r0 = up + 7; nw = 11                                          # 목: 그림 위쪽(머리에 가려 있던 곳)을 턱 밑까지 이어 올린다
-        for r in range(r0): M[r] = False; q = slice(cx - nw, cx + nw + 1); E[r, q] = np.clip(np.median(rgb[7:12, cx - 5:cx + 6].reshape(-1, 3), axis=0) * (1 - 0.16 * np.linspace(-1, 1, 2 * nw + 1)[:, None] ** 2) * (1 - np.array([.10, .20, .30]) * (1 if r < r0 - 4 else (r0 - r) / 5)), 0, 255); M[r, q] = True
+        DY = int(os.environ.get('DRESS_DY', '2')); up = 14; cx = round(W * 0.557); x = OX + (c['ffx'] + 12) * 2 - cx + int(os.environ.get('DRESS_DX', '0')); y = OY + 94 - H + DY
+        E = np.zeros((H + up, W, 3)); M = np.zeros((H + up, W), bool); E[up:] = rgb; M[up:] = mm; r0 = up + 7; nw = 14; nc = cx - 6                                          # 목: 그림 위쪽(머리에 가려 있던 곳)을 턱 밑까지 이어 올린다
+        for r in range(r0): M[r] = False; q = slice(nc - nw, nc + nw + 1); E[r, q] = np.clip(np.median(rgb[7:12, cx - 5:cx + 6].reshape(-1, 3), axis=0) * (1 - 0.16 * np.linspace(-1, 1, 2 * nw + 1)[:, None] ** 2) * (1 - np.array([.10, .20, .30]) * (1 if r < r0 - 4 else (r0 - r) / 5)), 0, 255); M[r, q] = True
         sk = M & (E[..., 0] > 190) & (E[..., 1] > 118) & (E[..., 0] - E[..., 1] < 118) & (E[..., 1] - E[..., 2] > -4) & (E[..., 1] - E[..., 2] < 90)       # 살: 얼굴과 같은 살색 단계(원본 여자 시장 색)로 밝기만 살려 옮긴다
         sk = ndi.binary_opening(sk) | (sk & (np.arange(H + up)[:, None] < r0)); L = E @ np.array([.3, .59, .11]); lo, hi = np.percentile(L[sk], (2, 96)); t = np.clip((L - lo) / (hi - lo), 0, 1.15)
         R = np.array([(182, 109, 85), (219, 146, 85), (237, 164, 98), (255, 200, 128), (255, 219, 170), (255, 236, 212)], float); st = np.array([-0.01, .12, .28, .52, .82, 1.15])
@@ -99,7 +99,7 @@ def build():
         if k != 1: P[m, :3] = quant(np.clip(P[m][:, :3], 0, 255), 48)
         F = face_mask(P); hair = m & ~F
         yy = np.arange(CH)[:, None]; cx = OX + (c['ffx'] + 12) * 2; xs = np.arange(CW)[None]; front = hair & ((yy < OY) | ((yy < OY + 18) & (np.abs(xs - cx) < 25)))      # 앞머리·정수리 = 머리카락 조각
-        D = P.copy(); D[front & (yy < OY)] = 0; fill = front & (yy >= OY) & ((k != 1) | (((xs - cx - 4) / 22.0) ** 2 + ((yy - OY - 18) / 30.0) ** 2 < 1)); tone = np.median(P[F & is_skin(P) & (yy > OY) & (yy < OY + 26) & (np.abs(xs - cx) < 16)][:, :3], axis=0); D[fill, :3] = tone; TONE[k] = tone
+        D = P.copy(); D[front & (yy < OY)] = 0; fill = front & (yy >= OY) & ((k != 1) | (((xs - cx) / 24.0) ** 2 + ((yy - OY - 18) / 30.0) ** 2 < 1)); tone = np.median(P[F & is_skin(P) & (yy > OY) & (yy < OY + 26) & (np.abs(xs - cx) < 16)][:, :3], axis=0); D[fill, :3] = tone; TONE[k] = tone
         D[:OY][np.broadcast_to(yy < OY, (CH, CW))[:OY]] = 0
         T = np.where((front | (m & (yy < OY)))[..., None], P, 0); fx = OX + c['ffx'] * 2; bx, by = c['fb']; base[k] = (P, F, front)
         save(f'fd{k}', D, OX, OY); fh = orig(f'fh{k}'); hx = {0: 0, 1: 3, 2: 0}[k]; save(f'fh{k}', T, OX + hx * 2, OY - fh.height * 2); use_palette([f'fb{k}', f'fd{k}'] + (['ff3'] if k == 1 else []), ([(255, 236, 212), (240, 182, 113), (240, 128, 176), (214, 48, 128), (150, 20, 84), (206, 222, 240), (150, 170, 200)] if k == 1 else ())); save(f'fb{k}', body(k, None), OX + bx * 2, OY + by * 2)

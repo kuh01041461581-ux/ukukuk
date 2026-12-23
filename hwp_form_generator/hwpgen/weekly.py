@@ -383,9 +383,19 @@ def register_schedule(sample_path, out_dir, org_sample="문화교육국"):
     return {"id": "weekly_schedule", "leftover": left, "protos": ["daycell×%d" % len(by_day)], "style": {}}
 
 
+def _set_t(t, text):
+    """t 안의 글을 통째로 바꾼다. 묶음빈칸·탭 같은 자식과 그 뒤에 붙은 글(tail)까지 없앤다."""
+    for c in list(t):
+        t.remove(c)
+    t.text = text
+
+
 def _mark_period(sec):
     """'【2026. 11. 9.(월) ~ 11. 15.(일)】' 가 여러 t 에 나뉘어 있어도 하나의 {{period}} 로 바꾼다."""
     ts = list(sec.iter(HP + "t"))
+    for t in ts:                                          # 묶음빈칸(fwSpace) 뒤 글자는 t.text 에 안 잡힌다 — 펴서 합친다
+        if len(t) and "【" in "".join(t.itertext()):
+            _set_t(t, "".join(t.itertext()))
     for i, t in enumerate(ts):
         if t.text and "【" in t.text:
             pre = t.text.split("【")[0]
@@ -397,7 +407,7 @@ def _mark_period(sec):
             post = acc.split("】", 1)[1] if "】" in acc else ""
             t.text = pre + "【{{period}}】" + post
             for k in range(i + 1, j + 1):
-                ts[k].text = ""
+                _set_t(ts[k], "")
             return True
     return False
 
@@ -470,7 +480,7 @@ class WeeklyScheduleForm:
         for t in sec.iter(HP + "t"):
             if t.text and "{{" in t.text:
                 if "{{period}}" in t.text:                   # 표 위에 '【작성 기간】'을 오른쪽 맞춤으로 — 앞 공백으로 맞추면 줄이 넘쳐 '11. 15.】' 조각이 표 위에 겹쳐 보인다
-                    t.text = "【%s】" % period
+                    _set_t(t, "【%s】" % period)               # 샘플의 '<fwSpace/>11. 15.(일)】' 꼬리까지 지운다
                     par = t.getparent().getparent()
                     rid = _right_parapr(pkg)
                     if rid is not None and par is not None and par.tag == HP + "p":

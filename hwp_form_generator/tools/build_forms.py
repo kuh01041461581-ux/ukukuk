@@ -572,6 +572,10 @@ def _carry_fix(section):
     """명시이월 사업현황 한 건: 틀과 항목 이름만 남기고 값은 비운다"""
     import re
     from hwpgen.package import ptext
+    for t in section.iter(HP + "t"):                                  # 탭 뒤에 붙은 샘플 기간(': 2025. 01. ~ 2026. 11.')은 ':' 만 남긴다
+        for c in t:
+            if c.tail and re.search(r"\d{4}\.", c.tail):
+                c.tail = re.sub(r":.*$", ": ", c.tail)
     for p in section.findall(HP + "p"):
         tbls = list(p.iter(HP + "tbl"))
         ts = list(p.iter(HP + "t"))

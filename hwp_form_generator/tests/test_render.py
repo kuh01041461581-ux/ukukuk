@@ -208,6 +208,31 @@ class RenderTests(unittest.TestCase):
         self.assertFalse(list(sec.iter(HP + "tbl")))                      # 보고 표지 틀은 안 들어감
         self.assertTrue(any(p.get("pageBreak") == "1" for p in sec.iter(HP + "p")))   # 새 쪽
 
+    def test_weekly_schedule_period_exact(self):
+        """표 위 기간 줄은 고른 주의 날짜만 — 샘플 날짜(11. 15.)가 뒤에 남지 않는다(묶음빈칸 뒤 글까지 본다)"""
+        f = registry.load_form("weekly_schedule", ROOTS)
+        for start, want in [("2026-12-23", "【2026. 12. 21.(월) ~ 12. 27.(일)】"),
+                            ("2026-12-28", "【2026. 12. 28.(월) ~ 2027. 1. 3.(일)】")]:
+            sec = f.render({"org": "문화교육국", "start": start, "events": []}).section(0)
+            got = ["".join(t.itertext()) for t in sec.iter(HP + "t") if "】" in "".join(t.itertext())]
+            self.assertEqual(got, [want])
+            self.assertNotIn("11. 15.", "".join(sec.itertext()))
+
+    def test_no_sample_values_after_tab(self):
+        """탭·묶음빈칸 뒤 글(tail)에 샘플 날짜·금액이 남은 양식이 없어야 한다"""
+        left = []
+        for fid in sorted(os.listdir(FORMS)):
+            path = os.path.join(FORMS, fid, "template.hwpx")
+            if not os.path.exists(path):
+                continue
+            pkg = Package.load(path)
+            for i in range(len(pkg.section_names())):
+                for t in pkg.section(i).iter(HP + "t"):
+                    for c in t:
+                        if re.search(r"\d{1,4}\.\s*\d{1,2}\.|\d,\d{3}", c.tail or ""):
+                            left.append((fid, c.tail))
+        self.assertEqual(left, [])
+
     def test_weekly_schedule(self):
         f = registry.load_form("weekly_schedule", ROOTS)
         evs = [{"date": "2026-11-09", "time": "10:00", "title": "개막식", "place": "박물관", "dept": "문화유산과",

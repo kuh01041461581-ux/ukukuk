@@ -18,19 +18,34 @@ import make_iksan_buildings as MB, make_iksan_hq as HQ, make_iksan_more as MO, m
 import pixel_direct as PXD, pixel_buildings as PB
 PIXEL = {21, 2, 38, 42, 33, 20, 13, 26}                                                       # 직접 도트로 찍은 건물(평면 색 + 윤곽선)
 import dotify as DT
-def old_mireuksa():
-    F = LM.mireuksa(); H = Sc.LAST_HD; DT.LAST_HD = DT.flatdot(H, 28, (0.78, 0.76, 0.72)) if H is not None else None          # 옛 모양 그대로 도트화(디더 없음)
-    if H is not None: return DT.flatdot(H.resize(F.size, Image.LANCZOS), 18, (0.78, 0.76, 0.72))                         # 1배 도트는 2배 그림을 고급 축소해서 도트화(질감 얼룩 줄이고 층·기둥 또렷하게)
-    return DT.flatdot(F, 24, (0.78, 0.76, 0.72))
 def old_baekje():
     F = MO.baekje(); DT.LAST_HD = DT.flatdot(Sc.LAST_HD, 30, (1.0, 0.80, 0.52)) if Sc.LAST_HD is not None else None; return DT.flatdot(F, 28, (1.0, 0.80, 0.52))
-def _dot_orig(fn):                                                                             # 사진 기준 원래 그림을 석탑과 같은 방식으로 도트화(2배 그림 → 2배 도트 / 고급 축소 → 1배 도트)
+TREES = os.environ.get('TREES', '0') == '1'
+def _plant(F, spots, k, hd):
+    """게임 도트 나무(시장저택 나무 틀)를 부지에 심는다. 1배로 찍고 2배 층은 Scale2x. 그림자는 바닥색을 어둡게."""
+    import numpy as np, pc_hd as PH
+    p = PXD.Px(k); q = PXD.Px(k); q.im.paste((255, 255, 255, 255), (0, 0) + q.im.size)                     # p: 나무만, q: 흰 바탕(그림자 자리를 읽는다)
+    for (a, b) in spots: PXD.tree(p, a, b); PXD.tree(q, a, b)
+    L = np.asarray(p.im).copy(); Q = np.asarray(q.im); sh = (L[..., 3] == 0) & (Q[..., 0] < 250)
+    if hd: L = np.asarray(PH.scale2x(L)); sh = sh.repeat(2, 0).repeat(2, 1)
+    A = np.asarray(F.convert('RGBA')).copy(); h, w = min(A.shape[0], L.shape[0]), min(A.shape[1], L.shape[1]); A, L, sh = A, L[:h, :w], sh[:h, :w]
+    s0 = sh & (A[:h, :w, 3] > 0); A[:h, :w][s0, :3] = (A[:h, :w][s0, :3] * 0.74).astype(np.uint8); t = L[..., 3] > 0; A[:h, :w][t] = L[t]
+    return Image.fromarray(A, 'RGBA')
+def _dot_orig(fn, k, spots, mul=None, n1=24, mod=None):
+    """사진 기준 원래 그림을 도트화(2배 그림 → 2배 도트 / 고급 축소 → 1배 도트). 원래 그림의 나무는 아예 그리지 않는다(그린 뒤 지우면 회색 찌꺼기가 남는다)."""
     def f():
-        F = fn(); H = Sc.LAST_HD
-        if H is None: DT.LAST_HD = None; return DT.flatdot(F, 24)
-        DT.LAST_HD = DT.flatdot(H, 28); return DT.flatdot(H.resize(F.size, Image.LANCZOS), 24)
+        st, sp = Sc.tree, getattr(mod, 'pine', None); Sc.tree = lambda *a, **q: None
+        if sp: mod.pine = lambda *a, **q: None
+        try: F = fn(); H = Sc.LAST_HD
+        finally:
+            Sc.tree = st
+            if sp: mod.pine = sp
+        if H is None: H = F.resize((F.width * 2, F.height * 2), Image.NEAREST)
+        A = DT.flatdot(H.resize(F.size, Image.LANCZOS), n1, mul, False); B = DT.flatdot(H, 28, mul, False)
+        if TREES and spots: A = _plant(A, spots, k, False); B = _plant(B, spots, k, True)
+        DT.LAST_HD = B; return A
     return f
-ITEMS = {2: old_mireuksa, 13: PB.church, 20: _dot_orig(CV.library), 21: PXD.make_pixel_chunpo, 33: PB.baseball, 38: old_baekje, 42: _dot_orig(AR.arts), 26: _dot_orig(JS.jeonsu)}
+ITEMS = {2: _dot_orig(LM.mireuksa, 2, [(0.05, 0.86), (0.93, 0.16)], (0.78, 0.76, 0.72), 18), 13: PB.church, 20: _dot_orig(CV.library, 20, [(0.30, 0.95), (0.96, 0.72)]), 21: PXD.make_pixel_chunpo, 33: PB.baseball, 38: old_baekje, 42: _dot_orig(AR.arts, 42, [(0.12, 0.88), (0.26, 0.94), (0.97, 0.78)], mod=AR), 26: _dot_orig(JS.jeonsu, 26, [(0.06, 0.90), (0.96, 0.36)])}
 # 롯데시네마·코스트코·테슬라·하림·농협은행·공설운동장·방송국·마룡이식당은 원본 도트에 간판만 고친다(make_iksan_retouch) → 아래에서 퀄리티 보정까지 받는다
 yx = bytearray(open(root + '/work/st2/yx.d', 'rb').read()); show = []; hd_show = []
 def on_tile(F, yc, s=1):

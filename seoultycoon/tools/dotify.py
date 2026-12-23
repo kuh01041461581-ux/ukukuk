@@ -65,9 +65,9 @@ def pixelize2(F1, F2, ncol=26, mul=None):
     la = lo[..., 3] > 0; e1 = la & ~(np.roll(la, 1, 0) & np.roll(la, -1, 0) & np.roll(la, 1, 1) & np.roll(la, -1, 1)); lo[e1, :3] = (lo[e1, :3] * 0.72).astype(np.uint8)
     return Image.fromarray(lo, 'RGBA')
 
-def flatdot(F, ncol=24, mul=None):
+def flatdot(F, ncol=24, mul=None, tree_off=True):
     """1배 그림을 그대로 도트화: 나무 제거·돌 색 보정 → 팔레트 ncol 색(디더 없음) → 외톨이 화소만 주변 다수색으로 → 윤곽은 한 단계 어두운 톤."""
-    F = untree(F)
+    if tree_off: F = untree(F)
     if mul: F = tint(F, mul)
     a = np.asarray(F.convert('RGBA')); al = a[..., 3] > 127
     q = Image.fromarray(a[..., :3]).quantize(colors=ncol, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)

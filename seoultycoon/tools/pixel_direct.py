@@ -161,8 +161,31 @@ def make_pixel_chunpo():
     checker(p, front, hx('66747e'), hx('5a6872'), 0, bands=[(ry - 2, ry + 3, hx('808e98'), hx('74828c')), (ry + 3, ry + 7, hx('6e7c86'), hx('64727c')), (ry + 7, ry + 12, hx('606e78'), hx('56646e')), (ry + 12, ry + 40, hx('56646e'), hx('4c5a64'))])   # 사진: 회청색 슬레이트
     side_r = [(A1 + o, B0 - o, H), (A1 + o, B1 + o, H), (A1 - 0.06, bm, H + R)]
     checker(p, side_r, hx('48545e'), hx('3e4a54'), 1, bands=[(ry - 2, ry + 8, hx('505c66'), hx('46525c')), (ry + 8, ry + 40, hx('424e58'), hx('38444e'))])
-    _fm = mask_of(p, front); _sm = mask_of(p, side_r)                                                                       # 흰 마름모 무늬(슬레이트 위 사선 격자 교차점)
-    for yy in range(p.Hc):
+    ROOF = os.environ.get('CHUNPO_ROOF', 'dots')                                                                            # 지붕 무늬: ribs 세로 골 / courses 가로 슬레이트 단 / diamond 옅은 마름모 격자 / dots 예전 흰 점
+    def _tint(pts, f):                                                                                                       # 면 위 선 화소의 밝기만 바꾼다
+        for (x, y) in pts:
+            if 0 <= x < 96 and 0 <= y < p.Hc and p.im.getpixel((x, y))[3]: p.im.putpixel((x, y), shade(p.im.getpixel((x, y)), f))
+    def _px(q0, q1):
+        x0, y0 = p.G(*q0); x1, y1 = p.G(*q1); n = max(abs(x1 - x0), abs(y1 - y0), 1); return {(round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n)) for i in range(n + 1)}
+    def _F(u, v): return (A0 - o + 0.10 * v + (A1 - A0 + 2 * o - 0.20 * v) * u, B1 + o - (B1 + o - bm) * v, H + R * v)          # 앞 경사: u 가로 0~1, v 처마→용마루
+    def _S(u, v): return (A1 + o - 0.10 * v, B1 + o - (B1 + o - bm) * v - (B1 - B0 + 2 * o) * (1 - v) * u, H + R * v)            # 옆 경사
+    if ROOF == 'ribs':
+        for (Q, n) in ((_F, 13), (_S, 6)):
+            for i in range(1, n): _tint(_px(Q(i / n, 0), Q(i / n, 1)), 0.80); _tint({(x + 1, y) for (x, y) in _px(Q(i / n, 0), Q(i / n, 1))}, 1.14)
+    elif ROOF == 'courses':
+        for Q in (_F, _S):
+            for v in (0.2, 0.4, 0.6, 0.8): L = _px(Q(0, v), Q(1, v)); _tint(L, 0.80); _tint({(x, y - 1) for (x, y) in L}, 1.10)
+    elif ROOF == 'diamond':
+        for (Q, n) in ((_F, 10), (_S, 4)):
+            pts = set()
+            for i in range(-3, n + 1):
+                for (u0, u1) in ((i / n, (i + 2) / n), ((i + 2) / n, i / n)):
+                    for t in range(41):
+                        v = t / 40; u = u0 + (u1 - u0) * v
+                        if 0 <= u <= 1: pts.add(p.G(*Q(u, v)))
+            _tint(pts, 1.26)
+    _fm = mask_of(p, front); _sm = mask_of(p, side_r)
+    for yy in range(p.Hc if ROOF == 'dots' else 0):                                                                          # 예전 흰 점
         for xx in range(96):
             if _fm.getpixel((xx, yy)) and (xx + 2 * yy) % 6 == 0 and (xx - 2 * yy) % 12 == 0: p.im.putpixel((xx, yy), hx('d8e0e6'))
             elif _sm.getpixel((xx, yy)) and (xx + 2 * yy) % 6 == 0 and (xx - 2 * yy) % 12 == 0: p.im.putpixel((xx, yy), hx('a8b2ba'))

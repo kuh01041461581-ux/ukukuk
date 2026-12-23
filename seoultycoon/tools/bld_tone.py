@@ -6,11 +6,11 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import strips as ST, mayor_sheet as MS
-NEW = (2, 13, 20, 21, 26, 33, 42); Y = np.array([.3, .59, .11])
+NEW = (2, 13, 20, 21, 33, 42, 43); SKIP = (2, 9, 13, 20, 21, 26, 33, 42); Y = np.array([.3, .59, .11])
 def reference():
     cnt = Counter(); L = []; C = []
     for k in sorted(ST.TABLE):
-        if k >= 59 or k in NEW or k == 9: continue
+        if k >= 59 or k in SKIP: continue
         a = np.asarray(ST.orig(k)); a = a[a[..., 3] > 0][:, :3]; x = a.astype(float); L.append(x @ Y); C.append(x.max(1) - x.min(1))
         for c, n in zip(*np.unique(a, axis=0, return_counts=True)): cnt[tuple(int(v) for v in c)] += int(n)
     return np.array([c for c, _ in cnt.most_common(110)], float), np.percentile(np.concatenate(L), (3, 98)), np.concatenate(C).mean()

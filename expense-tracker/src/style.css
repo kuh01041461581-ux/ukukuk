@@ -1448,16 +1448,5 @@ table.txt tr.txh td{background:var(--surface-2);font-size:14.5px;border-top:2px 
 table.txt tr.txh td.num{text-align:right}
 @media (max-width:1000px){.txsplit{grid-template-columns:1fr}.txblist{max-height:260px;min-height:0}}
 
-/* 현황 표: 사업명으로 묶고 아래에 과목별 줄 */
-.gtag{display:inline-block;font-size:13px;font-weight:700;color:var(--gc);background:color-mix(in srgb,var(--gc) 12%,var(--surface,#fff));border-radius:6px;padding:2px 9px;white-space:nowrap}
-.lsub{margin-left:8px;font-size:14px;font-weight:500;color:var(--text-2)}
-.nowt tr.bzr td{border-top:2px solid var(--line)}
-.nowt tr.bzr .gname{font-size:18px;font-weight:800;word-break:keep-all;overflow-wrap:anywhere}
-.nowt tr.bzr .gname+.gtag{margin-left:10px}
-.nowt tr.bzr .car{color:var(--text-2);width:1.2em}
-.nowt tr.bzr td.remv{font-size:24px}.nowt tr.bzr td.bud{font-size:19px;font-weight:700}
-.nowt tr.bzs td.nm2{padding-left:34px}
-.nowt tr.bzs td.remv{font-size:18px}.nowt tr.bzs td.bud{font-size:16px;font-weight:600}
-.nowt tr.bzs .nowbar .ezbar{height:12px}.nowt tr.bzs td.pcol .nowbar>b{font-size:16px}
 .txgo{margin-left:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface,#fff);color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;padding:2px 9px;cursor:pointer;white-space:nowrap;vertical-align:middle}
 .txgo:hover{border-color:var(--accent)}

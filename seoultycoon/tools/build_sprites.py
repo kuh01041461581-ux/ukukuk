@@ -20,7 +20,7 @@ PIXEL = {21, 2, 38, 42, 33, 20, 13, 26}                                         
 import dotify as DT
 def old_baekje():
     F = MO.baekje(); DT.LAST_HD = DT.flatdot(Sc.LAST_HD, 30, (1.0, 0.80, 0.52)) if Sc.LAST_HD is not None else None; return DT.flatdot(F, 28, (1.0, 0.80, 0.52))
-TREES = os.environ.get('TREES', '0') == '1'
+TREES = os.environ.get('TREES', '1') == '1'
 def _plant(F, spots, k, hd):
     """게임 도트 나무(시장저택 나무 틀)를 부지에 심는다. 1배로 찍고 2배 층은 Scale2x. 그림자는 바닥색을 어둡게."""
     import numpy as np, pc_hd as PH

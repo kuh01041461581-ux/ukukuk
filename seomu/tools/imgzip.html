@@ -318,7 +318,8 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 
 <div class="box">
   <label>1. .hwpx 파일 선택</label>
-  <input type="file" id="fileInput" accept=".hwpx">
+  <div class="dropzone" id="dropZone" style="padding:26px;text-align:center;cursor:pointer;margin:6px 0 14px;"><b id="dropName">HWPX 파일을 여기에 놓거나 눌러서 고르기</b><div class="muted" style="margin-top:4px;">압축 결과는 새 파일로 받습니다 · 원본은 바뀌지 않습니다</div></div>
+  <input type="file" id="fileInput" accept=".hwpx" hidden style="display:none">
 
   <label>2. 압축 강도 프리셋</label>
   <select id="preset">
@@ -386,11 +387,20 @@ preset.onchange = applyPreset;
 autoDpi.onchange = () => { dpiRange.disabled = !autoDpi.checked; };
 applyPreset();
 
-fileInput.onchange = () => {
-  selectedFile = fileInput.files[0] || null;
+const dropZone = $('dropZone');
+dropZone.onclick = () => fileInput.click();
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); pick(e.dataTransfer.files[0]); });
+fileInput.onchange = () => { pick(fileInput.files[0]); fileInput.value = ''; };
+function pick(f) {
+  if (!f) return;
+  if (!/\.hwpx$/i.test(f.name)) { alert(/\.hwp$/i.test(f.name) ? '옛 형식(.hwp)입니다. 한글에서 [다른 이름으로 저장 → HWPX]로 저장한 뒤 넣어 주세요.' : 'HWPX 파일만 넣을 수 있습니다.'); return; }
+  selectedFile = f;
+  $('dropName').textContent = f.name + ' (' + fmt(f.size) + ')';
   runBtn.disabled = !selectedFile;
   resultBox.style.display = 'none';
-};
+}
 
 function fmt(bytes) {
   if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';

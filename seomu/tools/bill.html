@@ -117,7 +117,7 @@
     cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-secondary);list-style:none;
     display:flex;align-items:center;gap:6px;
   }
-  details.advanced summary::before{content:"▸";font-size:10px;color:var(--text-tertiary);transition:transform .15s ease;}
+  details.advanced summary::before{content:"▶";font-size:9px;color:var(--text-tertiary);transition:transform .15s ease;}
   details.advanced[open] summary::before{transform:rotate(90deg);}
   details.advanced summary::-webkit-details-marker{display:none;}
   .advanced-body{display:flex;flex-direction:column;gap:14px;margin-top:14px;}
@@ -532,7 +532,6 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
         <select id="geminiModel">
           <option value="gemini-3.6-flash" selected>gemini-3.6-flash (권장, 최신)</option>
           <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (무료 한도 가장 넉넉함)</option>
-          <option value="gemini-2.5-flash">gemini-2.5-flash (2026-10 종료 예정)</option>
         </select>
       </div>
       <div class="field" style="flex:1 1 260px;">
@@ -540,8 +539,9 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
         <input type="password" id="apikey" placeholder="여기에 API 키를 붙여넣으세요">
       </div>
     </div>
+    <label class="checkline" style="margin-top:8px;"><input type="checkbox" id="saveKey">이 컴퓨터에 API 키 기억하기 <span class="caption" style="margin:0">(여럿이 쓰는 PC에서는 켜지 마세요)</span></label>
     <div class="caption">
-      키는 저장되지 않고 이 브라우저 탭이 열려 있는 동안만 유지돼요. 새로고침하면 다시 입력해야 합니다.
+      체크하지 않으면 키는 이 탭이 열려 있는 동안만 유지됩니다. 체크를 풀면 저장해 둔 키를 바로 지웁니다.
       <b>Gemini 키는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a></b>, <b>Claude 키는 <a href="https://platform.claude.com" target="_blank" rel="noopener">Claude 개발자 콘솔</a></b>에서 발급받을 수 있어요.
     </div>
 
@@ -1068,6 +1068,17 @@ function syncProviderUI(){
 }
 providerSel.addEventListener("change", syncProviderUI);
 geminiModelSelect.addEventListener("change", syncProviderUI);
+// API 키 기억하기(기본 꺼짐) — 이 브라우저에만, 제공사별로 따로 저장
+{
+  const keyEl = $("#apikey"), saveEl = $("#saveKey"), slot = () => "bill_apikey_" + providerSel.value;
+  const ls = fn => { try { return fn(); } catch (e) { return null; } };
+  const load = () => { const v = ls(() => localStorage.getItem(slot())); saveEl.checked = !!v; keyEl.value = v || ""; };
+  const store = () => ls(() => saveEl.checked && keyEl.value.trim() ? localStorage.setItem(slot(), keyEl.value.trim()) : localStorage.removeItem(slot()));
+  saveEl.addEventListener("change", store);
+  keyEl.addEventListener("input", store);
+  providerSel.addEventListener("change", load);
+  load();
+}
 syncProviderUI();
 
 lightbox.addEventListener("click", () => { lightbox.style.display = "none"; });

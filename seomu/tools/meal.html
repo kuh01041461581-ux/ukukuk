@@ -611,7 +611,7 @@ function handleFile(file){
   reader.onload = (e) => {
     try{
       const data = new Uint8Array(e.target.result);
-      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const wb = XLSX.read(data, {type:'array'});
       parseOvertimeWorkbook(wb);
     }catch(err){
       console.error(err);
@@ -649,7 +649,7 @@ function handleTemplateFile(file){
   reader.onload = (e) => {
     try{
       const data = new Uint8Array(e.target.result);
-      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const wb = XLSX.read(data, {type:'array'});
       const names = parseTemplateWorkbook(wb);
       if (!names || names.length === 0){
         state.templateEmployees = null;
@@ -678,10 +678,10 @@ function parseTemplateWorkbook(wb){
 
   let headerRowIdx = -1;
   for (let i=0;i<Math.min(15,rows.length);i++){
-    if (rows[i].some(c => String(c).trim()==='성명')) { headerRowIdx = i; break; }
+    if (rows[i].some(c => headText(c)==='성명')) { headerRowIdx = i; break; }
   }
   if (headerRowIdx === -1) return null;
-  const header = rows[headerRowIdx].map(c=>String(c).trim());
+  const header = rows[headerRowIdx].map(headText);
   const nameCol = header.indexOf('성명');
   if (nameCol === -1) return null;
 
@@ -692,7 +692,7 @@ function parseTemplateWorkbook(wb){
     if (!r) continue;
     const sn = r[0];
     const snNum = parseFloat(sn);
-    const nm = String(r[nameCol]||'').trim();
+    const nm = seomuNameText(r[nameCol]);
     // 연번(첫 칸)이 숫자이고 성명이 있는 행만 실제 직원 데이터로 인정 (계/합계 행은 건너뜀)
     if (!isNaN(snNum) && nm && !seen.has(nm)){
       names.push(nm);
@@ -720,6 +720,13 @@ function updateMasterEmployees(){
   if (state.year){ renderSummary(); refreshPreviewLive(); }
 }
 
+/* 엑셀 시간 칸(하루의 비율 숫자)을 "19:30" 글자로 */
+function clockText(v){ if(typeof v!=='number') return v; const m = Math.floor((v%1)*1440+0.01); return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+/* 열 제목: 띄어쓰기·줄바꿈("성  명")을 무시하고, 이름·근무일 같은 다른 말도 알아본다 */
+const MEAL_ALIAS = {'이름':'성명','근무일':'근무일자','일자':'근무일자','날짜':'근무일자','구분':'휴일구분','휴일여부':'휴일구분','퇴근시간(실제)':'퇴근(실제)','실제퇴근':'퇴근(실제)','퇴근시간':'퇴근(실제)','출근시간(실제)':'출근(실제)','실제출근':'출근(실제)','출근시간':'출근(실제)','No':'No.','소속':'부서'};
+/* "홍 길 동" 과 "홍길동" 을 같은 사람으로 */
+function seomuNameText(v){ const s = String(v==null?'':v).replace(/\s+/g,' ').trim(); return /^([가-힣]\s){1,3}[가-힣]$/.test(s) ? s.replace(/\s/g,'') : s; }
+function headText(c){ const t = String(c==null?'':c).replace(/_x000D_/g,'').replace(/\s+/g,''); return MEAL_ALIAS[t] || t; }
 function parseOvertimeWorkbook(wb){
   const sheetName = wb.SheetNames.find(n => n.includes('초과근무')) || wb.SheetNames[0];
   const ws = wb.Sheets[sheetName];
@@ -727,13 +734,13 @@ function parseOvertimeWorkbook(wb){
 
   let headerRowIdx = -1;
   for (let i=0;i<Math.min(10,rows.length);i++){
-    if (rows[i].some(c => String(c).trim()==='근무일자')) { headerRowIdx = i; break; }
+    if (rows[i].some(c => headText(c)==='근무일자') && rows[i].some(c => headText(c)==='성명')) { headerRowIdx = i; break; }
   }
   if (headerRowIdx === -1){
     showStatus('uploadStatus', '"근무일자" 컬럼을 찾을 수 없습니다. 인사랑에서 내려받은 초과근무 내역 엑셀이 맞는지 확인해주세요.', 'error');
     return;
   }
-  const header = rows[headerRowIdx].map(c=>String(c).trim());
+  const header = rows[headerRowIdx].map(headText);
   const findCol = (name) => header.indexOf(name);
   const col = {
     no: findCol('No.'), date: findCol('근무일자'), dept: findCol('부서'), rank: findCol('직급'),
@@ -743,24 +750,24 @@ function parseOvertimeWorkbook(wb){
   const required = ['date','name','holiday','checkout'];
   const missing = required.filter(k => col[k] === -1);
   if (missing.length){
-    showStatus('uploadStatus', '필수 컬럼이 누락되었습니다: ' + missing.join(', '), 'error');
+    showStatus('uploadStatus', '엑셀에서 다음 열을 찾지 못했습니다: ' + missing.map(k=>({date:'근무일자',name:'성명',holiday:'휴일구분',checkout:'퇴근(실제)'})[k]).join(', '), 'error');
     return;
   }
 
   function parseDate(v){
-    if (v instanceof Date) return {y:v.getFullYear(), m:v.getMonth()+1, d:v.getDate()};
+    // 날짜·시간 칸은 엑셀 일련번호 그대로 계산한다(시간대에 따라 하루·1분씩 밀리지 않게)
+    if (typeof v === 'number'){ const p = v > 20000 ? XLSX.SSF.parse_date_code(v) : null; return p ? {y:p.y, m:p.m, d:p.d} : null; }
     const s = String(v).trim();
     let mm = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
     if (mm) return {y:+mm[1], m:+mm[2], d:+mm[3]};
-    mm = s.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/);
+    mm = s.match(/^(\d{4})\s*[.\/년]\s*(\d{1,2})\s*[.\/월]\s*(\d{1,2})/);
     if (mm) return {y:+mm[1], m:+mm[2], d:+mm[3]};
     return null;
   }
   function parseTimeMinutes(v){
-    if (v instanceof Date) return v.getHours()*60 + v.getMinutes();
-    if (typeof v === 'number'){ const frac = v % 1; return Math.round(frac*24*60); }
+    if (typeof v === 'number'){ const frac = v % 1; return Math.floor(frac*24*60 + 0.01); }
     const s = String(v).trim();
-    const mm = s.match(/^(\d{1,2}):(\d{2})/);
+    const mm = s.match(/(?:^|\s)(\d{1,2}):(\d{2})/); // "2026-09-01 19:30" 도 읽는다
     if (mm) return (+mm[1])*60 + (+mm[2]);
     return null;
   }
@@ -777,7 +784,7 @@ function parseOvertimeWorkbook(wb){
       no: r[col.no], y:d.y, m:d.m, d:d.d,
       dateStr: `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`,
       dept: col.dept>-1 ? r[col.dept] : '', rank: col.rank>-1 ? r[col.rank] : '',
-      name: String(nameV).trim(), holiday: String(r[col.holiday]).trim(),
+      name: seomuNameText(nameV), holiday: String(r[col.holiday]).trim(),
       checkin: col.checkin>-1 ? r[col.checkin] : '', checkout: r[col.checkout],
       checkoutMin: parseTimeMinutes(r[col.checkout]),
       otmin: col.otmin>-1 ? r[col.otmin] : '', detail: col.detail>-1 ? r[col.detail] : '',
@@ -816,7 +823,9 @@ function parseOvertimeWorkbook(wb){
     const isHoliday = !isWeekday && String(rec.holiday).includes('휴일');
     let ok = false;
     if (isWeekday){
-      ok = rec.checkoutMin !== null && rec.checkoutMin >= WEEKDAY_MEAL_MIN;
+      // 자정을 넘겨 퇴근(00:30 등)한 날은 출근보다 이른 시각으로 찍히므로 하루를 더해 비교
+      const ci = parseTimeMinutes(rec.checkin), co = rec.checkoutMin;
+      ok = co !== null && (co >= WEEKDAY_MEAL_MIN || (ci !== null && co < ci));
     } else if (isHoliday){
       const w = workMinutes(rec);
       ok = w !== null && w >= HOLIDAY_MEAL_MIN_WORK;
@@ -1312,7 +1321,7 @@ async function buildWorkbook(vendors){
     const rr = idx+3;
     const row = ws3.getRow(rr);
     row.height = 22.5;
-    const vals = [idx+1, rec.dateStr, rec.dept, rec.rank, rec.name, rec.holiday, rec.checkin, rec.checkout, rec.otmin, rec.detail];
+    const vals = [idx+1, rec.dateStr, rec.dept, rec.rank, rec.name, rec.holiday, clockText(rec.checkin), clockText(rec.checkout), rec.otmin, rec.detail];
     const aligns = ['center','center','left','left','left','center','center','center','right','left'];
     vals.forEach((val,i)=>{
       const c = row.getCell(i+1);

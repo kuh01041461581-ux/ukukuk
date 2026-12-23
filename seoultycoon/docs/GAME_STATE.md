@@ -24,4 +24,4 @@
 ## 시장 초상 조각
 - `tools/mayor_sheet.py`: `assets/gpt/whole.png`(2줄 x 9칸)의 통머리를 바탕(fd)·머리카락(fh)·표정(ff)으로 나눠 같은 자리에 놓는다. 예전 base_head/body_final/male_fit 단계는 빌드에서 뺐다.
 - 원본 조각 위치(1배 화소, fd 왼쪽 위 기준): 표정 x = 5/9/5, 상체 = (-27,24)/(-15,27)/(-22,27).
-- 인물 16명(f0~f15)은 `work/gpt/sheet.png`·`sheet2.png` 가 있으면 `gpt_import.py` 가 넣는다(지금은 파일이 없어 원본).
+- 인물 16명(f0~f15)·장식(fa0~fa2)·파마 머리(fh6)는 `tools/portrait_sheet.py` 가 `assets/gpt/portraits.png`·`wig.png` 에서 만든다(PORTRAIT=soft|crisp|rich, 기본 crisp).

@@ -10,9 +10,9 @@ function fileToBase64(file) {
   });
 }
 async function handleFiles(files, intent) {
-  const pdfs = files.filter(f => /\.pdf$/i.test(f.name)), xls = files.filter(f => /\.xls[xm]$/i.test(f.name));
+  const pdfs = files.filter(f => /\.pdf$/i.test(f.name)), xls = files.filter(f => /\.xls[xm]?$/i.test(f.name));
   const other = files.length - pdfs.length - xls.length;
-  if (other) toast('엑셀(.xlsx)과 PDF만 읽을 수 있습니다 — 건너뛴 파일 ' + other + '개');
+  if (other) toast('엑셀(.xlsx·.xls)과 PDF만 읽을 수 있습니다 — 건너뛴 파일 ' + other + '개');
   const forms = [];
   for (const f of xls) { const res = await importExcelFile(f, intent); if (res && res.form) forms.push(res); }
   const isTx = f => intent === 'tx' || (intent !== 'form' && looksLikeTx(f.form));
@@ -75,7 +75,7 @@ async function importExcelFile(file, intent) {
 /* 창 아무 곳에나 끌어놓기 */
 (function () {
   const ov = document.createElement('div');
-  ov.id = 'dropov'; ov.hidden = true; ov.innerHTML = '<div><b>여기에 놓으세요</b><span>엑셀(.xlsx) · PDF 파일</span></div>';
+  ov.id = 'dropov'; ov.hidden = true; ov.innerHTML = '<div><b>여기에 놓으세요</b><span>엑셀(.xlsx·.xls) · PDF 파일</span></div>';
   document.body.appendChild(ov);
   let depth = 0;
   const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');

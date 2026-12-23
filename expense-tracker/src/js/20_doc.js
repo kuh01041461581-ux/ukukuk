@@ -35,7 +35,7 @@ function docSet(k, v) { S.opt = S.opt || {}; S.opt.doc = { ...docOpt(), [k]: v }
 $('#p-doc').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a === 'dunit') { S.opt = S.opt || {}; S.opt.repUnit = b.dataset.v; save(); UI._noKeep = true; renderDoc(); }
-  else if (a === 'docpick') pickFiles('.xlsx,.xlsm');
+  else if (a === 'docpick') pickFiles('.xlsx,.xlsm,.xls');
   else if (a === 'dprint') {
     let st = $('#docpage'); if (!st) { st = document.createElement('style'); st.id = 'docpage'; document.head.appendChild(st); }
     st.textContent = `@page{size:A4 ${docOpt().ori};margin:10mm}`;

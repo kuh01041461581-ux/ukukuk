@@ -41,7 +41,7 @@ $('#p-biz').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a === 'bizopen') { UI.biz.open[b.dataset.k] = !UI.biz.open[b.dataset.k]; UI._noKeep = false; renderBiz(); }
   else if (a === 'bizsort') { UI.biz.sort = b.dataset.v; renderBiz(); }
-  else if (a === 'bizpick') pickFiles('.xlsx,.xlsm');
+  else if (a === 'bizpick') pickFiles('.xlsx,.xlsm,.xls');
 });
 $('#p-biz').addEventListener('input', e => { if (e.target.id === 'b-q') { UI.biz.q = e.target.value; UI.biz._f = true; renderBiz(); } });
 $('#p-biz').addEventListener('change', e => { if (e.target.id === 'b-code') { UI.biz.code = e.target.value; renderBiz(); } else if (e.target.id === 'b-zero') { UI.biz.hideZero = e.target.checked; renderBiz(); } });

@@ -29,7 +29,7 @@ function renderSettings() {
 }
 $('#p-settings').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
-  if (a === 'xl-daily' || a === 'xl-util') pickFiles('.xlsx,.xlsm');
+  if (a === 'xl-daily' || a === 'xl-util') pickFiles('.xlsx,.xlsm,.xls');
   else if (a === 'datadir') api().open_data_dir();
   else if (a === 'backup') { S.lastBackup = new Date().toISOString(); save(); download(`일상경비_공공요금_백업_${today()}.json`, JSON.stringify(S, null, 1)); renderSettings(); updateBackupChip(); }
   else if (a === 'restore') {

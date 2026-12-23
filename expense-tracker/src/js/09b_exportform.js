@@ -115,7 +115,7 @@ $('#dlg').addEventListener('change', e => {
 $('#dlg').addEventListener('click', e => {
   const b = e.target.closest('[data-exa]'); if (!b) return; const a = b.dataset.exa;
   if (a === 'close') closeDlg();
-  else if (a === 'register') { closeDlg(); UI._learnOnly = true; pickFiles('.xlsx,.xlsm', 'form'); }
+  else if (a === 'register') { closeDlg(); UI._learnOnly = true; pickFiles('.xlsx,.xlsm,.xls', 'form'); }
   else if (a === 'def') payDefDialog(b.dataset.k);
   else if (a === 'make') makeExportForm();
 });

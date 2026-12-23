@@ -130,7 +130,7 @@ $('#p-report').addEventListener('click', e => {
   else if (a === 'repeasyall') { UI.rep.easyAll = !UI.rep.easyAll; UI._noKeep = true; renderReport(); }
   else if (a === 'repview') { UI.rep.view = b.dataset.v; UI._noKeep = true; renderReport(); window.scrollTo(0, 0); }
   else if (a === 'repprint') { $$('.tab-panel').forEach(p => p.classList.toggle('printing', p.id === 'p-report')); window.print(); }
-  else if (a === 'reppick') pickFiles('.xlsx,.xlsm');
+  else if (a === 'reppick') pickFiles('.xlsx,.xlsm,.xls');
   else if (a === 'reptsv') {
     const D = repData(); if (!D) return; const rows = repSorted(D.rows);
     const [, ud, udec] = unitOf(), q = v => (v / ud).toFixed(udec);

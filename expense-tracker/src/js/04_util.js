@@ -192,7 +192,7 @@ PU.addEventListener('click', e => {
   if (['cat', 'usub', 'month', 'filter', 'todo'].includes(a)) UI._noKeep = true;
   if (a === 'series-all') { CATS.forEach(([k]) => UI.util.series[k] = true); renderUtil(); return; }
   if (a === 'find') { openFind(); return; }
-  if (a === 'payform') { pickFiles('.xlsx,.xlsm', 'form'); return; }
+  if (a === 'payform') { pickFiles('.xlsx,.xlsm,.xls', 'form'); return; }
   if (a === 'exportform') { openExportForm(); return; }
   if (a === 'usub') { u.sub = b.dataset.v; renderUtil(); window.scrollTo(0, 0); return; }
   if (a === 'todo') { u.cat = b.dataset.cat; u.sub = 'pay'; u.filter = 'todo'; u.q = ''; u.month = defaultMonth(S.util[u.cat]); renderUtil(); return; }

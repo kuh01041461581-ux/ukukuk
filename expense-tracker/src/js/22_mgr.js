@@ -69,6 +69,6 @@ $('#p-mgr').addEventListener('click', e => {
   else if (a === 'mgrsort') { UI.mgr.sort = b.dataset.v; renderMgr(); }
   else if (a === 'mgropen') { UI.mgr.open[b.dataset.k] = !UI.mgr.open[b.dataset.k]; renderMgr(); }
   else if (a === 'mgrprint') printMgr();
-  else if (a === 'mgrpick') { UI.mgrImport = true; pickFiles('.xlsx,.xlsm'); }
+  else if (a === 'mgrpick') { UI.mgrImport = true; pickFiles('.xlsx,.xlsm,.xls'); }
 });
 $('#p-mgr').addEventListener('input', e => { if (e.target.id === 'm-q') { UI.mgr.q = e.target.value; UI.mgr._f = true; renderMgr(); } });

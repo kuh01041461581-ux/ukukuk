@@ -35,7 +35,8 @@ function parseAmt(r, col) {
   const t = String(r.cells[col] || '').replace(/[,원\s]/g, ''); return /^-?\d+$/.test(t) ? parseInt(t, 10) : null;
 }
 function txParse(rows, map) {
-  const out = [];
+  const out = [], hs = ((rows[0] && rows[0].header) || []).map(hnorm), at = re => hs.findIndex(h => re.test(h));
+  const iNo = at(/^지급(명령)?번호$/), iAcc = at(/^회계(구분|명)?$/), iDept = at(/^부서(명)?$/);
   for (const r of rows) {
     const d = normDate(r.cells[map.date]); const amt = map.amt >= 0 ? parseAmt(r, map.amt) : null;
     if (!d || amt == null || amt === 0) continue;
@@ -43,16 +44,25 @@ function txParse(rows, map) {
     let code = (codeCell.match(/\d{5}/) || [])[0] || ''; let name = codeCell.replace(/\d{5}/, '').trim();
     if (!code) { const m3 = codeCell.match(/(\d{3})\s*[-.]\s*(\d{2})/); if (m3) { code = m3[1] + m3[2]; name = codeCell.replace(m3[0], '').trim(); } }
     if (!code) { const k = Object.keys(TX_NAME_CODE).find(n => hnorm(codeCell).includes(n)); if (k) code = TX_NAME_CODE[k]; }
-    out.push({ d, biz: map.biz >= 0 ? String(r.cells[map.biz] || '').trim() : '', code, name, amt,
+    const cell = i => i >= 0 ? String(r.cells[i] || '').trim() : '', no = cell(iNo);
+    out.push({ ...(no ? { no: [cell(iAcc), cell(iDept), no].join('/') } : {}), d, biz: map.biz >= 0 ? String(r.cells[map.biz] || '').trim() : '', code, name, amt,
       memo: map.memo >= 0 ? String(r.cells[map.memo] || '').trim() : '', vendor: map.vendor >= 0 ? String(r.cells[map.vendor] || '').trim() : '' });
   }
   return out;
 }
 const txKey = t => [t.d, t.biz, t.code, t.amt, t.memo, t.vendor].join('|');
-function txMerge(list) {   // 같은 건은 한 번만(여러 번 불러와도 중복 없음), 새 건만 추가
-  const have = new Map(); (S.tx || []).forEach(t => have.set(txKey(t), (have.get(txKey(t)) || 0) + 1));
-  const inc = new Map(); let added = 0; S.tx = S.tx || [];
-  for (const t of list) { const k = txKey(t); inc.set(k, (inc.get(k) || 0) + 1); if ((have.get(k) || 0) < inc.get(k)) { S.tx.push({ id: uid('T'), ...t }); added++; } }
+/* 지급번호가 있으면 번호로 맞춰 바뀐 내용은 새 파일 값으로 고치고, 없으면 내용이 똑같은 건을 같은 건으로 본다.
+   한 번호에 여러 줄이 있거나 똑같은 내용이 여러 번 있으면 몇 번째 줄인지까지 구분한다. */
+function txMerge(list) {
+  S.tx = S.tx || []; const seen = new Map(), nth = (m, k) => { const n = (m.get(k) || 0) + 1; m.set(k, n); return k + '#' + n; };
+  const noKey = t => t.d.slice(0, 4) + '|' + t.no, byNo = new Map(), byTxt = new Map(), c1 = new Map(), c2 = new Map();
+  S.tx.forEach((t, i) => { if (t.no) byNo.set(nth(c1, noKey(t)), i); byTxt.set(nth(c2, txKey(t)), i); });
+  const used = new Set(), s2 = new Map(); let added = 0;
+  for (const t of list) {
+    const kt = nth(s2, txKey(t)); let i = t.no ? byNo.get(nth(seen, noKey(t))) : byTxt.get(kt);
+    if (i === undefined && t.no) { const o = byTxt.get(kt); if (o !== undefined && !S.tx[o].no) i = o; }   // 번호 없이 저장된 예전 내역
+    if (i !== undefined && !used.has(i)) { used.add(i); S.tx[i] = { ...t, id: S.tx[i].id }; } else { S.tx.push({ id: uid('T'), ...t }); added++; }
+  }
   S.tx.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0); return added;
 }
 function txLineOf(t) {
@@ -100,7 +110,7 @@ const txBizOf = t => t.biz || '(사업명 없음)';
 const txNew = () => ({ biz: '', code: '', month: null, q: '' });   // biz '' = 전체 사업
 function txFind() {   // 검색어에 맞는 내역(사업·통계목·월은 화면에서 거른다)
   const q = String(UI.tx.q || '').split(/\s+/).map(normQ).filter(Boolean); if (!q.length) return S.tx || [];
-  return (S.tx || []).filter(t => { const hay = normQ([t.memo, t.vendor, t.biz, t.name, t.code, String(t.amt)].join(' ')); return q.every(x => hay.includes(x)); });
+  return (S.tx || []).filter(t => { const hay = normQ([t.memo, t.vendor, t.biz, t.name, t.code, (t.no || '').split('/').pop(), String(t.amt)].join(' ')); return q.every(x => hay.includes(x)); });
 }
 function txMonthChart(list, sel) {
   const tot = Array(12).fill(0), cnt = Array(12).fill(0); list.forEach(t => { const m = +t.d.slice(5, 7) - 1; tot[m] += t.amt; cnt[m]++; });
@@ -114,6 +124,14 @@ function txMonthChart(list, sel) {
     if (v && bw > 20) g += `<text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" style="fill:var(--text)">${manKey(v)}</text>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="월별 지급명령 금액">${g}<line class="ax" x1="${L}" x2="${W - R}" y1="${Tp + ih}" y2="${Tp + ih}"/></svg>`;
+}
+/* 현황 표의 사업·과목 줄에 붙는 [내역 n건] 단추 */
+let _txIdx = null, _txSrc = null;
+function txGoBtn(biz, code) {
+  const tx = S.tx || []; if (!tx.length) return '';
+  if (_txSrc !== tx || _txIdx.n !== tx.length) { _txSrc = tx; _txIdx = { n: tx.length, m: new Map() }; tx.forEach(t => { const b = normName(t.biz); [b, b + '|' + t.code].forEach(k => { const r = _txIdx.m.get(k) || { c: 0, b: txBizOf(t), k: txCodeKey(t) }; r.c++; _txIdx.m.set(k, r); }); }); }
+  const r = _txIdx.m.get(normName(biz) + (code ? '|' + code : '')); if (!r) return '';
+  return `<button class="txgo noprint" data-act="gotx" data-b="${esc(r.b)}" data-k="${code ? esc(r.k) : ''}" data-tip="지출 내역 탭에서 이 ${code ? '과목' : '사업'}의 집행내역을 봅니다">내역 ${cnt(r.c)}</button>`;
 }
 function txAgg(list, keyf, namef) {
   const m = new Map(); list.forEach(t => { const k = keyf(t); const r = m.get(k) || { k, n: namef(t), code: t.code || '', amt: 0, cnt: 0, rows: [] }; r.amt += t.amt; r.cnt++; r.rows.push(t); m.set(k, r); });
@@ -146,7 +164,7 @@ function dailyTxTab() {
   const chartBase = found.filter(t => inBiz(t) && inCode(t));
   const top = txAgg(list, t => (t.vendor || t.memo || '(내용 없음)').slice(0, 22), t => (t.vendor || t.memo || '(내용 없음)').slice(0, 22)).sort((a, b) => b.amt - a.amt).slice(0, 8), topMax = top.length ? top[0].amt : 1;
   return `<div class="row noprint txbar-top">
-      <input type="search" data-txf="q" data-nav="txq" value="${esc(u.q)}" placeholder="사업명 · 내용 · 금액 검색" class="txq">
+      <input type="search" data-txf="q" data-nav="txq" value="${esc(u.q)}" placeholder="사업명 · 내용 · 금액 · 지급번호 검색" class="txq">
       <label class="muted">월 <select class="fsel" data-txf="month"><option value="">전체</option>${MON.map((m, i) => `<option value="${i}" ${u.month === i ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
       <span class="spacer"></span>
       <button class="btn sm" data-act="txpick">내역 불러오기</button><button class="btn sm danger" data-act="txclear">내역 지우기</button></div>
@@ -173,8 +191,9 @@ $('#p-daily').addEventListener('input', e => { if (e.target.dataset.txf !== 'q')
 $('#p-daily').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a === 'txbiz') { UI.tx.biz = b.dataset.k; UI.tx.code = ''; txRedraw(); }
+  else if (a === 'gotx') { UI.tx = { ...txNew(), biz: b.dataset.b, code: b.dataset.k }; UI.dsub = 'tx'; UI._noKeep = true; renderDaily(); window.scrollTo(0, 0); }
   else if (a === 'txcode') { UI.tx.code = b.dataset.k; txRedraw(); }
   else if (a === 'txmonth') { UI.tx.month = UI.tx.month === +b.dataset.m ? null : +b.dataset.m; txRedraw(); }
-  else if (a === 'txpick') pickFiles('.xlsx,.xlsm', 'tx');
+  else if (a === 'txpick') pickFiles('.xlsx,.xlsm,.xls', 'tx');
   else if (a === 'txclear') { if (confirm(`불러온 지급명령 내역 ${(S.tx || []).length.toLocaleString('ko-KR')}건을 모두 지웁니다. 계속할까요?`)) { S.tx = []; UI.tx = txNew(); save(); renderDaily(); } }
 });

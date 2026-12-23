@@ -146,6 +146,8 @@ class Api:
         tmp = None
         try:
             data = base64.b64decode(b64)
+            if data[:2] != b"PK":   # 이름만 .xls 이고 내용은 xlsx 인 파일(e-호조)은 그대로 읽고, 진짜 옛 형식만 안내
+                return {"error": f"'{name}'은 옛 엑셀 형식이라 바로 읽을 수 없습니다.\n엑셀에서 연 뒤 [다른 이름으로 저장] → 'Excel 통합 문서(*.xlsx)'로 저장해서 다시 넣어 주세요."}
             with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as f:
                 f.write(data)
                 tmp = f.name

@@ -140,10 +140,10 @@ function dailyNow(T, el, diff, alerts) {
   const lineTr = (l, cls, nm) => { const c = calc(l), lg = lineGrant(l); return `<tr class="clk ${cls} ${remCls(l)}" data-act="goline" data-id="${l.id}" data-tip="${esc(`${tipG({ budget: l.budget, spent: l.spent, sch: c.sch })}${lg ? ` · 교부 ${won(lg.res)}원 · 교부잔액 ${won(lg.remain)}원` : ''}${c.sch ? ` · 예정 반영 잔액 ${won(c.remainAfter)}원` : ''}`)}"><td class="nm2">${nm}${statusBadges(l)}${chips(l)}</td><td class="num bud">${won(l.budget)}</td><td class="num remv ${c.remain < 0 ? 'neg' : ''}">${won(c.remain)}</td><td class="pcol">${nowBarCell(l.spent, c.sch, l.budget, c.rate, el, lg ? lg.res : undefined)}</td></tr>`; };
   // 사업명으로 묶고 그 아래에 과목별 줄. 과목이 하나뿐인 사업은 한 줄로 보인다.
   const rows = linesByBiz(visLines().filter(l => !UI.gf || l.group === UI.gf)).map(({ k, n, Ls }) => {
-    if (Ls.length === 1) return lineTr(Ls[0], 'bzr', `<b class="gname">${esc(n)}</b>${gtag(Ls[0])}${lineSub(Ls[0], n)}`);
+    if (Ls.length === 1) return lineTr(Ls[0], 'bzr', `<b class="gname">${esc(n)}</b>${gtag(Ls[0])}${lineSub(Ls[0], n)}${txGoBtn(n, Ls[0].code)}`);
     const gt = groupTotals(Ls), gg = groupGrant(Ls), col = !!(UI.gcol || {})[k];
-    return `<tr class="grp bzr clk" data-act="gtoggle" data-g="${esc(k)}" data-tip="${esc(tipG(gt))}\n${col ? '누르면 과목별 줄을 펼칩니다' : '누르면 과목별 줄을 접습니다'}"><td class="nm2"><b class="gname"><span class="car">${col ? '▸' : '▾'}</span>${esc(n)}</b></td><td class="num bud">${won(gt.budget)}</td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el, gg ? gg.res : undefined)}</td></tr>` +
-      (col ? '' : Ls.map(l => lineTr(l, 'bzs', gtag(l) + lineSub(l, n))).join(''));
+    return `<tr class="grp bzr clk" data-act="gtoggle" data-g="${esc(k)}" data-tip="${esc(tipG(gt))}\n${col ? '누르면 과목별 줄을 펼칩니다' : '누르면 과목별 줄을 접습니다'}"><td class="nm2"><b class="gname"><span class="car">${col ? '▸' : '▾'}</span>${esc(n)}</b>${txGoBtn(n)}</td><td class="num bud">${won(gt.budget)}</td><td class="num remv ${gt.remain < 0 ? 'neg' : ''}">${won(gt.remain)}</td><td class="pcol">${nowBarCell(gt.spent, gt.sch, gt.budget, gt.rate, el, gg ? gg.res : undefined)}</td></tr>` +
+      (col ? '' : Ls.map(l => lineTr(l, 'bzs', gtag(l) + lineSub(l, n) + txGoBtn(n, l.code))).join(''));
   }).join('');
   const nAl = UI.alertsAll ? 99 : 3;
   return alertBar(alerts) + dashStrip(T, el, diff, alerts) + `<div class="now">
@@ -224,6 +224,7 @@ function dailyChartTab(T, el) {
 }
 function renderDaily() {
   const P = $('#p-daily'); const snap = scrollSnap(P);
+  if (!S.lines.length && (S.tx || []).length) { UI.dsub = 'tx'; P.innerHTML = `<div class="note-box noprint" style="margin-top:12px">예산·잔액까지 보려면 [파일 불러오기]에서 통계목별 조회 엑셀을 넣어 주세요. 지출 내역은 지금 바로 볼 수 있습니다.</div>` + dailyTxTab(); scrollRestore(P, snap); restoreFocus(); return; }
   if (!S.lines.length) { P.innerHTML = welcomeHTML(); return; }
   if (!visLines().length) { P.innerHTML = `<div class="card"><div class="empty">모든 항목이 숨겨져 있습니다.<br><br><button class="btn primary" data-act="editlist">목록 편집</button></div></div>`; return; }
   const T = groupTotals(visLines()), el = elapsed(), diff = T.rate - el;
@@ -296,7 +297,7 @@ $('#p-daily').addEventListener('click', e => {
   else if (a === 'editline') lineDialog(b.dataset.id);
   else if (a === 'addline') lineDialog(null);
   else if (a === 'editlist') listDialog();
-  else if (a === 'pickany') pickFiles('.xlsx,.xlsm,.pdf');
+  else if (a === 'pickany') pickFiles('.xlsx,.xlsm,.xls,.pdf');
   else if (a === 'dsub') { UI.dsub = b.dataset.v; UI._noKeep = true; renderDaily(); window.scrollTo(0, 0); }
   else if (a === 'donut') { UI.donut = b.dataset.v; UI._noKeep = true; renderDaily(); }
   else if (a === 'alertsall') { UI.alertsAll = !UI.alertsAll; renderDaily(); }

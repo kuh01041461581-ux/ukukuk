@@ -100,7 +100,7 @@ function ledgerPreview(doc) {
 const PI = $('#p-import');
 PI.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; const imp = UI.imp || {};
-  if (a === 'pick') pickFiles('.pdf,.xlsx,.xlsm');
+  if (a === 'pick') pickFiles('.pdf,.xlsx,.xlsm,.xls');
   else if (a === 'clearb') { delete imp.budget; renderImport(); }
   else if (a === 'clearl') { delete imp.ledger; renderImport(); }
   else if (a === 'applyb') {

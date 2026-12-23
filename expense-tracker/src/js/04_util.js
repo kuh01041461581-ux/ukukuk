@@ -179,8 +179,10 @@ PU.addEventListener('change', e => {
   setAmt(it, m, v); save(); renderUtil();
 });
 PU.addEventListener('input', e => {
-  if (e.target.dataset.u === 'q') { UI.util.q = e.target.value; pendingFocus = 'q'; UI._noKeep = true; renderUtil(); }
-  if (e.target.dataset.u === 'fq') { UI.util.fq = e.target.value; pendingFocus = 'fq'; UI._noKeep = true; renderUtil(); }
+  // 검색창은 다시 그리지 않고 결과만 바꾼다(한글 입력이 끊기지 않게)
+  const u = UI.util, k = e.target.dataset.u;
+  if (k === 'q') { u.q = e.target.value; const sec = S.util[u.cat], dm = defaultMonth(sec); $('#u-body').innerHTML = u.sub === 'year' ? yearView(sec, dm) : monthView(sec, u.month, dm); }
+  if (k === 'fq') { u.fq = e.target.value; const T = document.createElement('div'); T.innerHTML = utilFwd(); $('.fit-fwd', PU).innerHTML = $('.fit-fwd', T).innerHTML; }
 });
 PU.addEventListener('keydown', e => { if (e.target.matches('input.cellin')) { const n = e.target.dataset.nav; enterNext(e, n.startsWith('y') ? n.split('-')[0] + '-' : n.slice(0, 2)); } });
 PU.addEventListener('focusin', e => { if (e.target.matches('input.cellin')) { const v = parseNum(e.target.value); e.target.value = v == null || isNaN(v) ? '' : String(v); e.target.select(); } });

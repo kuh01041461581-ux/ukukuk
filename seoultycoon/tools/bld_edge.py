@@ -5,12 +5,14 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import yx_table
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); Y = np.array([.3, .59, .11]); NEW = (2, 13, 20, 21, 33, 42, 43)
-def assemble(S, r):
+def assemble(S, r, empty=False):
     """시트(2배) → 조립 그림과 각 화소의 시트 좌표. 바닥 타일 아래쪽(시트 맨 밑 16줄)도 포함한다."""
     H = S.shape[0]; m = r['rects'][0]; MY = [e for e in r['frames'][-1] if e[0] == 0][0][2]; y0 = (MY + m[3]) * 2; C = np.zeros((y0 + 40, 230, 4), np.uint8); src = np.full(C.shape[:2] + (2,), -1)
     parts = [(128, H - 16, 64, 16, 64, y0 + 16), (0, H - 16, 128, 16, 32, y0)] + [(q[0] * 2, q[1] * 2, q[2] * 2, q[3] * 2, x * 2, y * 2) for i, x, y in r['frames'][-1] for q in [r['rects'][i]] if q[2] > 1 and all(any(z[0] == i for z in f) for f in r['frames'])]
     for sx, sy, w, h, x, y in parts:
         p = S[sy:sy + h, sx:sx + w]; h, w = p.shape[:2]; yy, xx = np.nonzero(p[..., 3]); C[y + yy, x + xx] = p[yy, xx]; src[y + yy, x + xx] = np.stack([sy + yy, sx + xx], -1)
+        if empty:                                                                                    # 투명한 칸도 좌표를 적어 둔다(간판이 원래 그림보다 클 때)
+            yy, xx = np.nonzero(p[..., 3] == 0); q = src[y + yy, x + xx, 0] < 0; yy, xx = yy[q], xx[q]; src[y + yy, x + xx] = np.stack([sy + yy, sx + xx], -1)
     return C, src
 def depth(al, n):
     d = np.zeros(al.shape, int); a = np.pad(al, 1)

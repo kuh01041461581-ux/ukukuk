@@ -15,11 +15,10 @@ import pixel_style as PS
 from make_iksan_buildings import Sc
 import make_iksan_buildings as MB, make_iksan_hq as HQ, make_iksan_more as MO, make_iksan_civic as CV, make_iksan_landmarks as LM, make_iksan_icons as IC, make_iksan_chunpo as CK, make_iksan_arts as AR, make_iksan_jeonsu as JS
 # 익산 고유 건물만 새 도트를 쓴다. 그 밖의 건물(소방서·경찰서·학교·아파트·버스정류장·유치원·놀이터·체육공원 등)은 원본 도트를 그대로 두고 퀄리티만 올린다(enhance_orig).
-import pixel_direct as PXD, pixel_buildings as PB
-PIXEL = {21, 2, 38, 42, 33, 20, 13, 43}                                                       # 직접 도트로 찍은 건물(평면 색 + 윤곽선)
+import pixel_direct as PXD, pixel_buildings as PB, pixel_hd as PHD
+HDNEW = (3, 30, 38, 44, 45)                                                                     # pixel_hd: 192폭으로 바로 찍은 건물
+PIXEL = {21, 2, 30, 42, 33, 20, 13, 43, 3, 38, 44, 45}                                                       # 직접 도트로 찍은 건물(평면 색 + 윤곽선)
 import dotify as DT
-def old_baekje():
-    F = MO.baekje(); DT.LAST_HD = DT.flatdot(Sc.LAST_HD, 30, (1.0, 0.80, 0.52)) if Sc.LAST_HD is not None else None; return DT.flatdot(F, 28, (1.0, 0.80, 0.52))
 TREES = os.environ.get('TREES', '1') == '1'
 def _plant(F, spots, k, hd):
     """게임 도트 나무(시장저택 나무 틀)를 부지에 심는다. 1배로 찍고 2배 층은 Scale2x. 그림자는 바닥색을 어둡게."""
@@ -45,8 +44,8 @@ def _dot_orig(fn, k, spots, mul=None, n1=24, mod=None):
         if TREES and spots: A = _plant(A, spots, k, False); B = _plant(B, spots, k, True)
         DT.LAST_HD = B; return A
     return f
-ART, LIB, JSU = 20, 42, 43                                                    # 게임이 붙이는 이름 기준 번호: 20=익산예술의전당, 42=익산도서관, 43=익산통합전수관(26=한국은행은 원본 그대로) — docs/GAME_STATE.md
-ITEMS = {2: _dot_orig(LM.mireuksa, 2, [(0.05, 0.86), (0.93, 0.16)], (0.78, 0.76, 0.72), 18), 13: PB.church, LIB: _dot_orig(CV.library, LIB, [(0.30, 0.95), (0.96, 0.72)]), 21: PXD.make_pixel_chunpo, 33: PB.baseball, 38: old_baekje, ART: _dot_orig(AR.arts, ART, [(0.12, 0.88), (0.26, 0.94), (0.97, 0.78)], mod=AR), JSU: _dot_orig(JS.jeonsu, JSU, [(0.06, 0.90), (0.96, 0.36)])}
+ART, LIB, JSU = 20, 42, 43                                                    # 게임이 붙이는 이름 기준 번호: 20=익산예술의전당, 42=익산도서관, 43=익산통합전수관, 30=백제왕궁(38=부영아파트는 원본 그대로)(26=한국은행은 원본 그대로) — docs/GAME_STATE.md
+ITEMS = {2: _dot_orig(LM.mireuksa, 2, [(0.05, 0.86), (0.93, 0.16)], (0.78, 0.76, 0.72), 18), 13: PB.church, LIB: _dot_orig(CV.library, LIB, [(0.30, 0.95), (0.96, 0.72)]), 21: PXD.make_pixel_chunpo, 33: PB.baseball, 30: PHD.palace, 3: PHD.costco, 38: PHD.buyoung, 44: PHD.harim, 45: PHD.maryong, ART: _dot_orig(AR.arts, ART, [(0.12, 0.88), (0.26, 0.94), (0.97, 0.78)], mod=AR), JSU: _dot_orig(JS.jeonsu, JSU, [(0.06, 0.90), (0.96, 0.36)])}
 # 롯데시네마·코스트코·테슬라·하림·농협은행·공설운동장·방송국·마룡이식당은 원본 도트에 간판만 고친다(make_iksan_retouch) → 아래에서 퀄리티 보정까지 받는다
 yx = bytearray(open(root + '/work/st2/yx.d', 'rb').read()); show = []; hd_show = []
 def on_tile(F, yc, s=1):
@@ -66,7 +65,7 @@ for k, fn in sorted(ITEMS.items()):
     Sc.OVR = (Hc, yc); Sc.LAST_HD = None; Sc.ZS = 1.0; Sc.FS = {LIB: 1.16, 21: 1.16, 41: 1.12}.get(k, 1.0)      # 레퍼런스가 뚜렷하지 않은 건물은 규모를 키운다
     try:
         F = fn()
-        if k not in (9, 38):                                          # 원작 건물처럼 캔버스 윗부분까지 쓰도록 높이를 자동으로 키운다(최대 1.5배, 미륵석탑은 1.3배)
+        if k not in (9,) + HDNEW:                                          # 원작 건물처럼 캔버스 윗부분까지 쓰도록 높이를 자동으로 키운다(최대 1.5배, 미륵석탑은 1.3배)
             ys = [y for y in range(F.height) if any(F.getpixel((x, y))[3] for x in range(F.width))]
             if ys and ys[0] > 6:
                 Sc.ZS = max(1.0, min(1.3 if k == 2 else (1.9 if k == 13 else (2.2 if k == 21 else 1.6)), (yc - 5) / max(1.0, yc - ys[0]))); Sc.LAST_HD = None
@@ -77,7 +76,7 @@ for k, fn in sorted(ITEMS.items()):
     F = on_tile(F, yc)
     if k in PIXEL:                                                     # 직접 찍은 도트·도트화한 석탑: 2배 층을 뭉개지 않고 또렷하게(석탑은 고해상도에서 도트화한 판, 나머지는 Scale2x)
         import pc_hd as _PH, numpy as _np2
-        F2 = DT.LAST_HD if (k in (2, 38, ART, LIB, JSU) and DT.LAST_HD is not None and DT.LAST_HD.size == (192, Hc * 2)) else Image.fromarray(_PH.scale2x(_np2.asarray(F.convert('RGBA'))), 'RGBA')
+        F2 = DT.LAST_HD if (k in (2, ART, LIB, JSU) + HDNEW and DT.LAST_HD is not None and DT.LAST_HD.size == (192, Hc * 2)) else Image.fromarray(_PH.scale2x(_np2.asarray(F.convert('RGBA'))), 'RGBA')
         DT.LAST_HD = None
     if k != 9 and k not in PIXEL:
         F = PS.stylize(F)
@@ -152,6 +151,7 @@ for f in sorted(_gl.glob('/tmp/pk/[bd]*.d')):
     b = io.BytesIO(); im.save(b, format='PNG'); b2 = io.BytesIO(); hd.save(b2, format='PNG', optimize=True)
     open(p, 'wb').write(b.getvalue() + b2.getvalue()); n_v += 1
 print('벡터풍 2배 해상도 층', n_v, '장')
+import bld_brand; bld_brand.apply(out)                                  # 상호 간판(코스트코·하림·마룡이식당)과 성당 시계
 
 print('새 도트', len(ITEMS), '종 변환, 원본 퀄리티 보정', n_en, '종')
 if len(sys.argv) > 2:

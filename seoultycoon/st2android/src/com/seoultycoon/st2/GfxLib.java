@@ -105,6 +105,8 @@ final class GfxLib {
             if (H.verbose) H.pf.log("DS '" + s + "' x=" + x + " y=" + y + " anchor=" + anchor + " clip=" + (dst.hasClip ? dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch : "none"));
             int[] dims = new int[2]; byte[] mask = H.pf.renderText(s, dims); if (mask == null) return 0;
             if ((anchor & 1) != 0) x -= dims[0] / 2; if ((anchor & 8) != 0) x -= dims[0]; if ((anchor & 32) != 0) y -= 12;
+            if (dst.w == 240 && y >= 270 && x > 20 && x < 65 && dims[0] > 67 && Math.abs(x + dims[0] / 2 - 98) < 5) {          // 아래 막대의 건물 이름: 검은 칸(63~133)보다 길면 칸 안에 맞게 줄인다
+                int nw = 67; byte[] m2 = new byte[nw * dims[1]]; for (int j = 0; j < dims[1]; j++) System.arraycopy(mask, j * dims[0], m2, j * nw, nw); mask = m2; dims[0] = nw; x = 65; }
             int[] d2 = new int[2]; byte[] hm = H.pf.renderTextHd(s, (dims[0] - 1) * Surf.K, d2);
             dst.drawMask(mask, dims[0], dims[1], x, y - 2, hm, d2[0], d2[1]);
             if (dst.w == 240 && dst.h >= 290) {                                       // 번호 선택지("1.예 2.아니오" 등)의 클릭 영역 기록(그린 직후의 화면 픽셀 해시와 함께)
@@ -191,7 +193,7 @@ final class GfxLib {
     /** 코드 이미지 안의 이름은 글자 수를 못 늘려 줄여 넣었다 → 화면에 그릴 때 온전한 이름으로 바꾼다. */
     static final java.util.HashMap<String, String> FULL = new java.util.HashMap<>();
     static { String[][] m = {{"롯데시네", "롯데시네마"}, {"코스트코점", "코스트코 익산점"}, {"WL호텔", "웨스턴라이프호텔"}, {"테슬라본사", "테슬라 익산본사"}, {"KTX익산", "KTX 익산역"}, {"예술전당", "익산예술의전당"},
-        {"원광대병원 ", "원광대병원"}, {"원광대학교 ", "원광대학교"}, {"익산 야구장", "익산야구장"}}; for (String[] e : m) FULL.put(e[0], e[1]); }
+        {"마룡식당", "마룡이식당"}, {"원광대병원 ", "원광대병원"}, {"원광대학교 ", "원광대학교"}, {"익산 야구장", "익산야구장"}}; for (String[] e : m) FULL.put(e[0], e[1]); }
     static String fullName(String s) { String f = FULL.get(s); return f != null ? f : s; }
     static boolean special(Host H, Surf dst, Surf src, int x, int y) {
         if (!dst.hasClip) return false;

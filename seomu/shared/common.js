@@ -10,6 +10,11 @@
   });
   try{window.parent.postMessage({__seomuReady:1},'*');}catch(e){}
 
+  /* 알림·짧은 안내는 셸이 한 모양으로 띄운다(도구 화면이 길어도 늘 보이는 자리에). 단독으로 열었을 때는 브라우저 기본 창 */
+  var nativeAlert=window.alert,framed=window.parent!==window;
+  window.alert=function(m){if(!framed)return nativeAlert.call(window,m);window.parent.postMessage({__seomuAlert:String(m)},'*');};
+  window.seomuToast=function(m){if(!framed)return nativeAlert.call(window,m);window.parent.postMessage({__seomuToast:String(m)},'*');};
+
   /* 2) 큰 라이브러리는 필요할 때만 내려받는다 (첫 화면이 CDN 때문에 멈추지 않게)
         같은 주소는 도구끼리 브라우저 캐시를 같이 쓴다 */
   var CD='https://cdnjs.cloudflare.com/ajax/libs/';

@@ -1,6 +1,6 @@
 
 /* ============================================================
-   서무 종합프로그램 · 공통 디자인 v2 (모든 도구 화면에 같이 들어간다)
+   서무 종합프로그램 · 공통 디자인 v3 (모든 도구 화면에 같이 들어간다)
 
    디자인 언어
    - Notion  : 따뜻한 회색 바탕, 그림자 없는 납작한 카드, 얇은 선, 글자 위주, 연한 호버
@@ -187,3 +187,95 @@ html body .modal-bg,html body .modal-overlay{background:rgba(15,15,15,.45) !impo
 .seomu-stepnav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 0;padding-top:14px;border-top:1px solid var(--u-border);}
 .seomu-stepnav .mid{font-size:12px;color:var(--u-text3);}
 
+/* ============================================================
+   통일 v3 — 도구마다 달랐던 파일 상자·단계 표시·접기·빈 화면을 한 모양으로
+   (새 도구를 만들 때도 아래 이름만 쓰면 같은 모양이 된다)
+   ============================================================ */
+/* 파일 넣는 상자: 아이콘 + 굵은 한 줄 + 흐린 형식 한 줄 */
+html body .dropzone:not(.dz-bar),html body .drop-zone,html body .opt-dropzone,html body #drop{
+  display:flex !important;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;
+  width:auto;max-width:none !important;min-height:124px;height:auto;margin:0 !important;padding:18px 20px !important;text-align:center;cursor:pointer;font-size:12.5px;line-height:1.6;
+}
+html body .opt-dropzone{min-height:104px;padding:14px 20px !important;}
+html body .dropzone:not(.dz-bar)::before,html body .drop-zone::before,html body .opt-dropzone::before,html body #drop::before{
+  content:"";width:22px;height:22px;margin-bottom:6px;background:var(--u-text3);flex:none;transition:background .12s ease;
+  -webkit-mask:var(--u-ico-up) center/contain no-repeat;mask:var(--u-ico-up) center/contain no-repeat;
+}
+:root{--u-ico-up:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M8 8l4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E");}
+html body .dropzone:not(.dz-bar):hover::before,html body .drop-zone:hover::before,html body .opt-dropzone:hover::before,html body #drop:hover::before{background:var(--u-primary);}
+html body .dropzone > svg,html body .dropzone-icon,html body .drop-icon{display:none !important;}
+html body .dropzone:not(.dz-bar) b,html body .opt-dropzone b,html body .dz-title,html body .dropzone strong,html body .dropzone-title,html body .droptext,html body #drop b,html body .wrap label.dropzone{
+  font-size:14px !important;font-weight:600 !important;color:var(--u-text) !important;margin:0 !important;display:block;
+}
+html body .dropzone span,html body .opt-dropzone span,html body .dz-sub,html body .dropsub,html body .dropzone-sub,html body .dropzone p:not(.dropzone-title),html body .dropzone small,html body #drop small,html body .dropzone .muted{
+  font-size:12.5px !important;font-weight:400 !important;color:var(--u-text2) !important;margin:0 !important;display:block;
+}
+html body .dropzone .dz-actions{margin-top:10px;}
+/* 단추 줄이 들어 있는 상자(관외출장) */
+html body .dz-bar{padding:12px 14px !important;margin-bottom:12px;}
+html body .dz-bar .toolbar{margin:0;}
+/* 넣은 파일 표시 */
+html body .file-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;margin-top:10px;padding:0 10px;border:1px solid var(--u-border2) !important;border-radius:var(--u-r-ctl) !important;background:var(--u-card) !important;color:var(--u-text) !important;font-size:12.5px;font-weight:500;}
+html body .file-chip svg{color:var(--u-ok);}
+html body .file-chip button{color:var(--u-text2) !important;background:transparent;border:0;font-size:12.5px;cursor:pointer;}
+html body .file-chip button:hover{color:var(--u-danger) !important;}
+/* 단계 제목: 회색 번호 + 15px */
+html body .step-title,html body .card-title{display:flex !important;align-items:center;gap:0;}
+html body .step-no,html body .step-badge{margin-right:8px;background:var(--u-tint) !important;color:var(--u-primary) !important;width:22px;height:22px;min-width:22px;}
+html body .section-head{margin:0 0 4px !important;padding:0 !important;border:0 !important;}
+html body .section-head h2{margin:0 !important;}
+html body .panel h2,html body .panel h3{display:flex;align-items:center;}
+html body .step-title + .dropzone,html body .step-row + .dropzone,html body .panel h2 + .dropzone,html body .card-title + .dropzone{margin-top:12px !important;}
+.step-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+/* '선택' 표시 */
+html body .opt-badge{display:inline-flex;align-items:center;height:20px;margin-left:8px;padding:0 8px;border:0;border-radius:999px;background:var(--u-hover);color:var(--u-text2);font-size:11.5px;font-weight:500;}
+html body .opt-badge.ok{background:var(--u-ok-tint);color:var(--u-ok);}
+html body .opt-badge[hidden]{display:none;}
+/* 접는 칸: 같은 화살표, 같은 상자 */
+html body details.opt,html body details.fold,html body details.rules,html body details.note-fold,html body details.advanced{
+  margin:0 0 8px;padding:0 14px !important;border:1px solid var(--u-border) !important;border-radius:var(--u-r-card) !important;background:var(--u-sub) !important;box-shadow:none;
+}
+html body .card details,html body .box details,html body .panel details{margin-top:12px;margin-bottom:0;}
+html body details.opt > summary,html body details.fold > summary,html body details.rules > summary,html body details.note-fold > summary,html body details.advanced > summary{
+  display:flex;align-items:center;min-height:40px;padding:0;margin:0;list-style:none;cursor:pointer;font-size:13.5px !important;font-weight:500 !important;color:var(--u-text) !important;
+}
+html body details > summary::-webkit-details-marker{display:none;}
+html body details.opt > summary::before,html body details.fold > summary::before,html body details.rules > summary::before,html body details.note-fold > summary::before,html body details.advanced > summary::before{
+  content:"" !important;width:7px;height:7px;margin:0 11px 0 3px;flex:none;border:solid var(--u-text3);border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .15s ease;
+}
+html body details.opt[open] > summary::before,html body details.fold[open] > summary::before,html body details.rules[open] > summary::before,html body details.note-fold[open] > summary::before,html body details.advanced[open] > summary::before{transform:rotate(45deg);}
+html body details.opt[open],html body details.fold[open],html body details.rules[open],html body details.note-fold[open],html body details.advanced[open]{padding-bottom:14px !important;}
+html body details.opt .opt-badge{margin-left:auto;}
+.note-fold ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.75;color:var(--u-text2);}
+html body .opt-group{margin:0 0 12px !important;}
+html body .opt-group-label{margin:4px 2px 8px !important;font-size:12.5px !important;font-weight:500 !important;color:var(--u-text2) !important;letter-spacing:0 !important;text-transform:none !important;}
+/* 아직 넣은 것이 없을 때 */
+html body .empty-state,html body .result-placeholder,html body .empty{
+  display:block;box-sizing:border-box;margin:0 0 12px !important;padding:30px 20px !important;border:1px solid var(--u-border) !important;border-radius:var(--u-r-card) !important;background:transparent !important;
+  color:var(--u-text3) !important;font-size:13px !important;text-align:center;
+}
+html body .empty p{margin:0;}
+html body .empty-icon{display:none !important;}
+html body .hidden,html body [hidden]{display:none !important;}
+/* 숫자 요약 카드 */
+html body .stat,html body .summary-card,html body .summary-box,html body .summary-cell{border:1px solid var(--u-border) !important;border-radius:var(--u-r-card) !important;background:var(--u-card) !important;box-shadow:none !important;padding:12px 14px !important;}
+/* 조절 막대: 화면 끝까지 늘어나지 않게 */
+html body input[type=range]{max-width:420px;height:20px;}
+/* 안에서 단계로 나뉜 도구(관외출장·인부임)의 탭 */
+html body .sidebar-nav .tabbtn,html body .wtabs .tabbtn{height:40px !important;padding:0 14px !important;font-size:13.5px !important;}
+html body .wtabs,html body .sidebar-nav{margin-left:0 !important;}
+html body .wrap,html body .page{max-width:none !important;margin:0 !important;padding:0 0 24px !important;}
+html body h1,html body h2,html body h3{letter-spacing:-.01em;}
+@media (max-width:700px){html body .card,html body .step,html body .box,html body .panel:not(.ctrl){padding:14px !important;}}
+/* 숫자 요약: 같은 글자 크기, 왼쪽 정렬 */
+html body .stat .num,html body .summary-card .num,html body .summary-box .val,html body .summary-cell .num{font-size:18px !important;font-weight:700 !important;line-height:1.35;color:var(--u-text) !important;}
+html body .stat .lbl,html body .summary-card .lbl,html body .summary-box .label,html body .summary-cell .lbl{font-size:12px !important;font-weight:400 !important;color:var(--u-text2) !important;}
+html body .summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;}
+html body .summary-card.highlight,html body .summary-box.highlight,html body .stat.warn{background:var(--u-tint) !important;border-color:var(--u-tint2) !important;}
+html body .summary-card.highlight .num,html body .summary-box.highlight .val,html body .stat.warn .num{color:var(--u-primary) !important;}
+html body .summary-cell.warn .num{color:var(--u-warn) !important;}
+/* 표 안·검색 칸도 모서리를 같게 */
+html body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),html body select,html body textarea{border-radius:var(--u-r-input) !important;}
+html body #mainScreen .summary-grid{grid-template-columns:repeat(auto-fit,minmax(104px,1fr)) !important;gap:8px;}
+html body .summary-cell{padding:10px !important;gap:8px !important;min-width:0;}
+html body .hint + .summary-strip{margin-top:12px;}

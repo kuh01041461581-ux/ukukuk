@@ -6,7 +6,7 @@
 <title>기간제 인부임 지급서류 생성</title>
 <style id="seomu-common">/*@include common.css*/</style>
 <style id="wage-css">
-html body{background:transparent;}
+html body{background:transparent;margin:0;}
 .wrap{max-width:1100px;margin:0;padding:0 0 40px;}
 .muted{color:var(--u-text2);}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
@@ -320,7 +320,7 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
 <section class="card" id="sAll">
   <h2>파일 한꺼번에 넣기</h2>
   <p class="sub">이번 달 파일을 모두 끌어다 놓으세요. <b>근로자 명부 · 4대보험 고지서(엑셀)</b>, <b>도장 받은 일일점검부 · 청구서 스캔(PDF)</b>, <b>소득세 납부서(PDF)</b>를 알아서 구분해 읽고 급여 확정까지 이어 갑니다.</p>
-  <label class="dropzone big" id="dzAll"><b>여기에 이번 달 파일을 모두 끌어다 놓거나 눌러서 고르기</b><small>여러 개 한꺼번에 · 엑셀(.xlsx) · PDF — 순서는 상관없습니다</small><input type="file" id="fAll" multiple accept=".xlsx,.xls,.csv,.pdf"></label>
+  <label class="dropzone big" id="dzAll"><b>여기에 이번 달 파일을 모두 끌어다 놓거나 눌러서 고르세요</b><small>여러 개 한꺼번에 · 엑셀(.xlsx) · PDF — 순서는 상관없습니다</small><input type="file" id="fAll" multiple accept=".xlsx,.xls,.csv,.pdf"></label>
   <div id="allOut"></div>
   <div class="row note" style="margin-top:10px"><label class="row" style="gap:6px"><input type="checkbox" id="keepRoster"> 이 컴퓨터에 명부 기억하기</label><span class="muted">이름 · 생년월일 · 은행 · 계좌 · 구분 · 가족 수만 저장합니다(주민번호 뒷자리 없음). 다음 달엔 명부를 다시 넣지 않아도 됩니다.</span><button class="btn ghost sm" type="button" id="forgetRoster">기억한 명부 지우기</button></div>
 </section>
@@ -329,7 +329,7 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
 <section class="card" id="s2">
   <h2>근로자 명부</h2>
   <p class="sub">이름 · 주민등록번호 · 은행 · 계좌번호 · 구분(평일/주말)이 있는 엑셀을 넣으면 근로자를 인식합니다. 머리글 이름은 달라도 읽습니다.</p>
-  <label class="dropzone" id="dz1">명부 엑셀을 끌어다 놓거나 눌러서 고르기<small>.xlsx · .xls · .csv — 이름 칸에 섞인 과·직급 이름은 자동으로 걸러냅니다</small><input type="file" id="f1" accept=".xlsx,.xls,.csv"></label>
+  <label class="dropzone" id="dz1">명부 엑셀을 끌어다 놓거나 눌러서 고르세요<small>.xlsx · .xls · .csv — 이름 칸에 섞인 과·직급 이름은 자동으로 걸러냅니다</small><input type="file" id="f1" accept=".xlsx,.xls,.csv"></label>
   <div class="row" style="margin-top:10px">
     <button class="btn outline sm" id="btnTpl" type="button">명부 양식 내려받기</button>
     <button class="btn outline sm" id="btnAddW" type="button">+ 근로자 직접 추가</button>
@@ -351,7 +351,7 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
 <section class="card" id="s3">
   <h2>4대보험 고지서</h2>
   <p class="sub">월별 고지서 엑셀(건강 · 국민연금 · 고용 · 산재 시트)을 넣으면 명부의 근로자를 찾아 근로자 부담분과 사업장 부담분을 채웁니다.</p>
-  <label class="dropzone" id="dz2">4대보험 고지서 엑셀을 끌어다 놓거나 눌러서 고르기<small>시트 이름이나 머리글로 건강·국민연금·고용·산재를 알아봅니다</small><input type="file" id="f2" accept=".xlsx,.xls"></label>
+  <label class="dropzone" id="dz2">4대보험 고지서 엑셀을 끌어다 놓거나 눌러서 고르세요<small>시트 이름이나 머리글로 건강·국민연금·고용·산재를 알아봅니다</small><input type="file" id="f2" accept=".xlsx,.xls"></label>
   <div id="insInfo"></div>
   <div class="tablewrap" id="insWrap" style="display:none">
     <table class="t" id="insT"><thead><tr><th rowspan="2">성명</th><th rowspan="2">찾음</th><th colspan="2">건강(요양 포함)</th><th colspan="2">국민연금</th><th colspan="2">고용보험</th><th>산재</th></tr>
@@ -364,7 +364,7 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
 <section class="card" id="s3b">
   <h2>도장 받은 일일점검부 · 청구서 PDF <span class="chip">선택</span></h2>
   <p class="sub">서명·도장을 받아 스캔한 PDF를 넣으면 <b>도장이 찍힌 칸을 출근일</b>로 읽어 근무일을 맞추고, 청구서의 금액·계좌를 계산값과 대조합니다. 한 파일에 여러 쪽(근로자별 일일점검부·청구서)이 섞여 있어도 됩니다.</p>
-  <label class="dropzone" id="dz4">스캔 PDF를 끌어다 놓거나 눌러서 고르기<small>일일점검부는 표의 칸 위치와 빨간 인주로, 청구서는 글자 인식(OCR)으로 읽습니다 · 처음엔 글자 인식 부품을 내려받느라 조금 걸립니다</small><input type="file" id="f4" accept=".pdf"></label>
+  <label class="dropzone" id="dz4">스캔 PDF를 끌어다 놓거나 눌러서 고르세요<small>일일점검부는 표의 칸 위치와 빨간 인주로, 청구서는 글자 인식(OCR)으로 읽습니다 · 처음엔 글자 인식 부품을 내려받느라 조금 걸립니다</small><input type="file" id="f4" accept=".pdf"></label>
   <div id="scanOut"></div>
 </section>
 
@@ -372,7 +372,7 @@ table.sheet td.ed::after{content:" ✎";font-size:10px;}
 <section class="card" id="s5">
   <h2>소득세 · 지방소득세 납부서 확인 <span class="chip">선택</span></h2>
   <p class="sub">세입세출외현금 납부서(PDF)를 넣으면 소득세·지방소득세·급여액이 계산값과 맞는지 확인하고, 원하면 소득세를 그 값으로 채웁니다.</p>
-  <label class="dropzone" id="dz3">납부서 PDF를 끌어다 놓거나 눌러서 고르기<small>글자가 들어 있는 PDF(시스템에서 출력한 것)만 읽을 수 있습니다</small><input type="file" id="f3" accept=".pdf"></label>
+  <label class="dropzone" id="dz3">납부서 PDF를 끌어다 놓거나 눌러서 고르세요<small>글자가 들어 있는 PDF(시스템에서 출력한 것)만 읽을 수 있습니다</small><input type="file" id="f3" accept=".pdf"></label>
   <div id="noticeOut"></div>
 </section>
 
@@ -451,7 +451,7 @@ function saveS(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 var workers = [], parsedIns = null, notices = [], uid = 1;
 
 /* ---------- 공통 도우미 ---------- */
-function toast(msg){$$('.wtoast').forEach(function(x){x.style.display='none';x.className='';});var t=document.createElement('div');t.className='wtoast';t.textContent=msg;t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;z-index:99;max-width:80vw;box-shadow:0 6px 20px rgba(0,0,0,.25)';document.body.appendChild(t);setTimeout(function(){t.remove();},3200);}
+function toast(msg){seomuToast(msg);}
 function bindDrop(zone,input,fn){
   zone.addEventListener('dragover',function(e){e.preventDefault();zone.classList.add('dragover');});
   zone.addEventListener('dragleave',function(){zone.classList.remove('dragover');});

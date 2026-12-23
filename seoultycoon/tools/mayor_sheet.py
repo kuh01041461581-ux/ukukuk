@@ -92,20 +92,28 @@ HAIR = [(36, 28, 32), (60, 48, 52), (88, 72, 76)]                               
 FACES = {0: ['ff0', 'ff1', 'ff2'], 1: ['ff3', 'ff4', 'ff5'], 2: ['ff6', 'ff7', 'ff8']}
 def build():
     if not os.path.exists(gp + '/whole.png'): print('whole.png 없음 — 건너뜀'); return
-    Hs = heads(); base = {}; TONE = {}
+    import fem_head; Hs = heads(); FEM = fem_head.heads(sys.modules[__name__]); base = {}; TONE = {}
     for k, c in CFG.items():
         use_palette(FACES[k] + [f'fd{k}', f'fh{k}'], HAIR)
-        P = place(Hs[c['idx']], k, c['w']); m = P[..., 3] > 0; P[m, :3] = quant(np.clip(P[m][:, :3], 0, 255), 48); F = face_mask(P); hair = m & ~F
+        P = FEM[3].copy() if k == 1 else place(Hs[c['idx']], k, c['w']); m = P[..., 3] > 0
+        if k != 1: P[m, :3] = quant(np.clip(P[m][:, :3], 0, 255), 48)
+        F = face_mask(P); hair = m & ~F
         yy = np.arange(CH)[:, None]; cx = OX + (c['ffx'] + 12) * 2; xs = np.arange(CW)[None]; front = hair & ((yy < OY) | ((yy < OY + 18) & (np.abs(xs - cx) < 25)))      # 앞머리·정수리 = 머리카락 조각
-        D = P.copy(); D[front & (yy < OY)] = 0; fill = front & (yy >= OY); tone = np.median(P[F & is_skin(P) & (yy > OY) & (yy < OY + 26) & (np.abs(xs - cx) < 16)][:, :3], axis=0); D[fill, :3] = tone; TONE[k] = tone
+        D = P.copy(); D[front & (yy < OY)] = 0; fill = front & (yy >= OY) & ((k != 1) | (((xs - cx - 4) / 22.0) ** 2 + ((yy - OY - 18) / 30.0) ** 2 < 1)); tone = np.median(P[F & is_skin(P) & (yy > OY) & (yy < OY + 26) & (np.abs(xs - cx) < 16)][:, :3], axis=0); D[fill, :3] = tone; TONE[k] = tone
         D[:OY][np.broadcast_to(yy < OY, (CH, CW))[:OY]] = 0
         T = np.where((front | (m & (yy < OY)))[..., None], P, 0); fx = OX + c['ffx'] * 2; bx, by = c['fb']; base[k] = (P, F, front)
         save(f'fd{k}', D, OX, OY); fh = orig(f'fh{k}'); hx = {0: 0, 1: 3, 2: 0}[k]; save(f'fh{k}', T, OX + hx * 2, OY - fh.height * 2); use_palette([f'fb{k}', f'fd{k}'] + (['ff3'] if k == 1 else []), ([(255, 236, 212), (240, 182, 113), (240, 128, 176), (214, 48, 128), (150, 20, 84), (206, 222, 240), (150, 170, 200)] if k == 1 else ())); save(f'fb{k}', body(k, None), OX + bx * 2, OY + by * 2)
     for n, k in (('fh3', 0), ('fh4', 1), ('fh5', 2)):                                      # 머리숱이 적은 모양: 원본을 고해상도화하고 이마 살색을 새 얼굴에 맞춘다
         im = orig(n); a = np.asarray(hd_portrait(im)).astype(float); sk = is_skin(a) & (a[..., 3] > 0); med = np.median(a[sk][:, :3], axis=0); a[sk, :3] = np.clip(TONE[k] + (a[sk][:, :3] - med) * 0.5, 0, 255)
-        P = np.zeros((CH, CW, 4)); paste(P, Image.fromarray(a.astype(np.uint8), 'RGBA'), OX, OY); save(n, P, OX, OY)
+        P = np.zeros((CH, CW, 4))
+        if k == 1:                                                                            # 여자: 남은 머리도 새 갈색으로, 귀 위 옆머리는 둥글게 이어 층이 지지 않게
+            h = (a[..., 3] > 0) & (a[..., :3].max(-1) < 90); a[h, :3] = a[h][:, :3] * 0.5 + np.array([44, 24, 26]); B = base[1][0]; yy, xx = np.mgrid[0:CH, 0:CW]; cx = OX + (CFG[1]['ffx'] + 12) * 2
+            q = (B[..., 3] > 0) & ~base[1][1] & (yy >= OY - 22) & (yy < OY + 1) & (np.abs(xx - cx) > 20) & (np.abs(xx - cx) < 44 - ((OY - yy) / 22.0) ** 2 * 26); P[q] = B[q]; P = np.roll(P, (im.height * 2, -6), axis=(0, 1))          # 이 조각은 바탕 얼굴 위에 '제 높이만큼' 올려 그려진다
+        paste(P, Image.fromarray(a.astype(np.uint8), 'RGBA'), OX, OY); save(n, P, OX, OY)
     for i in range(18):
         k = OWNER[i]; c = CFG[k]; use_palette(FACES[k] + [f'ff{i}', f'fd{k}'], [(255, 255, 255)]); BP, BF, front = base[k]; w = c['w']
+        if k == 1:                                                                            # 여자 시장: 모든 표정이 이미 같은 자리에 있다
+            P = FEM[i].copy(); F = face_mask(P) & BF & ~front; P[..., 3] = np.where(F, np.clip(ndi.distance_transform_edt(F) / 3.0, 0, 1) * 255, 0); save(f'ff{i}', P, OX + c['ffx'] * 2, OY); continue
         def fw(P): f = face_mask(P)[OY + 14:OY + 34]; return np.median(f.sum(1))
         P = place(Hs[i], k, w); r = fw(BP) / max(1, fw(P)); w2 = round(w * float(np.clip(r, 0.85, 1.2)))
         if abs(w2 - w) > 1: P = place(Hs[i], k, w2)

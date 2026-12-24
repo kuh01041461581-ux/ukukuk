@@ -8,21 +8,32 @@ def H(s): return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
 def mul(c, f): return tuple(int(max(0, min(255, v * f))) for v in c)
 def noise(x, y, s=0): return ((x * 73856093) ^ (y * 19349663) ^ (s * 83492791)) % 101 / 100
 class P2:
+    k = 1.0; ca = cb = na = nb = .5                                                                  # 배율: (ca,cb) 를 중심으로 그린 것을 k 배로 줄여 (na,nb) 에 놓는다
+    def zoom(s, k=1.0, c=.5, n=None): s.k = k; s.ca = s.cb = c; s.na, s.nb = n or (c, c)
+    def W(s, w): return int(round(94 * w * s.k))
+    def T(s, a, b): return (s.na + (a - s.ca) * s.k, s.nb + (b - s.cb) * s.k)
     def __init__(s, k): s.Hc, s.yc = ST.canvas(k); s.A = np.zeros((s.Hc * 2, 192, 4), np.uint8)
-    def G(s, a, b, z=0): return int(round(96 + 94 * (a - b))), int(round(2 * s.yc - 48 + 48 * (a + b) - z))
+    def G(s, a, b, z=0):
+        if s.k != 1: a, b = s.T(a, b); z = z * s.k
+        return int(round(96 + 94 * (a - b))), int(round(2 * s.yc - 48 + 48 * (a + b) - z))
     def px(s, x, y, c):
         if c is not None and 0 <= x < 192 and 0 <= y < s.A.shape[0]: s.A[y, x] = tuple(c[:3]) + (255,)
     def wl(s, a0, a1, b, z0, z1, f):
         """왼쪽 앞면(오른쪽으로 갈수록 내려간다)"""
-        x0, y0 = s.G(a0, b); n = s.G(a1, b)[0] - x0
+        x0, y0 = s.G(a0, b); n = s.G(a1, b)[0] - x0; z0, z1 = s.Z(z0, z1)
         for u in range(n):
             for v in range(int(z0), int(z1)): s.px(x0 + u, y0 + u // 2 - v - 1, f(u, v - int(z0), n, int(z1) - int(z0)))
     def wr(s, a, b1, b0, z0, z1, f):
         """오른쪽 앞면(오른쪽으로 갈수록 올라간다). u=0 이 앞 모서리"""
-        x0, y0 = s.G(a, b1); n = s.G(a, b0)[0] - x0
+        x0, y0 = s.G(a, b1); n = s.G(a, b0)[0] - x0; z0, z1 = s.Z(z0, z1)
         for u in range(n):
             for v in range(int(z0), int(z1)): s.px(x0 + u, y0 - u // 2 - v - 1, f(u, v - int(z0), n, int(z1) - int(z0)))
+    def Z(s, z0, z1):
+        if s.k == 1: return z0, z1
+        z0 = int(round(z0 * s.k)); return z0, max(z0 + 1, int(round(z1 * s.k)))
     def top(s, a0, a1, b0, b1, z, f):
+        if s.k != 1:
+            (a0, b0), (a1, b1), z, k = s.T(a0, b0), s.T(a1, b1), int(round(z * s.k)), s.k; s.k = 1; s.top(a0, a1, b0, b1, z, f); s.k = k; return
         xs = [s.G(a, b, z) for a in (a0, a1) for b in (b0, b1)]
         for y in range(min(q[1] for q in xs) - 1, max(q[1] for q in xs) + 1):
             for x in range(min(q[0] for q in xs), max(q[0] for q in xs) + 1):
@@ -94,24 +105,27 @@ def stone(pal, base, seed, joints=()):
         if any(abs(u - j * n) < .6 for j in joints): i += 1.6
         return pal[max(0, min(5, int(i)))]
     return f
-def palace():
+def palace(K=.44):
+    """왕궁리 오층석탑(실제 높이 8.5m)과 넓은 궁궐 터. K: 탑 크기"""
     p = P2(30); lawn(p, 0, 1, 0, 1, 3)
-    path = [H(c) for c in ('ecdcb0', 'e0cc9c', 'd2bc8a')]
-    p.top(.44, .60, .74, 1, 0, lambda a, b, x, y: path[int(noise(x // 2, y, 5) * 2.9)]); p.top(.10, .90, .74, .80, 0, lambda a, b, x, y: path[int(noise(x // 2, y, 6) * 2.9)])
+    path = [H(c) for c in ('ecdcb0', 'e0cc9c', 'd2bc8a')]; pv = lambda a, b, x, y: path[int(noise(x // 2, y, 5) * 2.9)]
+    p.top(.45, .55, .62, 1, 0, pv); p.top(.05, .95, .74, .80, 0, pv); p.top(.74, .80, .06, .95, 0, pv)
     def fence(a0, a1, b0, b1, h, seed):                                                         # 복원된 궁궐 담장: 흙돌벽 + 기와
         if a1 - a0 > b1 - b0: p.wl(a0, a1, b1, 0, h, lambda u, v, n, hh: H('d8b488') if (u // 4 + v // 2) & 1 else H('c49c70'))
         else: p.wr(a1, b1, b0, 0, h, lambda u, v, n, hh: H('a88468') if (u // 4 + v // 2) & 1 else H('94705a'))
         p.top(a0 - .008, a1 + .008, b0 - .008, b1 + .012, h + 2, lambda a, b, x, y: H('6c6c84') if x % 4 < 2 else H('50506a'))
-    fence(.02, .98, .02, .05, 7, 1); fence(.02, .05, .05, .96, 7, 2)
-    for i in range(5):                                                                          # 건물 터 주춧돌
-        for a, b in ((.74 + .045 * i, .60), (.74 + .045 * i, .68), (.12 + .055 * i, .88), (.12 + .055 * i, .95)):
-            x, y = p.G(a, b)
-            for dx in range(-2, 3):
-                for dy in range(-2, 1): p.px(x + dx, y + dy, ST_L[1] if dy < -0 and dx < 2 else ST_R[2])
-                p.px(x + dx, y + 1, H('4c8420'))
-    tree(p, .22, .11, 9, 6); tree(p, .11, .24, 9, 6); tree(p, .80, .11, 9, 6); tree(p, .91, .15, 8, 6); tree(p, .11, .66, 8, 6)
+    fence(.02, .98, .02, .05, 6, 1); fence(.02, .05, .05, .98, 6, 2)
+    def ruin(a0, a1, b0, b1, na, nb):                                                           # 건물 터: 낮은 돌 기단 위에 주춧돌
+        p.top(a0, a1, b0, b1, 3, lambda a, b, x, y: H('ecdcb4') if min(a - a0, a1 - a, b - b0, b1 - b) < .012 else path[int(noise(x // 2, y, 8) * 1.9)] if noise(x // 3, y // 2, 3) > .3 else H('a4c858'))
+        p.wl(a0, a1, b1, 0, 3, lambda u, v, n, h: ST_L[3] if u % 7 == 0 else ST_L[1]); p.wr(a1, b1, b0, 0, 3, lambda u, v, n, h: ST_R[3] if u % 7 == 0 else ST_R[1])
+        for i in range(na):
+            for j in range(nb):
+                x, y = p.G(a0 + (a1 - a0) * (i + .5) / na, b0 + (b1 - b0) * (j + .5) / nb, 3)
+                for dx in range(-2, 2): p.px(x + dx, y - 1, ST_L[0]); p.px(x + dx, y, ST_L[2] if dx < 1 else ST_R[2])
+    ruin(.12, .66, .09, .22, 7, 2); ruin(.09, .21, .30, .66, 2, 5); ruin(.10, .40, .84, .94, 5, 2); ruin(.60, .72, .84, .94, 2, 2); ruin(.84, .94, .14, .40, 2, 4); ruin(.84, .94, .50, .70, 2, 3)
+    for a, b, r in ((.84, .06, 7), (.92, .07, 6), (.05, .76, 6), (.25, .72, 6), (.72, .28, 6), (.88, .88, 7), (.95, .80, 6)): tree(p, a, b, r, 5)
     c = .455; s0 = .54 / 262                                                             # 사진에서 잰 값(폭·높이)을 화면 비율로
-    shadow(p, c - .02, c + .47, c - .20, c + .20, .74)
+    p.top(.29, .67, .29, .67, 0, lambda a, b, x, y: path[int(noise(x // 2, y, 9) * 2.9)]); p.zoom(K, c, (.48, .48)); E = max(2, round(4 * K)); shadow(p, c, c + .50, c - .27, c + .30, .76)
     def box(w, z0, z1, i, sd, jl=(), tp=0):
         h = w * s0 / 2; p.top(c - h, c + h, c - h, c + h, z1, lambda a, b, x, y: ST_L[max(0, min(5, int(tp + noise(x // 2, y, sd) * 1.2 + (.4 if (x + y) & 1 else 0))))])
         p.wl(c - h, c + h, c + h, z0, z1, stone(ST_L, i, sd, jl)); p.wr(c + h, c + h, c - h, z0, z1, stone(ST_R, i, sd + 1, jl))
@@ -121,31 +135,33 @@ def palace():
     for n, (bw, bh, rw) in enumerate(lv):
         box(bw, z, z + bh, 1.1, 20 + n, (.0, .28, .5, .72, 1) if n == 0 else (.5,))
         h = bw * s0 / 2                                                                        # 지붕돌 아래 그늘
-        for k in range(5 if n else 7):
-            f = .5 + k * .07; zz = z + bh - k - 1
-            for u in range(int(94 * 2 * h)):
+        for k in range(max(1, round((5 if n else 7) * p.k))):
+            f = .5 + k * .07; zz = int(round((z + bh) * p.k)) - k - 1
+            for u in range(p.W(2 * h)):
                 x0, y0 = p.G(c - h, c + h); X, Y = x0 + u, y0 + u // 2 - zz - 1; p.px(X, Y, mul(p.A[Y, X, :3], f)); x0, y0 = p.G(c + h, c + h); X, Y = x0 + u, y0 - u // 2 - zz - 1; p.px(X, Y, mul(p.A[Y, X, :3], f))
         z += bh
         for k in range(3): box(bw + (rw - bw) * (.22 + .2 * k), z, z + 1, 3.4 - .5 * k, 30 + n * 4 + k); z += 1                     # 3단 받침
         h = rw * s0 / 2; m = (lv[n + 1][0] if n < 4 else 40) * s0 / 2 + .012; rise = 5 if n < 4 else 7
-        lift = lambda u, n_: 3 if min(u, n_ - 1 - u) < 3 else 2 if min(u, n_ - 1 - u) < 7 else 1 if min(u, n_ - 1 - u) < 13 else 0          # 살짝 들린 처마 끝
+        lift = (lambda u, n_: 3 if min(u, n_ - 1 - u) < 3 else 2 if min(u, n_ - 1 - u) < 7 else 1 if min(u, n_ - 1 - u) < 13 else 0) if p.k > .8 else (lambda u, n_: 1 if min(u, n_ - 1 - u) < 4 else 0)          # 살짝 들린 처마 끝
         A, B = [(c - h, c - h, z + 3), (c + h, c - h, z + 3), (c + h, c + h, z + 3), (c - h, c + h, z + 3)], [(c - m, c - m, z + 2 + rise), (c + m, c - m, z + 2 + rise), (c + m, c + m, z + 2 + rise), (c - m, c + m, z + 2 + rise)]
         tile = lambda pal, b0, sd: (lambda x, y: pal[max(0, min(5, int(b0 + noise(x // 3, y // 2, sd) * 1.5 + (.45 if (x + y) & 1 else 0))))])
         p.quad([A[0], A[1], B[1], B[0]], tile(ST_L, 1.2, 50 + n)); p.quad([A[3], A[0], B[0], B[3]], tile(ST_L, .5, 60 + n))
         p.quad([A[2], A[3], B[3], B[2]], tile(ST_L, .2, 70 + n)); p.quad([A[1], A[2], B[2], B[1]], tile(ST_R, .2, 80 + n))
         for side, pal in (('l', ST_L), ('r', ST_R)):
-            x0, y0 = p.G(c - h, c + h) if side == 'l' else p.G(c + h, c + h); W = int(round(94 * 2 * h))
+            x0, y0 = p.G(c - h, c + h) if side == 'l' else p.G(c + h, c + h); W = p.W(2 * h)
             for u in range(W):
-                yb = y0 + (u // 2 if side == 'l' else -(u // 2)) - z - lift(u, W)
-                for k in range(4): p.px(x0 + u, yb - k, pal[3] if k == 0 else pal[0] if k == 3 else pal[1 if noise(u // 5, k, n) < .7 else 2])
+                yb = y0 + (u // 2 if side == 'l' else -(u // 2)) - int(round(z * p.k)) - lift(u, W)
+                for k in range(E): p.px(x0 + u, yb - k, pal[3] if k == 0 else pal[0] if k == E - 1 else pal[1 if noise(u // 5, k, n) < .7 else 2])
         z += 2 + rise - 1
     box(44, z, z + 3, 1.5, 90); box(26, z + 3, z + 7, 1.8, 91)                                     # 노반
-    for t in range(9):                                                                          # 둘레 말뚝과 줄(앞쪽 두 면)
-        for (a, b) in ((.12 + .08 * t, .775), (.785, .10 + .08 * t)):
-            if b > .7 and .44 < a < .6: continue
+    p.zoom()
+    for t in range(8):                                                                          # 둘레 말뚝과 줄(앞쪽 두 면)
+        for (a, b) in ((.30 + .052 * t, .665), (.665, .30 + .052 * t)):
+            if b > .6 and .45 < a < .55: continue
             x, y = p.G(a, b)
-            for v in range(7): p.px(x, y - v, H('d8683c') if v < 6 else H('f0a070')); p.px(x + 1, y - v, H('983820'))
-    tree(p, .93, .92, 7, 5)
+            for v in range(5): p.px(x, y - v, H('d8683c') if v < 4 else H('f0a070'))
+    import pixel_hd2 as P
+    for a, b, q in ((.50, .72, 'e84858'), (.53, .76, '4878d0'), (.76, .55, 'f0c040'), (.35, .77, 'e87898')): P.person(p, a, b, q)
     return p.out()
 
 # ------------------------------------------------------------------ 하림(b44): 익산 하림 본사 사옥

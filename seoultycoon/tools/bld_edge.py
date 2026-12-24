@@ -4,7 +4,7 @@ import io, os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import yx_table
-root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); Y = np.array([.3, .59, .11]); NEW = (2, 13, 20, 21, 33, 42, 43)
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); Y = np.array([.3, .59, .11]); NEW = (2, 33)
 def assemble(S, r, empty=False):
     """시트(2배) → 조립 그림과 각 화소의 시트 좌표. 바닥 타일 아래쪽(시트 맨 밑 16줄)도 포함한다."""
     H = S.shape[0]; m = r['rects'][0]; MY = [e for e in r['frames'][-1] if e[0] == 0][0][2]; y0 = (MY + m[3]) * 2; C = np.zeros((y0 + 40, 230, 4), np.uint8); src = np.full(C.shape[:2] + (2,), -1)

@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import strips as ST, mayor_sheet as MS
-NEW = (2, 13, 20, 21, 33, 42, 43); SKIP = (2, 9, 13, 20, 21, 26, 33, 42); Y = np.array([.3, .59, .11])
+NEW = (2, 33); SKIP = (2, 9, 13, 20, 21, 26, 33, 42); Y = np.array([.3, .59, .11])
 def reference():
     cnt = Counter(); L = []; C = []
     for k in sorted(ST.TABLE):

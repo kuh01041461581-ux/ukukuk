@@ -209,65 +209,65 @@ def jeonsu():
 BL, BR = [H(c) for c in ('d87860', 'c46450', 'a84c40', 'ecb49c')], [H(c) for c in ('a85448', '94443e', '783436', 'bc8078')]; TL, TR = [H(c) for c in ('dcc8a4', 'c8b08c', 'a89070')], [H(c) for c in ('a89080', '907868', '746054')]
 def brick(pal, u, v): return pal[3] if v % 3 == 0 and (u + v) % 4 == 0 else pal[2] if v % 3 == 0 else pal[1] if (u + (v // 3) * 2) % 5 == 0 else pal[0]
 def church():
-    p = P2(13); lawn(p, 0, 1, 0, 1, 6); V = [H(c) for c in ('ecdcc0', 'e0ceb0', 'd0bc9c')]
+    p = P2(13); lawn(p, 0, 1, 0, 1, 6); [tree(p, a, b, r, 6) for a, b, r in ((.06, .18, 9), (.18, .07, 9), (.05, .36, 7), (.36, .06, 8), (.05, .54, 7), (.58, .07, 7))]; V = [H(c) for c in ('ecdcc0', 'e0ceb0', 'd0bc9c')]
     p.top(0, 1, .74, .84, 0, lambda a, b, x, y: V[int(noise(x // 2, y, 5) * 2.6)]); p.top(.90, 1, .0, 1, 0, lambda a, b, x, y: V[int(noise(x // 2, y, 6) * 2.6)])
-    a0, a1, b0, b1 = .05, .72, .22, .64; shadow(p, .90, .97, .34, .60)
+    a0, a1, b0, b1 = .12, .70, .27, .60; shadow(p, .83, .92, .37, .58)
     def wall(L):
         def f(u, v, n, h):
             pal = BL if L else BR
             if v < 3: return H('b8b0b0') if L else H('847c8c')
-            c = u % 13
+            c = u % 11
             if c < 2: return (H('8c4030') if c else H('b05840')) if L else H('5c2c2c')                    # 붉은 나무 기둥
-            if 6 <= v < 20 and 4 <= c < 11:
-                if c in (4, 10) or v in (6, 19) : return H('fff4e4') if L else H('b8a4a8')
-                return H('fff4e4') if c == 7 or v == 13 else (H('58809c') if v < 13 else H('88b8cc'))
+            if 5 <= v < 15 and 3 <= c < 10:
+                if c in (3, 9) or v in (5, 14): return H('fff4e4') if L else H('b8a4a8')
+                return H('fff4e4') if c == 6 or v == 10 else (H('58809c') if v < 10 else H('88b8cc'))
             return brick(pal, u, v)
         return f
-    p.wl(a0, a1, b1, 0, 25, wall(True)); p.wr(a1, b1, b0, 0, 25, wall(False))
-    e = .045; m = (b0 + b1) / 2; q = .13                                                           # 아래 처마 → 팔각 채광창 띠 → 윗지붕
-    surf(p, (a0 - e, b1 + e, 25), (a1, b1 + e, 25), (a1, m + q, 36), (a0 + .03, m + q, 36), giwa(GI_L)); eave(p, (a0 - e, b1 + e, 25), (a1, b1 + e, 25), 1)
+    p.wl(a0, a1, b1, 0, 19, wall(True)); p.wr(a1, b1, b0, 0, 19, wall(False))
+    e = .04; m = (b0 + b1) / 2; q = .10                                                           # 아래 처마 → 팔각 채광창 띠 → 윗지붕
+    surf(p, (a0 - e, b1 + e, 19), (a1, b1 + e, 19), (a1, m + q, 27), (a0 + .03, m + q, 27), giwa(GI_L)); eave(p, (a0 - e, b1 + e, 19), (a1, b1 + e, 19), 1)
     def clere(u, v, n, h):
         c = u % 7
         return H('b05840') if v in (0, h - 1) else H('f8ecd4') if c in (0, 6) else H('8c4030') if (c in (1, 5) and v in (1, h - 2)) else H('88c0d8') if (c + v) & 1 else H('5088ac')
-    p.wl(a0 + .02, a1, m + q, 36, 48, clere)
-    hip(p, a0 - .01, a1, m - q - .05, m + q + .055, 48, 73, .0, giwa(GI_L), giwa(GI_R), gable=lambda u, v, n, h: brick(BR, u, v)); eave(p, (a0 - .01, m + q + .055, 48), (a1, m + q + .055, 48), 1, 2)
-    x, y = p.G(a0 + .02, m, 75)
+    p.wl(a0 + .02, a1, m + q, 27, 37, clere)
+    hip(p, a0 - .01, a1, m - q - .04, m + q + .045, 37, 55, .0, giwa(GI_L), giwa(GI_R), gable=lambda u, v, n, h: brick(BR, u, v)); eave(p, (a0 - .01, m + q + .045, 37), (a1, m + q + .045, 37), 1, 2)
+    x, y = p.G(a0 + .02, m, 57)
     for v in range(8): p.px(x, y - v, H('e8e8f4'))
     for u in (-2, -1, 1, 2): p.px(x + u, y - 5, H('e8e8f4'))
     # 종탑(오른쪽 앞): 벽돌 + 화강암 모서리, 첨탑
-    a0, a1, b0, b1, T = .70, .90, .34, .60, 84
+    a0, a1, b0, b1, T = .67, .83, .355, .555, 62
     def tw(L):
         def f(u, v, n, h):
             pal, t = (BL, TL) if L else (BR, TR); e = min(u, n - 1 - u); k = u - n // 2
             if v < 4: return t[1] if v else t[2]
-            if v in (24, 25, 52, 53) or v >= h - 3: return t[0] if v in (25, 53) or v == h - 1 else t[2]
-            if e < 3: return t[0] if (v // 4) & 1 else t[1]
-            if v < 24:                                                                              # 아치 출입구
-                r = (k / 6.2) ** 2 + (max(0, v - 14) / 7) ** 2
+            if v in (18, 19, 38, 39) or v >= h - 3: return t[0] if v in (19, 39) or v == h - 1 else t[2]
+            if e < 2: return t[0] if (v // 4) & 1 else t[1]
+            if v < 18:                                                                              # 아치 출입구
+                r = (k / 5) ** 2 + (max(0, v - 10) / 5.5) ** 2
                 if r <= .62: return H('3c2028') if k == 0 or not L else H('6c3c2c') if v % 6 else H('4c2820')
                 if r <= 1: return t[0]
-            elif 54 <= v < h - 3 or 54 <= v:                                                             # 종루 살창 두 개
-                for c in (-4, 4):
-                    r = ((k - c) / 3.3) ** 2 + (max(0, v - 70) / 5) ** 2
-                    if v > 56 and r <= .5: return H('2c2434') if v % 3 else t[2]
-                    if v > 55 and r <= 1.1: return t[0]
+            elif 40 <= v:                                                             # 종루 살창 두 개
+                for c in (-3, 3):
+                    r = ((k - c) / 2.5) ** 2 + (max(0, v - 52) / 4) ** 2
+                    if v > 42 and r <= .5: return H('2c2434') if v % 3 else t[2]
+                    if v > 41 and r <= 1.1: return t[0]
             return brick(pal, u, v)
         return f
     p.wl(a0, a1, b1, 0, T, tw(True)); p.wr(a1, b1, b0, 0, T, tw(False))
-    x, y = p.G((a0 + a1) / 2, b1, 39); disc(p, x, y, 8, .5); x, y = p.G(a1, (b0 + b1) / 2, 39); disc(p, x, y, 8, -.5, .84)
+    x, y = p.G((a0 + a1) / 2, b1, 29); disc(p, x, y, 6, .5); x, y = p.G(a1, (b0 + b1) / 2, 29); disc(p, x, y, 6, -.5, .84)
     e = .022; p.wl(a0 - e, a1 + e, b1 + e, T - 1, T + 3, lambda u, v, n, h: TL[0] if v > 1 else TL[1] if u % 3 else TL[2]); p.wr(a1 + e, b1 + e, b0 - e, T - 1, T + 3, lambda u, v, n, h: TR[0] if v > 1 else TR[1] if u % 3 else TR[2])
-    SL, SR = [H(c) for c in ('a89484', '94806f', '7c685c')], [H(c) for c in ('706068', '5c4e58', '483c48')]; ap = ((a0 + a1) / 2, (b0 + b1) / 2, T + 52); z = T + 3
+    SL, SR = [H(c) for c in ('a89484', '94806f', '7c685c')], [H(c) for c in ('706068', '5c4e58', '483c48')]; ap = ((a0 + a1) / 2, (b0 + b1) / 2, T + 37); z = T + 3
     sp = lambda pal: (lambda u, v, n, h: pal[2] if v % 5 == 0 else pal[1] if (u + v // 5) % 4 == 0 else pal[0])
     surf(p, (a0 - e, b0 - e, z), (a1 + e, b0 - e, z), ap, ap, sp(SL)); surf(p, (a0 - e, b1 + e, z), (a1 + e, b1 + e, z), ap, ap, sp(SL)); surf(p, (a1 + e, b1 + e, z), (a1 + e, b0 - e, z), ap, ap, sp(SR)); ln(p, (a1 + e, b1 + e, z), ap, H('d0c0b0'), SL[1], 1)
     x, y = p.G(*ap)
-    for v in range(12): p.px(x, y - v, H('f8f0e0')); p.px(x + 1, y - v, H('a89c98'))
-    for u in range(-3, 5): p.px(x + u, y - 8, H('f8f0e0'))
-    x, y = p.G(.36, .90)                                                                        # 흰 성모상
-    for v in range(20):
-        w = 4 if v < 6 else 3 if v < 9 else 2 if v < 17 else 1
-        for u in range(-w, w + 1): p.px(x + u, y - v, (H('d8d0c8') if v < 6 else H('ffffff')) if u < 1 else H('b4b0c0'))
-    for a, b in ((.08, .90), (.20, .93), (.55, .93), (.70, .91)): tree(p, a, b, 7, 5)
-    tree(p, .96, .16, 7, 5)
+    for v in range(9): p.px(x, y - v, H('f8f0e0')); p.px(x + 1, y - v, H('a89c98'))
+    for u in range(-2, 4): p.px(x + u, y - 6, H('f8f0e0'))
+    x, y = p.G(.40, .885)                                                                       # 흰 성모상
+    for v in range(15):
+        w = 3 if v < 4 else 2 if v < 12 else 1
+        for u in range(-w, w + 1): p.px(x + u, y - v, (H('d8d0c8') if v < 4 else H('ffffff')) if u < 1 else H('b4b0c0'))
+    for a, b, c in ((.60, .79, 'e84858'), (.64, .80, '4878d0'), (.94, .50, 'f0c040')): person(p, a, b, c)
+    for a, b, r in ((.07, .92, 7), (.20, .93, 6), (.56, .93, 7), (.72, .93, 6), (.96, .14, 7), (.86, .20, 6)): tree(p, a, b, r, 5)
     return p.out()
 
 # ------------------------------------------------------------------ 춘포역(b21)

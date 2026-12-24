@@ -15,8 +15,8 @@ import pixel_style as PS
 from make_iksan_buildings import Sc
 import make_iksan_buildings as MB, make_iksan_hq as HQ, make_iksan_more as MO, make_iksan_civic as CV, make_iksan_landmarks as LM, make_iksan_icons as IC, make_iksan_chunpo as CK, make_iksan_arts as AR, make_iksan_jeonsu as JS
 # 익산 고유 건물만 새 도트를 쓴다. 그 밖의 건물(소방서·경찰서·학교·아파트·버스정류장·유치원·놀이터·체육공원 등)은 원본 도트를 그대로 두고 퀄리티만 올린다(enhance_orig).
-import pixel_direct as PXD, pixel_buildings as PB, pixel_hd as PHD, pixel_hd2 as PH2
-HDNEW = (3, 9, 13, 20, 21, 30, 38, 42, 43, 44, 45)                                                                     # pixel_hd: 192폭으로 바로 찍은 건물
+import pixel_direct as PXD, pixel_buildings as PB, pixel_hd as PHD, pixel_hd2 as PH2, pixel_hd3 as PH3
+HDNEW = (2, 3, 9, 13, 20, 21, 30, 33, 38, 42, 43, 44, 45)                                                                     # pixel_hd: 192폭으로 바로 찍은 건물
 PIXEL = {21, 2, 30, 42, 33, 20, 13, 43, 3, 9, 38, 44, 45}                                                       # 직접 도트로 찍은 건물(평면 색 + 윤곽선)
 import dotify as DT
 TREES = os.environ.get('TREES', '1') == '1'
@@ -45,7 +45,7 @@ def _dot_orig(fn, k, spots, mul=None, n1=24, mod=None):
         DT.LAST_HD = B; return A
     return f
 ART, LIB, JSU = 20, 42, 43                                                    # 게임이 붙이는 이름 기준 번호: 20=익산예술의전당, 42=익산도서관, 43=익산통합전수관, 30=백제왕궁(38=부영아파트는 원본 그대로)(26=한국은행은 원본 그대로) — docs/GAME_STATE.md
-ITEMS = {2: _dot_orig(LM.mireuksa, 2, [(0.05, 0.86), (0.93, 0.16)], (0.78, 0.76, 0.72), 18), 13: PH2.church, LIB: PH2.library, 21: PH2.chunpo, 33: PB.baseball, 30: PHD.palace, 3: PHD.costco, 38: PHD.buyoung, 44: PHD.harim, 45: PHD.maryong, ART: PH2.arts, JSU: PH2.jeonsu}
+ITEMS = {2: PH3.mireuk, 13: PH2.church, LIB: PH2.library, 21: PH2.chunpo, 33: PH3.ballpark, 30: PHD.palace, 3: PHD.costco, 38: PHD.buyoung, 44: PHD.harim, 45: PHD.maryong, ART: PH2.arts, JSU: PH2.jeonsu}
 # 롯데시네마·코스트코·테슬라·하림·농협은행·공설운동장·방송국·마룡이식당은 원본 도트에 간판만 고친다(make_iksan_retouch) → 아래에서 퀄리티 보정까지 받는다
 yx = bytearray(open(root + '/work/st2/yx.d', 'rb').read()); show = []; hd_show = []
 def on_tile(F, yc, s=1):
@@ -76,7 +76,7 @@ for k, fn in sorted(ITEMS.items()):
     F = on_tile(F, yc)
     if k in PIXEL:                                                     # 직접 찍은 도트·도트화한 석탑: 2배 층을 뭉개지 않고 또렷하게(석탑은 고해상도에서 도트화한 판, 나머지는 Scale2x)
         import pc_hd as _PH, numpy as _np2
-        F2 = DT.LAST_HD if (k in (2,) + HDNEW and DT.LAST_HD is not None and DT.LAST_HD.size == (192, Hc * 2)) else Image.fromarray(_PH.scale2x(_np2.asarray(F.convert('RGBA'))), 'RGBA')
+        F2 = DT.LAST_HD if (k in HDNEW and DT.LAST_HD is not None and DT.LAST_HD.size == (192, Hc * 2)) else Image.fromarray(_PH.scale2x(_np2.asarray(F.convert('RGBA'))), 'RGBA')
         DT.LAST_HD = None
     if k != 9 and k not in PIXEL:
         F = PS.stylize(F)
@@ -102,8 +102,6 @@ for k, fn in sorted(ITEMS.items()):
     open(f'{out}/b{k}.png', 'wb').write(data)
     for fi in range(len(ST.TABLE[k]['frames'])): show.append((k, F, ST.compose(k, S, rects, frame=fi, pos=pos)))
 open(root + '/st2android/mod/yx.d', 'wb').write(yx)
-import bld_tone; bld_tone.apply(out)                                    # 새 건물 색을 원본 건물 색에 맞춘다
-import bld_edge; bld_edge.apply(out)                                    # 검은 외곽선 풀기(간판보다 먼저)
 import enhance_orig as EN
 # 승마장(b9): 말이 울타리 안을 천천히 도는 12단계 동작을 고해상도 층에 넣는다(작게 움직여서 튀지 않게)
 def horse_phases(N=12):

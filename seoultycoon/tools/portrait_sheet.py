@@ -1,5 +1,5 @@
 """인물 16명(f0~f15): 사용자가 준 초상 시트(work/gpt/portraits.png)에서 한 명씩 잘라 원본 조각의 정확히 2배 크기 도트로 넣는다(첫 PNG=원본, 둘째 PNG=고해상도 층).
-STYLE: soft 면적 평균만 / crisp 또렷하게+색 정리 / rich crisp + 명암·색감 보강   → st2android/mod/f{0..15}.d"""
+STYLE: soft 면적 평균만 / crisp 또렷하게+색 정리 / rich crisp + 명암·색감 보강 / fine 살결 고르게·부드러운 외곽선(기본)   → st2android/mod/f{0..15}.d"""
 import io, os, sys
 import numpy as np
 from PIL import Image
@@ -18,7 +18,14 @@ def cut(im, x0, x1, y0, y1, blue=False, dark=False):
     if not blue: m &= ~(ring & (b > r + 22) & (b > g + 8) & (r + g + b > 230) & (yy < 0.55 * a.shape[0]))      # 머리카락 끝에 섞인 파란 배경 점을 지운다
     if dark: far = ndi.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1] <= 14; m &= ~(far & (b > r - 5) & (r + g + b > 210) & (yy < 0.7 * a.shape[0]) & (np.arange(a.shape[1])[None] < 0.22 * a.shape[1]))     # 짙은 머리 왼쪽 끝 사이로 비친 밝은 배경
     ys, xs = np.nonzero(m); return np.dstack([a, m * 255]).astype(np.uint8)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+def fine(a, w, h, ncol=56):
+    """세련된 도트: 살결은 고르게(중앙값), 눈·입·머릿결은 또렷하게, 주황 기를 던 살색, 외곽선은 검정 대신 같은 색을 조금 어둡게"""
+    rgb, m = MS.shrink(a, w, h); near = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True); f = rgb[tuple(near)]; per = lambda g: np.stack([g(f[..., c]) for c in range(3)], -1)
+    L = f @ np.array([.3, .59, .11]); sk = MS.is_skin(f) & m; flat = (np.clip(1 - np.abs(L - ndi.gaussian_filter(L, 1.4)) / 9, 0, 1) * ndi.gaussian_filter(sk.astype(float), .7))[..., None]
+    out = f + (f - per(lambda x: ndi.gaussian_filter(x, 1.0))) * .7; out = out * (1 - flat) + per(lambda x: ndi.median_filter(x, 3)) * flat + sk[..., None] * np.array([2., 5, 9]); out = np.clip(out, 0, 255)
+    o = np.zeros((h, w, 4), np.uint8); o[m, :3] = MS.quant_free(out[m], ncol); o[m, 3] = 255; e = m & ~ndi.binary_erosion(m, border_value=1); o[e, :3] = (o[e, :3] * .86).astype(np.uint8); return Image.fromarray(o, 'RGBA')
 def dot(a, w, h, style='crisp', ncol=64):
+    if style == 'fine': return fine(a, w, h)
     rgb, m = MS.shrink(a, w, h)
     if style != 'soft':
         near = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True); f = rgb[tuple(near)]; bl = np.stack([ndi.gaussian_filter(f[..., c], 1.0) for c in range(3)], -1); rgb = f + (f - bl) * 0.75
@@ -44,6 +51,6 @@ def cut_plain(a):
 def build(style):
     if not os.path.exists(SHEET): print('portraits.png 없음 — 인물 초상은 원본'); return
     for n, a in {**{f'f{i}': a for i, a in cuts().items()}, **extras()}.items():
-        MS.use_palette([n], [(255, 255, 255)] if n[1:].isdigit() else []); o = MS.orig(n); b = io.BytesIO(); fit(a, o.width * 2, o.height * 2, style, 0.97 if n[1:].isdigit() else 0.5).save(b, format='PNG', optimize=True); open(f'{MS.mod}/{n}.d', 'wb').write(MS.first_png(f'{MS.src}/{n}.d') + b.getvalue())
+        MS.use_palette([n], [(255, 255, 255)] if n[1:].isdigit() else []); o = MS.orig(n); b = io.BytesIO(); fit(a, o.width * 2, o.height * 2, style if n[1:].isdigit() or style != 'fine' else 'crisp', 0.97 if n[1:].isdigit() else 0.5).save(b, format='PNG', optimize=True); open(f'{MS.mod}/{n}.d', 'wb').write(MS.first_png(f'{MS.src}/{n}.d') + b.getvalue())
     print('인물 초상 16명·장식', style)
-if __name__ == '__main__': build(os.environ.get('PORTRAIT', 'crisp'))
+if __name__ == '__main__': build(os.environ.get('PORTRAIT', 'fine'))

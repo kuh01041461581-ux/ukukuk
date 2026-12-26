@@ -14,6 +14,8 @@ Expression: calm, faint closed-mouth smile.
 Rendering: crisp chunky square pixels as if drawn on a 140 x 140 pixel grid and enlarged, all pixels the same size and aligned; limited palette of about 40 colours; skin in 5 warm tones; light from the upper left; hair with a few clear highlight strands. NO black outline: edges are only a slightly darker shade of the same colour. No blur, no gradients, no dithering noise.
 Background: one flat solid blue (#3050D0). No text, no frame, no shadow.
 """
+REF = """The attached picture is a clothing reference (the woman's jacket, cropped at the neck). Draw the clothes to match it: same raspberry-red jacket, same lapel and shoulder shape, same large white-pink blouse collar, same body angle, same colours and light. The blouse is buttoned up to just below the collarbones, a neat formal look. Take only the clothes from it: draw new hair, face and neck that belong to this body, ignore its black hair remnant, its dark outline, its blur and its background, and extend the jacket naturally where the reference is cropped.
+"""
 KEEP = "The attached picture is the reference portrait. Reproduce it exactly as an edit: same canvas, same size, same position, same hair, same head outline, same ears, neck, clothes, colours, pixel size and flat blue background. Change ONLY this: "
 HAPPY = "bright happy smile, upper teeth showing, cheeks slightly raised, eyes slightly narrowed."; ANGRY = "angry: eyebrows drawn down together, hard stare, clenched teeth showing."
 FACE = {'s3': "the facial features (eyebrows, eyes, nose, mouth) become those of an exceptionally graceful, refined, soft-featured person after cosmetic surgery; ", 's4': "the facial features (eyebrows, eyes, nose, mouth) become a comically failed cosmetic surgery: flat thick eyebrows, small round startled eyes, wide flat nose, big lips, harmless and funny; ", 's5': "the facial features (eyebrows, eyes, nose, mouth) become those of a strikingly handsome movie star after cosmetic surgery: sharp straight nose, deep clear eyes, defined eyebrows; "}
@@ -22,7 +24,8 @@ EDIT = {'happy': "the expression (eyebrows, eyes, mouth): " + HAPPY, 'angry': "t
 for k, t in FACE.items(): EDIT[k + '_calm'] = t + "calm expression, mouth closed."; EDIT[k + '_happy'] = t + HAPPY; EDIT[k + '_angry'] = t + ANGRY
 if __name__ == '__main__':
     d = sys.argv[1]; os.makedirs(d + '/out', exist_ok=True); n = 0
+    from PIL import Image; r = Image.open(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/assets/gpt/body_j.png').convert('RGB'); r = r.crop((3, 3, r.width - 3, r.height)); r.resize((r.width * 3, r.height * 3), Image.LANCZOS).save(d + '/ref_suit.png')      # f_base 에 -i 로 넣는 정장 참고
     for w, who in WHO.items():
-        open(f'{d}/{w}_base.txt', 'w').write(RULE.format(out=w + '_base') + BASE.format(who=who)); n += 1
+        open(f'{d}/{w}_base.txt', 'w').write(RULE.format(out=w + '_base') + BASE.format(who=who) + (REF if w == 'f' else '')); n += 1
         for e, t in EDIT.items(): open(f'{d}/{w}_{e}.txt', 'w').write(RULE.format(out=f'{w}_{e}') + KEEP + t + "\nEverything outside that must stay pixel-for-pixel in place.\n"); n += 1
     print(n, '개')

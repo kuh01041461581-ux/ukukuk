@@ -1,0 +1,17 @@
+Use your built-in image generation tool to create exactly ONE image, using the attached image as the layout reference, then copy the resulting PNG to ./out/b1.png. Do not write code to draw it. Do not generate more than one image.
+
+Image: redraw the attached 2x2 sheet of four isometric building sprites as much higher quality hand-crafted pixel art, in the style of a mid-2000s Korean mobile city management game.
+Keep for every building: its place in the grid, its size, its silhouette, its diamond-shaped lot, and the exact 2:1 isometric angle (lot edges drop 1 pixel for every 2 across). Light comes from the upper left: left-facing walls bright, right-facing walls darker.
+Improve: material texture, light and shade, depth under eaves, richer trees and grass, small lively details.
+Top left: weathered white granite Korean stone pagoda, two complete lower storeys, upper storeys broken away on the left side, on a wide sandy temple site with foundation stones.
+Top right: baseball stadium with blue seats, white canopy, green field with mowing stripes, brown infield, scoreboard, four light towers.
+Bottom left: small Catholic church with a long grey Korean tiled roof, red brick walls and a square brick bell tower in front with clocks and pyramid roof.
+Bottom right: modern white arts center, curved lower hall with blue glass strips and a tall plain stage tower behind. Leave the tower wall completely blank, no lettering.
+Rendering: crisp chunky square pixels, each building as if drawn 192 pixels wide, limited bright palette, no black outlines, no blur, no dithering noise.
+Background: one flat solid magenta (#FF00FF), no shadow outside the lots, no text, no letters, no frame.
+
+[다음 시트: Top left ~ Bottom right 네 줄만 바꾼다]
+2) palace library jeonsu chunpo — palace: small five-storey tan granite stone pagoda on a wide walled palace site with foundation stones / library: modern white library with wood panels, book-shelf windows and roof garden, blank dark sign board / jeonsu: Korean tiled-roof hall with a small pavilion in front, blank sign board / chunpo: tiny old railway station with green slate gable roof, rails in front, blank white sign board
+3) costco harim maryong buyoung — costco: large warehouse store with red and blue bands and rooftop parking, blank front wall / harim: modern food company head office, blank sign / maryong: Korean restaurant with teal tiled roof and a cute teal baby-dragon head on top, blank sign board / buyoung: Korean apartment towers, blank side walls
+4) horse — riding ground with white fence, stable, brown horse and white horse with riders
+간판 글씨는 GPT 가 쓰면 깨지므로 비워 두게 하고 코드로 다시 찍는다.

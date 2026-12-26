@@ -16,6 +16,19 @@ Background: one flat solid blue (#3050D0). No text, no frame, no shadow.
 """
 REF = """The attached picture is a clothing reference (the woman's jacket, cropped at the neck). Draw the clothes to match it: same raspberry-red jacket, same lapel and shoulder shape, same large white-pink blouse collar, same body angle, same colours and light. The blouse collar is open at the neck with the top button undone, an ordinary business look, so the whole neck and the collarbones are visible. Take only the clothes from it: draw new hair, face and neck that belong to this body, ignore its black hair remnant, its dark outline, its blur and its background, and extend the jacket naturally where the reference is cropped.
 """
+# 2차: 1차 기준 그림(<w>_v1.png)을 넣고 얼굴을 더 크게, 목을 짧게, 더 젊고 미형으로 (사용자 요청 12-27)
+YOUNG = {
+ 'f': "She is now in her early 30s and clearly prettier: refined, attractive adult Korean actress-like features, soft oval face with a slim smooth jaw, large clear bright eyes with neat lashes and gentle double eyelids, slim natural eyebrows, small straight nose, soft coral lips, fresh even skin without lines. Still an elegant, intelligent city mayor. Same brown hairstyle, but shiny and full.",
+ 'm0': "He is now about 40 and clearly more handsome: a dignified leading-actor look, firm defined jaw without a double chin, slimmer cheeks, straight nose, bright confident eyes, neat strong eyebrows, smooth healthy skin with almost no wrinkles, fully black hair without grey, same swept-back hairstyle. Still recognisable as a solid, reliable mayor.",
+ 'm2': "He is now about 32 and more handsome: a clean, stylish Korean actor look, slim oval face, clear bright eyes, straight nose, neat eyebrows, soft smile, smooth fresh skin. Same black side-parted hairstyle."}
+SIZE = {'f': "Proportions: keep exactly the head size, head position and short neck of the attached picture (its head was enlarged and lowered by hand on purpose). Repair the rough places left by that edit around the jaw, the hair tips and the collar so that everything is one natural drawing. Shoulders and clothes stay the same.",
+        'm0': "Proportions: keep the head size, neck and shoulders as they are.", 'm2': "Proportions: keep the head size and shoulders as they are; the neck slightly shorter."}
+REDO = """The attached picture is the first version of this portrait. Draw an improved version in exactly the same pixel art style, same canvas, same pixel size, same clothes and clothes colours, same light, same flat solid blue background (#3050D0), same calm faint closed-mouth smile.
+Changes:
+1. {size}
+2. Face: {young}
+Natural adult proportions, not chibi, not anime, not a doll. Hair, face, neck and clothes are one continuous drawing. NO black outline, no blur, no gradients, no text.
+"""
 KEEP = "The attached picture is the reference portrait. Reproduce it exactly as an edit: same canvas, same size, same position, same hair, same head outline, same ears, neck, clothes, colours, pixel size and flat blue background. Change ONLY this: "
 HAPPY = "bright happy smile, upper teeth showing, cheeks slightly raised, eyes slightly narrowed."; ANGRY = "angry: eyebrows drawn down together, hard stare, clenched teeth showing."
 FACE = {'s3': "the facial features (eyebrows, eyes, nose, mouth) become those of an exceptionally graceful, refined, soft-featured person after cosmetic surgery; ", 's4': "the facial features (eyebrows, eyes, nose, mouth) become a comically failed cosmetic surgery: flat thick eyebrows, small round startled eyes, wide flat nose, big lips, harmless and funny; ", 's5': "the facial features (eyebrows, eyes, nose, mouth) become those of a strikingly handsome movie star after cosmetic surgery: sharp straight nose, deep clear eyes, defined eyebrows; "}
@@ -27,5 +40,6 @@ if __name__ == '__main__':
     from PIL import Image; r = Image.open(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/assets/gpt/body_j.png').convert('RGB'); r = r.crop((3, 3, r.width - 3, r.height)); r.resize((r.width * 3, r.height * 3), Image.LANCZOS).save(d + '/ref_suit.png')      # f_base 에 -i 로 넣는 정장 참고
     for w, who in WHO.items():
         open(f'{d}/{w}_base.txt', 'w').write(RULE.format(out=w + '_base') + BASE.format(who=who) + (REF if w == 'f' else '')); n += 1
+        open(f'{d}/{w}_redo.txt', 'w').write(RULE.format(out=w + '_base') + REDO.format(young=YOUNG[w], size=SIZE[w])); n += 1
         for e, t in EDIT.items(): open(f'{d}/{w}_{e}.txt', 'w').write(RULE.format(out=f'{w}_{e}') + KEEP + t + "\nEverything outside that must stay pixel-for-pixel in place.\n"); n += 1
     print(n, '개')

@@ -24,7 +24,7 @@ final class GfxLib {
             int bx = (short) (((d[i + 4] & 0xff) << 8) | (d[i + 5] & 0xff)), by = (short) (((d[i + 6] & 0xff) << 8) | (d[i + 7] & 0xff)); int[] wh3 = new int[2];
             int[] p3 = H.pf.decodePng(java.util.Arrays.copyOfRange(d, i + 8, d.length), wh3); if (p3 != null) { s.big = p3; s.bigW = wh3[0]; s.bigH = wh3[1]; s.bigX = bx; s.bigY = by; } break; }
         if (s.big != null && d.length > 13 && d[d.length - 5] == 'M' && d[d.length - 4] == 'A' && d[d.length - 3] == 'Y' && d[d.length - 2] == 'R') s.mayor = d[d.length - 1] - '0';
-        if (s.big != null && s.w == 24 && s.h == 26) for (int i = 8; i + 13 <= d.length; i++) if (d[i] == 'B' && d[i + 1] == 'I' && d[i + 2] == 'G' && d[i + 3] == 'K' && d[i + 4] >= 1 && d[i + 4] <= 2) {      // 성형 얼굴: 시장별 그림
+        if (s.big != null && ((s.w == 24 && s.h == 26) || (s.w == 53 && s.h == 49))) for (int i = 8; i + 13 <= d.length; i++) if (d[i] == 'B' && d[i + 1] == 'I' && d[i + 2] == 'G' && d[i + 3] == 'K' && d[i + 4] >= 1 && d[i + 4] <= 2) {      // 성형 얼굴·폭탄머리: 시장별 그림
             java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(d); int k = d[i + 4], bx = bb.getShort(i + 5), by = bb.getShort(i + 7), n = bb.getInt(i + 9); if (n <= 0 || i + 13 + n > d.length) continue; int[] wh4 = new int[2];
             int[] p4 = H.pf.decodePng(java.util.Arrays.copyOfRange(d, i + 13, i + 13 + n), wh4); if (p4 == null) continue;
             if (s.bigs == null) { s.bigs = new int[][]{s.big, s.big, s.big}; int[] z = {s.bigW, s.bigH, s.bigX, s.bigY}; s.bigAt = new int[][]{z, z, z}; }

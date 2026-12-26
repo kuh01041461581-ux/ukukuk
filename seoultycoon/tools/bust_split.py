@@ -11,6 +11,8 @@ TAB = {'m0': (0, (42, 47), (37, 47), (42, 47)), 'f': (1, (41, 47), (32, 47), (38
 W, H, AX = 140, 150, 130                 # 작업판(HD 화소). 기준점 = (AX, H)
 TALL = {'m0': 124, 'f': 124, 'm2': 122}  # 머리 꼭대기 ~ 아래 끝(원본과 같은 높이)
 MIDX = {'m0': 68, 'f': 80, 'm2': 66}     # 얼굴 가운데 x
+WIG = {'m0': (54, 74), 'f': (49, 74), 'm2': (60, 75)}      # 폭탄머리(fh6) 왼쪽 위
+PERM = {}                                # 시장별 폭탄머리 조각 자리(작업판 마스크)
 WORK = 4; TOL = 0.06
 def load(p):
     a = np.asarray(Image.open(p).convert('RGB')).astype(float); bg = np.median(np.concatenate([a[:6].reshape(-1, 3), a[:, :6].reshape(-1, 3)[: a.shape[0] * 3]]), 0)
@@ -40,8 +42,8 @@ def main(w, src, out):
     names = [f[len(w) + 1:-4] for f in sorted(os.listdir(src)) if f.startswith(w + '_') and f.endswith('.png') and f != f'{w}_base.png']; fr = {'base': rgb}; bad = []
     for n in names:                                    # 표정 그림을 base 에 맞춘다(얼굴 밖으로만 잰다)
         b, bm = load(f'{src}/{w}_{n}.png'); r = a.shape[0] / b.shape[0]; b = np.asarray(Image.fromarray(b.astype(np.uint8)).resize(a.shape[1::-1], Image.BILINEAR)).astype(float) if r != 1 else b; bm = np.asarray(Image.fromarray(bm).resize(a.shape[1::-1])) if r != 1 else bm
-        rg = ring & (yy >= cut) if n == 'thin' else ring; best = None; q = (0., 0., 1.); st = 1.5 / s
-        def err(q): c, cm = place(b, bm, box, s * q[2], mx, w, q[0], q[1]); return (np.abs(c - rgb).mean(-1)[rg & cm].sum() + 90. * (rg & ~cm).sum() + 90. * (cm & ~mk & ((yy >= cut) | (n != 'thin'))).sum()) / rg.sum() / 255
+        rg = ring & (yy >= cut) if n == 'thin' else (oval & (yy < chin)) | (mk & (yy > H - 16)) if n == 'perm' else ring; best = None; q = (0., 0., 1.); st = 1.5 / s
+        def err(q): c, cm = place(b, bm, box, s * q[2], mx, w, q[0], q[1]); return (np.abs(c - rgb).mean(-1)[rg & cm].sum() + 90. * (rg & ~cm).sum() + 90. * (cm & ~mk & ((yy >= cut) | (n != 'thin')) & (n != 'perm')).sum()) / rg.sum() / 255
         best = err(q)
         while st > .2 / s and best > .015:
             c = min(((err(t), t) for t in [(q[0] + i * st, q[1] + j * st, q[2] * (1 + l * st * s * .008)) for i, j, l in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))])); 
@@ -51,6 +53,9 @@ def main(w, src, out):
         if not ok: bad.append(n)
     keep = {'base': mk}; full = {'base': rgb.copy()}
     for n in names:
+        if n == 'perm':                                # 폭탄머리: 얼굴 타원 밖에서 기준 그림과 달라진 곳. 턱 근처부터는 머리카락 색만(옷·목 제외)
+            c, cm = fr[n]; lum = c @ np.array([.3, .59, .11]); hairy = (lum < 112) & (c[..., 0] - c[..., 2] < 105) & (c[..., 0] < 180); df = (np.abs(c - rgb).mean(-1) > 14) | ~mk; z = cm & ~oval & np.where(yy < cut + (chin - cut) * .7, (yy < cut) | df, df & hairy)
+            z = ndi.binary_closing(z, iterations=1) & cm & ~oval; lb, q = ndi.label(z); z = lb == 1 + int(np.argmax(ndi.sum(z, lb, range(1, q + 1)))); PERM[w] = z; o = rgb.copy(); o[z] = c[z]; full[n] = o; keep[n] = z | (mk & (yy >= cut)); continue
         c, cm = fr[n]; z = (yy < cut) if n == 'thin' else oval; o = rgb.copy(); o[z] = c[z]; full[n] = o; keep[n] = np.where(z, cm if n == 'thin' else mk, mk)
     if 'thin' not in full:                              # 대머리 그림이 아직 없으면: 머리 위쪽 가운데를 이마 살로 바꾼 임시 모양
         o = rgb.copy(); ht = np.nonzero(mk.any(1))[0][0]; hs = np.nonzero(mk[cut])[0]; mid = (hs[0] + hs[-1]) / 2; rw = (hs[-1] - hs[0]) / 2 - 5; ry = cut + 2 - ht - 5; e = (np.abs(xx - mid) / rw) ** 2.5 + (np.maximum(cut + 2 - yy, 0) / ry) ** 2.5 < 1; e &= yy < cut
@@ -68,15 +73,16 @@ def emit(w, full, keep, oval, cut, chin, out, bad=()):
     if 'thin' in full:                                # 가발·대머리 때 이마가 비지 않게 바탕에도 맨머리를 깐다(평소 머리 밖으로 나가지 않는 만큼만)
         g = keep['thin'] & zone['fh']; D[g] = full['thin'][g]; F |= g; o3 = (org['fh'][0], H - 2 * (fh[1] + M.orig(f'fh{3+k}').height)); P[f'fh{3+k}'] = piece(full['thin'], keep['thin'] & (yy < cut), *o3)
     P[f'fd{k}'] = piece(D, F, *org['fd']); fid = {'base': k * 3, 'happy': k * 3 + 1, 'angry': k * 3 + 2}
+    if 'perm' in full: ow = (AX - 2 * WIG[w][0], H - 2 * WIG[w][1]); P[f'fh6_{k}'] = piece(full['perm'], PERM[w], *ow)
     for t in (3, 4, 5): fid.update({f's{t}_{e}': t * 3 + j for j, e in enumerate(('calm', 'happy', 'angry'))})
     for n in full:
         if n in fid: P[f'ff{fid[n]}' + (f'_{k}' if fid[n] >= 9 else '')] = piece(full[n], oval & mk, *org['ff'])
     if out: [write(n, out, p) for n, p in P.items()]
     tot = 0; sheet = []
     for n in full:                                      # 게임 좌표로 다시 겹쳐 원래 그림과 비교
-        R = Image.new('RGBA', (W + 40, H + 40)); q = [f'fb{k}', f'fd{k}', f'ff{fid.get(n, k*3)}' + (f'_{k}' if fid.get(n, 0) >= 9 else ''), f'fh{3+k}' if n == 'thin' else f'fh{k}']
-        for t in q: dx, dy, im = P[t]; o = o3 if t == f'fh{3+k}' else org[t[:2]]; R.alpha_composite(im, (int(o[0] + dx) + 20, int(o[1] + dy) + 20))
-        r = np.asarray(R)[20:20 + H, 20:20 + W]; d = ((r[..., 3] > 0) != keep[n]) | ((r[..., :3] != full[n]).any(-1) & keep[n]); tot += int(d.sum()); im = Image.new('RGBA', (W, H), (110, 150, 200, 255)); im.alpha_composite(Image.fromarray(r)); sheet.append(im.resize((W * 3, H * 3), 0))
+        R = Image.new('RGBA', (W + 40, H + 40)); q = [f'fb{k}', f'fd{k}', f'ff{fid.get(n, k*3)}' + (f'_{k}' if fid.get(n, 0) >= 9 else ''), f'fh{3+k}' if n == 'thin' else f'fh6_{k}' if n == 'perm' else f'fh{k}']
+        for t in q: dx, dy, im = P[t]; o = o3 if t == f'fh{3+k}' else ow if t[:3] == 'fh6' else org[t[:2]]; R.alpha_composite(im, (int(o[0] + dx) + 20, int(o[1] + dy) + 20))
+        r = np.asarray(R)[20:20 + H, 20:20 + W]; kp = keep[n] | (F & (yy < cut)) if n == 'perm' else keep[n]; d = ((r[..., 3] > 0) != kp) | ((r[..., :3] != full[n]).any(-1) & keep[n]); tot += int(d.sum()); im = Image.new('RGBA', (W, H), (110, 150, 200, 255)); im.alpha_composite(Image.fromarray(r)); sheet.append(im.resize((W * 3, H * 3), 0))
     S = Image.new('RGB', (len(sheet) * W * 3, H * 3))
     for i, im in enumerate(sheet): S.paste(im.convert('RGB'), (i * W * 3, 0))
     S.save(f'{out}/{w}_check.png') if out else None; xr = np.nonzero(mk.any(0))[0]; print(f'{w}: 다시 겹친 차이 {tot}화소, 가로 {(xr[0]-AX)/2:.0f}~{(xr[-1]+1-AX)/2:+.0f}칸(여유 -63~+3), 다시 뽑을 것 {list(bad)}'); return P, tot, bad

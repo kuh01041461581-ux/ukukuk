@@ -42,7 +42,7 @@ def main(w, src, out):
     names = [f[len(w) + 1:-4] for f in sorted(os.listdir(src)) if f.startswith(w + '_') and f.endswith('.png') and f != f'{w}_base.png']; fr = {'base': rgb}; bad = []
     for n in names:                                    # 표정 그림을 base 에 맞춘다(얼굴 밖으로만 잰다)
         b, bm = load(f'{src}/{w}_{n}.png'); r = a.shape[0] / b.shape[0]; b = np.asarray(Image.fromarray(b.astype(np.uint8)).resize(a.shape[1::-1], Image.BILINEAR)).astype(float) if r != 1 else b; bm = np.asarray(Image.fromarray(bm).resize(a.shape[1::-1])) if r != 1 else bm
-        rg = ring & (yy >= cut) if n == 'thin' else (oval & (yy < chin)) | (mk & (yy > H - 16)) if n == 'perm' else ring; best = None; q = (0., 0., 1.); st = 1.5 / s
+        rg = ring & (yy >= cut) if n == 'thin' else (oval & (yy < chin)) | (mk & (yy > H - 16)) if n == 'perm' else ring; best = None; q = (0., 0., 1.); st = 3 / s
         def err(q): c, cm = place(b, bm, box, s * q[2], mx, w, q[0], q[1]); return (np.abs(c - rgb).mean(-1)[rg & cm].sum() + 90. * (rg & ~cm).sum() + 90. * (cm & ~mk & ((yy >= cut) | (n != 'thin')) & (n != 'perm')).sum()) / rg.sum() / 255
         best = err(q)
         while st > .2 / s and best > .015:

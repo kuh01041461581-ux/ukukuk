@@ -36,11 +36,22 @@ EDIT = {'happy': "the expression (eyebrows, eyes, mouth): " + HAPPY, 'angry': "t
         'perm': "the hair becomes a comically huge round curly perm (afro-like, many small tight curls, same hair colour) that surrounds the head like a ball, at least as large as the present hair on every side so that none of the old hair shape sticks out, and completely inside the canvas; the face from the eyebrows down, the neck and the clothes stay exactly the same.",
         'thin': "the hair on top of the head has mostly fallen out: bald smooth shiny crown and forehead with only a few thin strands left on top. The hair at the sides, below eyebrow level, stays exactly the same."}
 for k, t in FACE.items(): EDIT[k + '_calm'] = t + "calm expression, mouth closed."; EDIT[k + '_happy'] = t + HAPPY; EDIT[k + '_angry'] = t + ANGRY
+SHEET = """The attached picture is the reference portrait. Make ONE square image that is a sheet of {c} columns x {r} rows: the SAME portrait bust {n} times, one per equal-sized cell. In every cell the bust has exactly the same size, pose, position within the cell, head outline, ears, neck, shoulders, clothes, colours and light as the reference; it is complete, never cropped, and never touches a neighbouring cell: leave a clear strip of plain background around every bust, also below it. Only the listed part changes from cell to cell.
+Cells, left to right, top to bottom:
+{cells}
+Rendering: the same crisp chunky pixel art as the reference, no black outline, no blur, no gradients. Background: one flat solid blue (#3050D0) everywhere. No lines between cells, no text, no numbers, no frame.
+"""
+def sheets():
+    a = [('happy', 'expression: ' + HAPPY), ('angry', 'expression: ' + ANGRY), ('thin', EDIT['thin'] + ' Expression calm as in the reference.'), ('perm', EDIT['perm'].replace('completely inside the canvas', 'completely inside its cell') + ' Expression calm as in the reference.')]
+    b = [(k, FACE[k] + x) for k in FACE for x in ('calm, mouth closed.', HAPPY, ANGRY)]
+    yield 'face', 2, 2, a, ''
+    yield 'surgery', 3, 3, b, 'Hair, head outline and clothes are identical in all nine cells. The three cells of one row are the same new face with three expressions.\n'
 if __name__ == '__main__':
     d = sys.argv[1]; os.makedirs(d + '/out', exist_ok=True); n = 0
     from PIL import Image; r = Image.open(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/assets/gpt/body_j.png').convert('RGB'); r = r.crop((3, 3, r.width - 3, r.height)); r.resize((r.width * 3, r.height * 3), Image.LANCZOS).save(d + '/ref_suit.png')      # f_base 에 -i 로 넣는 정장 참고
     for w, who in WHO.items():
         open(f'{d}/{w}_base.txt', 'w').write(RULE.format(out=w + '_base') + BASE.format(who=who) + (REF if w == 'f' else '')); n += 1
         open(f'{d}/{w}_redo.txt', 'w').write(RULE.format(out=w + '_base') + REDO.format(young=YOUNG[w], size=SIZE[w])); n += 1
+        for s, c, r, L, more in sheets(): open(f'{d}/{w}_{s}.txt', 'w').write(RULE.format(out=f'{w}_{s}') + SHEET.format(c=c, r=r, n=c * r, cells='\n'.join(f'{i + 1}. {t}' for i, (_, t) in enumerate(L))) + more); n += 1
         for e, t in EDIT.items(): open(f'{d}/{w}_{e}.txt', 'w').write(RULE.format(out=f'{w}_{e}') + KEEP + t + "\nEverything outside that must stay pixel-for-pixel in place.\n"); n += 1
     print(n, '개')

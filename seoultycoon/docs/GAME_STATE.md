@@ -28,6 +28,7 @@
 
 ## 시장 초상 조각
 - `tools/mayor_sheet.py`: `assets/gpt/whole.png`(2줄 x 9칸)의 통머리를 바탕(fd)·머리카락(fh)·표정(ff)으로 나눠 같은 자리에 놓는다. 예전 base_head/body_final/male_fit 단계는 빌드에서 뺐다.
+- (정정) ff9~17 은 특정 시장 것이 아니라 성형 결과 3종으로, 누구에게나 나온다. 정확한 좌표표와 새 방식은 `docs/MAYOR_REDRAW_PLAN.md`.
 - 원본 조각 위치(1배 화소, fd 왼쪽 위 기준): 표정 x = 5/9/5, 상체 = (-27,24)/(-15,27)/(-22,27).
 - 여자 시장(fd1·fh1·ff3~5·9~14): `tools/fem_whole.py` 가 `assets/gpt/fem_faces.png`(표정 9장)의 얼굴+머리카락 통그림을 그대로 쓰고 머리끝만 어깨까지 늘인다(예전 가발 방식은 fem_head.py). 새 건물 색 맞춤은 `tools/bld_tone.py`(BLD_TONE=0 끔).
 - 인물 16명(f0~f15)·장식(fa0~fa2)·파마 머리(fh6)는 `tools/portrait_sheet.py` 가 `assets/gpt/portraits.png`·`wig.png` 에서 만든다(PORTRAIT=soft|crisp|rich|fine, 기본 fine. 장식·파마 머리는 crisp).

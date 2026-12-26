@@ -1,0 +1,72 @@
+"""흉상 한 장 → 게임 조각. python3 -I tools/bust_split.py <f|m0|m2> <그림폴더> <나올폴더>
+게임은 상체(fb) → 얼굴 바탕(fd) → 표정(ff) → 앞머리(fh) 순서로 겹친다. 모두 한 장에서 잘라 내므로 다시 겹치면 원래 그림과 같다(끝에서 검사한다).
+표정 그림은 얼굴 타원 안쪽만 쓰고 나머지는 base 화소를 쓴다. 얼굴 밖이 base 와 어긋난 그림은 '다시 뽑기'로 알린다."""
+import sys, os, io, struct
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mayor_sheet as M
+# 게임 기준점(상체 오른쪽 아래)에서 빼는 원본 화소: 상체 크기 / fd / ff / fh(왼쪽 아래)
+TAB = {'m0': (0, (42, 47), (37, 47), (42, 47)), 'f': (1, (41, 47), (32, 47), (38, 47)), 'm2': (2, (48, 48), (43, 48), (48, 48))}
+W, H, AX = 140, 150, 130                 # 작업판(HD 화소). 기준점 = (AX, H)
+TALL = {'m0': 124, 'f': 124, 'm2': 122}  # 머리 꼭대기 ~ 아래 끝(원본과 같은 높이)
+MIDX = {'m0': 74, 'f': 80, 'm2': 66}     # 얼굴 가운데 x
+WORK = 4; TOL = 0.06
+def load(p):
+    a = np.asarray(Image.open(p).convert('RGB')).astype(float); bg = np.median(np.concatenate([a[:6].reshape(-1, 3), a[:, :6].reshape(-1, 3)[: a.shape[0] * 3]]), 0)
+    m = np.abs(a - bg).max(-1) > 60; lb, n = ndi.label(m); s = ndi.sum(m, lb, range(1, n + 1)); return a, ndi.binary_fill_holes(lb == 1 + int(np.argmax(s)))
+def skin(a): return (a[..., 0] > 150) & (a[..., 0] > a[..., 1] + 12) & (a[..., 1] > a[..., 2]) & (a[..., 0] - a[..., 2] < 150) & (a[..., 1] > 95)
+def place(a, m, box, s, mx, w, dx=0., dy=0.):
+    """box(그림 좌표)와 배율 s 로 작업판(WORK 배)에 얹고, 칸마다 평균 → (rgb, mask)"""
+    y0, y1 = box; k = W * WORK, H * WORK; f = 1 / (s * WORK); mat = (f, 0, mx - MIDX[w] / s + dx, 0, f, y1 - H / s + dy)
+    im = Image.fromarray(np.dstack([a * m[..., None], m * 255.]).clip(0, 255).astype(np.uint8), 'RGBA')
+    if f > 1.2: im = Image.fromarray(np.dstack([ndi.uniform_filter(np.asarray(im)[..., c].astype(float), f) for c in range(4)]).astype(np.uint8), 'RGBA')
+    b = np.asarray(im.transform(k, Image.AFFINE, mat, Image.BILINEAR)).astype(float).reshape(H, WORK, W, WORK, 4).mean((1, 3)); al = b[..., 3] / 255; return b[..., :3] / np.maximum(al, .02)[..., None], al > .5
+def face_oval(rgb, m):
+    s = ndi.binary_opening(skin(rgb) & m, iterations=2); s[H - 40:] = False; lb, n = ndi.label(s); z = ndi.sum(s, lb, range(1, n + 1)); ys, xs = np.nonzero(lb == 1 + int(np.argmax(z))); return np.median(xs), ys, xs
+def piece(rgb, z, x0, y0):
+    """작업판 조각 → BIGH 꼬리표에 쓸 (offset, PNG)"""
+    ys, xs = np.nonzero(z); a = np.dstack([rgb, z * 255]).astype(np.uint8); a[~z] = 0; y, x = ys.min(), xs.min(); return x - x0, y - y0, Image.fromarray(a[y:ys.max() + 1, x:xs.max() + 1], 'RGBA')
+def write(n, out, p):
+    dx, dy, im = p; b = io.BytesIO(); im.save(b, 'PNG'); open(f'{out}/{n}.d', 'wb').write(M.first_png(f'{M.src}/{n.split("_")[0]}.d') + b'BIGH' + struct.pack('>hh', int(dx), int(dy)) + b.getvalue())
+def main(w, src, out):
+    os.makedirs(out, exist_ok=True); k, fd, ff, fh = TAB[w]; hh = M.orig(f'fh{k}').height; org = {'fb': (AX - 2 * M.orig(f'fb{k}').width, H - 2 * M.orig(f'fb{k}').height), 'fd': (AX - 2 * fd[0], H - 2 * fd[1]), 'ff': (AX - 2 * ff[0], H - 2 * ff[1]), 'fh': (AX - 2 * fh[0], H - 2 * (fh[1] + hh))}
+    a, m = load(f'{src}/{w}_base.png'); ys = np.nonzero(m.any(1))[0]; box = (ys[0], ys[-1] + 1); s = TALL[w] / (box[1] - box[0]); mx = np.nonzero(m)[1].mean()
+    for _ in range(3): rgb, mk = place(a, m, box, s, mx, w); cx, fy, fx = face_oval(rgb, mk); mx += (cx - MIDX[w]) / s
+    rgb, mk = place(a, m, box, s, mx, w); cx, fy, fx = face_oval(rgb, mk); top = int(np.percentile(fy, 1)); chin = int(np.percentile(fy, 99)); hw = (np.percentile(fx, 98) - np.percentile(fx, 2)) / 2
+    yy, xx = np.mgrid[0:H, 0:W]; cy = top + (chin - top) * .56; oval = (((xx - cx) / (hw * .86)) ** 2 + ((yy - cy) / ((chin - top) * .46)) ** 2) < 1; cut = int(top + (chin - top) * .24); oval &= yy >= cut
+    zone = {'fb': mk & (yy >= chin + 1), 'fh': mk & (yy < cut), 'fd': mk & (yy >= cut) & (yy <= chin)}; ring = mk & ~ndi.binary_dilation(oval, iterations=3)
+    names = [f[len(w) + 1:-4] for f in sorted(os.listdir(src)) if f.startswith(w + '_') and f.endswith('.png') and f != f'{w}_base.png']; fr = {'base': rgb}; bad = []
+    for n in names:                                    # 표정 그림을 base 에 맞춘다(얼굴 밖으로만 잰다)
+        b, bm = load(f'{src}/{w}_{n}.png'); r = a.shape[0] / b.shape[0]; b = np.asarray(Image.fromarray(b.astype(np.uint8)).resize(a.shape[1::-1], Image.BILINEAR)).astype(float) if r != 1 else b; bm = np.asarray(Image.fromarray(bm).resize(a.shape[1::-1])) if r != 1 else bm
+        rg = ring & (yy >= cut) if n == 'thin' else ring; best = None; q = (0., 0., 1.); st = 1.5 / s
+        def err(q): c, cm = place(b, bm, box, s * q[2], mx, w, q[0], q[1]); return (np.abs(c - rgb).mean(-1)[rg & cm].sum() + 90. * (rg & ~cm).sum() + 90. * (cm & ~mk & ((yy >= cut) | (n != 'thin'))).sum()) / rg.sum() / 255
+        best = err(q)
+        while st > .2 / s:
+            c = min(((err(t), t) for t in [(q[0] + i * st, q[1] + j * st, q[2] * (1 + l * st * s * .008)) for i, j, l in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))])); 
+            if c[0] < best - 1e-5: best, q = c
+            else: st /= 2
+        c, cm = place(b, bm, box, s * q[2], mx, w, q[0], q[1]); ok = best < TOL; print(f'{w}_{n}: 이동 {q[0]*s:+.1f},{q[1]*s:+.1f} 크기 {q[2]:.3f} 얼굴 밖 차이 {best:.3f}', '' if ok else '← 다시 뽑기'); fr[n] = (c, cm)
+        if not ok: bad.append(n)
+    keep = {'base': mk}; full = {'base': rgb.copy()}
+    for n in names:
+        c, cm = fr[n]; z = (yy < cut) if n == 'thin' else oval; o = rgb.copy(); o[z] = c[z]; full[n] = o; keep[n] = np.where(z, cm if n == 'thin' else mk, mk)
+    pal = Image.fromarray(np.concatenate([full[n][keep[n]] for n in full]).clip(0, 255).astype(np.uint8)[None]).quantize(64, Image.MEDIANCUT, dither=0)       # 모든 장이 같은 색표를 쓴다
+    for n in full: full[n] = np.asarray(Image.fromarray(full[n].clip(0, 255).astype(np.uint8)).quantize(palette=pal, dither=0).convert('RGB'))
+    B = full['base']; P = {f'fb{k}': piece(B, zone['fb'], *org['fb']), f'fh{k}': piece(B, zone['fh'], *org['fh'])}; F = zone['fd'].copy(); D = B.copy()
+    if 'thin' in names:                                # 가발·대머리 때 이마가 비지 않게 바탕에도 맨머리를 깐다(평소 머리 밖으로 나가지 않는 만큼만)
+        g = keep['thin'] & zone['fh']; D[g] = full['thin'][g]; F |= g; o3 = (org['fh'][0], H - 2 * (fh[1] + M.orig(f'fh{3+k}').height)); P[f'fh{3+k}'] = piece(full['thin'], keep['thin'] & (yy < cut), *o3)
+    P[f'fd{k}'] = piece(D, F, *org['fd']); fid = {'base': k * 3, 'happy': k * 3 + 1, 'angry': k * 3 + 2}
+    for t in (3, 4, 5): fid.update({f's{t}_{e}': t * 3 + j for j, e in enumerate(('calm', 'happy', 'angry'))})
+    for n in full:
+        if n in fid: P[f'ff{fid[n]}' + (f'_{k}' if fid[n] >= 9 else '')] = piece(full[n], oval & mk, *org['ff'])
+    for n, p in P.items(): write(n, out, p)
+    tot = 0; sheet = []
+    for n in full:                                      # 게임 좌표로 다시 겹쳐 원래 그림과 비교
+        R = Image.new('RGBA', (W + 40, H + 40)); q = [f'fb{k}', f'fd{k}', f'ff{fid.get(n, k*3)}' + (f'_{k}' if fid.get(n, 0) >= 9 else ''), f'fh{3+k}' if n == 'thin' else f'fh{k}']
+        for t in q: dx, dy, im = P[t]; o = o3 if t == f'fh{3+k}' else org[t[:2]]; R.alpha_composite(im, (int(o[0] + dx) + 20, int(o[1] + dy) + 20))
+        r = np.asarray(R)[20:20 + H, 20:20 + W]; d = ((r[..., 3] > 0) != keep[n]) | ((r[..., :3] != full[n]).any(-1) & keep[n]); tot += int(d.sum()); im = Image.new('RGBA', (W, H), (110, 150, 200, 255)); im.alpha_composite(Image.fromarray(r)); sheet.append(im.resize((W * 3, H * 3), 0))
+    S = Image.new('RGB', (len(sheet) * W * 3, H * 3))
+    for i, im in enumerate(sheet): S.paste(im.convert('RGB'), (i * W * 3, 0))
+    S.save(f'{out}/{w}_check.png'); xr = np.nonzero(mk.any(0))[0]; print(f'{w}: 다시 겹친 차이 {tot}화소, 가로 {(xr[0]-AX)/2:.0f}~{(xr[-1]+1-AX)/2:+.0f}칸(여유 -63~+3), 다시 뽑을 것 {bad}'); return tot, bad
+if __name__ == '__main__': main(*sys.argv[1:4])

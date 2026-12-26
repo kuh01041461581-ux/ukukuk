@@ -23,6 +23,12 @@ final class GfxLib {
         for (int i = 8; i + 12 <= d.length; i++) if (d[i] == 'B' && d[i + 1] == 'I' && d[i + 2] == 'G' && d[i + 3] == 'H') {         // 통머리: 'BIGH' + 오프셋 2개(short) + PNG
             int bx = (short) (((d[i + 4] & 0xff) << 8) | (d[i + 5] & 0xff)), by = (short) (((d[i + 6] & 0xff) << 8) | (d[i + 7] & 0xff)); int[] wh3 = new int[2];
             int[] p3 = H.pf.decodePng(java.util.Arrays.copyOfRange(d, i + 8, d.length), wh3); if (p3 != null) { s.big = p3; s.bigW = wh3[0]; s.bigH = wh3[1]; s.bigX = bx; s.bigY = by; } break; }
+        if (s.big != null && d.length > 13 && d[d.length - 5] == 'M' && d[d.length - 4] == 'A' && d[d.length - 3] == 'Y' && d[d.length - 2] == 'R') s.mayor = d[d.length - 1] - '0';
+        if (s.big != null && s.w == 24 && s.h == 26) for (int i = 8; i + 13 <= d.length; i++) if (d[i] == 'B' && d[i + 1] == 'I' && d[i + 2] == 'G' && d[i + 3] == 'K' && d[i + 4] >= 1 && d[i + 4] <= 2) {      // 성형 얼굴: 시장별 그림
+            java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(d); int k = d[i + 4], bx = bb.getShort(i + 5), by = bb.getShort(i + 7), n = bb.getInt(i + 9); if (n <= 0 || i + 13 + n > d.length) continue; int[] wh4 = new int[2];
+            int[] p4 = H.pf.decodePng(java.util.Arrays.copyOfRange(d, i + 13, i + 13 + n), wh4); if (p4 == null) continue;
+            if (s.bigs == null) { s.bigs = new int[][]{s.big, s.big, s.big}; int[] z = {s.bigW, s.bigH, s.bigX, s.bigY}; s.bigAt = new int[][]{z, z, z}; }
+            s.bigs[k] = p4; s.bigAt[k] = new int[]{wh4[0], wh4[1], bx, by}; i += 12 + n; }
         if (d.length > 12 && d[d.length - 4] == 'S' && d[d.length - 3] == 'K' && d[d.length - 2] == 'I' && d[d.length - 1] == 'P') s.skip = true;
         return s;
     }
@@ -85,6 +91,8 @@ final class GfxLib {
             if (src.w == 56 && src.h == 96 && dst.hasClip && dst.ch == 12) { x -= 12; y -= 2; dst.cx -= 12; dst.cy -= 2; restore = true; }       // 메인 메뉴 글자 시트
             if (System.getenv("LOGALL") != null && src.w >= 16 && src.w <= 140 && x > 40 && x < 200 && y > 100 && y < 200) H.pf.log("ALL " + src.w + "x" + src.h + " at " + x + "," + y + " p0=" + Integer.toHexString(src.px[src.px.length / 2]) + " p1=" + Integer.toHexString(src.px[src.px.length / 3]));
             if (src.skip) return 0;
+            if (src.mayor >= 0) Surf.curMayor = src.mayor;
+            if (src.bigs != null) { int k = Surf.curMayor; src.big = src.bigs[k]; src.bigW = src.bigAt[k][0]; src.bigH = src.bigAt[k][1]; src.bigX = src.bigAt[k][2]; src.bigY = src.bigAt[k][3]; }
             if (src.big != null) { dst.drawBig(src, x, y); return 0; }
             if (System.getenv("LOGFACE") != null && ((src.w == 24 && src.h == 26) || (src.w >= 32 && src.w <= 34 && src.h >= 13 && src.h <= 15) || (src.w == 53 && src.h == 49) || (src.h >= 19 && src.h <= 23 && src.w >= 56 && src.w <= 70))) H.pf.log("FACE " + src.w + "x" + src.h + " at " + x + "," + y + " h=" + java.util.Arrays.hashCode(src.px));
             if (System.getenv("DILOG") != null && ((src.w == 37 && src.h == 31) || (src.w == 77 && src.h == 11))) H.pf.log("L" + src.w + " at " + x + "," + y + " clip=" + dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch);

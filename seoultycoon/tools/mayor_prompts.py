@@ -33,6 +33,7 @@ KEEP = "The attached picture is the reference portrait. Reproduce it exactly as 
 HAPPY = "bright happy smile, upper teeth showing, cheeks slightly raised, eyes slightly narrowed."; ANGRY = "angry: eyebrows drawn down together, hard stare, clenched teeth showing."
 FACE = {'s3': "the facial features (eyebrows, eyes, nose, mouth) become those of an exceptionally graceful, refined, soft-featured person after cosmetic surgery; ", 's4': "the facial features (eyebrows, eyes, nose, mouth) become a comically failed cosmetic surgery: flat thick eyebrows, small round startled eyes, wide flat nose, big lips, harmless and funny; ", 's5': "the facial features (eyebrows, eyes, nose, mouth) become those of a strikingly handsome movie star after cosmetic surgery: sharp straight nose, deep clear eyes, defined eyebrows; "}
 EDIT = {'happy': "the expression (eyebrows, eyes, mouth): " + HAPPY, 'angry': "the expression (eyebrows, eyes, mouth): " + ANGRY,
+        'perm': "the hair becomes a comically huge round curly perm (afro-like, many small tight curls, same hair colour) that surrounds the head; the forehead, ears' lower part, face, neck and clothes stay exactly the same.",
         'thin': "the hair on top of the head has mostly fallen out: bald smooth shiny crown and forehead with only a few thin strands left on top. The hair at the sides, below eyebrow level, stays exactly the same."}
 for k, t in FACE.items(): EDIT[k + '_calm'] = t + "calm expression, mouth closed."; EDIT[k + '_happy'] = t + HAPPY; EDIT[k + '_angry'] = t + ANGRY
 if __name__ == '__main__':

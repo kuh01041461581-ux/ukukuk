@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mayor_she
 TAB = {'m0': (0, (42, 47), (37, 47), (42, 47)), 'f': (1, (41, 47), (32, 47), (38, 47)), 'm2': (2, (48, 48), (43, 48), (48, 48))}
 W, H, AX = 140, 150, 130                 # 작업판(HD 화소). 기준점 = (AX, H)
 TALL = {'m0': 124, 'f': 124, 'm2': 122}  # 머리 꼭대기 ~ 아래 끝(원본과 같은 높이)
-MIDX = {'m0': 74, 'f': 80, 'm2': 66}     # 얼굴 가운데 x
+MIDX = {'m0': 70, 'f': 80, 'm2': 66}     # 얼굴 가운데 x
 WORK = 4; TOL = 0.06
 def load(p):
     a = np.asarray(Image.open(p).convert('RGB')).astype(float); bg = np.median(np.concatenate([a[:6].reshape(-1, 3), a[:, :6].reshape(-1, 3)[: a.shape[0] * 3]]), 0)
@@ -51,7 +51,7 @@ def main(w, src, out):
     keep = {'base': mk}; full = {'base': rgb.copy()}
     for n in names:
         c, cm = fr[n]; z = (yy < cut) if n == 'thin' else oval; o = rgb.copy(); o[z] = c[z]; full[n] = o; keep[n] = np.where(z, cm if n == 'thin' else mk, mk)
-    pal = Image.fromarray(np.concatenate([full[n][keep[n]] for n in full]).clip(0, 255).astype(np.uint8)[None]).quantize(64, Image.MEDIANCUT, dither=0)       # 모든 장이 같은 색표를 쓴다
+    pal = Image.fromarray(np.concatenate([full[n][keep[n]] for n in full]).clip(0, 255).astype(np.uint8)[None]).quantize(96, Image.MAXCOVERAGE, dither=0)       # 모든 장이 같은 색표를 쓴다
     for n in full: full[n] = np.asarray(Image.fromarray(full[n].clip(0, 255).astype(np.uint8)).quantize(palette=pal, dither=0).convert('RGB'))
     B = full['base']; P = {f'fb{k}': piece(B, zone['fb'], *org['fb']), f'fh{k}': piece(B, zone['fh'], *org['fh'])}; F = zone['fd'].copy(); D = B.copy()
     if 'thin' in names:                                # 가발·대머리 때 이마가 비지 않게 바탕에도 맨머리를 깐다(평소 머리 밖으로 나가지 않는 만큼만)

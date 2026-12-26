@@ -80,19 +80,19 @@ def body(k, head_hair):
         sk = ndi.binary_opening(sk) | (sk & (np.arange(H + up)[:, None] < r0)); L = E @ np.array([.3, .59, .11]); lo, hi = np.percentile(L[sk], (2, 96)); t = np.clip((L - lo) / (hi - lo), 0, 1.15)
         R = np.array([(182, 109, 85), (219, 146, 85), (237, 164, 98), (255, 200, 128), (255, 219, 170), (255, 236, 212)], float); st = np.array([-0.01, .12, .28, .52, .82, 1.15])
         for q in range(3): E[..., q] = np.where(sk, np.interp(t, st, R[:, q]), E[..., q])
-        o = np.zeros((H + up, W, 4), np.uint8); o[M, :3] = quant(np.clip(E[M], 0, 255), 56); o[M, 3] = 255; o = o[:H + up - DY]; paste(P, Image.fromarray(o, 'RGBA'), x, y - up); return P
+        o = np.zeros((H + up, W, 4), np.uint8); o[M, :3] = quant(np.clip(E[M], 0, 255), 56); o[M, 3] = 255; o = o[:H + up - DY]; paste(P, Image.fromarray(o, 'RGBA'), x, y - up); return __import__('fem_whole').neck(sys.modules[__name__], P, False)
     L = Image.new('RGBA', (110, 95)); fd = np.asarray(orig(f'fd{k}')).copy(); fb = orig(f'fb{k}'); L.alpha_composite(fb, (35 + bx, 30 + by)); fd[:17] = 0
     if k == 0: q = fd[:24, :8].astype(int); fd[:24, :8][q[..., 0] > q[..., 2] + 15] = 0                                                              # 원본 귀·목 옆선이 새 머리 밖으로 튀어나오지 않게
     if k == 1: fd[fd[..., :3].astype(int).sum(-1) < 230] = 0
     L.alpha_composite(Image.fromarray(fd, 'RGBA'), (35, 30)); a = np.asarray(L).copy()
     if k == 1: d = (a[..., 3] > 0) & (a[..., :3].astype(int).sum(-1) < 60) & (np.arange(95)[:, None] < 30 + by + 8); a[d] = 0
     hole = ndi.binary_fill_holes(a[..., 3] > 0) & (a[..., 3] == 0); al = (a[..., 3] > 0); lb, nn = ndi.label(al, np.ones((3, 3))); a[al & (lb != 1 + int(np.argmax(ndi.sum(al, lb, range(1, nn + 1)))))] = 0; al = a[..., 3] > 0; near = ndi.distance_transform_edt(~al, return_distances=False, return_indices=True); a[hole] = a[tuple(near)][hole]   # 줄무늬 사이 뚫린 화소는 옆 색으로
-    paste(P, hd_portrait(Image.fromarray(a, 'RGBA')), 0, 0); return P
+    paste(P, hd_portrait(Image.fromarray(a, 'RGBA')), 0, 0); return __import__('fem_whole').neck(sys.modules[__name__], P, True) if k == 1 else P
 HAIR = [(36, 28, 32), (60, 48, 52), (88, 72, 76)]                                               # 원본 머리는 검정 한 색이라 결 표현용 짙은 갈색 셋을 더한다
 FACES = {0: ['ff0', 'ff1', 'ff2'], 1: ['ff3', 'ff4', 'ff5'], 2: ['ff6', 'ff7', 'ff8']}
 def build():
     if not os.path.exists(gp + '/whole.png'): print('whole.png 없음 — 건너뜀'); return
-    import fem_head; Hs = heads(); FEM = fem_head.heads(sys.modules[__name__]); base = {}; TONE = {}
+    import fem_whole; Hs = heads(); FEM = fem_whole.heads(sys.modules[__name__]); base = {}; TONE = {}
     for k, c in CFG.items():
         use_palette(FACES[k] + [f'fd{k}', f'fh{k}'], HAIR)
         P = FEM[3].copy() if k == 1 else place(Hs[c['idx']], k, c['w']); m = P[..., 3] > 0

@@ -8,8 +8,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bust_split as B, bust_join as J, mayor_sheet as M
 USE = B.M.root + '/assets/gpt/bust/use'; NECK = dict(chin=101, down=4, nx=87, top=113)
 def png(im): b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return b.getvalue()
+# 드레스 몸의 살 밝기 → 새 얼굴에 쓰인 살색(어두운 쪽부터). 몸이 얼굴보다 밝고 노래서 따로 놀던 것을 맞춘다
+TONE = [(60, (96, 40, 34)), (128, (182, 90, 66)), (156, (219, 117, 83)), (177, (240, 150, 107)), (192, (249, 170, 119)), (208, (252, 187, 137)), (224, (253, 203, 159)), (231, (253, 211, 177)), (240, (254, 226, 203)), (255, (255, 244, 232))]
+def flesh(D):
+    from scipy import ndimage as ndi
+    a = D[..., :3].astype(float); r, g, b = a[..., 0], a[..., 1], a[..., 2]; m = (D[..., 3] > 0) & (r > 120) & (r > g + 8) & (g > b + 4) & (g > 70) & (r - g < 95); lb, n = ndi.label(m, np.ones((3, 3))); z = ndi.sum(m, lb, range(1, n + 1)); m &= np.isin(lb, 1 + np.nonzero(z >= 30)[0])
+    L = a @ np.array([.3, .59, .11]); o = D.copy()
+    for c in range(3): o[..., c] = np.where(m, np.interp(L, [k for k, _ in TONE], [v[c] for _, v in TONE]).round(), a[..., c]).astype(np.uint8)
+    return o
 def dress(full, keep, oval, cut, chin):
-    D = np.asarray(Image.open(M.root + '/assets/gpt/bust/body_dress.png').convert('RGBA')); dx = NECK['nx'] - B.MIDX['f']; dn = NECK['down']; F, K = {}, {}
+    D = flesh(np.asarray(Image.open(M.root + '/assets/gpt/bust/body_dress.png').convert('RGBA'))); dx = NECK['nx'] - B.MIDX['f']; dn = NECK['down']; F, K = {}, {}
     for n in full:
         if n == 'perm': continue
         o, _ = J.join(full[n].astype(float), keep[n], NECK['chin'], B.MIDX['f'], D, NECK['nx'], NECK['top'], down=dn); F[n] = o[..., :3]; K[n] = o[..., 3] > 0

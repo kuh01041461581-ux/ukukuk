@@ -12,6 +12,8 @@ def anchor(m):
 def main(sheet, base, out, w, kind):
     os.makedirs(out, exist_ok=True); c, r, names = SHEET[kind]; A = np.asarray(Image.open(sheet).convert('RGB')); B = np.asarray(Image.open(base).convert('RGB')); mb, bg = mask(B); bl, br, by = anchor(mb); H, W = B.shape[:2]; ch, cw = A.shape[0] // r, A.shape[1] // c
     for i, n in enumerate(names):
-        a = A[i // c * ch:(i // c + 1) * ch, i % c * cw:(i % c + 1) * cw]; m, _ = mask(a); l, rr, b = anchor(m); s = (rr - l) / (br - bl)
-        cell = Image.fromarray(np.dstack([a, m * 255]).astype(np.uint8), 'RGBA').transform((W, H), Image.AFFINE, (s, 0, l - bl * s, 0, s, b - by * s), Image.NEAREST); o = Image.new('RGBA', (W, H), tuple(int(v) for v in bg) + (255,)); o.alpha_composite(cell); o.convert('RGB').save(f'{out}/{w}_{n}.png'); print(f'{w}_{n}: 칸 배율 {1/s:.2f}')
+        ex = ch // 10 if n == 'perm' and i >= c else 0     # 높은 머리가 칸 위로 넘어간 만큼 더 읽는다
+        a = A[i // c * ch - ex:(i // c + 1) * ch, i % c * cw:(i % c + 1) * cw]; m, _ = mask(a); l, rr, b = anchor(m); s = (rr - l) / (br - bl)
+        up = H // 4 if n == 'perm' else 0            # 폭탄머리는 기준 그림보다 높다: 위로 더 넓은 종이에 담는다(bust_split 이 아래를 맞춰 읽는다)
+        cell = Image.fromarray(np.dstack([a, m * 255]).astype(np.uint8), 'RGBA').transform((W, H + up), Image.AFFINE, (s, 0, l - bl * s, 0, s, b - (by + up) * s), Image.NEAREST); o = Image.new('RGBA', (W, H + up), tuple(int(v) for v in bg) + (255,)); o.alpha_composite(cell); o.convert('RGB').save(f'{out}/{w}_{n}.png'); print(f'{w}_{n}: 칸 배율 {1/s:.2f}')
 if __name__ == '__main__': main(*sys.argv[1:6])

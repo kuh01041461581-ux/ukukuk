@@ -13,15 +13,20 @@ def dress(full, keep, oval, cut, chin):
     for n in full:
         if n == 'perm': continue
         o, _ = J.join(full[n].astype(float), keep[n], NECK['chin'], B.MIDX['f'], D, NECK['nx'], NECK['top'], down=dn); F[n] = o[..., :3]; K[n] = o[..., 3] > 0
-    if 'perm' in full: z = B.PERM['f'] = np.roll(B.PERM['f'], (dn, dx), (0, 1)); F['perm'] = np.where(z[..., None], np.roll(full['perm'], (dn, dx), (0, 1)), F['base']).astype(np.uint8); K['perm'] = z | (K['base'] & (np.mgrid[0:B.H, 0:B.W][0] >= cut + dn))
+    yy = np.mgrid[0:B.H, 0:B.W][0]
+    if 'f' in B.THIN: B.THIN['f'] = np.roll(B.THIN['f'], (dn, dx), (0, 1)) & (yy >= dn) | (yy < cut)
+    if 'perm' in full: z = B.PERM['f'] = (yy >= dn) & np.roll(B.PERM['f'], (dn, dx), (0, 1)); F['perm'] = np.where(z[..., None], np.roll(full['perm'], (dn, dx), (0, 1)), F['base']).astype(np.uint8); K['perm'] = z | (K['base'] & (np.mgrid[0:B.H, 0:B.W][0] >= cut + dn))
     for n in F:                                            # 목·몸·옆머리는 모두 평소 그림의 화소로 통일
         if n == 'perm': continue
-        z = np.roll(oval, (dn, dx), (0, 1)) if n != 'thin' else np.mgrid[0:B.H, 0:B.W][0] < cut + dn; F[n] = np.where(z[..., None], F[n], F['base']); K[n] = np.where(z, K[n], K['base'])
+        z = np.roll(oval, (dn, dx), (0, 1)) if n != 'thin' else B.THIN.get('f', yy < cut + dn) | (yy < cut + dn); F[n] = np.where(z[..., None], F[n], F['base']); K[n] = np.where(z, K[n], K['base'])
     return F, K, np.roll(oval, (dn, dx), (0, 1)), cut + dn, chin + dn
+def one(w): r = B.main(w, USE, ''); return w, r, (B.PERM.get(w), B.THIN.get(w))
 def main():
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(3) as ex: R = {w: (r, p) for w, r, p in ex.map(one, ('m0', 'f', 'm2'))}
     suit = os.environ.get('BODY', 'c') == 'j'; bad = 0; P = {}
     for w in ('m0', 'f', 'm2'):
-        r = B.main(w, USE, ''); full, keep, oval, cut, chin, miss = r; bad += len(miss)
+        r, pz = R[w]; [t.update({w: z}) for t, z in zip((B.PERM, B.THIN), pz) if z is not None]; full, keep, oval, cut, chin, miss = r; bad += len(miss)
         if w == 'f' and not suit: full, keep, oval, cut, chin = dress(full, keep, oval, cut, chin)
         for t in '345':
             for e, o in (('calm', 'base'), ('happy', 'happy'), ('angry', 'angry')):

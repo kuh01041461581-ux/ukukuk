@@ -311,8 +311,8 @@ internal sealed class Game2048 : MiniGame
 				if (!spr48) Txt(g, a.V.ToString(), (a.V < 100 ? 20f : (a.V < 1000 ? 17f : 14f)) * sc, 2, Color.White, cx - 42, cy - 42, 84, 84, StringAlignment.Center);
 			}
 		g.Restore(gs0);
-		Hint(g, "같은 숫자 두 개가 부딪히면 합쳐져요  (2 + 2 = 4)", 524 + 11.0, 11f, false, 1f);
-		Hint(g, "방향키 · 마우스로 끌기로 밀어요", 548 + 10.0, 10f, false, 1f);
+		Hint(g, "같은 숫자 두 개가 부딪히면 합쳐져요  (2 + 2 = 4)", 533, 11f, false, 1f);
+		Hint(g, "방향키 · 마우스로 끌기로 밀어요", 565, 10f, false, 1f);
 			using (GraphicsPath ub = Gfx.Round(new RectangleF(292, 96, 96, 28), 12)) using (SolidBrush ubb = new SolidBrush(Color.FromArgb(undos > 0 && snap != null ? 200 : 70, 143, 122, 102))) g.FillPath(ubb, ub);
 			Txt(g, "↶ 되돌리기 " + undos, 10.5f, 2, Color.White, 292, 96, 96, 28, StringAlignment.Center);
 	}
@@ -328,6 +328,7 @@ internal sealed class TypeGame : MiniGame
 	public override string Name { get { return "공문 타자"; } }
 	public override string Key { get { return "type"; } }
 	public override string Desc { get { return "공문 문구를 빨리 입력"; } }
+	private float statW = 120f;
 	public override string Help { get { return "문구 바로 아래 칸에 그대로 입력해요\n빨리 칠수록 시간이 늘고(+1~2초), 연속으로 치면 보너스!\n오타가 나면 빨간 안내가 나와요"; } }
 	public override string RightText { get { return Math.Ceiling(left) + "초"; } }
 	public override void Reset() { Score = 0; Over = false; left = 40; done = 0; keys = 0; streak = 0; phraseT = 0; bonusT = 0; bonusMsg = ""; bag.Clear(); Typed = ""; ClearTyped = true; NextPhrase(); }
@@ -395,7 +396,7 @@ internal sealed class TypeGame : MiniGame
 			if (cut > 0) Txt(g, tl[li].Substring(0, cut), 17f, 2, Color.FromArgb(255, 214, 90), 23, ly, W - 46, 34, StringAlignment.Near);
 			off += tl[li].Length + (target.Length > off + tl[li].Length && target[off + tl[li].Length] == ' ' ? 1 : 0);
 		}
-		{ int kk = keys + Strokes(target.Substring(0, Math.Min(target.Length, ok))); double el2 = Math.Max(1.0, PlayT); int kpm = PlayT > 3 ? (int)(kk * 60.0 / el2) : 0; Txt(g, done + "개 완료 · " + kk + "타 · 분당 " + kpm + "타", 12f, 1, Color.FromArgb(255, 255, 255, 255), 0, 320, W, 24, StringAlignment.Center); }
+		{ int kk = keys + Strokes(target.Substring(0, Math.Min(target.Length, ok))); double el2 = Math.Max(1.0, PlayT); int kpm = PlayT > 3 ? (int)(kk * 60.0 / el2) : 0; string stl = done + "개 완료 · " + kk + "타 · 분당 " + kpm + "타"; Txt(g, stl, 12f, 1, Color.FromArgb(255, 255, 255, 255), 0, 318, W, 22, StringAlignment.Center); statW = TxtW(stl, 12f, 1); }
 		{ // 빠르게 치면 보너스: 남은 시간 막대
 			float fw = (float)Math.Max(0.0, 1.0 - phraseT / FastT); using (GraphicsPath tg = Gfx.Round(new RectangleF(40, 298, W - 80, 6), 3)) using (SolidBrush tb = new SolidBrush(Color.FromArgb(50, 255, 255, 255))) g.FillPath(tb, tg);
 			if (fw > 0.01f) using (GraphicsPath tg = Gfx.Round(new RectangleF(40, 298, Math.Max(6f, (W - 80) * fw), 6), 3)) using (SolidBrush tb = new SolidBrush(fw > 0.35f ? Color.FromArgb(255, 214, 90) : Color.FromArgb(255, 140, 110))) g.FillPath(tb, tg);
@@ -408,10 +409,9 @@ internal sealed class TypeGame : MiniGame
 		{
 			Spr.Draw(g, "ms_ty3", 54f, 548f, 52f, 70f, 0f); Spr.Draw(g, "ms_ty1", 196f, 556f, 170f, 170f * 76f / 150f, 0f); Spr.Draw(g, "ms_ty2", 296f, 552f, 38f, 38f * 150f / 116f, -8f);
 			Spr.Draw(g, "ms_ty4", 350f, 112f, 54f, 54f * 137f / 150f, 6f); Spr.Draw(g, "ms_ty5", 46f, 114f, 48f, 48f * 130f / 150f, -8f);
-			Spr.Draw(g, "ms_ty0", W / 2f - 68f, 332f, 22f, 22f * 150f / 117f, -6f);
+			Spr.Draw(g, "ms_ty0", W / 2f - statW / 2f - 12f, 328f, 17f, 17f * 150f / 117f, -6f);
 		}
-		using (GraphicsPath hp1 = Gfx.Round(new RectangleF(24f, 490f, W - 48f, 20f), 10)) using (SolidBrush hb1 = new SolidBrush(Color.FromArgb(150, 12, 20, 44))) g.FillPath(hb1, hp1);
-		Txt(g, "문구 바로 아래 칸에 입력하세요 (노란 글자가 맞게 친 부분이에요)", 9.5f, 0, Color.FromArgb(235, 255, 255, 255), 0, 492, W, 18, StringAlignment.Center);
+		TxtP(g, "바로 아래 칸에 그대로 입력하세요 · 노란 글자 = 맞게 친 부분", 9.5f, 1, Color.White, W / 2f, 500f, 150);
 		DrawMascot(g, W - 60, 470, 70, (float)Math.Sin(t * 4) * 3);
 	}
 }

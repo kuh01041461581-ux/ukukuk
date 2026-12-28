@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -191,5 +191,37 @@ internal static class WinBench
 		if (File.Exists(lp)) { string t = File.ReadAllText(lp); W("== error.log (" + t.Length + "자)"); W(t.Substring(0, Math.Min(6000, t.Length))); } else W("== error.log 없음");
 	}
 	private sealed class Timer0 { private readonly object t; public Timer0(object o) { t = o; } public void Stop() { Call(t, "Stop"); } }
-	private static void Shots(string arg) { }
+	// ── 화면별 모습 저장: 메뉴 · 설명 · 카운트다운 · 일시정지 · 결과 · 이름 · 랭킹 ──
+	private static void Snap(MaryongGame f, string name)
+	{
+		using (Graphics fg = f.CreateGraphics()) using (BufferedGraphics bg = BufferedGraphicsManager.Current.Allocate(fg, f.ClientRectangle)) { for (int i = 0; i < 3; i++) Call(f, "OnPaint", new PaintEventArgs(bg.Graphics, f.ClientRectangle)); }
+		SaveFrame(f, Path.Combine(outDir, name + ".png"));
+	}
+	private static void Shots(string arg)
+	{
+		float sc = 1f; string only = null; foreach (string p in arg.Split(',')) { if (p.StartsWith("scale=")) sc = float.Parse(p.Substring(6), System.Globalization.CultureInfo.InvariantCulture); if (p.StartsWith("only=")) only = p.Substring(5); }
+		string lp = LogPath; if (File.Exists(lp)) File.Delete(lp);
+		MaryongGame f = OpenArcade(); new Timer0(Get(f, "tm")).Stop(); f.Hide(); MiniGame[] games = (MiniGame[])Get(f, "games"); Set(f, "ql", 0);
+		Action<MiniGame, bool> size = (m, wide) => { MiniGame.WantWide = wide; int lw = m == null ? 400 : m.LW; f.ClientSize = new Size((int)Math.Round(lw * sc), (int)Math.Round(600 * sc)); Call(f, "Relayout"); };
+		// 랭킹에 보일 기록 몇 개
+		foreach (string k in new[] { "bat", "kart" }) { try { File.WriteAllLines((string)Call(f, "RankPath", k), new[] { "홍길동|320", "마룡이|250", "주무관|180" }); } catch (Exception ex) { W("rank " + ex.Message); } }
+		Set(f, "state", 0); size(null, false); for (int pg = 0; pg < 12; pg++) { Set(f, "page", pg); try { if (pg * 6 >= games.Length) break; Snap(f, "u_menu" + pg); } catch (Exception ex) { W("menu " + ex.GetType().Name + " " + First(ex)); break; } }
+		Set(f, "state", 5); Set(f, "rkIdx", Array.FindIndex(games, x => x.Key == "bat")); Set(f, "g", games[0]); size(null, false); Snap(f, "u_rank");
+		foreach (MiniGame m in games)
+		{
+			if (only != null && !only.Split('+').Contains(m.Key)) continue;
+			for (int wd = 0; wd < (m.WideCap ? 2 : 1); wd++)
+			{
+				Spr.ReleaseAll(); ImgCache.Clear(); MiniGame.ClearTxt(); Set(f, "lastGKey", ""); Set(f, "g", m); try { m.Reset(); } catch { } size(m, wd == 1); try { m.Reset(); } catch { } string sfx = m.Key + (wd == 1 ? "_w" : "_p");
+				Set(f, "state", 1); Set(f, "lastDrawState", 1); Set(f, "stSince", -10.0); Set(f, "tt", 3.0); Snap(f, "u_help_" + sfx);
+				if (m.Key == "bat" || m.Key == "kart" || m.Key == "volley" || m.Key == "surv")
+				{
+					Call(f, "StartGame"); size(m, wd == 1); Set(f, "introT", 1.6f); Set(f, "introNum", 2); Snap(f, "u_intro_" + sfx); Set(f, "introT", 0f);
+					Set(f, "paused", true); Snap(f, "u_pause_" + sfx); Set(f, "paused", false); Set(f, "finT", 0.6f); Snap(f, "u_fin_" + sfx); Set(f, "finT", 0f);
+					m.Score = 280; Set(f, "board", Call(f, "LoadBoard", m.Key)); foreach (bool nr in new[] { true, false }) { Set(f, "newRecord", nr); Set(f, "prevBest", 250); Set(f, "pendScore", 280); Set(f, "thisKey", "마룡이"); foreach (int st in new[] { 3, 4 }) { Set(f, "state", st); Set(f, "lastDrawState", st); Snap(f, "u_" + (st == 3 ? "result" : "name") + (nr ? "N_" : "_") + sfx); } }
+				}
+			}
+		}
+		W("화면 저장 끝"); if (File.Exists(lp)) { string t = File.ReadAllText(lp); W("== error.log (" + t.Length + "자)"); W(t.Substring(0, Math.Min(6000, t.Length))); } else W("== error.log 없음");
+	}
 }

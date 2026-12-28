@@ -327,8 +327,8 @@ internal sealed class ShellGame : MiniGame
 		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, BaseY, W, H - BaseY), Color.FromArgb(150, 100, 62), Color.FromArgb(104, 66, 40), 90f)) g.FillRectangle(lb, 0, BaseY, W, H - BaseY);
 		using (Pen p = new Pen(Color.FromArgb(90, 255, 255, 255), 2f)) g.DrawLine(p, 0, BaseY, W, BaseY);
 		string top = phase == 0 ? "도장 위치를 기억하세요!" : (phase == 1 ? "…" : (phase == 2 ? "눈으로 따라가세요!" : (phase == 3 ? "도장은 어느 서류철 밑에?" : msg)));
-		Txt(g, top, 15f, 2, phase == 4 ? (chosen == target ? Color.FromArgb(255, 226, 120) : Color.FromArgb(255, 150, 160)) : Color.White, 0, 130, W, 34, StringAlignment.Center);
-		Txt(g, (round + 1) + "번째 판" + (n == 4 ? " · 서류철 4개" : ""), 11f, 1, Color.FromArgb(180, 255, 255, 255), 0, 100, W, 22, StringAlignment.Center);
+		TxtP(g, top, 15f, 2, phase == 4 ? (chosen == target ? Color.FromArgb(255, 226, 120) : Color.FromArgb(255, 170, 178)) : Color.White, W / 2f, 142f, 165);
+		TxtP(g, (round + 1) + "번째 판" + (n == 4 ? " · 서류철 4개" : ""), 10.5f, 1, Color.FromArgb(235, 255, 236, 190), W / 2f, 108f, 120);
 		float cw = n == 3 ? 84f : 72f;
 		// 도장 (서류철이 올라갔을 때만 보여요)
 		Cup tc = cups.Count > target ? cups[target] : null;
@@ -473,9 +473,9 @@ internal sealed class MicroGame : MiniGame
 		if (phase == 0)
 		{
 			float k = Math.Min(1f, phT / 0.25f); float sc = 0.6f + 0.4f * k + (float)Math.Sin(phT * 14) * 0.03f;
-			Txt(g, word, 40f * sc, 2, Color.FromArgb(240, 255, 255, 255), 0, 220, W, 90, StringAlignment.Center);
-			Txt(g, kind == 0 ? "움직이는 별을 클릭!" : kind == 1 ? "마우스로 마룡이를 움직여요" : kind == 2 ? "초록 칸에서 클릭!" : kind == 3 ? "혼자 다른 얼굴을 클릭!" : kind == 4 ? "빠르게 연타!" : kind >= 6 ? cur.Hint : "나온 동전 개수를 기억!", 13f, 1, Color.FromArgb(220, 255, 255, 255), 0, 310, W, 28, StringAlignment.Center);
-			if (round > 0 && round % 5 == 0) Txt(g, "속도 UP!", 16f, 2, Color.FromArgb(255, 255, 160), 0, 350, W, 30, StringAlignment.Center);
+			float ws0 = Math.Min(40f, 40f * (W - 40f) / Math.Max(1f, TxtW(word, 40f, 2))) * sc; Txt(g, word, ws0, 2, Color.FromArgb(105, 20, 14, 40), 2f, 223, W, 90, StringAlignment.Center); Txt(g, word, ws0, 2, Color.White, 0, 220, W, 90, StringAlignment.Center);
+			TxtP(g, kind == 0 ? "움직이는 별을 클릭!" : kind == 1 ? "마우스로 마룡이를 움직여요" : kind == 2 ? "초록 칸에서 클릭!" : kind == 3 ? "혼자 다른 얼굴을 클릭!" : kind == 4 ? "빠르게 연타!" : kind >= 6 ? cur.Hint : "나온 동전 개수를 기억!", 13f, 1, Color.White, W / 2f, 326f, 120);
+			if (round > 0 && round % 5 == 0) Txt(g, "속도 UP!", 16f, 2, Color.FromArgb(255, 236, 130), 0, 352, W, 30, StringAlignment.Center);
 		}
 		if (phase == 2)
 		{
@@ -483,7 +483,7 @@ internal sealed class MicroGame : MiniGame
 			Txt(g, win ? "성공!" : "실패…", 38f, 2, win ? Color.FromArgb(255, 238, 130) : Color.FromArgb(255, 170, 170), 0, 230, W, 80, StringAlignment.Center);
 		}
 		if (streak >= 2 && phase != 2) Txt(g, streak + "연속!", 11f, 1, Color.FromArgb(255, 255, 255), 14, 44, 180, 22, StringAlignment.Near);
-		Txt(g, (round + 1) + "번째", 11f, 1, Color.FromArgb(190, 255, 255, 255), 0, 44, W, 22, StringAlignment.Center);
+		TxtP(g, (round + 1) + "번째", 11f, 1, Color.FromArgb(240, 255, 255, 255), W / 2f, 54f, 105);
 	}
 	private void DrawKind(Graphics g, double t)
 	{

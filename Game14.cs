@@ -312,7 +312,7 @@
 				Txt(g, TDesc[st.Type] + " · 공격력 " + (int)Dmg(st), 8.5f, 1, Color.FromArgb(230, 255, 255, 255), 112, 124, 180, 16, StringAlignment.Center);
 				using (GraphicsPath gp = Gfx.Round(new RectangleF(304, 108, 88, 32), 10)) using (SolidBrush b = new SolidBrush(Color.FromArgb(210, 200, 90, 80))) g.FillPath(b, gp); Txt(g, "판매", 11f, 2, Color.White, 304, 113, 88, 22, StringAlignment.Center);
 			}
-			else Txt(g, "빈 칸 = 랜덤 소환 · 같은 타워 두 개 = 합체", 9.5f, 2, Color.FromArgb(220, 255, 255, 255), 100, 116, 200, 20, StringAlignment.Center);
+			else if (msgT <= 0f) TxtP(g, waveOn || wave == 0 ? "빈 칸 = 랜덤 소환 · 같은 타워 두 개 = 합체" : "빈 칸 = 소환 · 같은 타워 = 합체", 9.5f, 2, Color.FromArgb(235, 255, 255, 255), waveOn || wave == 0 ? W / 2f : W / 2f + 50f, 125f, 110);
 			{ RectangleF fr2 = new RectangleF(298, 88, 92, 20); using (GraphicsPath gp = Gfx.Round(fr2, 9)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(fast ? 230 : 150, fast ? 240 : 30, fast ? 150 : 50, fast ? 60 : 70))) g.FillPath(b, gp); using (Pen pe = new Pen(Color.FromArgb(200, 255, 255, 255), 1.2f)) g.DrawPath(pe, gp); } Txt(g, fast ? ">> 2배속 (F)" : "> 1배속 (F)", 9.5f, 2, Color.White, fr2.X, fr2.Y + 2, fr2.Width, 18, StringAlignment.Center); }
 			{ int mm = waveOn ? mod : nextMod; if (mm > 0) { using (GraphicsPath gp = Gfx.Round(new RectangleF(8, 88, 284, 20), 9)) using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 10, 20, 30))) g.FillPath(b, gp); using (Pen pe = new Pen(Color.FromArgb(220, MCol[mm]), 1.6f)) g.DrawRectangle(pe, 14, 90, 3, 16); Txt(g, (waveOn ? "변수 " : "다음 변수 ") + MName[mm] + " · " + MDesc[mm], 9.5f, 2, MCol[mm], 22, 90, 268, 16, StringAlignment.Near); } }
 			// 아이템: 한 번 쓰고 사라지는 것 → 금색 점선 알약 + 동그란 아이콘 + 개수 배지
@@ -349,12 +349,12 @@
 					g.Restore(gs);
 					using (Pen pe = new Pen(Color.FromArgb(can ? 255 : 90, TCol[i]), 2f)) g.DrawPath(pe, gp);
 				}
-				Txt(g, "▲ 강화 " + TName[i], 7.5f, 2, Color.FromArgb(can ? 255 : 190, 20, 20, 30), r.X, r.Y + 1, r.Width, 13, StringAlignment.Center);
+				Txt(g, TName[i], 8.5f, 2, Color.FromArgb(can ? 255 : 200, 16, 16, 26), r.X, r.Y, r.Width, 15, StringAlignment.Center);
 				Spr.Draw(g, TWep[i], r.X + 17f, r.Y + 31f, 22f, 22f, 0f);
 				Txt(g, "Lv." + (tlv[i] + 1) + "→" + (tlv[i] + 2), 8.5f, 2, Color.White, r.X + 28, r.Y + 17, 46, 16, StringAlignment.Center);
 				RectangleF pr = new RectangleF(r.X + 30, r.Y + 36, 40, 16); using (GraphicsPath gp = Gfx.Round(pr, 8)) using (SolidBrush b = new SolidBrush(can ? Color.FromArgb(240, 200, 60) : Color.FromArgb(80, 110, 110, 110))) g.FillPath(b, gp);
 				Txt(g, UpCost(i).ToString(), 9f, 2, can ? Color.FromArgb(40, 28, 0) : Color.FromArgb(200, 255, 255, 255), pr.X, pr.Y + 1, pr.Width, 14, StringAlignment.Center);
 			}
-			if (msgT > 0f) Txt(g, msg, 14f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), 0, 144, W, 22, StringAlignment.Center);
+			if (msgT > 0f) TxtP(g, msg, 13f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), W / 2f, 125f, 225);   // 적이 지나가는 길 위가 아니라 안내 줄 자리에
 		}
 	}

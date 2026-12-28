@@ -1128,8 +1128,8 @@ internal sealed class SurvivalGame : MiniGame
 		if (mode == 2)
 		{
 			g.FillRectangle(Br(Color.FromArgb(215, 8, 12, 30)), -curOX, 0, curLW, H);
-			Txt(g, "근무지를 골라요", 22f, 2, Color.FromArgb(255, 226, 120), 0, 62, W, 36, StringAlignment.Center);
-			Hint(g, "클릭하거나 1~6 키 · ← → 로 난이도 조절", 90 + 10.0, 10f, false, 1f);
+			Txt(g, "근무지를 골라요", 21f, 2, Color.FromArgb(255, 226, 120), 0, 42, W, 34, StringAlignment.Center);
+			Hint(g, "근무지는 클릭 · 숫자 키,  난이도는 ← → 키", 92, 10f, false, 1f);
 			for (int i = 0; i < 6; i++)
 			{
 				RectangleF dr = DfRect(i); bool on = i == diff, dh = dr.Contains(Hot.X, Hot.Y); Color dc = Theme.Mix(Color.FromArgb(120, 210, 150), Color.FromArgb(255, 90, 90), i / 5.0);
@@ -1144,7 +1144,7 @@ internal sealed class SurvivalGame : MiniGame
 				g.FillEllipse(Br(StCol[i]), r.X + 12, r.Y + 12, 34, 34); Txt(g, (i + 1).ToString(), 14f, 2, Color.White, r.X + 12, r.Y + 12, 34, 34, StringAlignment.Center);
 				if (op) Txt(g, StName[i], 14f, 2, Color.White, r.X + 54, r.Y + 14, r.Width - 60, 28, StringAlignment.Near);
 				if (op) Txt(g, StDesc[i], 9.5f, 0, Color.FromArgb(220, 255, 255, 255), r.X + 12, r.Y + 48, r.Width - 22, 30, StringAlignment.Near);
-				if (!op) { g.FillPath(Br(Color.FromArgb(170, 8, 10, 24)), Gfx.Round(r, 16)); Txt(g, "잠김", 15f, 2, Color.FromArgb(255, 220, 220, 235), r.X + 50, r.Y + 14, r.Width - 56, 28, StringAlignment.Near); Txt(g, StName[i - 1] + "을(를) 클리어하면 열려요", 9f, 1, Color.FromArgb(200, 255, 255, 255), r.X + 6, r.Y + 56, r.Width - 12, 36, StringAlignment.Center); continue; }
+				if (!op) { g.FillPath(Br(Color.FromArgb(170, 8, 10, 24)), Gfx.Round(r, 16)); Txt(g, "잠김", 15f, 2, Color.FromArgb(255, 220, 220, 235), r.X + 50, r.Y + 14, r.Width - 56, 28, StringAlignment.Near); Txt(g, Josa(StName[i - 1], "을", "를") + " 깨면 열려요", 9f, 1, Color.FromArgb(200, 255, 255, 255), r.X + 6, r.Y + 56, r.Width - 12, 36, StringAlignment.Center); continue; }
 				if (i < cleared) Txt(g, "클리어 ★", 9f, 2, Color.FromArgb(255, 255, 214, 90), r.X + 6, r.Y + 78, r.Width - 12, 18, StringAlignment.Far);
 				Txt(g, "근무지 " + new string((char)0x2605, Math.Min(5, 1 + i)), 9f, 1, Color.FromArgb(255, 226, 150), r.X + 12, r.Y + 78, r.Width - 22, 18, StringAlignment.Near);
 			}
@@ -1649,7 +1649,7 @@ internal sealed class OfficeGame : MiniGame
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(20, 74, 360, 40), 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(ruleT > 0 ? 210 : 140, ComplaintGame.DCol[rule]))) g.FillPath(b, gp);
 		if (Spr.Get("ms_of_clip") != null) Spr.Draw(g, "ms_of_clip", 44f, 94f, 30f * 68f / 90f * 1.0f + 6f, 36f, -8f + (ruleT > 0 ? (float)Math.Sin(t * 20) * 8f : 0f));
 		Txt(g, "오늘의 결재 : " + ComplaintGame.Dept[rule] + " 서류만 결재!", 13f * pulse, 2, Color.FromArgb(40, 36, 50), 20, 74, 360, 40, StringAlignment.Center);
-		Txt(g, classify ? "[분류]  알맞은 부서는?" : "[결재]  규칙에 맞으면 결재 →", 12f, 2, Color.FromArgb(255, 236, 150), 0, 122, W, 22, StringAlignment.Center);
+		TxtP(g, classify ? "[분류]  알맞은 부서는?" : "[결재]  규칙에 맞으면 결재 →", 11.5f, 2, Color.FromArgb(255, 236, 150), W / 2f, 132f, 165);
 		float ox = outT > 0f ? outDir * (1f - outT / 0.18f) * 260f : (1f - slideT) * -120f; float al = outT > 0f ? outT / 0.18f : slideT;
 		RectangleF dr = new RectangleF(50 + ox, 150, 300, 200);
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(dr.X + 3, dr.Y + 5, dr.Width, dr.Height), 18)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(70 * al), 0, 0, 0))) g.FillPath(b, gp);

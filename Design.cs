@@ -145,6 +145,7 @@ internal static class Fonts
 	// w: 0 보통 · 1 세미볼드 · 2 볼드
 	public static Font F(float pt, int w)
 	{
+		pt = pt >= 24f ? (float)Math.Round(pt) : (float)Math.Round(pt * 4f) / 4f;   // 커졌다 작아지는 글씨가 크기마다 글꼴을 새로 만들어 쌓이지 않게 크기를 단계로 나눠요
 		string key = pt.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/" + w;
 		Font f;
 		if (cache.TryGetValue(key, out f)) return f;
@@ -440,7 +441,7 @@ internal static class Gfx
 	public static void Text(Graphics g, string s, Font f, Color c, RectangleF r, StringAlignment h, StringAlignment v, bool wrap)
 	{
 		if (string.IsNullOrEmpty(s)) return;
-		if (Fonts.IsPrivate(f) && !Fonts.Covers(s)) f = Fonts.Fallback(f);
+		if (Fonts.IsPrivate(f) && !Fonts.Covers(s)) { if (!wrap && Runs(g, s, f, c, r, h, v)) return; f = Fonts.Fallback(f); }
 		f = Fit(g, s, f, r, ref wrap);
 		if (c.A == 255 && !Fonts.IsPrivate(f))
 		{
@@ -465,11 +466,41 @@ internal static class Gfx
 		}
 	}
 
+	// 글꼴에 없는 기호(★ ♪ ▼ …)가 섞인 한 줄: 그 기호만 맑은 고딕으로, 나머지 글자는 원래 글꼴로 이어 그려요 (기호 하나 때문에 줄 전체 글꼴이 달라 보이던 것)
+	private static StringFormat runSf;
+	private static float RunW(Graphics g, string s, Font f, out List<string> parts, out List<Font> fonts, out List<float> ws)
+	{
+		if (runSf == null) { runSf = new StringFormat(StringFormat.GenericTypographic); runSf.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces | StringFormatFlags.NoWrap | StringFormatFlags.NoClip; runSf.HotkeyPrefix = HotkeyPrefix.None; }
+		parts = new List<string>(); fonts = new List<Font>(); ws = new List<float>(); Font fb = Fonts.Fallback(f); int st = 0; float sum = 0f;
+		for (int i = 1; i <= s.Length; i++)
+			if (i == s.Length || (Fonts.Covers(s[i].ToString()) != Fonts.Covers(s[st].ToString()) && !char.IsLowSurrogate(s[i])))
+			{
+				string p = s.Substring(st, i - st); Font pf = Fonts.Covers(s[st].ToString()) ? f : fb; float w = g.MeasureString(p, pf, 100000, runSf).Width; parts.Add(p); fonts.Add(pf); ws.Add(w); sum += w; st = i;
+			}
+		return sum;
+	}
+	private static float Asc(Graphics g, Font f) { return f.GetHeight(g) * f.FontFamily.GetCellAscent(f.Style) / Math.Max(1, f.FontFamily.GetLineSpacing(f.Style)); }
+	private static bool Runs(Graphics g, string s, Font f, Color c, RectangleF r, StringAlignment h, StringAlignment v)
+	{
+		if (s.IndexOf('\n') >= 0 || r.Width < 6f) return false;
+		TextRenderingHint oh = g.TextRenderingHint;
+		try
+		{
+			g.TextRenderingHint = TextRenderingHint.AntiAlias; List<string> ps; List<Font> fs; List<float> ws; float tw = RunW(g, s, f, out ps, out fs, out ws), room = r.Width - 2f;
+			if (tw > room) { float k = room / tw * 0.985f; if (k < 0.66f) return false; f = Scaled(f, k); tw = RunW(g, s, f, out ps, out fs, out ws); }
+			float lh = f.GetHeight(g), x = h == StringAlignment.Center ? r.X + (r.Width - tw) / 2f : h == StringAlignment.Far ? r.Right - tw - 1f : r.X + 1f, y = v == StringAlignment.Center ? r.Y + (r.Height - lh) / 2f : v == StringAlignment.Far ? r.Bottom - lh : r.Y, bl = y + Asc(g, f);
+			using (SolidBrush b = new SolidBrush(c)) for (int i = 0; i < ps.Count; i++) { g.DrawString(ps[i], fs[i], b, x, bl - Asc(g, fs[i]), runSf); x += ws[i]; }
+			return true;
+		}
+		catch { return false; }
+		finally { g.TextRenderingHint = oh; }
+	}
 	// 한 줄로 그릴 때 실제로 필요한 폭 (Text 가 그리는 방식 그대로: 양옆 여백 포함)
 	private static StringFormat needSf;
 	private static float Need(Graphics g, string s, Font f)
 	{
-		if (Fonts.IsPrivate(f) && !Fonts.Covers(s)) f = Fonts.Fallback(f); if (!Fonts.IsPrivate(f)) return Measure(g, s, f);
+		if (Fonts.IsPrivate(f) && !Fonts.Covers(s)) { TextRenderingHint o2 = g.TextRenderingHint; try { g.TextRenderingHint = TextRenderingHint.AntiAlias; List<string> a; List<Font> b2; List<float> d; return RunW(g, s, f, out a, out b2, out d) + 4f; } catch { f = Fonts.Fallback(f); } finally { g.TextRenderingHint = o2; } }
+		if (!Fonts.IsPrivate(f)) return Measure(g, s, f);
 		if (needSf == null) { needSf = new StringFormat(StringFormatFlags.NoClip | StringFormatFlags.NoWrap); needSf.HotkeyPrefix = HotkeyPrefix.None; needSf.Trimming = StringTrimming.None; }
 		TextRenderingHint oh = g.TextRenderingHint; g.TextRenderingHint = TextRenderingHint.AntiAlias; float w = g.MeasureString(s, f, 100000, needSf).Width; g.TextRenderingHint = oh; return w;
 	}

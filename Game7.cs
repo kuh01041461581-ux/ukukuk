@@ -216,7 +216,7 @@ internal sealed class CurlGame : MiniGame
 		}
 		string st2 = state == 7 ? "" : state == 0 ? (locked ? "좌우로 끌어 회전 → 힘이 알맞을 때 놓기" : "방향을 잡고 클릭해서 고정!") : (state == 1 ? "CPU가 생각 중…" : (state == 2 ? (cur != null && cur.Moving ? (sweeping ? (cur.Owner == 0 ? "문질문질! 멀리 가고, 옆을 문지르면 그쪽으로 살짝 밀려요" : "CPU 돌을 문질러 더 멀리 보내요!") : (cur.Owner == 0 ? "스톤 앞쪽(노란 영역)을 꾹 눌러 문질러요" : "CPU 돌도 앞쪽을 꾹 누르면 비질할 수 있어요")) : "") : ""));
 		if (!(state == 0 && locked)) Txt(g, st2, 12f, 2, Color.FromArgb(220, 40, 60, 100), 0, 580, W, 20, StringAlignment.Center);
-		if (state != 7) Txt(g, Math.Min(8, thr + 1) + "/8번째 · " + (cur != null && cur.Owner == 0 ? "내 차례" : "CPU 차례"), 12f, 2, Color.White, 0, 42, W, 20, StringAlignment.Center);
+		if (state != 7) { bool mine = cur != null && cur.Owner == 0; TxtP(g, Math.Min(8, thr + 1) + "/8번째 · " + (mine ? "내 차례" : "CPU 차례"), 12f, 2, mine ? Color.FromArgb(255, 236, 150) : Color.White, W / 2f, 52f, 150); }
 		if (msgT > 0) Txt(g, msg, 20f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 226, 120), 0, 290, W, 36, StringAlignment.Center);
 		if (state == 7)
 		{
@@ -434,8 +434,7 @@ internal sealed class RhythmGame : MiniGame
 		if (combo >= 5 && Spr.Get("ms_rs3") != null) { Spr.Draw(g, "ms_rs3", W - 44f, 100f, 40f, 40f * 134f / 133f, (float)Math.Sin(t * 5) * 6f); Txt(g, combo + "연속", 11f, 2, Color.FromArgb(255, 236, 130), W - 94f, 118f, 100, 20, StringAlignment.Center); }
 		if (jT > 0 && (jRes == 2 || jRes == 5)) DrawFx(g, "rs_puff", W / 2f, 262f, 70f, Math.Min(1f, jT * 2.5f));
 		if (jT > 0) Txt(g, lab[jRes], 22f, 2, Color.FromArgb((int)(255 * Math.Min(1f, jT * 2.5f)), (jRes == 0 || jRes == 3 || jRes == 4 || jRes == 7) ? Color.FromArgb(255, 236, 120) : (jRes == 1 ? Color.FromArgb(170, 235, 255) : Color.FromArgb(255, 160, 170))), 0, 526, W, 40, StringAlignment.Center);
-		Txt(g, "점수 " + Score, 13f, 2, Color.White, 0, 38, W, 20, StringAlignment.Center);
-		Txt(g, "♪ " + title, 10.5f, 1, Color.FromArgb(220, 255, 226, 150), 0, 62, W, 20, StringAlignment.Center);
+		TxtP(g, "♪ " + title, 10.5f, 1, Color.FromArgb(255, 255, 230, 160), W / 2f, 52f, 110);
 		DrawMascot(g, 350, 598, 70, (float)Math.Sin(t * 6) * 4);
 		if (songT < 1.6f) Txt(g, "준비!", 24f, 2, Color.FromArgb(240, 255, 255, 255), 0, 250, W, 44, StringAlignment.Center);
 	}
@@ -607,14 +606,15 @@ internal sealed class RunGame : MiniGame
 	}
 	private void DrawHud(Graphics g, double t)
 	{
-		Txt(g, "거리 " + (int)(dist / 10f) + "m · 점수 " + Score, 12f, 2, Color.FromArgb(60, 70, 110), 0, 44, W, 22, StringAlignment.Center);
+		using (GraphicsPath gp = Gfx.Round(new RectangleF(8f, 42f, W - 16f, 34f), 13f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(135, 10, 16, 40))) g.FillPath(b, gp);
+		Txt(g, (int)(dist / 10f) + "m", 13f, 2, Color.White, 20f, 44f, 90f, 30f, StringAlignment.Near);
 		float pr = Math.Min(1f, (el % 25f) / 25f);
-		RectangleF br = new RectangleF(W / 2f - 80f, 70f, 160f, 8f);
-		using (GraphicsPath gp = Gfx.Round(br, 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(110, 20, 30, 70))) g.FillPath(b, gp);
+		RectangleF br = new RectangleF(W / 2f - 44f, 55f, 140f, 8f);
+		using (GraphicsPath gp = Gfx.Round(br, 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 4, 8, 24))) g.FillPath(b, gp);
 		if (pr > 0.02f) using (GraphicsPath gp = Gfx.Round(new RectangleF(br.X, br.Y, Math.Max(8f, br.Width * pr), br.Height), 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 200, 80))) g.FillPath(b, gp);
-		Txt(g, "다음 단계", 9f, 1, Color.FromArgb(60, 70, 110), W / 2f - 134f, 65f, 50, 16, StringAlignment.Far);
-		if (bigT > 0f) { using (GraphicsPath gp = Gfx.Round(new RectangleF(W / 2f - 80f, 82f, 160f * Math.Min(1f, bigT / 6f), 6f), 3)) using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 90, 220, 130))) g.FillPath(b, gp); }
-		for (int k = 0; k < 3; k++) { bool on = k < lives; using (SolidBrush b = new SolidBrush(on ? Color.FromArgb(240, 80, 100) : Color.FromArgb(90, 120, 120, 150))) g.FillEllipse(b, W - 76 + k * 20, 46, 14, 14); }
+		Txt(g, "다음 단계", 9f, 1, Color.FromArgb(225, 255, 255, 255), W / 2f - 110f, 49f, 62, 20, StringAlignment.Far);
+		if (bigT > 0f) { using (GraphicsPath gp = Gfx.Round(new RectangleF(br.X, 66f, Math.Max(5f, br.Width * Math.Min(1f, bigT / 6f)), 5f), 2.5f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 90, 220, 130))) g.FillPath(b, gp); }
+		for (int k = 0; k < 3; k++) DrawFx(g, "ui_heart", W - 72f + k * 22f, 59f, 20f, k < lives ? 1f : 0.22f);
 	}
 }
 

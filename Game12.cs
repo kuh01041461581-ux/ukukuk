@@ -428,10 +428,10 @@ internal sealed class GolfGame : MiniGame
 		Txt(g, (hole + 1) + "번 홀 · 파 " + h.Par, 11f, 2, Color.White, 16, 44, 150, 20, StringAlignment.Near);
 		Txt(g, "핀까지 " + (int)(Dist(ball, h.Pin) * (putting ? 0.06f : 0.5f)) + "m · " + SName[Math.Min(5, Surf(ball.X, ball.Y))], 9.5f, 2, Color.FromArgb(235, 255, 255, 255), 16, 63, 150, 20, StringAlignment.Near);
 		// 바람
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(W - 108, 42, 100, 44), 12)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 10, 20, 30))) g.FillPath(b, gp);
-		float ws = (float)Math.Sqrt(wx * wx + wy * wy), wa = (float)Math.Atan2(wy, wx); GraphicsState s0 = g.Save(); g.TranslateTransform(W - 84f, 64f); g.RotateTransform(wa * 57.3f);
+		using (GraphicsPath gp = Gfx.Round(new RectangleF(W - 128, 42, 120, 44), 12)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 10, 20, 30))) g.FillPath(b, gp);
+		float ws = (float)Math.Sqrt(wx * wx + wy * wy), wa = (float)Math.Atan2(wy, wx); GraphicsState s0 = g.Save(); g.TranslateTransform(W - 106f, 64f); g.RotateTransform(wa * 57.3f);
 		using (Pen p = new Pen(Color.FromArgb(255, 150, 220, 255), 3f) { EndCap = LineCap.ArrowAnchor }) g.DrawLine(p, -12, 0, 12, 0); g.Restore(s0);
-		Txt(g, "바람 " + ws.ToString("0.0") + "m/s", 9f, 2, Color.White, W - 66, 50, 62, 18, StringAlignment.Near); Txt(g, WindDir(wa), 9f, 1, Color.FromArgb(200, 255, 255, 255), W - 66, 65, 62, 16, StringAlignment.Near);
+		Txt(g, "바람 " + ws.ToString("0.0") + "m/s", 9.5f, 2, Color.White, W - 88, 45, 78, 20, StringAlignment.Near); Txt(g, WindDir(wa), 9f, 1, Color.FromArgb(215, 255, 255, 255), W - 88, 63, 78, 18, StringAlignment.Near);
 		if (state == 0) { if (!putting) { RectangleF r = new RectangleF(10, 556, 380, 36); using (GraphicsPath gp = Gfx.Round(r, 12)) using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 10, 20, 30))) g.FillPath(b, gp); Txt(g, "◀", 14f, 2, club > 0 ? Color.White : Color.FromArgb(90, 255, 255, 255), 14, 558, 50, 32, StringAlignment.Center); Txt(g, "▶", 14f, 2, club < CName.Length - 1 ? Color.White : Color.FromArgb(90, 255, 255, 255), 336, 558, 50, 32, StringAlignment.Center); Txt(g, (club + 1) + ". " + CName[club] + "  ·  최대 " + (int)(CMax[club] * LieP(Surf(ball.X, ball.Y)) * 0.5f) + "m", 11.5f, 2, Color.FromArgb(255, 230, 140), 64, 558, 272, 32, StringAlignment.Center); } else Txt(g, "퍼터 · 마우스로 방향, 클릭으로 세기", 11f, 2, Color.White, 0, 568, W, 22, StringAlignment.Center); if (msgT <= 0f) Hint(g, putting ? "방향을 잡고 클릭!" : "클럽을 고르고 방향을 잡은 뒤 클릭!", 520 + 15.0, 12f, false, 1f); }
 		float want = 0f;
 		if (!putting && (state == 1 || state == 2 || (state == 3 && swingT > 0f))) SwingScene(g, t);

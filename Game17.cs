@@ -381,7 +381,7 @@ internal sealed class SoliGame : MiniGame
 			SmallBtn(g, RecallBtn, "모두 내리기"); SmallBtn(g, TableBtn, "족보표"); SmallBtn(g, SortBtn, sortMode == 0 ? "정렬: 숫자" : "정렬: 무늬"); SmallBtn(g, RuleBtn, "규칙");
 		}
 		if (popT > 0f) { float a = Math.Min(1f, popT * 2f), yy = 250f - (2.2f - popT) * 18f; Panel(g, new RectangleF(24, yy - 24, 352, 48), (int)(210 * a)); Txt(g, pop, 13f, 2, Color.FromArgb((int)(255 * a), 255, 230, 120), 24, yy - 24, 352, 48, StringAlignment.Center); }
-		if (msgT > 0f && popT <= 0f && phase != 1 && !showRules) Hint(g, msg, Zone.Y + 18, 10.5f, true, Math.Min(1f, msgT * 2f));
+		if (msgT > 0f && popT <= 0f && phase != 1 && !showRules) Hint(g, msg, Zone.Y + 7, 10.5f, true, Math.Min(1f, msgT * 2f));
 		// 부적 고르기
 		if (phase == 1)
 		{

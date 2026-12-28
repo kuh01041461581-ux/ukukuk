@@ -73,10 +73,9 @@ internal sealed class JumpRopeGame : MiniGame
 		DrawMascot(g, px, Floor - h + (tripped ? 6f : 0f), 92f * sq, tilt);
 		if (front && !tripped) DrawRope(g, HandY - Amp * (float)Math.Cos(ph - 0.45f), true, false, 0.28f);
 		if (front) DrawRope(g, midY, true, tripDraw);
-		Txt(g, jumps.ToString(), 44f, 2, Color.White, 0, 80, LW, 70, StringAlignment.Center);
-		Txt(g, "점프", 11f, 2, Color.FromArgb(220, 255, 255, 255), 0, 150, LW, 20, StringAlignment.Center);
-		if (combo >= 2 && !tripped) Txt(g, combo + "연속", 12f, 2, Color.FromArgb(255, 236, 130), 0, 172, LW, 22, StringAlignment.Center);
-		if (msgT > 0f) Txt(g, msg, 18f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), 0, 250, LW, 30, StringAlignment.Center);
+		Txt(g, jumps.ToString(), 44f, 2, Color.FromArgb(120, 10, 20, 50), 2f, 73, LW, 70, StringAlignment.Center); Txt(g, jumps.ToString(), 44f, 2, Color.White, 0, 70, LW, 70, StringAlignment.Center);
+		bool cb = combo >= 2 && !tripped; TxtP(g, cb ? combo + "번 연속 점프!" : "점프", 12f, 2, cb ? Color.FromArgb(255, 236, 130) : Color.White, LW / 2f, 152f, 140);
+		if (msgT > 0f) TxtP(g, msg, 18f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), LW / 2f, 262f, 165);
 		if (jumps == 0 && !tripped) Hint(g, "클릭! 줄이 내려올 때 점프", 540 + 15.0, 13f, false, 1f);
 	}
 	private void DrawRope(Graphics g, float midY, bool front, bool trip, float ga = 1f)

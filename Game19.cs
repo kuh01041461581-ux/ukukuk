@@ -226,10 +226,10 @@ internal sealed class VolleyGame : MiniGame
 		// 점수판
 		for (int s = 0; s < 2; s++)
 		{
-			RectangleF r = new RectangleF(s == 0 ? 20 : LW - 120, 20, 100, 64);
+			RectangleF r = new RectangleF(s == 0 ? 8 : LW - 108, 41, 100, 60);
 			using (GraphicsPath gp = Gfx.Round(r, 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 12, 24, 46))) g.FillPath(b, gp);
 			Txt(g, s == 0 ? "마룡이" : "분홍이", 9f, 2, s == 0 ? Color.FromArgb(150, 240, 220) : Color.FromArgb(255, 200, 180), r.X, r.Y + 4, r.Width, 18, StringAlignment.Center);
-			Txt(g, (s == 0 ? me.Pts : cpu.Pts).ToString(), 22f, 2, Color.White, r.X, r.Y + 20, r.Width, 42, StringAlignment.Center);
+			Txt(g, (s == 0 ? me.Pts : cpu.Pts).ToString(), 22f, 2, Color.White, r.X, r.Y + 18, r.Width, 40, StringAlignment.Center);
 		}
 		if (flashT > 0f) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(flashT / 0.15f * 90), 255, 250, 200))) g.FillRectangle(b, 0, 0, LW, H);
 		if (msgT > 0f) Hint(g, msg, 130, 14f, true, Math.Min(1f, msgT * 2f));

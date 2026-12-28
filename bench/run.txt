@@ -1,0 +1,4 @@
+# 폴더  모드  인자
+base gdip x
+base games steps=600,every=10,1@0,0.93@0,1.0116@0,0.93@4,1.25@0,1.5@0
+p_base games steps=360,every=12,top=8,0.93@0

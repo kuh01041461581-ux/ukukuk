@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Windows.Forms;
+
+// 측정 전용 (배포 exe 에는 들어가지 않아요)
+internal static class WinBench
+{
+	private static readonly BindingFlags BF = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+	private static string outDir; private static StringBuilder sb = new StringBuilder();
+	private static void W(string s) { Console.WriteLine(s); sb.AppendLine(s); }
+	public static void Run(string mode, string dir, string arg)
+	{
+		outDir = dir; Directory.CreateDirectory(dir); Application.EnableVisualStyles();
+		try
+		{
+			if (mode == "gdip") Gdip();
+			else if (mode == "games") Games(arg);
+			else if (mode == "shots") Shots(arg);
+		}
+		catch (Exception ex) { W("FATAL " + ex); }
+		File.WriteAllText(Path.Combine(dir, mode + ".txt"), sb.ToString(), new UTF8Encoding(true));
+	}
+	private static double Ms(long t) { return t * 1000.0 / Stopwatch.Frequency; }
+
+	// ── GDI+ 그리기 방식별 비용 ──
+	private static double Time(Action a, int n)
+	{
+		a(); double best = 1e9; for (int r = 0; r < 3; r++) { long t0 = Stopwatch.GetTimestamp(); for (int i = 0; i < n; i++) a(); best = Math.Min(best, Ms(Stopwatch.GetTimestamp() - t0) / n); } return best;
+	}
+	private static Bitmap Noise(int w, int h, PixelFormat pf, bool alpha)
+	{
+		Bitmap b = new Bitmap(w, h, pf);
+		using (Graphics g = Graphics.FromImage(b)) { if (!alpha) g.Clear(Color.SteelBlue); Random r = new Random(3); g.SmoothingMode = SmoothingMode.AntiAlias; for (int i = 0; i < 60; i++) using (SolidBrush br = new SolidBrush(Color.FromArgb(alpha ? 160 : 255, r.Next(256), r.Next(256), r.Next(256)))) g.FillEllipse(br, r.Next(w), r.Next(h), w / 5, h / 5); }
+		return b;
+	}
+	private static void Gdip()
+	{
+		W("OS " + Environment.OSVersion + " CLR " + Environment.Version + " 64bit=" + Environment.Is64BitProcess + " CPU " + Environment.ProcessorCount);
+		SmoothingMode[] sms = { SmoothingMode.None, SmoothingMode.AntiAlias }; PixelOffsetMode[] pos = { PixelOffsetMode.None, PixelOffsetMode.Half };
+		W("== 1) 배경 한 장 (400x600 PArgb) 을 배율별로 화면 전체에 그리기 [ms]");
+		foreach (float S in new[] { 1f, 0.93f, 1.0116f, 0.8f, 1.25f, 1.5f })
+			using (Bitmap dst = new Bitmap((int)Math.Ceiling(400 * S), (int)Math.Ceiling(600 * S), PixelFormat.Format32bppPArgb)) using (Bitmap src = Noise(400, 600, PixelFormat.Format32bppPArgb, false))
+			{
+				dst.SetResolution(96f * S, 96f * S); StringBuilder ln = new StringBuilder("배율 " + S.ToString("0.000") + ": ");
+				foreach (SmoothingMode sm in sms) foreach (PixelOffsetMode po in pos) foreach (InterpolationMode im in new[] { InterpolationMode.NearestNeighbor, InterpolationMode.Bilinear, InterpolationMode.HighQualityBilinear, InterpolationMode.HighQualityBicubic }) foreach (CompositingMode cm in new[] { CompositingMode.SourceCopy, CompositingMode.SourceOver })
+						using (Graphics g = Graphics.FromImage(dst)) { g.SmoothingMode = sm; g.PixelOffsetMode = po; g.InterpolationMode = im; g.CompositingMode = cm; g.ScaleTransform(S, S); double t = Time(delegate { g.DrawImage(src, new Rectangle(0, 0, 400, 600), 0, 0, 400, 600, GraphicsUnit.Pixel); }, 4); ln.Append(sm == SmoothingMode.None ? "N" : "A").Append(po == PixelOffsetMode.None ? "0" : "h").Append(im == InterpolationMode.NearestNeighbor ? "nn" : im == InterpolationMode.Bilinear ? "bl" : im == InterpolationMode.HighQualityBilinear ? "HL" : "HC").Append(cm == CompositingMode.SourceCopy ? "c" : "o").Append("=").Append(t.ToString("0.00")).Append("  "); }
+				W(ln.ToString());
+			}
+		W("== 2) 이미 화면 크기에 맞춰 둔 그림을 1:1 로 붙이기 [ms]");
+		foreach (PixelFormat pf in new[] { PixelFormat.Format32bppPArgb, PixelFormat.Format32bppRgb, PixelFormat.Format32bppArgb, PixelFormat.Format24bppRgb })
+			using (Bitmap dst = new Bitmap(372, 558, PixelFormat.Format32bppPArgb)) using (Bitmap src = Noise(372, 558, pf, false))
+			{
+				string ln = pf + ": ";
+				foreach (SmoothingMode sm in sms) foreach (PixelOffsetMode po in pos) foreach (InterpolationMode im in new[] { InterpolationMode.NearestNeighbor, InterpolationMode.Bilinear }) foreach (CompositingMode cm in new[] { CompositingMode.SourceCopy, CompositingMode.SourceOver })
+						using (Graphics g = Graphics.FromImage(dst)) { g.SmoothingMode = sm; g.PixelOffsetMode = po; g.InterpolationMode = im; g.CompositingMode = cm; ln += (sm == SmoothingMode.None ? "N" : "A") + (po == PixelOffsetMode.None ? "0" : "h") + (im == InterpolationMode.NearestNeighbor ? "nn" : "bl") + (cm == CompositingMode.SourceCopy ? "c" : "o") + "=" + Time(delegate { g.DrawImage(src, new Rectangle(0, 0, 372, 558), 0, 0, 372, 558, GraphicsUnit.Pixel); }, 20).ToString("0.000") + "  "; }
+				W(ln);
+			}
+		W("== 3) 투명 스프라이트 (원본 120x120 → 100x100 논리) [ms]");
+		foreach (float S in new[] { 1f, 0.93f, 1.0116f, 1.25f })
+			using (Bitmap dst = new Bitmap(500, 700, PixelFormat.Format32bppPArgb)) using (Bitmap src = Noise(120, 120, PixelFormat.Format32bppPArgb, true)) using (Bitmap same = Noise((int)Math.Round(100 * S), (int)Math.Round(100 * S), PixelFormat.Format32bppPArgb, true))
+			{
+				string ln = "배율 " + S.ToString("0.000") + ": ";
+				foreach (SmoothingMode sm in sms) foreach (PixelOffsetMode po in pos) foreach (InterpolationMode im in new[] { InterpolationMode.NearestNeighbor, InterpolationMode.Bilinear })
+						using (Graphics g = Graphics.FromImage(dst))
+						{
+							g.SmoothingMode = sm; g.PixelOffsetMode = po; g.InterpolationMode = im; g.ScaleTransform(S, S); string k = (sm == SmoothingMode.None ? "N" : "A") + (po == PixelOffsetMode.None ? "0" : "h") + (im == InterpolationMode.NearestNeighbor ? "nn" : "bl");
+							ln += k + "=" + Time(delegate { g.DrawImage(src, new RectangleF(50.3f, 60.7f, 100, 100), new RectangleF(0, 0, 120, 120), GraphicsUnit.Pixel); }, 60).ToString("0.000");
+							GraphicsState st = g.Save(); g.TranslateTransform(100, 100); g.RotateTransform(12f); ln += " 회전=" + Time(delegate { g.DrawImage(src, new RectangleF(-50, -50, 100, 100), new RectangleF(0, 0, 120, 120), GraphicsUnit.Pixel); }, 60).ToString("0.000"); g.Restore(st);
+							g.ResetTransform(); ln += " 1:1=" + Time(delegate { g.DrawImage(same, new Rectangle(50, 60, same.Width, same.Height), 0, 0, same.Width, same.Height, GraphicsUnit.Pixel); }, 60).ToString("0.000") + " | "; g.ScaleTransform(S, S);
+						}
+				W(ln);
+			}
+		W("== 4) 도형·그라데이션 (배율 1 / 0.93) [ms]");
+		foreach (float S in new[] { 1f, 0.93f }) foreach (SmoothingMode sm in sms)
+				using (Bitmap dst = new Bitmap(500, 700, PixelFormat.Format32bppPArgb)) using (Graphics g = Graphics.FromImage(dst))
+				{
+					g.SmoothingMode = sm; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.ScaleTransform(S, S); string ln = "배율 " + S + " " + sm + ": ";
+					using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 10, 20, 60))) { ln += "반투명 전체=" + Time(delegate { g.FillRectangle(b, 0, 0, 400, 600); }, 10).ToString("0.00"); ln += " 반투명 원100=" + Time(delegate { g.FillEllipse(b, 50, 50, 100, 100); }, 60).ToString("0.000"); }
+					using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 20, 60))) { ln += " 불투명 전체=" + Time(delegate { g.FillRectangle(b, 0, 0, 400, 600); }, 10).ToString("0.00"); ln += " 불투명 원100=" + Time(delegate { g.FillEllipse(b, 50, 50, 100, 100); }, 60).ToString("0.000") + " 작은원6=" + Time(delegate { g.FillEllipse(b, 50, 50, 6, 6); }, 200).ToString("0.0000"); }
+					ln += " 선형그라데이션 전체=" + Time(delegate { using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, -1, 400, 602), Color.Red, Color.Blue, 90f)) g.FillRectangle(lb, 0, 0, 400, 600); }, 5).ToString("0.00");
+					ln += " 방사그라데이션100=" + Time(delegate { using (GraphicsPath p = new GraphicsPath()) { p.AddEllipse(50, 50, 100, 100); using (PathGradientBrush pb = new PathGradientBrush(p)) { pb.CenterColor = Color.White; pb.SurroundColors = new[] { Color.Black }; g.FillPath(pb, p); } } }, 30).ToString("0.000");
+					using (Pen pn = new Pen(Color.FromArgb(200, 255, 255, 255), 2f)) ln += " 선200=" + Time(delegate { g.DrawLine(pn, 20, 20, 200, 120); }, 100).ToString("0.0000");
+					using (Font f = new Font("Malgun Gothic", 12f)) ln += " 글자=" + Time(delegate { g.DrawString("점수 1234점 마룡이", f, Brushes.White, 20, 20); }, 60).ToString("0.000");
+					W(ln);
+				}
+		W("== 5) 화면에 붙이기 (GDI StretchBlt) [ms]");
+		using (Form f = new Form { FormBorderStyle = FormBorderStyle.None, ClientSize = new Size(1200, 900), StartPosition = FormStartPosition.Manual, Location = new Point(0, 0), ShowInTaskbar = false })
+		{
+			f.Show(); Application.DoEvents();
+			foreach (int[] z in new[] { new[] { 720, 600, 669, 558 }, new[] { 400, 600, 372, 558 }, new[] { 720, 600, 720, 600 }, new[] { 468, 390, 669, 558 }, new[] { 720, 600, 1080, 900 } })
+				using (GdiBuf d = new GdiBuf(z[0], z[1])) using (BufferedGraphics bg = BufferedGraphicsManager.Current.Allocate(f.CreateGraphics(), f.ClientRectangle))
+				{
+					Action<bool> bl = fast => { IntPtr h = bg.Graphics.GetHdc(); d.Blit(h, 0, 0, z[2], z[3], z[0] != z[2] || z[1] != z[3], fast); bg.Graphics.ReleaseHdc(h); };
+					W(z[0] + "x" + z[1] + " → " + z[2] + "x" + z[3] + ": 곱게=" + Time(delegate { bl(false); }, 10).ToString("0.00") + " 빠르게=" + Time(delegate { bl(true); }, 10).ToString("0.00") + " 화면표시=" + Time(delegate { bg.Render(); }, 10).ToString("0.00"));
+				}
+		}
+	}
+
+	// ── 게임별 그리기 시간 (실제 오락실 창의 OnPaint 를 그대로 불러요) ──
+	private static object Get(object o, string n) { FieldInfo f = Fld(o is Type ? (Type)o : o.GetType(), n); return f.GetValue(o is Type ? null : o); }
+	private static void Set(object o, string n, object v) { FieldInfo f = Fld(o.GetType(), n); f.SetValue(o, v); }
+	private static FieldInfo Fld(Type t, string n) { for (Type q = t; q != null; q = q.BaseType) { FieldInfo f = q.GetField(n, BF | BindingFlags.DeclaredOnly); if (f != null) return f; } throw new MissingFieldException(t.Name + "." + n); }
+	private static object Call(object o, string n, params object[] a) { for (Type q = o.GetType(); q != null; q = q.BaseType) foreach (MethodInfo m in q.GetMethods(BF | BindingFlags.DeclaredOnly)) if (m.Name == n && m.GetParameters().Length == a.Length) return m.Invoke(o, a); throw new MissingMethodException(n); }
+	private static string LogPath { get { return Path.Combine(Program.DataDir, "error.log"); } }
+	private sealed class Res { public double Avg, Med, P95, Max; public int N, Errs; public string Err = ""; public int Ql; }
+	private static MaryongGame OpenArcade()
+	{
+		Sfx.GameOn = false; MaryongGame.OpenMenu(); for (int i = 0; i < 20; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
+		return (MaryongGame)Get(typeof(MaryongGame), "cur");
+	}
+	private static readonly Keys[] KS = { Keys.Left, Keys.Right, Keys.Up, Keys.Down, Keys.Space, Keys.A, Keys.D, Keys.W, Keys.S, Keys.Enter };
+	// 게임 하나를 봇으로 돌리며 그리기 시간을 재요. ql = -1 이면 앱이 스스로 화질을 조절하게 둬요
+	private static Res Drive(MaryongGame f, MiniGame m, Size client, int ql, int steps, int every, string shot)
+	{
+		Res r = new Res(); List<double> ts = new List<double>(); Random rn = new Random(7);
+		Set(f, "g", m); Fld(typeof(MiniGame), "Rnd").SetValue(m, new Random(11)); try { m.Reset(); } catch (Exception ex) { r.Errs++; r.Err = "Reset " + ex.GetType().Name; }
+		Set(f, "state", 2); Set(f, "paused", false); f.ClientSize = client; Call(f, "Relayout"); Call(f, "StartGame"); Set(f, "introT", 0f); Set(f, "finT", 0f); f.ClientSize = client; Call(f, "Relayout");
+		GameInput inp = (GameInput)Get(f, "inp"); HashSet<Keys> down = (HashSet<Keys>)Get(f, "down"); double tt = 0; bool hold = false; int holdN = 0; float mx = 200, my = 300, gx = 200, gy = 300; string errs = "";
+		using (Graphics fg = f.CreateGraphics()) using (BufferedGraphics bg = BufferedGraphicsManager.Current.Allocate(fg, f.ClientRectangle))
+			for (int i = 0; i < steps; i++)
+			{
+				if (i % 24 == 0) { gx = 20 + (float)rn.NextDouble() * (m.LW - 40); gy = 60 + (float)rn.NextDouble() * 500; }
+				mx += (gx - mx) * 0.12f; my += (gy - my) * 0.12f; inp.Mx = mx; inp.My = my; inp.MouseMoved = true;
+				if (holdN-- <= 0) { hold = !hold; holdN = hold ? 12 + rn.Next(30) : 4 + rn.Next(14); if (hold) { try { m.Click(mx, my); } catch (Exception ex) { r.Errs++; errs = "Click " + ex.GetType().Name + " " + First(ex); } } else { try { m.Swipe((float)rn.NextDouble() * 200 - 100, (float)rn.NextDouble() * 200 - 100); } catch (Exception ex) { r.Errs++; errs = "Swipe " + ex.GetType().Name + " " + First(ex); } } }
+				if (i % 9 == 0) { down.Clear(); Keys k = KS[rn.Next(KS.Length)]; down.Add(k); try { if (!m.NeedsInput) m.Press(k); } catch (Exception ex) { r.Errs++; errs = "Press " + ex.GetType().Name + " " + First(ex); } }
+				inp.Down = down; inp.Hold = hold; inp.L = down.Contains(Keys.Left) || down.Contains(Keys.A); inp.R = down.Contains(Keys.Right) || down.Contains(Keys.D);
+				tt += 1 / 60.0; m.PlayT += 1 / 60f; try { m.Update(1 / 60f, inp, tt); m.Fx.Update(1 / 60f); } catch (Exception ex) { r.Errs++; errs = "Update " + ex.GetType().Name + " " + First(ex); }
+				Set(f, "tt", tt); if (m.Shake > 0f) m.Shake = Math.Max(0f, m.Shake - 2.5f / 60f);
+				if (m.Over || m.PlayT > 55f) { try { m.Reset(); m.PlayT = 0f; m.Over = false; } catch (Exception ex) { r.Errs++; errs = "Reset " + ex.GetType().Name + " " + First(ex); } }
+				if (i == every * 6) Prof.Reset();
+				if (i % every != 0) continue;
+				Set(f, "paused", false); Set(f, "state", 2); if (ql >= 0) { Set(f, "ql", ql); Set(f, "qSkip", 90); }
+				long t0 = Stopwatch.GetTimestamp(); Call(f, "OnPaint", new PaintEventArgs(bg.Graphics, f.ClientRectangle)); double ms = Ms(Stopwatch.GetTimestamp() - t0);
+				if (i >= every * 6) ts.Add(ms);
+				if (shot != null && i / every == steps / every * 2 / 3) using (Bitmap b = new Bitmap(f.ClientSize.Width, f.ClientSize.Height)) { using (Graphics g = Graphics.FromImage(b)) { IntPtr h = g.GetHdc(); bg.Render(h); g.ReleaseHdc(h); } b.Save(shot, ImageFormat.Png); }
+			}
+		r.Ql = (int)Get(f, "ql"); ts.Sort(); r.N = ts.Count; if (ts.Count > 0) { r.Avg = ts.Average(); r.Med = ts[ts.Count / 2]; r.P95 = ts[(int)(ts.Count * 0.95)]; r.Max = ts[ts.Count - 1]; } if (errs != "") r.Err = errs; return r;
+	}
+	private static string First(Exception ex) { string s = (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex).StackTrace ?? ""; int i = s.IndexOf('\n'); return (i > 0 ? s.Substring(0, i) : s).Trim(); }
+	private static void Games(string arg)
+	{
+		// arg: "이름:가로x세로비율:ql[,…]" 대신 간단히 배율 목록 · 예) 1@0,0.93@0
+		int steps = 900, every = 6; bool prof = Prof.On; string only = null; int top = 10; List<KeyValuePair<float, int>> cfg = new List<KeyValuePair<float, int>>(); bool shots = false;
+		foreach (string p in arg.Split(new[] { ',' })) { if (p.StartsWith("steps=")) steps = int.Parse(p.Substring(6)); else if (p.StartsWith("every=")) every = int.Parse(p.Substring(6)); else if (p.StartsWith("only=")) only = p.Substring(5); else if (p.StartsWith("top=")) top = int.Parse(p.Substring(4)); else if (p == "shots") shots = true; else { string[] q = p.Split(new[] { '@' }); cfg.Add(new KeyValuePair<float, int>(float.Parse(q[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(q[1]))); } }
+		string lp = LogPath; if (File.Exists(lp)) File.Delete(lp);
+		MaryongGame f = OpenArcade(); ((Timer0)new Timer0(Get(f, "tm"))).Stop(); f.Hide();
+		List<MiniGame> games = new List<MiniGame>((MiniGame[])Get(f, "games")); if (!games.Any(x => x is CityHallGame)) { MiniGame h = new CityHallGame(); h.Mascot = Program.OutfitImage(h.Costume) ?? Program.BaseMascotImage(); h.Reset(); games.Add(h); }
+		W("게임 수 " + games.Count + " · 한 프레임 그리기 ms (평균/중앙/95%/최대)"); W("이름".PadRight(16) + string.Join("", cfg.Select(c => ("배율" + c.Key + (c.Value >= 0 ? "·화질" + c.Value : "·자동")).PadLeft(30)).ToArray()));
+		foreach (MiniGame m in games)
+		{
+			if (only != null && !only.Split(new[] { '+' }).Contains(m.Key)) continue; string ln = (m.Key + " " + m.Name).PadRight(16); string er = "";
+			foreach (KeyValuePair<float, int> c in cfg)
+			{
+				Spr.ReleaseAll(); ImgCache.Clear(); MiniGame.ClearTxt(); Set(f, "lastGKey", "");
+				Prof.Reset(); Size cs = new Size((int)Math.Round(m.LW * c.Key), (int)Math.Round(600 * c.Key)); Res r = Drive(f, m, cs, c.Value, steps, every, shots ? Path.Combine(outDir, "g_" + m.Key + "_" + c.Key + "_" + c.Value + ".png") : null);
+				ln += (r.Avg.ToString("0.0") + "/" + r.Med.ToString("0.0") + "/" + r.P95.ToString("0.0") + "/" + r.Max.ToString("0") + (c.Value < 0 ? " q" + r.Ql : "")).PadLeft(30); if (r.Errs > 0) er += " [오류 " + r.Errs + " " + r.Err + "]";
+				if (prof) { W("  -- " + m.Key + " 배율 " + c.Key + " 화질 " + c.Value + " 평균 " + r.Avg.ToString("0.0") + "ms"); foreach (string s in Prof.Dump(Math.Max(1, r.N), top)) W("     " + s); }
+			}
+			W(ln + er);
+		}
+		if (File.Exists(lp)) { string t = File.ReadAllText(lp); W("== error.log (" + t.Length + "자)"); W(t.Substring(0, Math.Min(6000, t.Length))); } else W("== error.log 없음");
+	}
+	private sealed class Timer0 { private readonly object t; public Timer0(object o) { t = o; } public void Stop() { Call(t, "Stop"); } }
+	private static void Shots(string arg) { }
+}

@@ -1,0 +1,46 @@
+name: OT 측정 (임시)
+# 배포와 상관없는 측정 전용. 이 브랜치(ot-bench)에 올릴 때만 돌아요.
+on:
+  push:
+    branches: [ot-bench]
+permissions:
+  contents: read
+concurrency:
+  group: ot-bench
+  cancel-in-progress: true
+jobs:
+  bench:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: new
+      - uses: actions/checkout@v4
+        with:
+          ref: ca5c9518ce872263ae5be5d37c51fe026d24a57e
+          path: base
+      - name: 빌드
+        shell: bash
+        run: |
+          B=$PWD/new/bench; mkdir -p w/new w/base w/tool
+          bash $B/build_bench.sh new w/new/app.exe
+          bash $B/build_bench.sh base w/base/app.exe
+          curl -sL https://www.nuget.org/api/v2/package/Mono.Cecil/0.11.5 -o cecil.zip && unzip -qo cecil.zip -d cecil && cp cecil/lib/net40/*.dll w/tool/
+          CSC=$(ls "/c/Program Files/dotnet/sdk/"*/Roslyn/bincore/csc.dll | tail -1); R="/c/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8"; [ -d "$R" ] || R="/c/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2"
+          export MSYS2_ARG_CONV_EXCL='*'
+          dotnet "$(cygpath -w "$CSC")" -nologo -nostdlib "-r:$(cygpath -w "$R/mscorlib.dll")" "-r:$(cygpath -w "$R/System.dll")" "-r:$(cygpath -w "$R/System.Core.dll")" "-r:$(cygpath -w "$PWD/w/tool/Mono.Cecil.dll")" "-out:$(cygpath -w "$PWD/w/tool/instr.exe")" "$(cygpath -w "$B/Instr.cs")"
+          for k in new base; do mkdir -p w/p_$k; w/tool/instr.exe w/$k/app.exe w/p_$k/app.exe; cp w/$k/launch.exe w/p_$k/; done
+          ls -l w/*
+      - name: 측정
+        shell: bash
+        run: |
+          cd w; grep -v '^#' ../new/bench/run.txt | tr -d '\r' | while read -r k mode args; do
+            [ -n "$k" ] || continue; echo "::group::$k $mode $args"; (cd $k && timeout 1500 ./launch.exe app.exe $mode ../out_${k}_$mode "$args" </dev/null) || echo "종료 코드 $?"; echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out
+          path: w/out_*
+          retention-days: 3

@@ -26,7 +26,7 @@ jobs:
           B=$PWD/new/bench; mkdir -p w/new w/base w/tool
           bash $B/build_bench.sh new w/new/app.exe
           bash $B/build_bench.sh base w/base/app.exe
-          curl -sL https://www.nuget.org/api/v2/package/Mono.Cecil/0.11.5 -o cecil.zip && unzip -qo cecil.zip -d cecil && cp cecil/lib/net40/*.dll w/tool/
+          curl -sL https://www.nuget.org/api/v2/package/Mono.Cecil/0.11.5 -o cecil.zip && 7z x -y -ocecil cecil.zip > /dev/null && cp cecil/lib/net40/*.dll w/tool/
           CSC=$(ls "/c/Program Files/dotnet/sdk/"*/Roslyn/bincore/csc.dll | tail -1); R="/c/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8"; [ -d "$R" ] || R="/c/Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.7.2"
           export MSYS2_ARG_CONV_EXCL='*'
           dotnet "$(cygpath -w "$CSC")" -nologo -nostdlib "-r:$(cygpath -w "$R/mscorlib.dll")" "-r:$(cygpath -w "$R/System.dll")" "-r:$(cygpath -w "$R/System.Core.dll")" "-r:$(cygpath -w "$PWD/w/tool/Mono.Cecil.dll")" "-out:$(cygpath -w "$PWD/w/tool/instr.exe")" "$(cygpath -w "$B/Instr.cs")"

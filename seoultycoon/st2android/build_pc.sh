@@ -11,6 +11,7 @@ rm -rf $P/assets && cp -r build/stage/assets $P/assets
 MAY="fb0 fb1 fb2 fd0 fd1 fd2 fh0 fh1 fh2 fh3 fh4 fh5 fh6 $(for i in $(seq 0 17); do printf 'ff%d ' $i; done)"
 BODY=${PC_BODY:-j} ../tools/mayor_parts.sh            # PC: 정장(원본 상체)
 for n in $MAY; do [ -f mod/$n.d ] && cp mod/$n.d $P/assets/st2mod/$n.d; done
+cp mod/13.m $P/assets/st2mod/13.m                    # 말풍선·차량의 작은 시장 얼굴도 정장
 BODY=${BODY:-c} ../tools/mayor_parts.sh                              # mod 는 앱 판 상태로 되돌린다
 python3 -I ../tools/pc_hd.py >/dev/null && PAK_MOD=$PWD/../work/pak_mod_pc PAK_DST=$P/assets/st2mod/data1.pak python3 -I ../tools/st2_pak_build.py >/dev/null   # PC: 건물·지형 2배 층을 또렷한 도트(Scale2x)로
 jar cfm IksanTycoon-PC.jar $P/manifest.txt -C $P/classes . -C $P/assets .

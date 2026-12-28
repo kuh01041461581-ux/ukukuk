@@ -77,12 +77,13 @@ def one(w): r = B.main(w, USE, ''); return w, r, (B.PERM.get(w), B.THIN.get(w))
 def main():
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(3) as ex: R = {w: (r, p) for w, r, p in ex.map(one, ('m0', 'f', 'm2'))}
-    suit = os.environ.get('BODY', 'c') == 'j'; bad = 0; P = {}
+    suit = os.environ.get('BODY', 'c') == 'j'; bad = 0; P = {}; mini = {}
     for w in ('m0', 'f', 'm2'):
         r, pz = R[w]; [t.update({w: z}) for t, z in zip((B.PERM, B.THIN), pz) if z is not None]; full, keep, oval, cut, chin, miss = r; bad += len(miss)
         if w == 'f' and not suit: full, keep, oval, cut, chin = dress(full, keep, oval, cut, chin)
         if w == 'f': full, oval = fair(full, keep, oval, not suit)
         if w == 'm2' and 'thin' in full: full = tip(full, cut)
+        if w != 'm2': mini[w] = [np.dstack([full[n], keep[n].astype(np.uint8) * 255]) for n in ('base', 'happy')]
         for t in '345':
             for e, o in (('calm', 'base'), ('happy', 'happy'), ('angry', 'angry')):
                 if f's{t}_{e}' not in full: full[f's{t}_{e}'] = full[o]; keep[f's{t}_{e}'] = keep[o]
@@ -105,5 +106,6 @@ def main():
             Q = [P.get(f'fh6_{k}') or (0, 0, Image.fromarray(a)) for k in range(3)]; B.write('fh6', M.mod, Q[0])
             with open(f'{M.mod}/fh6.d', 'ab') as g:
                 for k in (1, 2): dx, dy, im = Q[k]; b = png(im); g.write(b'BIGK' + bytes([k]) + struct.pack('>hhi', int(dx), int(dy), len(b)) + b)
+    import mini_face; open(f'{M.mod}/13.m', 'wb').write(mini_face.build(mini, not suit))                 # 시청 말풍선·이동 차량의 작은 얼굴
     print('시장 새 흉상 적용:', 'PC 정장' if suit else '앱 드레스', '문제', bad); sys.exit(1 if bad else 0)
 if __name__ == '__main__': main()

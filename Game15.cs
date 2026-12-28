@@ -255,6 +255,7 @@ internal sealed class MatchPuzzleGame : MiniGame
 		float[,] m = { { 0.213f + 0.787f * c - 0.213f * sn, 0.715f - 0.715f * c - 0.715f * sn, 0.072f - 0.072f * c + 0.928f * sn }, { 0.213f - 0.213f * c + 0.143f * sn, 0.715f + 0.285f * c + 0.140f * sn, 0.072f - 0.072f * c - 0.283f * sn }, { 0.213f - 0.213f * c - 0.787f * sn, 0.715f - 0.715f * c + 0.715f * sn, 0.072f + 0.928f * c + 0.072f * sn } };
 		var cm = new System.Drawing.Imaging.ColorMatrix(); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) cm.Matrix00 = cm.Matrix00; float[][] f = new float[5][]; for (int i = 0; i < 5; i++) { f[i] = new float[5]; f[i][i] = 1f; } for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) f[i][j] = m[j, i]; var ia = new System.Drawing.Imaging.ImageAttributes(); ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(f)); return ia;
 	}
+	public override void Free() { for (int i = 0; i < baseC.Length; i++) { if (baseC[i] != null) baseC[i].Dispose(); baseC[i] = null; } }
 	private Bitmap Base(int v)
 	{
 		if (baseC[v] != null) return baseC[v];

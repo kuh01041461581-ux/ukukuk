@@ -157,6 +157,7 @@ internal sealed class GolfGame : MiniGame
 	private TextureBrush grassTb, sandTb, dirtTb;
 	private static TextureBrush Tb(string n, float sc) { Bitmap b = Spr.Get(n); if (b == null) return null; TextureBrush t = new TextureBrush(b); t.ScaleTransform(sc, sc); return t; }
 	private Bitmap terBmp; private int terHole = -1; private float terK; private Color terOb = Color.FromArgb(62, 96, 56);
+	public override void Free() { if (terBmp != null) terBmp.Dispose(); terBmp = null; if (greenBmp != null) greenBmp.Dispose(); greenBmp = null; }
 	private Bitmap greenBmp; private int greenHole = -1; private float greenK; private RectangleF greenRc;
 	private static readonly string[] TreeN = { "ms_kt1_8", "ms_kt3_2", "ms_kt3_3", "ms_kt7_2", "ms_kt7_8", "ms_kt3_2", "ms_kt1_8" };
 	private float SlopeLen { get { return (float)Math.Sqrt(H.Slope.X * H.Slope.X + H.Slope.Y * H.Slope.Y); } }

@@ -41,6 +41,7 @@ internal abstract class MiniGame
 	public virtual string Costume { get { return null; } }
 	public virtual bool WideCap { get { return false; } }
 	public virtual bool OwnStart { get { return false; } }   // 코스·무기 고르기처럼 시작 화면이 따로 있거나 차례대로 하는 게임: 3·2·1 을 건너뛰어요
+	public virtual void Free() { }   // 다른 게임으로 넘어갈 때, 이 게임만 쓰던 큰 그림을 돌려줘요 (다시 하면 새로 만들어요)
 	public bool WantIntro;   // 고르기가 끝나고 이제 3·2·1 을 세 달라는 표시
 	public virtual bool LiveOrient { get { return CenterPlay; } }   // 가로/세로를 바꿔도 하던 판을 그대로 이어갈 수 있는 게임 (놀이판이 가운데 고정이거나 위치를 새 폭에 맞춰 옮길 수 있는 게임)
 	public virtual void OnOrient(float k) { }   // 가로 폭이 k배로 바뀌었을 때 (이어서 하는 게임이 위치를 옮겨요)
@@ -1049,6 +1050,7 @@ internal sealed class SuikaGame : MiniGame
 	public override string Desc { get { return "같은 마룡이끼리 합쳐요"; } }
 	public override string Help { get { return "마우스(또는 ← →)로 위치를 잡고\n클릭(스페이스)으로 떨어뜨려요. 같은 옷의 마룡이끼리 합쳐져요\n합치기를 연달아 이어가면 연쇄 보너스!"; } }
 	public override string RightText { get { return "다음 " + (faces != null ? faces[next].Key : Nm[next]); } }
+	public override void Free() { Program.DropFaces(faces); faces = null; }
 	public override void Reset() { if (faces == null) faces = Program.GameFaces(10); fs.Clear(); rgs.Clear(); Score = 0; Over = false; cool = 0.3f; overT = 0; cur = Rnd.Next(4); next = Rnd.Next(4); dropX = W / 2f; }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
@@ -1436,7 +1438,7 @@ internal sealed partial class MaryongGame : Form
 		Func<MiniGame>[] mk = Makers;
 		foreach (Func<MiniGame> f in mk)
 		{
-			try { MiniGame m = f(); m.Mascot = (m.Costume != null ? Program.OutfitImage(m.Costume) : null) ?? mas; m.Reset(); gl.Add(m); } catch (Exception ex) { Program.LogErr(ex); }
+			try { MiniGame m = f(); m.Mascot = (m.Costume != null ? Program.OutfitImage(m.Costume) : null) ?? mas; gl.Add(m); } catch (Exception ex) { Program.LogErr(ex); }
 		}
 		games = gl.ToArray();
 		ResetRanksOnce();
@@ -1445,8 +1447,7 @@ internal sealed partial class MaryongGame : Form
 		{
 			// 히든 게임: 다른 게임을 모두 한 번씩 해보면 열려요
 			playedN = games.Count(m => best[m.Key] > 0); totalN = games.Length;
-			try { Timer wt = new Timer { Interval = 1200 }; wt.Tick += delegate { wt.Stop(); wt.Dispose(); try { new CityHallGame().Warm(); } catch { } }; wt.Start(); } catch { }
-			MiniGame hid2 = new CityHallGame(); hid2.Mascot = Program.OutfitImage(hid2.Costume) ?? mas; hid2.Reset(); best[hid2.Key] = LoadBoard(hid2.Key).Select(k => k.Value).DefaultIfEmpty(0).Max();
+			MiniGame hid2 = new CityHallGame(); hid2.Mascot = Program.OutfitImage(hid2.Costume) ?? mas; best[hid2.Key] = LoadBoard(hid2.Key).Select(k => k.Value).DefaultIfEmpty(0).Max();
 			if (playedN >= totalN || best[hid2.Key] > 0) { List<MiniGame> l2 = new List<MiniGame>(games); l2.Add(hid2); games = l2.ToArray(); hiddenOpen = true; }
 		}
 		catch (Exception ex) { Program.LogErr(ex); }
@@ -1484,7 +1485,7 @@ internal sealed partial class MaryongGame : Form
 		Shown += delegate { sw.Restart(); last = 0; tm.Start(); };
 		try { Icon = MascotIcon(); ShowIcon = true; } catch { }
 		FormClosing += delegate { SaveLayout(); };
-		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } try { if (dib != null) dib.Dispose(); if (off != null) off.Dispose(); if (sideBmp != null) sideBmp.Dispose(); DropMenu(); dib = null; off = null; sideBmp = null; } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
+		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { FreeOld(null); Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } try { if (dib != null) dib.Dispose(); if (off != null) off.Dispose(); if (sideBmp != null) sideBmp.Dispose(); DropMenu(); dib = null; off = null; sideBmp = null; } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
 	}
 
 	// 이 버전을 처음 켤 때 한 번만, 이 PC에 저장된 게임 기록(순위표·최고 점수·보내지 못한 기록)을 비워요
@@ -1525,7 +1526,7 @@ internal sealed partial class MaryongGame : Form
 	private static string lastKey = "";
 	private void OpenRank(int i) { rkIdx = Math.Max(0, Math.Min(games.Length - 1, i)); state = 5; Sfx.Play("ui_open"); Rank.Fetch(games[rkIdx].Key, true); }
 	private void RankTurn(int d) { rkIdx = (rkIdx + d + games.Length) % games.Length; Sfx.Play("ui_click"); Rank.Fetch(games[rkIdx].Key, false); }
-	private void GoMenu() { Sfx.Ctx = null; if (gated) { if (Runs >= 3) gated = false; else { g.Fx.Clear(); Shuffle(); paused = false; down.Clear(); mouseHeld = false; try { tb.Visible = false; } catch { } Sfx.Play("ui_click"); return; } } g.Fx.Clear(); try { Spr.ReleaseAll(); ImgCache.Clear(); MiniGame.ClearTxt(); GC.Collect(); } catch { } state = 0; paused = false; down.Clear(); mouseHeld = false; try { tb.Visible = false; } catch { } Sfx.Play("ui_click"); }
+	private void GoMenu() { Sfx.Ctx = null; if (gated) { if (Runs >= 3) gated = false; else { g.Fx.Clear(); Shuffle(); paused = false; down.Clear(); mouseHeld = false; try { tb.Visible = false; } catch { } Sfx.Play("ui_click"); return; } } g.Fx.Clear(); try { FreeOld(null); Spr.ReleaseAll(); ImgCache.Clear(); MiniGame.ClearTxt(); GC.Collect(); } catch { } state = 0; paused = false; down.Clear(); mouseHeld = false; try { tb.Visible = false; } catch { } Sfx.Play("ui_click"); }
 	private void Shuffle()
 	{
 		Random r = new Random(); MiniGame n;
@@ -1534,8 +1535,10 @@ internal sealed partial class MaryongGame : Form
 	}
 	// 게임을 고르는 순간 한 번 미리 그려 보고 돌려 봐서, 그림 읽기·크기 맞추기 같은 첫 프레임 준비를 시작 화면 전에 끝내요 (게임 중 버벅임 방지)
 	private bool warmPend;
+	private MiniGame loadedG; private void FreeOld(MiniGame now) { if (loadedG != null && loadedG != now) { try { loadedG.Free(); } catch { } } loadedG = now; }
 	private void WarmLater()
 	{
+		FreeOld(g);
 		// 다른 게임을 고르면 이전 게임 그림부터 치워요. (예전엔 시작을 누르는 순간 치워서, 방금 미리 준비한 그림까지 사라져 첫 몇 초가 버벅였어요)
 		if (lastGKey != g.Key) { if (lastGKey != "") { try { Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } } lastGKey = g.Key; }
 		warmPend = true; Preload.Start(g.Key);

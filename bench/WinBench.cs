@@ -140,8 +140,9 @@ internal static class WinBench
 	{
 		Res r = new Res(); List<double> ts = new List<double>(); Random rn = new Random(7);
 		Set(f, "g", m); Fld(typeof(MiniGame), "Rnd").SetValue(m, new Random(11)); try { m.Reset(); } catch (Exception ex) { r.Errs++; r.Err = "Reset " + ex.GetType().Name; }
+		Action pick = delegate { if (m.Key == "kart" || m.Key == "surv" || m.Key == "cover") try { m.Press(m.Key == "kart" ? Keys.D2 : Keys.D1); } catch { } };   // 코스·근무지·무기를 골라서 진짜 게임 화면을 재요
 		Set(f, "state", 2); Set(f, "paused", false); f.ClientSize = client; Call(f, "Relayout"); Call(f, "StartGame"); Set(f, "introT", 0f); Set(f, "finT", 0f); f.ClientSize = client; Call(f, "Relayout");
-		GameInput inp = (GameInput)Get(f, "inp"); HashSet<Keys> down = (HashSet<Keys>)Get(f, "down"); double tt = 0; bool hold = false; int holdN = 0; float mx = 200, my = 300, gx = 200, gy = 300; string errs = "";
+		GameInput inp = (GameInput)Get(f, "inp"); pick(); HashSet<Keys> down = (HashSet<Keys>)Get(f, "down"); double tt = 0; bool hold = false; int holdN = 0; float mx = 200, my = 300, gx = 200, gy = 300; string errs = "";
 		using (Graphics fg = f.CreateGraphics()) using (BufferedGraphics bg = BufferedGraphicsManager.Current.Allocate(fg, f.ClientRectangle))
 			for (int i = 0; i < steps; i++)
 			{
@@ -152,7 +153,7 @@ internal static class WinBench
 				inp.Down = down; inp.Hold = hold; inp.L = down.Contains(Keys.Left) || down.Contains(Keys.A); inp.R = down.Contains(Keys.Right) || down.Contains(Keys.D);
 				tt += 1 / 60.0; m.PlayT += 1 / 60f; try { m.Update(1 / 60f, inp, tt); m.Fx.Update(1 / 60f); } catch (Exception ex) { r.Errs++; errs = "Update " + ex.GetType().Name + " " + First(ex); }
 				Set(f, "tt", tt); if (m.Shake > 0f) m.Shake = Math.Max(0f, m.Shake - 2.5f / 60f);
-				if (m.Over || m.PlayT > 55f) { try { m.Reset(); m.PlayT = 0f; m.Over = false; } catch (Exception ex) { r.Errs++; errs = "Reset " + ex.GetType().Name + " " + First(ex); } }
+				if (m.Over || m.PlayT > 55f) { try { m.Reset(); m.PlayT = 0f; m.Over = false; pick(); } catch (Exception ex) { r.Errs++; errs = "Reset " + ex.GetType().Name + " " + First(ex); } }
 				if (i == every * 6) Prof.Reset();
 				if (i % every != 0) continue;
 				Set(f, "paused", false); Set(f, "state", 2); if (ql >= 0) { Set(f, "ql", ql); Set(f, "qSkip", 90); }

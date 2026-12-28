@@ -60,8 +60,16 @@ internal sealed class Glints
 // 큰 그림을 화면에 쓰는 크기로 한 번만 줄여 두고 재사용 (프레임마다 큰 그림을 줄여 그리면 느려요)
 internal static class ImgCache
 {
-	private static readonly Dictionary<System.Drawing.Image, Dictionary<int, Bitmap>> cache = new Dictionary<System.Drawing.Image, Dictionary<int, Bitmap>>(); private static int count;
-	public static void Clear() { foreach (Dictionary<int, Bitmap> dd in cache.Values) { foreach (Bitmap x in dd.Values) x.Dispose(); dd.Clear(); } cache.Clear(); count = 0; Px.ClearBg(); Px.ClearConv(); Scene.ClearStrips();
+	private sealed class Ent { public Bitmap B; public int Use; }
+	private static readonly Dictionary<System.Drawing.Image, Dictionary<int, Ent>> cache = new Dictionary<System.Drawing.Image, Dictionary<int, Ent>>(); private static int tick; private static long bytes; private const long Max = 10L * 1024 * 1024;   // 크기 맞춘 그림은 모두 합쳐 10MB까지만
+	// 10MB를 넘으면 가장 오래 안 쓴 것부터 버려요 (멀고 가까운 크기가 계속 생기는 카트 같은 게임에서 메모리가 불어나지 않게)
+	private static void Trim()
+	{
+		List<KeyValuePair<Dictionary<int, Ent>, int>> all = new List<KeyValuePair<Dictionary<int, Ent>, int>>(); foreach (Dictionary<int, Ent> dd in cache.Values) foreach (int k in dd.Keys) all.Add(new KeyValuePair<Dictionary<int, Ent>, int>(dd, k));
+		all.Sort((a, b) => a.Key[a.Value].Use.CompareTo(b.Key[b.Value].Use));
+		foreach (KeyValuePair<Dictionary<int, Ent>, int> q in all) { if (bytes <= Max * 7 / 10) break; Ent e = q.Key[q.Value]; bytes -= e.B.Width * (long)e.B.Height * 4; e.B.Dispose(); q.Key.Remove(q.Value); }
+	}
+	public static void Clear() { foreach (Dictionary<int, Ent> dd in cache.Values) { foreach (Ent x in dd.Values) x.B.Dispose(); dd.Clear(); } cache.Clear(); bytes = 0; Px.ClearBg(); Px.ClearConv(); Scene.ClearStrips();
 		// 게임마다 따로 만들어 둔 그림도 같이 돌려줘요 (안 그러면 다른 게임을 할 때도 메모리에 계속 남아 있어요)
 		Vfx.ClearTint(); BatGame.ClearCache(); CoverGame.ClearCache(); SurvivalGame.ClearCache(); SoliGame.ClearCache(); RandomTdGame.ClearCache(); CurlGame.ClearCache(); CityHallGame.ClearCache(); }
 	public static float Scale(Graphics g) { try { float[] e; using (Matrix m = g.Transform) e = m.Elements; return (float)Math.Sqrt(e[0] * e[0] + e[1] * e[1]); } catch { return 1f; } }
@@ -69,15 +77,15 @@ internal static class ImgCache
 	public static System.Drawing.Image Get(System.Drawing.Image src, float pwF, float phF)
 	{
 		if (src == null) return null; if (Spr.LogOn) Spr.NoteSz(src, Math.Max(pwF, phF * src.Width / Math.Max(1f, src.Height)));
-		int pw = 8; while (pw < pwF) pw = pw < 64 ? pw + 8 : (int)(pw * 1.2f) / 8 * 8; int ph = Math.Max(1, (int)Math.Ceiling(phF * pw / Math.Max(1f, pwF)));
+		int pw = 8; while (pw < pwF) pw = pw < 32 ? pw + 6 : (int)(pw * 1.22f) / 4 * 4; int ph = Math.Max(1, (int)Math.Ceiling(phF * pw / Math.Max(1f, pwF)));
 		if (pw < 8 || src.Width <= pw * 1.2f) return src;
-		Dictionary<int, Bitmap> d; if (!cache.TryGetValue(src, out d)) { d = new Dictionary<int, Bitmap>(); cache[src] = d; }
-		Bitmap b; if (d.TryGetValue(pw, out b)) return b;
-		if (count > 700) { foreach (Dictionary<int, Bitmap> dd in cache.Values) { foreach (Bitmap x in dd.Values) x.Dispose(); dd.Clear(); } count = 0; d = new Dictionary<int, Bitmap>(); cache[src] = d; }
+		Dictionary<int, Ent> d; if (!cache.TryGetValue(src, out d)) { d = new Dictionary<int, Ent>(); cache[src] = d; }
+		Ent en; if (d.TryGetValue(pw, out en)) { en.Use = ++tick; return en.B; }
+		if (bytes > Max) Trim(); Bitmap b;
 		int h2 = Math.Max(1, (int)Math.Round((double)src.Height * pw / src.Width));
 		b = new Bitmap(pw, h2, PixelFormat.Format32bppPArgb);
 		using (Graphics g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.CompositingMode = CompositingMode.SourceCopy; g.DrawImage(src, new Rectangle(0, 0, pw, h2), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel); }
-		d[pw] = b; count++; return b;
+		d[pw] = new Ent { B = b, Use = ++tick }; bytes += pw * (long)h2 * 4; return b;
 	}
 }
 // 스프라이트(그림) 불러오기·그리기: looneybits 야구·농구 팩(CC0)에서 가져온 고해상도 그림

@@ -138,6 +138,7 @@ internal sealed class MemoryGame : MiniGame
 		}
 	}
 	private Bitmap backBmp; private float backK, backW;
+	public override void Free() { if (backBmp != null) backBmp.Dispose(); backBmp = null; Program.DropFaces(pool); pool = null; face = new Image[8]; }
 	private static float ScY(Graphics g) { using (Matrix m = g.Transform) return (float)Math.Round(Math.Abs(m.Elements[3]) * 8f) / 8f; }   // 뒤집히는 카드는 가로 배율이 계속 바뀌어서, 세로 배율(1/8 단위)로 카드 뒷면을 한 번만 만들어요
 	private Bitmap BackBmp(float w, float h, float k)
 	{

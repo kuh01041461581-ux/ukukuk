@@ -144,6 +144,7 @@ internal partial class Program
 	// 화면에 보여 줄 옷 이름 (게임 전용 옷은 파일 이름이 영어라 우리말로 바꿔요)
 	private static readonly Dictionary<string, string> gOutfit = new Dictionary<string, string> { { "g_archery", "양궁" }, { "g_bat", "야구" }, { "g_bball", "농구" }, { "g_clay", "사격" }, { "g_climb", "클라이밍" }, { "g_curl", "컬링" }, { "g_fish", "낚시" }, { "g_hjump", "높이뛰기" }, { "g_ice", "얼음" }, { "g_knight", "기사" }, { "g_lift", "역도" }, { "g_lights", "전구" }, { "g_mole", "두더지" }, { "g_plane", "비행기" }, { "g_rhythm", "리듬" }, { "g_run", "달리기" }, { "g_sling", "새총" }, { "g_wizard", "마법사" } };
 	internal static string OutfitTitle(string file) { string t; if (gOutfit.TryGetValue(file, out t)) return t; if (file.StartsWith("g_")) file = file.Substring(2); return file.Replace('_', ' '); }
+	internal static void DropFaces(KeyValuePair<string, Image>[] a) { if (a != null) foreach (KeyValuePair<string, Image> k in a) if (k.Value != null && !ReferenceEquals(k.Value, mascotImg)) k.Value.Dispose(); }
 	internal static KeyValuePair<string, Image>[] GameFaces(int n)
 	{
 		List<KeyValuePair<string, Image>> r = new List<KeyValuePair<string, Image>>();

@@ -783,6 +783,7 @@ internal sealed class FlapGame : MiniGame
 	}
 
 	private SolidBrush ptBr; private Bitmap[] ebS = new Bitmap[3]; private Bitmap blS; private float ebK;
+	public override void Free() { for (int i = 0; i < 3; i++) if (ebS[i] != null) { ebS[i].Dispose(); ebS[i] = null; } if (blS != null) blS.Dispose(); blS = null; }
 	private static float EbR(int k) { return k == 1 ? 8f : (k == 2 ? 4.6f : 5.6f); }
 	// 적 탄환·내 미사일은 한 번만 그려 두고 찍어요 (프레임마다 도형 3개씩 그리면 탄막에서 느려져요)
 	private Bitmap EbSpr(int kind, float K)

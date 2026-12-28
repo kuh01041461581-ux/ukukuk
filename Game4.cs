@@ -151,6 +151,7 @@ internal sealed class MoleGame : MiniGame
 	}
 	// 구멍 뒷부분(그림자·구멍)과 앞부분(흙더미·풀)은 모든 구멍이 똑같아서 한 번만 그려 두고 재사용해요
 	private Bitmap holeBack, holeFront; private float holeK;
+	public override void Free() { if (holeBack != null) holeBack.Dispose(); if (holeFront != null) holeFront.Dispose(); holeBack = holeFront = null; }
 	private void HoleArt(Graphics g, PointF h, bool back)
 	{
 		float k = ImgCache.Scale(g);

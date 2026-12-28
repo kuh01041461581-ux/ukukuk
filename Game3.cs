@@ -310,6 +310,7 @@ internal sealed class BowlGame : MiniGame
 		g.FillPolygon(b, new PointF[] { Pr(x0, y, z0), Pr(x1, y, z0), Pr(x1, y, z1), Pr(x0, y, z1) });
 	}
 	private readonly Dictionary<long, Bitmap> pinBmp = new Dictionary<long, Bitmap>();
+	public override void Free() { foreach (Bitmap o in pinBmp.Values) o.Dispose(); pinBmp.Clear(); }
 	private Bitmap PinBitmap(float h, float w, float dk)
 	{
 		long key = ((long)Math.Round(h * 2f) << 20) | (long)(int)(dk * 100f); Bitmap b; if (pinBmp.TryGetValue(key, out b)) return b;

@@ -76,7 +76,7 @@ function fundIssues(biz, c0) {
     Object.assign(f, pk); out.push(f);
   }
   c.rows.filter(r => r.r != null && (r.p || 0) > r.r).forEach(r => out.push({ ...w, sub: 'recv', src: r.k, v: r.p - r.r, t: `${r.k}는 ${won(r.r)}원을 교부받았는데 ${won(r.p)}원을 집행했습니다`, d: '아직 교부될 금액이 있는지, 재원을 잘못 고른 지출이 있는지 확인하세요.' }));
-  if (c.led) [['b', c.hasB, c.B], ['p', c.hasP, c.P]].forEach(([m, has, x]) => { const d = x - c.led[m]; if (has && d && !(m === 'b' && c.doc)) out.push({ ...w, sub: 'sum', what: FUND_M[m], v: Math.abs(d), t: `재원별 ${FUND_M[m]} 합계가 통계목별 조회보다 ${won(Math.abs(d))}원 ${d > 0 ? '많습니다' : '적습니다'}`, d: `재원별 합계 ${won(x)}원 · 통계목별 조회 ${won(c.led[m])}원. 빠졌거나 두 번 들어간 재원이 있는지 확인하세요.` }); });
+  if (c.led) [['b', c.hasB, c.B], ['p', c.hasP, c.P]].forEach(([m, has, x]) => { const d = x - c.led[m]; if (has && d && !(m === 'b' && c.doc)) out.push({ ...w, sub: 'sum', what: FUND_M[m], v: Math.abs(d), t: `재원별 ${FUND_M[m]} 합계가 통계목별 조회보다 ${won(Math.abs(d))}원 ${d > 0 ? '많습니다' : '적습니다'}`, d: `재원별 합계 ${won(x)}원 · 통계목별 조회 ${won(c.led[m])}원. ${m === 'p' && d < 0 ? '집행액을 적은 뒤에 지출이 더 있었으면 새 금액으로 고치고, 아니면 빠진 재원이 있는지 확인하세요.' : '빠졌거나 두 번 들어간 재원이 있는지 확인하세요.'}` }); });
   return out;
 }
 function settleCheck() {
@@ -139,7 +139,7 @@ const fundNames = () => Object.keys(S.fund || {}).filter(stIsMine()).filter(b =>
 function fundView() {
   const names = fundNames(), key = names.join('\n'), q = String(UI.st.q || '').split(/\s+/).map(normQ).filter(Boolean);
   if (!UI.st.ord || UI.st.ordKey !== key) { const g = new Map(names.map(b => { const c = fundCalc(b); return [b, fundIssues(b, c).length ? 0 : c.hasP ? 1 : 2]; })); UI.st.ord = names.slice().sort((a, b) => g.get(a) - g.get(b)); UI.st.ordKey = key; UI.st.top = Math.max(10, names.filter(b => g.get(b) < 2).length); }
-  const hit = UI.st.ord.filter(b => { const h = normQ(b); return q.every(s => h.includes(s)); }), show = UI.st.all || q.length ? hit : hit.filter((b, i) => i < UI.st.top || UI.st.open[b]);
+  const hit = !q.length ? UI.st.ord : UI.st.ord.filter(b => { const c = fundCalc(b), h = [b, c.P, c.led && c.led.p, ...c.rows.flatMap(r => [r.k, r.b, r.r, r.p, r.c, r.want])].map(normQ).join('|'); return q.every(s => h.includes(s)); }), show = UI.st.all || q.length ? hit : hit.filter((b, i) => i < UI.st.top || UI.st.open[b]);
   return { all: hit, show };
 }
 
@@ -192,7 +192,7 @@ function fundDetail(b, i, c, I) {
     ${c.rows.map(r => `<tr><td><b>${r.k}</b></td>${Object.keys(FUND_M).map(m => `<td>${inp(r, m)}</td>`).join('')}<td class="num ${c.hasB && r.left < 0 ? 'neg' : ''}">${c.hasB && (c.hasP || c.hasC) ? won(r.left) : ''}</td><td class="num">${r.want == null ? '' : won(r.want - (r.c || 0))}</td><td class="num ${Math.abs(r.gap) >= ST_MIN ? 'neg' : 'muted'}">${!c.can ? '' : r.gap ? (r.gap > 0 ? '+' : '−') + won(Math.abs(r.gap)) : '0'}</td><td><button class="ab-x" data-act="funddel" data-b="${esc(b)}" data-s="${r.k}" aria-label="${r.k} 줄 지우기" data-tip="이 재원 줄 지우기">✕</button></td></tr>`).join('')}
     <tr class="tot"><td>계</td><td class="num">${c.hasB ? won(c.B) : ''}</td><td class="num">${c.hasR ? won(c.R) : ''}</td><td class="num">${c.hasP ? won(c.P) : ''}</td><td class="num">${c.hasC ? won(c.C) : ''}</td><td class="num">${c.hasB && (c.hasP || c.hasC) ? won(c.B - c.P - c.C) : ''}</td><td></td><td></td><td></td></tr>
     ${c.led ? `<tr class="stf-l"><td>통계목별 조회</td>${cmp('b', c.B, c.hasB)}<td></td>${cmp('p', c.P, c.hasP)}<td colspan="5"></td></tr>` : ''}</tbody></table>
-    ${c.back.length ? `<div class="st-i">교부받고 남은 돈(반납 대상): ${c.back.map(x => `<b>${x.k} ${won(x.v)}원</b>`).join(' · ')}</div>` : ''}
+    ${c.back.length ? `<div class="st-i">교부받고 남은 돈(결산 때까지 남으면 반납): ${c.back.map(x => `<b>${x.k} ${won(x.v)}원</b>`).join(' · ')}</div>` : ''}
     ${I.map(x => `<div class="st-i"><b>${esc(x.t)}</b>${x.d ? ` — ${esc(x.d)}` : ''}${x.rows && x.rows.length ? `<div class="st-r">${stRowsText(x)}</div>` : ''}</div>`).join('')}
     ${c.est && c.led.p ? `<div class="st-i"><b>e-호조에서 본 재원별 집행액</b>을 위 ‘집행액’ 칸에 적으면 어긋난 재원과 금액을 찾아 줍니다. 비율대로 집행했다면 ${c.rows.filter(r => r.want).map(r => `${r.k} <b>${won(r.want)}원</b>`).join(' · ')}이어야 합니다.</div>` : ''}
     ${c.doc ? `<div class="st-i muted">재원별 예산은 합본예산서에서 가져왔습니다.${c.led && c.B !== c.led.b ? ` 통계목별 조회의 예산현액보다 ${won(Math.abs(c.B - c.led.b))}원 ${c.B > c.led.b ? '많습니다' : '적습니다'}(추경·이월 등). 그사이 재원이 바뀐 사업이면 예산현액을 고쳐 주세요.` : ''}</div>` : ''}
@@ -207,8 +207,9 @@ function stSrcHTML() {
     + cell(np, '재원별 금액', nf ? (np ? `예산 ${nf}개 사업 · 집행액 ${np}개 사업` : `예산 ${nf}개 사업 · 집행액을 적으면 맞춰 봅니다`) : '합본예산서 PDF를 넣으면 채워집니다', `<button class="btn sm" data-act="fundpick">파일 넣기</button><button class="btn sm" data-act="fundchoose">사업 고르기</button>`);
 }
 function renderSettle() {
+  if (UI._noKeep) UI.st.ord = null;   // 탭을 새로 열 때만 어긋난 사업을 다시 위로 올린다
   const P = $('#p-settle'), snap = scrollSnap(P);
-  if (!S.biz) { P.innerHTML = `<div class="card" style="text-align:center;padding:36px 20px"><h2 style="font-size:18px">결산 점검</h2><p class="sub">e-호조 <b>통계목별 조회</b> 엑셀을 넣으면 예산 초과, 단계별 금액이 뒤바뀐 곳, 마감 전에 정리할 돈을 찾아 드립니다.<br><b>지급명령 목록</b>과 <b>재원별 금액</b>까지 넣으면 서로 맞춰 보고 어긋난 곳을 짚어 줍니다.</p><div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" data-act="stpick">통계목별 조회 엑셀 넣기</button></div><p class="muted" style="margin-top:12px">받는 방법은 [사용법] 탭의 캡처를 참고하세요.</p></div>`; return; }
+  if (!S.biz) { P.innerHTML = `<div class="card" style="text-align:center;padding:36px 20px"><h2 style="font-size:18px">결산 점검</h2><p class="sub">e-호조 <b>통계목별 조회</b> 엑셀을 넣으면 예산 초과, 단계별 금액이 뒤바뀐 곳, 마감 전에 정리할 돈을 찾아 드립니다.<br><b>지급명령 목록</b> 엑셀과 <b>합본예산서</b> PDF(재원별 예산)까지 넣으면 서로 맞춰 보고 어긋난 곳을 짚어 줍니다.</p><div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" data-act="stpick">통계목별 조회 엑셀 넣기</button></div><p class="muted" style="margin-top:12px">받는 방법은 [사용법] 탭의 캡처를 참고하세요.</p></div>`; return; }
   const R = settleView(), n = R.bad.length, om = sum(R.open, x => x.v);
   P.innerHTML = `<div class="row noprint" style="gap:10px;margin-top:12px"><input type="search" id="st-q" class="txq" placeholder="사업명 · 통계목 · 금액으로 찾기" value="${esc(UI.st.q)}">${(S.mine || []).length ? `<div class="pills" role="group" aria-label="볼 사업">${[[0, '전체 사업'], [1, '내 사업만']].map(([v, t]) => `<button class="pill sm" aria-pressed="${stMineOn() === !!v}" data-act="stmine" data-v="${v}">${t}</button>`).join('')}</div>` : ''}<span class="spacer"></span><button class="btn sm" data-act="stprint">점검표 인쇄</button></div>
     <div class="card st-top"><div class="st-sum"><div class="st-n ${n ? 'neg' : 'st-ok'}">${n ? `어긋난 곳 ${n}곳` : '어긋난 곳 없음'}</div><div class="sub">마감 전에 정리할 돈 <b>${won(om)}원</b> (${R.open.length}곳)</div></div>${stSrcHTML()}</div>
@@ -218,7 +219,7 @@ function renderSettle() {
   scrollRestore(P, snap); restoreFocus();
 }
 function printSettle() {
-  const R = settleView(); if (!R) return; const all = fundView().all, names = all.filter(b => { const c = fundCalc(b); return c.hasP || (c.hasB && !(c.est && !c.led.p)); }), skip = all.length - names.length;
+  const R = settleView(); if (!R) return; fundView(); const all = UI.st.ord, names = all.filter(b => { const c = fundCalc(b); return c.hasP || (c.hasB && !(c.est && !c.led.p)); }), skip = all.length - names.length;
   const nm = x => `<b>${esc(x.biz)}</b>${x.name || x.tag ? `<div class="pa-m">${esc([x.name, x.code, x.tag].filter(Boolean).join(' · '))}</div>` : ''}`;
   const h2 = t => `<h2 style="font-size:13px;margin:12px 0 4px">${t}</h2>`;
   printHTML(`${paHead('결산 점검표', `통계목별 조회 ${S.biz.asOf}`)}${h2(`1. 어긋난 곳 (${R.bad.length}곳)`)}${R.cut ? `<div class="pa-f" style="margin:0 0 4px">${stCutText(R)}</div>` : ''}<table class="pa-t"><thead><tr><th style="width:9%">구분</th><th class="l" style="width:25%">사업명 · 통계목</th><th class="l">무엇이 다른가</th><th style="width:11%">차이(원)</th><th style="width:6%">확인</th></tr></thead><tbody>${R.bad.map(x => `<tr><td>${ST_KIND[x.k]}</td><td class="l">${nm(x)}</td><td class="l">${esc(x.t)}${x.d ? `<div class="pa-m">${esc(x.d)}</div>` : ''}${x.rows && x.rows.length ? `<div class="pa-m">${stRowsText(x)}</div>` : ''}</td><td class="r"><b>${won(x.v)}</b></td><td class="pa-chk">□</td></tr>`).join('') || '<tr><td colspan="5">어긋난 곳이 없습니다</td></tr>'}</tbody></table>

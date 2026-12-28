@@ -22,7 +22,7 @@ async function handleFiles(files, intent) {
   const steps = [];   // 여러 종류를 한꺼번에 넣으면 확인 창을 하나씩 차례로 연다
   if (txs.length) steps.push(() => openTxImport(rowsOf(txs), names(txs), intent === 'settle'));
   funds.forEach(f => steps.push(() => openFundImport(rowsOf([f]), f.file)));
-  if (pays.length && intent === 'settle') alert(`통계목별 조회·지급명령 목록·재원별 금액 엑셀이 아닌 것 같습니다.\n${names(pays)}\n\n재원별 금액 엑셀이라면 [재원별 금액]의 [엑셀 넣기]로 넣어 주세요.`);
+  if (pays.length && intent === 'settle') alert(`통계목별 조회·지급명령 목록·재원별 금액 엑셀이 아닌 것 같습니다.\n${names(pays)}\n\n재원별 금액 엑셀이라면 [재원별 금액]의 [파일 넣기]로 넣어 주세요.`);
   else if (pays.length) steps.push(() => { const tp = pays.find(f => isTplForm(f.form)); openPayForm(rowsOf(pays), names(pays), tp && tp.b64); });
   const next = () => { const f = steps.shift(); if (!f) return; f(); if (steps.length) $('#dlg').addEventListener('close', () => setTimeout(next, 0), { once: true }); };
   if (pdfs.length) steps.push(async () => {   // PDF 는 맨 뒤에: 과를 고르는 창이 엑셀 확인 창과 겹치지 않게

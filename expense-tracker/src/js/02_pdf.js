@@ -60,7 +60,7 @@ function detectDoc(lines) {
 }
 
 /* ===== 합본예산서(세출예산사업명세서, 천원) ===== */
-const FUND_LINE = /^\(?([국균기특대조도시군구채])\)?\s+(△?[\d,]+)(?:\s+△?[\d,]+){0,2}\)?$/;   // 재원 줄: 「국 162,630」, 추경은 「시 84,125 79,125 5,000」(예산액·기정액·증감)
+const FUND_LINE = /^\(?([가-힣])\)?\s+(△?[\d,]+)(?:\s+△?[\d,]+){0,2}\)?$/;   // 재원 줄: 「국 162,630」, 추경은 「시 84,125 79,125 5,000」(예산액·기정액·증감)
 function parseBudgetDoc(lines) {
   const SKIP = /^(부서|정책|단위)\s*:|부서ㆍ정책|경정액|^예산액|전년도예산액|^- ?\d+ ?-$|^\(단위|^전년도$|^기 ?정 ?액$|^세 ?출 ?예 ?산 ?사 ?업/;
   const entries = new Map(); const order = [];
@@ -69,17 +69,20 @@ function parseBudgetDoc(lines) {
   for (const l of lines) { if (/^\d{3}\s+\S/.test(l.text) && splitLine(l.text).nums.length) { xMok = l.x0; break; } }
   if (xMok == null) throw new Error('편성목(201 일반운영비 등) 줄을 찾지 못했습니다. 세출예산사업명세서 PDF가 맞는지 확인하세요.');
   const funds = new Map(); let to = null;   // to: 바로 앞에 나온 사업·편성목의 재원을 담을 곳
+  // 재원 줄은 모두 같은 세로 위치에 있다. 산출내역에도 글자 하나로 시작하는 줄이 있어서 글자만으로 고르지 않는다
+  const at = {}; for (const l of lines) { const m = l.x0 > xMok + 100 && l.text.match(FUND_LINE); if (m && /[국균기도시군구]/.test(m[1])) { const k = Math.round(l.x0); at[k] = (at[k] || 0) + 1; } }
+  const xFund = +(Object.entries(at).sort((a, b) => b[1] - a[1])[0] || [NaN])[0];
   const whole = {}, depts = []; let dept = '';           // 여러 과가 한 파일에 든 예산서: 쪽마다 있는 ‘부서:’ 줄로 나눈다
   const stack = []; let cur = null, mok = null, block = 'base', lastParent = '', lastDetail = null, prevHeader = null;
   for (const l of lines) {
     const t = l.text; if (!t) continue; const dl = t.match(/^부서\s*:\s*(\S+)/); if (dl) { dept = dl[1]; if (!depts.includes(dept)) depts.push(dept); }
     if (SKIP.test(t)) continue;
-    const fl = l.x0 > xMok + 12 && t.match(FUND_LINE);
+    const fl = Math.abs(l.x0 - xFund) < 4 && t.match(FUND_LINE);
     if (fl) { if (to) to[fl[1]] = (to[fl[1]] || 0) + amt(fl[2]) * 1000; continue; }
     if (/^\(?[국균도시]\s/.test(t) || /^[국균도시]$/.test(t)) continue;        // 재원(국·도·시) 줄
     const { label, nums } = splitLine(t);
     if (!label) continue;
-    if (l.x0 < 50) { to = whole; continue; }                                      // 부서·제목 (과 전체의 재원은 어느 것이 자체 재원인지 볼 때만 쓴다)
+    if (l.x0 < 50) { if (nums.length) to = whole; continue; }                                      // 부서·제목 (과 전체의 재원은 어느 것이 자체 재원인지 볼 때만 쓴다)
     const first = label.charAt(0);
     if (first === '○' || (first === 'o' && l.x0 >= xMok + 12)) {                  // 산출내역
       to = null; if (!cur) continue; const lvl = first === '○' ? 1 : 2; const text = label.slice(1).trim();
@@ -99,10 +102,10 @@ function parseBudgetDoc(lines) {
       const top = stack[stack.length - 1]; if (top) { const b = top.by[m[1]] = top.by[m[1]] || { a: 0, f: {} }; b.a += (firstAmt(nums) || 0) * 1000; to = b.f; } continue; }
     if ((m = label.match(/^(\d{2})\s+(.+)$/)) && nums.length && mok && stack.length) {
       const biz = stack[stack.length - 1];
-      const unit = stack.length > 1 ? stack[stack.length - 2].name : '', at = [dept, unit, biz.name].join('|');
-      const code = mok.code + m[1]; const key = at + '|' + code;
+      const unit = stack.length > 1 ? stack[stack.length - 2].name : '', path = [dept, unit, biz.name].join('|');
+      const code = mok.code + m[1]; const key = path + '|' + code;
       cur = { biz: biz.name, unit, dept, mok: mok.name, code, name: m[2], amount: (firstAmt(nums) || 0) * 1000, raw: [] };
-      if (Object.keys(biz.f).length) funds.set(at, { biz: biz.name, dept, f: biz.f, by: biz.by }); to = null;
+      if (Object.keys(biz.f).length) funds.set(path, { biz: biz.name, dept, f: biz.f, by: biz.by }); to = null;
       if (!entries.has(key)) order.push(key); entries.set(key, cur);   // 같은 줄이 또 나오면(본예산서 뒤에 추경 예산서) 뒤의 것을 쓴다
       block = 'base'; lastParent = ''; lastDetail = null; prevHeader = null; continue;
     }

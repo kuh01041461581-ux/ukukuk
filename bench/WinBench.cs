@@ -156,9 +156,15 @@ internal static class WinBench
 				Set(f, "paused", false); Set(f, "state", 2); if (ql >= 0) { Set(f, "ql", ql); Set(f, "qSkip", 90); }
 				long t0 = Stopwatch.GetTimestamp(); Call(f, "OnPaint", new PaintEventArgs(bg.Graphics, f.ClientRectangle)); double ms = Ms(Stopwatch.GetTimestamp() - t0);
 				if (i >= every * 6) ts.Add(ms);
-				if (shot != null && i / every == steps / every * 2 / 3) using (Bitmap b = new Bitmap(f.ClientSize.Width, f.ClientSize.Height)) { using (Graphics g = Graphics.FromImage(b)) { IntPtr h = g.GetHdc(); bg.Render(h); g.ReleaseHdc(h); } b.Save(shot, ImageFormat.Png); }
+				if (shot != null && i / every == steps / every * 2 / 3) SaveFrame(f, shot);
 			}
 		r.Ql = (int)Get(f, "ql"); ts.Sort(); r.N = ts.Count; if (ts.Count > 0) { r.Avg = ts.Average(); r.Med = ts[ts.Count / 2]; r.P95 = ts[(int)(ts.Count * 0.95)]; r.Max = ts[ts.Count - 1]; } if (errs != "") r.Err = errs; return r;
+	}
+	// 게임 화면 메모리를 그대로 저장
+	private static void SaveFrame(MaryongGame f, string path)
+	{
+		Bitmap src = null; foreach (string n in new[] { "dib", "off", "offBmp" }) { try { object o = Get(f, n); if (o == null) continue; src = o as Bitmap; if (src == null) src = (Bitmap)Get(o, "Bmp"); break; } catch (MissingFieldException) { } }
+		if (src == null) return; using (Bitmap b = new Bitmap(src.Width, src.Height, PixelFormat.Format24bppRgb)) { b.SetResolution(96, 96); using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.Black); g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(src, new Rectangle(0, 0, b.Width, b.Height), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel); } b.Save(path, ImageFormat.Png); }
 	}
 	private static string First(Exception ex) { string s = (ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex).StackTrace ?? ""; int i = s.IndexOf('\n'); return (i > 0 ? s.Substring(0, i) : s).Trim(); }
 	private static void Games(string arg)

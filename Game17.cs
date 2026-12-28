@@ -272,6 +272,7 @@ internal sealed class SoliGame : MiniGame
 	private static readonly string[] TRes = { "swords", "cups", "pents", "wands" }; private static readonly int[] TSuit = { 2, 1, 3, 0 };   // 포커 무늬 → 타로 무늬 순서(완드·컵·검·펜타클)
 	private static readonly string[] SuitKo = { "검", "컵", "펜타클", "완드" };
 	private static readonly Dictionary<int, Bitmap> faceC = new Dictionary<int, Bitmap>(); private static Bitmap backC; private static readonly Bitmap[] pipC = new Bitmap[4];
+	public static void ClearCache() { foreach (Bitmap b in faceC.Values) if (b != null) b.Dispose(); faceC.Clear(); if (backC != null) backC.Dispose(); backC = null; for (int i = 0; i < 4; i++) { if (pipC[i] != null) pipC[i].Dispose(); pipC[i] = null; } }
 	private static Bitmap Res(string n)
 	{
 		try { using (System.IO.Stream st = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("tarot." + n)) { if (st == null) return null; using (Bitmap t = new Bitmap(st)) return new Bitmap(t); } } catch { return null; }
@@ -314,18 +315,18 @@ internal sealed class SoliGame : MiniGame
 	{
 		using (GraphicsPath sp = Gfx.Round(new RectangleF(r.X, r.Y + 2.5f, r.Width, r.Height), 6)) using (SolidBrush sb = new SolidBrush(Color.FromArgb(70, 0, 0, 20))) g.FillPath(sb, sp);
 		Bitmap b = FaceBmp(rank, su); float s = ImgCache.Scale(g); Image im = ImgCache.Get(b, r.Width * s, r.Height * s);
-		InterpolationMode m0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(im, r); g.InterpolationMode = m0;
+		Px.Part(g, im, r, new RectangleF(0, 0, im.Width, im.Height), 1f);
 		// 왼쪽 위: 숫자·무늬가 작게 보여도 읽히게 흰 딱지
 		Color c = Red(su) ? Color.FromArgb(206, 44, 64) : Color.FromArgb(30, 36, 60); float fs = r.Width < 30 ? 7f : 10f, bw = r.Width < 30 ? r.Width * 0.62f : 22f, bh = r.Width < 30 ? 12f : 26f;
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(r.X + 1.5f, r.Y + 1.5f, bw, bh), 5)) using (SolidBrush wb = new SolidBrush(Color.FromArgb(235, 255, 255, 252))) g.FillPath(wb, gp);
 		Txt(g, RankS(rank), fs, 2, c, r.X + 1.5f, r.Y + 1f, bw, r.Width < 30 ? 12f : 15f, StringAlignment.Center);
-		if (r.Width >= 30) { Bitmap pip = Pip(su); if (pip != null) { float k = 9f / Math.Max(pip.Width, pip.Height); g.DrawImage(pip, r.X + 1.5f + bw / 2f - pip.Width * k / 2f, r.Y + 16f, pip.Width * k, pip.Height * k); } }
+		if (r.Width >= 30) { Bitmap pip = Pip(su); if (pip != null) { float k = 9f / Math.Max(pip.Width, pip.Height); Px.Img(g, pip, r.X + 1.5f + bw / 2f - pip.Width * k / 2f, r.Y + 16f, pip.Width * k, pip.Height * k); } }
 		using (GraphicsPath gp = Gfx.Round(r, 6)) using (Pen p = new Pen(hi ? Color.FromArgb(255, 255, 196, 60) : Color.FromArgb(110, 120, 90, 50), hi ? 3f : 1f)) g.DrawPath(p, gp);
 	}
 	private static void CardBack(Graphics g, RectangleF r)
 	{
 		if (backC == null) { Bitmap src = Res("back.jpg"); if (src != null) { backC = Rounded(src); src.Dispose(); } }
-		if (backC != null) { float s = ImgCache.Scale(g); Image im = ImgCache.Get(backC, r.Width * s, r.Height * s); InterpolationMode m0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(im, r); g.InterpolationMode = m0; using (GraphicsPath gp = Gfx.Round(r, 6)) using (Pen p = new Pen(Color.FromArgb(120, 255, 236, 190), 1f)) g.DrawPath(p, gp); return; }
+		if (backC != null) { float s = ImgCache.Scale(g); Image im = ImgCache.Get(backC, r.Width * s, r.Height * s); Px.Part(g, im, r, new RectangleF(0, 0, im.Width, im.Height), 1f); using (GraphicsPath gp = Gfx.Round(r, 6)) using (Pen p = new Pen(Color.FromArgb(120, 255, 236, 190), 1f)) g.DrawPath(p, gp); return; }
 		using (GraphicsPath gp = Gfx.Round(r, 6)) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 120, 120))) g.FillPath(b, gp);
 	}
 	private static void Panel(Graphics g, RectangleF r, int a)

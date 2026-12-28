@@ -355,9 +355,8 @@ internal sealed class GolfGame : MiniGame
 		{
 			float cx0 = -40f, cy0 = h.MinY - 120f, cw = 480f, ch = h.MaxY - h.MinY + 240f;
 			using (SolidBrush ob = new SolidBrush(terOb)) g.FillRectangle(ob, cen.X - hw, cen.Y - hh, hw * 2, hh * 2);
-			InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(terBmp, new RectangleF(cx0, cy0, cw, ch), new RectangleF(0, 0, terBmp.Width, terBmp.Height), GraphicsUnit.Pixel);
-			if (zoom > 1.25f && greenBmp != null) g.DrawImage(greenBmp, greenRc, new RectangleF(0, 0, greenBmp.Width, greenBmp.Height), GraphicsUnit.Pixel);
-			g.InterpolationMode = im0;
+			Px.Part(g, terBmp, new RectangleF(cx0, cy0, cw, ch), new RectangleF(0, 0, terBmp.Width, terBmp.Height), 1f);
+			if (zoom > 1.25f && greenBmp != null) Px.Part(g, greenBmp, greenRc, new RectangleF(0, 0, greenBmp.Width, greenBmp.Height), 1f);
 		}
 		else Terrain(g, cen.X - hw, cen.Y - hh, cen.X + hw, cen.Y + hh, false);
 		WaterFx(g, hw, hh);
@@ -470,7 +469,7 @@ internal sealed class GolfGame : MiniGame
 		else
 		{
 			// 그림이 없을 때: 마룡이(골프 옷) + 클럽을 직접 그려요
-			Image m = Mascot; if (m != null) { float mh = 190f, mw = mh * m.Width / m.Height; g.DrawImage(m, 160f - mw / 2f, 432f - mh, mw, mh); }
+			Image m = Mascot; if (m != null) { float mh = 190f, mw = mh * m.Width / m.Height; Px.Img(g, m, 160f - mw / 2f, 432f - mh, mw, mh); }
 			double a = (90 + th) * Math.PI / 180;   // 아래(90°)에서 백스윙은 시계 반대로
 			float ex = hx + (float)Math.Cos(a) * len * 0.92f, ey = hy + (float)Math.Sin(a) * len;
 			using (Pen p = new Pen(Color.FromArgb(70, 70, 80), 4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, hx, hy, ex, ey);

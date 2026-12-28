@@ -121,7 +121,7 @@ internal sealed class CurlGame : MiniGame
 		return r;
 	}
 	// 동전 면 그림 (한 번만 만들어 둬요)
-	private static Bitmap coinF, coinB;
+	private static Bitmap coinF, coinB; public static void ClearCache() { if (coinF != null) coinF.Dispose(); if (coinB != null) coinB.Dispose(); coinF = coinB = null; }
 	private static Bitmap CoinFace(bool front)
 	{
 		if (front ? coinF != null : coinB != null) return front ? coinF : coinB;
@@ -230,7 +230,7 @@ internal sealed class CurlGame : MiniGame
 			RectangleF cr = new RectangleF(200 - ww, cy0 - rad, ww * 2, rad * 2);
 			// 앞면: 마룡이를 금빛으로 새긴 동전 · 뒷면: 은빛 동전에 숫자 1
 			Bitmap face = front ? CoinFace(true) : CoinFace(false);
-			if (face != null) { InterpolationMode m0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.DrawImage(face, cr); g.InterpolationMode = m0; }
+			if (face != null) Px.Img(g, face, cr);
 			else using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(cr.X, cr.Y, Math.Max(1f, cr.Width), cr.Height), c1, c2, 70f)) g.FillEllipse(lb, cr);
 			using (Pen pe = new Pen(Color.FromArgb(200, 255, 255, 255), 2f)) g.DrawEllipse(pe, cr);
 			if (cw < 0.5f) using (SolidBrush eb = new SolidBrush(Color.FromArgb((int)(160 * (1f - cw * 2f)), front ? Color.FromArgb(150, 100, 30) : Color.FromArgb(110, 120, 140)))) g.FillEllipse(eb, cr);   // 옆으로 설 때 동전 두께
@@ -475,11 +475,10 @@ internal sealed class RunGame : MiniGame
 	private static float Sc(float d) { return 0.28f + 0.72f * d; }
 	private static float LaneX(float l, float d) { return 200f + (l - 1f) * TrK * (Y(d) - TrH); }   // 길 그림의 3개 길(레인)이 만나는 지점(TrH)에서 퍼져 나오는 원근에 그대로 맞춰요
 	private const float TrK = 0.28f, TrH = 151f;   // 레인 간격 = TrK × (화면 y − TrH)
-	private static Bitmap trkBg;
 	// 길 그림은 가운데 길만 화면에 다 보여서, 줄 위치(원근)를 가로로 줄여 3개 길이 모두 화면 안에 들어오게 다시 만들어요 (한 번만 만들어 두고 계속 써요)
 	private static Bitmap BuildTrack()
 	{
-		Bitmap src = Spr.Get("bg_track"); if (src == null) return null;
+		Bitmap src = Spr.Load("bg_track"); if (src == null) return null;
 		const int DW = 800, DH = 1200; int sw = src.Width, sh = src.Height;
 		int[] sp = new int[sw * sh]; { System.Drawing.Imaging.BitmapData bd = src.LockBits(new Rectangle(0, 0, sw, sh), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); System.Runtime.InteropServices.Marshal.Copy(bd.Scan0, sp, 0, sp.Length); src.UnlockBits(bd); }
 		Func<float, float, int> samp = delegate(float fx, float fy)
@@ -563,7 +562,7 @@ internal sealed class RunGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		if (trkBg == null) { try { trkBg = BuildTrack(); } catch { } } if (trkBg != null) { float bsc = ImgCache.Scale(g); System.Drawing.Image bim = ImgCache.Get(trkBg, W * bsc, H * bsc); InterpolationMode m0 = g.InterpolationMode; PixelOffsetMode po0 = g.PixelOffsetMode; CompositingMode cm0 = g.CompositingMode; g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.CompositingMode = CompositingMode.SourceCopy; g.DrawImage(bim, new Rectangle(0, 0, W, H), 0, 0, bim.Width, bim.Height, GraphicsUnit.Pixel); g.InterpolationMode = m0; g.PixelOffsetMode = po0; g.CompositingMode = cm0; } else BgImg(g, "bg_track", Color.FromArgb(130, 200, 250), Color.FromArgb(190, 230, 190));
+		if (!Px.BgMake(g, "run:track", BuildTrack, new RectangleF(0, 0, W, H))) BgImg(g, "bg_track", Color.FromArgb(130, 200, 250), Color.FromArgb(190, 230, 190));
 		float off = (el * spd * 3f) % 1f;
 		List<En> order = new List<En>(en); order.Sort(delegate(En a, En b) { return a.D.CompareTo(b.D); });
 		foreach (En e in order)
@@ -631,7 +630,7 @@ internal sealed class FlapGame : MiniGame
 	private readonly List<Bl> bls = new List<Bl>(); private readonly List<Eb> ebs = new List<Eb>(); private readonly List<Fo> fos = new List<Fo>(); private readonly List<It> its = new List<It>(); private readonly List<Pt> pts = new List<Pt>();
 	private float rideT; private float bombX, bombY; private float px = 70f, py = 300f, inv, shootT, spawnT, el, bombT, flash, msgT, bossT, deadT, scrollX, optPh, wormT;
 	private int lives, power, opts, spd, bombs, bossN, kills, shotN; private bool useMouse, bossOn, dying; private string msg = "";
-	private readonly List<PointF> trail = new List<PointF>(); private Bitmap skyFlip; private System.Drawing.Image skyFlipSrc;
+	private readonly List<PointF> trail = new List<PointF>();
 	public override string Costume { get { return "g_plane"; } }
 	public override bool WideCap { get { return true; } }
 	public override string Name { get { return "마룡이 날기"; } }
@@ -816,7 +815,7 @@ internal sealed class FlapGame : MiniGame
 	private static void DrawFixed(Graphics g, string n, float cx, float cy, float w, float h, float refW)
 	{
 		Bitmap b = Spr.Get(n); if (b == null) return; System.Drawing.Image im = ImgCache.Get(b, refW * ImgCache.Scale(g), refW * ImgCache.Scale(g) * b.Height / b.Width);
-		InterpolationMode m0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(im, new RectangleF(cx - w / 2f, cy - h / 2f, w, h), new RectangleF(0, 0, im.Width, im.Height), GraphicsUnit.Pixel); g.InterpolationMode = m0;
+		Px.Part(g, im, new RectangleF(cx - w / 2f, cy - h / 2f, w, h), new RectangleF(0, 0, im.Width, im.Height), 1f);
 	}
 	// 적 몸통의 실제 판정 크기: 그림 크기에 맞춰요 (그림 가로·세로 절반 × 비율)
 	private readonly float[] hbw = new float[5], hbh = new float[5];
@@ -932,31 +931,28 @@ internal sealed class FlapGame : MiniGame
 	public override void Draw(Graphics g, double t)
 	{
 		float bK = Math.Max(1f, ImgCache.Scale(g));
-		Bitmap skyB = Spr.Get("bg_fly"); bool sky = skyB != null;
+		bool sky = Spr.Has("bg_fly");
 		if (!sky) Bg(g, Color.FromArgb(24, 30, 70), Color.FromArgb(86, 70, 130));
 		else
 		{
 			// 하늘이 옆으로 천천히 흘러가요 (한 장을 번갈아 뒤집어 이어 붙여서 이음새가 안 보여요)
-			float bsc = ImgCache.Scale(g); System.Drawing.Image sim = ImgCache.Get(skyB, W * bsc, H * bsc); float off = (scrollX * 0.35f) % (W * 2f);
-			InterpolationMode m0 = g.InterpolationMode; PixelOffsetMode po0 = g.PixelOffsetMode; g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half;
-			using (SolidBrush sb0 = new SolidBrush(Color.FromArgb(92, 156, 222))) g.FillRectangle(sb0, 0, 0, LW, H);   // 이음새가 비치지 않게 바탕을 먼저 채워요
-			for (int k = 0; k < 5; k++) { float x0 = k * W - off; if (x0 > LW || x0 + W < 0) continue; if (k % 2 == 0) g.DrawImage(sim, new RectangleF(x0 - 2f, 0, W + 4f, H), new RectangleF(4, 0, sim.Width - 8, sim.Height), GraphicsUnit.Pixel); else { if (skyFlip == null || skyFlipSrc != sim) { if (skyFlip != null) skyFlip.Dispose(); skyFlip = new Bitmap(sim); skyFlip.RotateFlip(RotateFlipType.RotateNoneFlipX); skyFlipSrc = sim; } g.DrawImage(skyFlip, new RectangleF(x0 - 2f, 0, W + 4f, H), new RectangleF(4, 0, skyFlip.Width - 8, skyFlip.Height), GraphicsUnit.Pixel); } }
-			g.InterpolationMode = m0; g.PixelOffsetMode = po0;
+			float off = (scrollX * 0.35f) % (W * 2f);
+			for (int k = 0; k < 5; k++) { float x0 = k * W - off; if (x0 > LW || x0 + W < 0) continue; Px.Bg(g, "bg_fly", new RectangleF(x0 - 2f, 0, W + 4f, H), new RectangleF(0.01f, 0f, 0.98f, 1f), k % 2 != 0); }
 		}
-		if (sky) using (SolidBrush dim = new SolidBrush(Color.FromArgb(40, 10, 20, 60))) g.FillRectangle(dim, 0, 0, LW, H);   // 탄환이 잘 보이게 살짝 어둡게
+		if (sky) Px.Fill(g, Color.FromArgb(40, 10, 20, 60), 0, 0, LW, H);   // 탄환이 잘 보이게 살짝 어둡게
 		if (!sky) for (int i = 0; i < 40; i++) { float sx = ((i * 97f) % (LW + 20f)) - (scrollX * (0.2f + (i % 3) * 0.2f)) % (LW + 20f); if (sx < -5f) sx += (LW + 20f); float sy = (i * 53f) % 600f; using (SolidBrush b = new SolidBrush(Color.FromArgb(70 + (i % 3) * 40, 255, 255, 255))) g.FillEllipse(b, sx, sy, 1.5f + i % 3, 1.5f + i % 3); }
 		for (int i = 0; i < 5; i++) { float cx = (i * 160f - scrollX * 0.6f) % 640f; if (cx < -120f) cx += 640f; float cy = 100f + i * 105f; using (SolidBrush b = new SolidBrush(Color.FromArgb(26, 220, 220, 255))) { g.FillEllipse(b, cx - 50, cy, 110, 28); g.FillEllipse(b, cx - 20, cy - 12, 70, 30); } }
 		foreach (It it in its) { if (Spr.Get("ms_fl_i" + it.K) != null) { float bob2 = (float)Math.Sin(it.Age * 5f) * 3f; Bitmap ib = Spr.Get("ms_fl_i" + it.K); float iw = it.K == 4 ? 26f : 36f; Spr.Draw(g, "ms_fl_i" + it.K, it.X, it.Y + bob2, iw, iw * ib.Height / ib.Width, 0f); continue; } Color ic = it.K == 0 ? Color.FromArgb(70, 140, 255) : (it.K == 1 ? Color.FromArgb(70, 200, 120) : (it.K == 2 ? Color.FromArgb(40, 190, 200) : (it.K == 3 ? Color.FromArgb(150, 90, 230) : Color.FromArgb(235, 190, 60)))); float bob = (float)Math.Sin(it.Age * 5f) * 3f; using (GraphicsPath gp = Gfx.Round(new RectangleF(it.X - 12, it.Y - 12 + bob, 24, 24), 7)) { using (SolidBrush b = new SolidBrush(ic)) g.FillPath(b, gp); using (Pen p = new Pen(Color.White, 2f)) g.DrawPath(p, gp); } Txt(g, it.K == 0 ? "P" : (it.K == 1 ? "A" : (it.K == 2 ? "S" : (it.K == 3 ? "B" : "★"))), 10f, 2, Color.White, it.X - 14, it.Y - 11 + bob, 28, 22, StringAlignment.Center); }
 		foreach (Fo f in fos) Foe(g, f, t);
 		// 내 미사일 (하늘·흰색 길쭉한 탄)
 		foreach (Bl b in bls) if (b.Kind == 1) { if (Spr.Get("ms_fl_ob") != null) { Spr.Draw(g, "ms_fl_ob", b.X - 4f, b.Y, 30f, 16f, 0f); continue; } Star5(g, b.X, b.Y, 6.5f, (float)(t * 6), Color.FromArgb(180, 255, 120), Color.FromArgb(255, 255, 250, 200)); }
-		foreach (Bl b in bls) if (b.Kind != 1) { Bitmap mb0 = BlSpr(bK); if (b.Vy == 0f) g.DrawImage(mb0, b.X - 15f, b.Y - 6.6f, 30f, 13.2f); else { float ang = (float)(Math.Atan2(b.Vy, b.Vx) * 57.3); GraphicsState st = g.Save(); g.TranslateTransform(b.X, b.Y); g.RotateTransform(ang); g.DrawImage(mb0, -15f, -6.6f, 30f, 13.2f); g.Restore(st); } }
+		foreach (Bl b in bls) if (b.Kind != 1) { Bitmap mb0 = BlSpr(bK); Px.Spin(g, mb0, b.X, b.Y, 30f, 13.2f, b.Vy == 0f ? 0f : (float)(Math.Atan2(b.Vy, b.Vx) * 57.3), false, 1f); }
 		// 적 탄환 (빨강·분홍, 어두운 테두리 + 흰 중심)
-		foreach (Eb e in ebs) { Bitmap eb0 = EbSpr(e.Kind, bK); float hs = EbR(e.Kind) + 2.2f; g.DrawImage(eb0, e.X - hs, e.Y - hs, hs * 2f, hs * 2f); }
+		foreach (Eb e in ebs) { Bitmap eb0 = EbSpr(e.Kind, bK); float hs = EbR(e.Kind) + 2.2f; Px.Part(g, eb0, new RectangleF(e.X - hs, e.Y - hs, hs * 2f, hs * 2f), new RectangleF(0, 0, eb0.Width, eb0.Height), 1f); }
 		// 애드온
 		for (int i = 0; i < opts; i++) { PointF o = OptPos(i); bool front = Math.Sin(optPh * 0.9f + i * 3.1416f) > 0; Buddy(g, o.X, o.Y, front ? 1f : 0.82f, t + i); }
 		// 마룡이
-		if (rideT > 0f && (!dying || deadT < 0.4f)) { float pu = rideT < 1f ? (((int)(t * 14) & 1) == 0 ? 0.5f : 1f) : 1f; GraphicsState pgs = g.Save(); g.TranslateTransform(px + 8f, py + 4f); g.RotateTransform(Clamp((py - (trail.Count > 3 ? trail[3].Y : py)) * 0.8f, -12f, 12f)); g.ScaleTransform(pu, pu); if (Mascot != null) { float pw = 132f, ph = pw * Mascot.Height / Mascot.Width; float bob = (float)Math.Sin(t * 9) * 2f; g.DrawImage(Mascot, -pw * 0.5f, -ph * 0.55f + bob, pw, ph); } else PaperPlane(g, t); g.Restore(pgs); }
+		if (rideT > 0f && (!dying || deadT < 0.4f)) { float pu = rideT < 1f ? (((int)(t * 14) & 1) == 0 ? 0.5f : 1f) : 1f; GraphicsState pgs = g.Save(); g.TranslateTransform(px + 8f, py + 4f); g.RotateTransform(Clamp((py - (trail.Count > 3 ? trail[3].Y : py)) * 0.8f, -12f, 12f)); g.ScaleTransform(pu, pu); if (Mascot != null) { float pw = 132f, ph = pw * Mascot.Height / Mascot.Width; float bob = (float)Math.Sin(t * 9) * 2f; Px.Img(g, Mascot, -pw * 0.5f, -ph * 0.55f + bob, pw, ph); } else PaperPlane(g, t); g.Restore(pgs); }
 		if (!dying || deadT < 0.4f)
 		{
 			bool blink = inv > 0f && rideT <= 0f && ((int)(t * 16) & 1) == 0 && !dying; Bitmap fb = Spr.Get("ms_n_fy1"); float fsc = 0.4f, rot = Clamp((py - (trail.Count > 3 ? trail[3].Y : py)) * 1.2f, -18f, 18f);

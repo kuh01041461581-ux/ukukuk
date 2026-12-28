@@ -107,6 +107,7 @@ internal abstract class MiniGame
 					using (Graphics tg = Graphics.FromImage(tb)) { tg.SmoothingMode = SmoothingMode.AntiAlias; tg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; Gfx.Text(tg, s, Theme.F(pt, wt), Color.FromArgb(254, c), new RectangleF((int)((fx - ix) * 4) / 4f, (int)((fy - iy) * 4) / 4f, pw, ph), ha, StringAlignment.Center, wrap); }
 					txtCache[key] = tb;
 				}
+				if (Px.Stamp(g, el, tb, ix, iy, ca)) return;
 				GraphicsState st = g.Save(); g.ResetTransform();
 				g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
 				if (ca >= 254) g.DrawImage(tb, ix, iy, tb.Width, tb.Height); else g.DrawImage(tb, new Rectangle(ix, iy, tb.Width, tb.Height), 0, 0, tb.Width, tb.Height, GraphicsUnit.Pixel, AlphaAttr(ca));
@@ -131,7 +132,7 @@ internal abstract class MiniGame
 		{"rtd","ms_am_fire1"},{"hall","ms_ow_cert"},{"kart","ms_kart_me0"},{"volley","ms_vb_m0"},{"time","ms_tm0"},{"memory","ms_mem"},{"type","ms_ty0"},{"shoot","ms_sh0"},
 		{"hoop","ms_bk_s0"},{"bowl","ms_bwp0"},{"sling","ms_rk"},{"mole","ms_m_mo1"},{"archery","ms_ar_tgt"},{"climb","ms_cp_carab"},{"ice","ms_blk_ice"},{"curl","ms_m_cl_red"},
 		{"run","ms_rn0"},{"flap","ms_pet_fly0"},{"surv","ms_emg0"},{"complaint","ms_of_tel"},{"stamp","ms_fo_stamp"} };
-	public static void ClearTxt() { foreach (Bitmap o in txtCache.Values) o.Dispose(); txtCache.Clear(); }
+	public static void ClearTxt() { foreach (Bitmap o in txtCache.Values) o.Dispose(); txtCache.Clear(); foreach (Bitmap o in bgCache.Values) o.Dispose(); bgCache.Clear(); foreach (Bitmap o in towerCache.Values) o.Dispose(); towerCache.Clear(); }   // 게임이 바뀌면 글씨·배경 그림을 모두 돌려줘요
 	// 경기장 조명탑: 격자 기둥 · 램프 패널(전구 격자) · 빛 번짐 · 빛줄기. 탑 그림은 한 번만 그려 두고 재사용해요
 	private static readonly Dictionary<string, Bitmap> towerCache = new Dictionary<string, Bitmap>();
 	protected static void FloodTower(Graphics g, float cx, float topY, float groundY, int cols, int rows, float beamX, float beamY, double tm)
@@ -178,15 +179,13 @@ internal abstract class MiniGame
 			}
 			towerCache[bk] = bm;
 		}
-		g.DrawImage(bm, bx0, by0b, bm.Width, bm.Height);
-		g.DrawImage(sp, cx - sp.Width / 2f, topY - pad, sp.Width, sp.Height);
+		Px.Part(g, bm, new RectangleF(bx0, by0b, bm.Width, bm.Height), new RectangleF(0, 0, bm.Width, bm.Height), 1f);
+		Px.Part(g, sp, new RectangleF(cx - sp.Width / 2f, topY - pad, sp.Width, sp.Height), new RectangleF(0, 0, sp.Width, sp.Height), 1f);
 	}
 	protected static void BgImg(Graphics g, string pic, Color a, Color b)
 	{
-		Bitmap p = Spr.Get(pic); if (p == null) { Bg(g, a, b); return; }
-		float bsc = ImgCache.Scale(g); System.Drawing.Image bim = ImgCache.Get(p, W * bsc, H * bsc);   // 화면 크기로 한 번만 줄여 두고 재사용
-		InterpolationMode m0 = g.InterpolationMode; PixelOffsetMode po0 = g.PixelOffsetMode; CompositingMode cm0 = g.CompositingMode; g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.CompositingMode = CompositingMode.SourceCopy;
-		GraphicsState wst = g.Save(); if (curLW != W) { g.TranslateTransform(-curOX, 0f); g.ScaleTransform((float)curLW / W, 1f); } g.DrawImage(bim, new Rectangle(0, 0, W, H), 0, 0, bim.Width, bim.Height, GraphicsUnit.Pixel); g.Restore(wst); g.InterpolationMode = m0; g.PixelOffsetMode = po0; g.CompositingMode = cm0;
+		// 화면 크기에 꼭 맞춘 그림을 한 번만 만들어 두고 매 프레임에는 그대로 복사해요 (늘려 그리면 배경 한 장에 20~60ms 가 걸려요)
+		if (!Spr.Has(pic) || !Px.Bg(g, pic, new RectangleF(curLW != W ? -curOX : 0f, 0f, curLW, H), RectangleF.Empty, false)) Bg(g, a, b);
 	}
 	// 가로 모드용 배경: 세로 그림을 좌우로 뒤집어 이어 붙여요 (이음새가 안 보여요)
 	// 그림 속 물체(네트 등) 위치를 가로 비율대로 옮기고 싶을 때: 가로로 늘려 그려요
@@ -196,18 +195,17 @@ internal abstract class MiniGame
 	}
 	protected void BgWide(Graphics g, string pic, Color a, Color b)
 	{
-		Bitmap p = Spr.Get(pic); if (p == null) { Bg(g, a, b); return; }
-		float bsc = ImgCache.Scale(g); System.Drawing.Image sim = ImgCache.Get(p, W * bsc, H * bsc); InterpolationMode m0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
-		g.DrawImage(sim, new RectangleF(0, 0, W, H), new RectangleF(0, 0, sim.Width, sim.Height), GraphicsUnit.Pixel); GraphicsState gs = g.Save(); g.TranslateTransform(2 * W - 1f, 0); g.ScaleTransform(-1f, 1f); g.DrawImage(sim, new RectangleF(0, 0, W + 1, H), new RectangleF(0, 0, sim.Width, sim.Height), GraphicsUnit.Pixel); g.Restore(gs); g.InterpolationMode = m0;
+		if (!Spr.Has(pic) || !Px.Bg(g, pic, new RectangleF(0, 0, W, H), RectangleF.Empty, false)) { Bg(g, a, b); return; }
+		Px.Bg(g, pic, new RectangleF(W - 1f, 0, W + 1f, H), RectangleF.Empty, true);
 	}
 	protected static void Bg(Graphics g, Color a, Color b)
 	{
 		// 배경(그라데이션+가장자리 음영)은 한 번만 만들어 두고 매 프레임 복사만 해요
-		float S = PS > 0f ? PS : Dpi.Scale; long key = ((long)a.ToArgb() << 32) ^ (uint)b.ToArgb() ^ ((long)(S * 100) << 8);
+		float S = PS > 0f ? PS : Dpi.Scale; string key = a.ToArgb() + "," + b.ToArgb() + "," + (int)(S * 1000f + 0.5f) + "," + curLW;
 		Bitmap bg; if (!bgCache.TryGetValue(key, out bg))
 		{
-			if (bgCache.Count > 24) { foreach (Bitmap o in bgCache.Values) o.Dispose(); bgCache.Clear(); }
-			int pw = (int)Math.Ceiling(W * S), ph = (int)Math.Ceiling(H * S); bg = new Bitmap(pw, ph, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+			if (bgCache.Count > 6) { foreach (Bitmap o in bgCache.Values) o.Dispose(); bgCache.Clear(); }
+			int pw = Math.Max(1, (int)Math.Round(curLW * S)), ph = Math.Max(1, (int)Math.Round(H * S)); bg = new Bitmap(pw, ph, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
 			using (Graphics bgg = Graphics.FromImage(bg))
 			{
 				bgg.ScaleTransform(pw / (float)W, ph / (float)H);
@@ -217,12 +215,13 @@ internal abstract class MiniGame
 			}
 			bgCache[key] = bg;
 		}
+		if (Px.CopyBg(g, bg, curLW != W ? -curOX : 0f, 0f)) return;
 		InterpolationMode im0 = g.InterpolationMode; CompositingMode cm0 = g.CompositingMode; PixelOffsetMode po0 = g.PixelOffsetMode;
 		g.InterpolationMode = InterpolationMode.NearestNeighbor; g.CompositingMode = CompositingMode.SourceCopy; g.PixelOffsetMode = PixelOffsetMode.Half;
-		GraphicsState wst = g.Save(); if (curLW != W) { g.TranslateTransform(-curOX, 0f); g.ScaleTransform((float)curLW / W, 1f); } g.DrawImage(bg, new RectangleF(0, 0, bg.Width / S, bg.Height / S), new RectangleF(0, 0, bg.Width, bg.Height), GraphicsUnit.Pixel); g.Restore(wst);
+		g.DrawImage(bg, new RectangleF(curLW != W ? -curOX : 0f, 0, curLW, H), new RectangleF(0, 0, bg.Width, bg.Height), GraphicsUnit.Pixel);
 		g.InterpolationMode = im0; g.CompositingMode = cm0; g.PixelOffsetMode = po0;
 	}
-	private static readonly Dictionary<long, Bitmap> bgCache = new Dictionary<long, Bitmap>();
+	private static readonly Dictionary<string, Bitmap> bgCache = new Dictionary<string, Bitmap>();
 	private static Bitmap vig;
 	private static Bitmap MakeVig()
 	{
@@ -254,21 +253,17 @@ internal abstract class MiniGame
 			Spr.Draw(g, "ms_cu_flake", x, y, sz, sz * 120f / 104f, (float)(t * 30 + k * 40) % 360f);
 		}
 	}
-		private static readonly System.Drawing.Imaging.ImageAttributes[] fxAttr = new System.Drawing.Imaging.ImageAttributes[21];
 	protected static void DrawFx(Graphics g, string name, float cx, float cy, float w, float alpha)
 	{
 		Bitmap b = Spr.Get("ms_" + name); if (b == null || alpha <= 0.01f) return; float h = w * b.Height / b.Width;
-		int ai = (int)Math.Round(Math.Min(1f, alpha) * 20f); System.Drawing.Imaging.ImageAttributes ia = fxAttr[ai];
-		if (ia == null) { ia = new System.Drawing.Imaging.ImageAttributes(); System.Drawing.Imaging.ColorMatrix cm = new System.Drawing.Imaging.ColorMatrix(); cm.Matrix33 = ai / 20f; ia.SetColorMatrix(cm); fxAttr[ai] = ia; }
-		float sc = ImgCache.Scale(g); System.Drawing.Image im = ImgCache.Get(b, w * sc, h * sc);
-		g.DrawImage(im, new Rectangle((int)(cx - w / 2), (int)(cy - h / 2), (int)w, (int)h), 0, 0, im.Width, im.Height, GraphicsUnit.Pixel, ia);
+		Px.Img(g, b, cx - w / 2f, cy - h / 2f, w, h, Math.Min(1f, alpha));
 	}
 	protected void DrawSpr(Graphics g, string name, float cx, float bottom, float h, float tilt)
 	{
 		Bitmap b = Spr.Get("ms_" + name); if (b == null) { DrawMascot(g, cx, bottom, h * 0.8f, tilt); return; }
 		float k = h / b.Height, w = b.Width * k;
 		System.Drawing.Image im = ImgCache.Get(b, w * ImgCache.Scale(g), h * ImgCache.Scale(g));
-		GraphicsState st = g.Save(); g.TranslateTransform(cx, bottom - h / 2); g.RotateTransform(tilt); g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(im, -w / 2, -h / 2, w, h); g.Restore(st);
+		Px.Spin(g, im, cx, bottom - h / 2, w, h, tilt, false, 1f);
 	}
 	// 마룡이 동작 그림 (bt_*: 타격, mv_*: 이동, hit/down/faint: 피격). h 는 마룡이 키(px)
 	protected void DrawPose(Graphics g, string name, float cx, float bottom, float h, float tilt)
@@ -276,7 +271,7 @@ internal abstract class MiniGame
 		Bitmap b = Spr.Get("ms_" + name); if (b == null) { DrawMascot(g, cx, bottom, h * 0.6f, tilt); return; }
 		float refH = name.StartsWith("bt_") ? 133f : (name.StartsWith("mv_") ? 120f : 90f), k = h / refH; float w = Spr.OW("ms_" + name, b) * k, hh = Spr.OH("ms_" + name, b) * k;
 		System.Drawing.Image im = ImgCache.Get(b, w * ImgCache.Scale(g), hh * ImgCache.Scale(g));
-		GraphicsState st = g.Save(); g.TranslateTransform(cx, bottom - hh / 2); g.RotateTransform(tilt); g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(im, -w / 2, -hh / 2, w, hh); g.Restore(st);
+		Px.Spin(g, im, cx, bottom - hh / 2, w, hh, tilt, false, 1f);
 	}
 	protected void DrawMascot(Graphics g, float cx, float bottom, float h, float tilt)
 	{
@@ -284,9 +279,7 @@ internal abstract class MiniGame
 		h *= 1.2f; float w = h * Mascot.Width / Mascot.Height;
 		float sw = Math.Min(w, h) * 0.62f; using (SolidBrush sb = new SolidBrush(Color.FromArgb(46, 0, 0, 0))) { g.FillEllipse(sb, cx - sw / 2f, bottom - sw * 0.1f, sw, sw * 0.24f); g.FillEllipse(sb, cx - sw * 0.34f, bottom - sw * 0.04f, sw * 0.68f, sw * 0.14f); }   // 발밑 그림자
 		System.Drawing.Image im = ImgCache.Get(Mascot, w * ImgCache.Scale(g), h * ImgCache.Scale(g));
-		GraphicsState st = g.Save(); g.TranslateTransform(cx, bottom - h / 2); g.RotateTransform(tilt);
-		g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.CompositingQuality = CompositingQuality.HighSpeed;   // 화면 크기로 한 번만 줄여 둔 그림을 써요
-		g.DrawImage(im, -w / 2, -h / 2, w, h); g.Restore(st);
+		Px.Spin(g, im, cx, bottom - h / 2, w, h, tilt, false, 1f);   // 화면 크기로 한 번만 줄여 둔 그림을 써요
 	}
 	protected static void StarShape(Graphics g, float cx, float cy, float R, Color c)
 	{
@@ -785,6 +778,7 @@ internal sealed class BatGame : MiniGame
 	}
 	// 방망이 그림은 화면에 나오는 크기로 한 번만 곱게 줄여 두고 매 프레임에는 그대로 찍어요 (결과는 같고 훨씬 가벼워요)
 	private static readonly Dictionary<long, Bitmap> batCache = new Dictionary<long, Bitmap>();
+	public static void ClearCache() { foreach (Bitmap b in batCache.Values) b.Dispose(); batCache.Clear(); }
 	private static void BatDraw(Graphics g, Bitmap bm, float x, float y, float w, float h)
 	{
 		float S = ImgCache.Scale(g); int pw = Math.Max(2, (int)Math.Ceiling(w * S)), ph = Math.Max(2, (int)Math.Ceiling(h * S));
@@ -797,8 +791,7 @@ internal sealed class BatGame : MiniGame
 			{ ia.SetWrapMode(WrapMode.TileFlipXY); sg.InterpolationMode = InterpolationMode.HighQualityBicubic; sg.PixelOffsetMode = PixelOffsetMode.HighQuality; sg.CompositingMode = CompositingMode.SourceCopy; sg.DrawImage(bm, new Rectangle(0, 0, pw, ph), 0, 0, bm.Width, bm.Height, GraphicsUnit.Pixel, ia); }
 			batCache[key] = sc;
 		}
-		g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half;
-		g.DrawImage(sc, new RectangleF(x, y, w, h), new RectangleF(0, 0, sc.Width, sc.Height), GraphicsUnit.Pixel);
+		Px.Part(g, sc, new RectangleF(x, y, w, h), new RectangleF(0, 0, sc.Width, sc.Height), 1f);
 	}
 	// 방망이 그림(스프라이트)을 손잡이 A → 끝 B 방향으로 늘여 그려요
 	private static bool SprBat(Graphics g, PointF a, PointF b, float wb)
@@ -899,7 +892,7 @@ internal sealed class BatGame : MiniGame
 	public override void Draw(Graphics g, double tm)
 	{
 		// 하늘 · 관중석 · 잔디
-		{ Bitmap bp0 = Spr.Get("bg_base"); if (bp0 != null) BgImg(g, "bg_base", Color.FromArgb(52, 96, 180), Color.FromArgb(52, 96, 180)); else Bg(g, Color.FromArgb(52, 96, 180), Color.FromArgb(176, 208, 240)); }
+		{ if (Spr.Has("bg_base")) BgImg(g, "bg_base", Color.FromArgb(52, 96, 180), Color.FromArgb(52, 96, 180)); else Bg(g, Color.FromArgb(52, 96, 180), Color.FromArgb(176, 208, 240)); }
 		{
 			// 전광판: 점수 · 투구 수 · 구종과 구속
 			RectangleF sbr = new RectangleF(112f, 42f, 176f, 58f);
@@ -1109,7 +1102,7 @@ internal sealed class SuikaGame : MiniGame
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(235, Theme.Mix(Col[lv], Color.White, 0.72)))) g.FillEllipse(b, x - r, y - r, r * 2, r * 2);
 			using (Pen o = new Pen(Color.FromArgb(220, Col[lv]), Math.Max(2f, r * 0.07f))) g.DrawEllipse(o, x - r + 1, y - r + 1, r * 2 - 2, r * 2 - 2);
 			float hh = r * 1.78f, ww = hh * im.Width / im.Height; if (ww > r * 1.8f) { ww = r * 1.8f; hh = ww * im.Height / im.Width; }
-			g.DrawImage(im, x - ww / 2, y - hh / 2, ww, hh);
+			Px.Img(g, im, x - ww / 2, y - hh / 2, ww, hh);
 			return;
 		}
 		using (GraphicsPath p = new GraphicsPath()) { p.AddEllipse(x - r, y - r, r * 2, r * 2);
@@ -1443,6 +1436,7 @@ internal sealed class MaryongGame : Form
 		FormBorderStyle = FormBorderStyle.Sizable; MaximizeBox = true; MinimizeBox = true; Text = "마룡이 오락실"; ShowInTaskbar = true; StartPosition = FormStartPosition.CenterScreen;
 		ClientSize = new Size((int)(MiniGame.W * S), (int)(MiniGame.H * S)); KeyPreview = true; TopMost = true; MinimumSize = new Size(240, 380);
 		LoadLayout(); Resize += delegate { Relayout(); }; Relayout();
+		ResizeBegin += delegate { sizing = true; }; ResizeEnd += delegate { sizing = false; Invalidate(); };
 		SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
 		inp.Mx = MiniGame.W / 2f;
 		gated = !codeEntry && Runs < 3;
@@ -1473,7 +1467,7 @@ internal sealed class MaryongGame : Form
 		Shown += delegate { sw.Restart(); last = 0; tm.Start(); };
 		try { Icon = MascotIcon(); ShowIcon = true; } catch { }
 		FormClosing += delegate { SaveLayout(); };
-		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { Spr.ReleaseAll(); } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
+		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } try { if (dib != null) dib.Dispose(); if (off != null) off.Dispose(); if (sideBmp != null) sideBmp.Dispose(); dib = null; off = null; sideBmp = null; } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
 	}
 
 	// 이 버전을 처음 켤 때 한 번만, 이 PC에 저장된 게임 기록(순위표·최고 점수·보내지 못한 기록)을 비워요
@@ -1533,29 +1527,40 @@ internal sealed class MaryongGame : Form
 	}
 	// 게임을 고르는 순간 한 번 미리 그려 보고 돌려 봐서, 그림 읽기·크기 맞추기 같은 첫 프레임 준비를 시작 화면 전에 끝내요 (게임 중 버벅임 방지)
 	private bool warmPend;
-	private void WarmLater() { warmPend = true; Preload.Start(g.Key); }   // 그림은 뒤에서 읽고, 다 읽은 뒤에 한 번만 미리 그려 봐요 (클릭 순간 멈춤 방지)
+	private void WarmLater()
+	{
+		// 다른 게임을 고르면 이전 게임 그림부터 치워요. (예전엔 시작을 누르는 순간 치워서, 방금 미리 준비한 그림까지 사라져 첫 몇 초가 버벅였어요)
+		if (lastGKey != g.Key) { if (lastGKey != "") { try { Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } } lastGKey = g.Key; }
+		warmPend = true; Preload.Start(g.Key);
+	}   // 그림은 뒤에서 읽고, 다 읽은 뒤에 한 번만 미리 그려 봐요 (클릭 순간 멈춤 방지)
 	private void PumpWarm() { if (warmPend && g != null && Preload.Ready(g.Key)) { warmPend = false; Warm(g); } }
 	private void Warm(MiniGame m)
 	{
-		bool so = Sfx.GameOn; Sfx.GameOn = false;
+		bool so = Sfx.GameOn; Sfx.GameOn = false; int lw0 = MiniGame.curLW; float ox0 = MiniGame.curOX;
 		try
 		{
-			float rs = Math.Min(S, 1.25f); int w = (int)Math.Ceiling(MiniGame.W * rs), h = (int)Math.Ceiling(MiniGame.H * rs); MiniGame.PS = rs;
-			using (Bitmap b = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+			// 실제 게임과 같은 크기·같은 방식으로 그려 봐야 배경과 그림이 딱 맞게 준비돼요
+			float rs = Math.Min(S, Arcade.LowSpec ? 1f : 1.5f); int w = Math.Max(1, rs == S ? (int)Math.Round(m.LW * S) : (int)Math.Round(m.LW * rs)), h = Math.Max(1, (int)Math.Round(MiniGame.H * rs)); MiniGame.PS = rs; MiniGame.curLW = m.LW; MiniGame.curOX = m.PlayOX;
+			using (MemBuf b = new MemBuf(w, h))
 			{
-				b.SetResolution(96f * rs, 96f * rs);
-				using (Graphics gg = Graphics.FromImage(b)) { Gfx.HQ(gg); gg.InterpolationMode = InterpolationMode.Bilinear; gg.ScaleTransform(rs, rs); GameInput wi = new GameInput(); m.Draw(gg, 0.0); for (int k = 1; k <= 4; k++) { m.Update(0.016f, wi, 0.016 * k); m.Draw(gg, 0.016 * k); } }
+				b.Bmp.SetResolution(96f * rs, 96f * rs);
+				using (Graphics gg = Graphics.FromImage(b.Bmp))
+				{
+					Px.Begin(gg, b.Bits, w, h);
+					try { Gfx.HQ(gg); gg.InterpolationMode = InterpolationMode.Bilinear; gg.ScaleTransform(rs, rs); if (MiniGame.curOX != 0f) gg.TranslateTransform(MiniGame.curOX, 0f); GameInput wi = new GameInput(); m.Draw(gg, 0.0); for (int k = 1; k <= 4; k++) { m.Update(0.016f, wi, 0.016 * k); m.Draw(gg, 0.016 * k); } }
+					finally { Px.End(); }
+				}
 			}
 		}
 		catch { }
-		finally { MiniGame.PS = 0; Sfx.GameOn = so; try { m.Fx.Clear(); m.Reset(); } catch { } }
+		finally { MiniGame.PS = 0; MiniGame.curLW = lw0; MiniGame.curOX = ox0; Sfx.GameOn = so; try { m.Fx.Clear(); m.Reset(); } catch { } }
 	}
 	private float POX { get { return g == null ? 0f : (state == 2 ? g.PlayOX : ((state == 1 || state == 3 || state == 4) ? (g.LW - MiniGame.W) / 2f : 0f)); } }
 	private bool orientPend;
 	private void FlipOrient() { float o = g != null ? g.LW : 400f; MiniGame.WantWide = !MiniGame.WantWide; MiniGame.SaveWide(); try { MiniGame.ClearTxt(); } catch { } if (state == 2 && g != null) { try { g.OnOrient(g.LW / o); } catch { } } }
 	// 가로/세로 바꾸기: 하던 판을 이어갈 수 있는 게임은 바로 바뀌고, 아닌 게임은 이번 판이 끝난 뒤(다시 시작·메뉴)에 바뀌어요 (판이 처음부터 다시 시작되지 않게)
 	private void ToggleOrient() { if (g == null) return; if (state != 2) { orientPend = false; FlipOrient(); if (state == 1) { try { g.Reset(); } catch { } } } else if (g.LiveOrient) { orientPend = false; FlipOrient(); } else { orientPend = !orientPend; Sfx.Play("ui_open"); } }
-	private string lastGKey = ""; private void StartGame() { if (orientPend) { orientPend = false; FlipOrient(); } if (warmPend) { warmPend = false; try { Warm(g); } catch { } } try { if (lastGKey != g.Key) { if (lastGKey != "") { ImgCache.Clear(); MiniGame.ClearTxt(); } lastGKey = g.Key; } Sfx.Ctx = g.Key; } catch { } try { if (Rank.On) Rank.Fetch(g.Key, false); } catch { } qSum = 0; qN = 0; qBad = qGood = 0; bool again = state == 3; g.Fx.Clear(); g.Reset(); g.PlayT = 0f; state = 2; paused = false; stopT = 0f; dispScore = 0f; floats.Clear(); inp.MouseMoved = false; introT = again ? 1.9f : 2.6f; introNum = -1; finT = 0; lastScore = 0; hudBump = 0; g.Shake = 0; down.Clear(); mouseHeld = false; }
+	private string lastGKey = ""; private void StartGame() { if (orientPend) { orientPend = false; FlipOrient(); } if (warmPend) { warmPend = false; try { Warm(g); } catch { } } lastGKey = g.Key; Sfx.Ctx = g.Key; try { if (Rank.On) Rank.Fetch(g.Key, false); } catch { } qSum = 0; qN = 0; qBad = qGood = 0; bool again = state == 3; g.Fx.Clear(); g.Reset(); g.PlayT = 0f; state = 2; paused = false; stopT = 0f; dispScore = 0f; floats.Clear(); inp.MouseMoved = false; introT = again ? 1.9f : 2.6f; introNum = -1; finT = 0; lastScore = 0; hudBump = 0; g.Shake = 0; down.Clear(); mouseHeld = false; }
 
 	private void OnTap(float x, float y)
 	{
@@ -1741,7 +1746,7 @@ internal sealed class MaryongGame : Form
 		if (wide) { S = Math.Max(0.35f, Math.Min(ch / (float)MiniGame.H, (cw - 220f) / vw)); gx = 0; gy = (int)((ch - MiniGame.H * S) / 2f); }
 		else { S = Math.Max(0.35f, Math.Min(cw / (float)vw, ch / (float)MiniGame.H)); gx = (int)((cw - vw * S) / 2f); gy = (int)((ch - MiniGame.H * S) / 2f); }
 		try { if (tb != null) tb.SetBounds(gx + (int)(20 * S), gy + (int)((g != null ? g.InputY : 516f) * S), (int)(360 * S), (int)(34 * S)); } catch { }
-		sideSig = ""; ql = Arcade.LowSpec ? 4 : 0; qSlow = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
+		sideSig = ""; ql = 0; qSlow = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
 	}
 	private void ToggleWide()
 	{
@@ -1813,6 +1818,9 @@ internal sealed class MaryongGame : Form
 		}
 		g.Restore(st);
 	}
+	// 그리다가 오류가 나도 같은 오류를 1초에 수십 번씩 파일에 쓰지 않게 (게임이 더 느려지고 기록 파일만 커져요)
+	private string perrLast = ""; private int perrN;
+	private void PaintErr(Exception ex) { string k = ex.GetType().Name + "|" + (ex.StackTrace ?? ""); if (k == perrLast && ++perrN > 2) return; if (k != perrLast) { perrLast = k; perrN = 0; } Program.LogErr(ex); }
 	private long pfT0, pfLast; private int pfN; private double pfCost, pfMaxCost, pfMaxGap;
 	protected override void OnPaint(PaintEventArgs e)
 	{
@@ -1820,19 +1828,19 @@ internal sealed class MaryongGame : Form
 		if (warmPend) { try { PumpWarm(); } catch { } }
 		{ int cwN = CW; if (cwN != lastCW) { bool grow = cwN > lastCW; lastCW = cwN; try { Rectangle wa = Screen.FromControl(this).WorkingArea; if (grow && !wide && WindowState == FormWindowState.Normal) { int nw = (int)(cwN * S), nh = (int)(MiniGame.H * S); if (nw > wa.Width - 20) { float k = (wa.Width - 20f) / nw; nw = (int)(nw * k); nh = (int)(nh * k); } ClientSize = new Size(nw, nh); if (Right > wa.Right) Left = Math.Max(wa.Left, wa.Right - Width); autoWide = true; } else if (!grow && autoWide && WindowState == FormWindowState.Normal) { ClientSize = new Size((int)(MiniGame.W * S), (int)(MiniGame.H * S)); autoWide = false; } } catch { } Relayout(); } }
 		try { PaintAround(e.Graphics); } catch (Exception ex) { Program.LogErr(ex); }
-		// 화면 배율이 큰 PC(고해상도)에서는 그림 그릴 픽셀이 너무 많아 느려져요 → 1.25배까지만 직접 그리고, 그 이상이면 작게 그려서 늘려 보여요
-		float rs = Math.Min(S, ql == 0 ? (state == 2 ? 1.5f : 2.0f) : (ql == 1 ? 1.25f : (ql == 2 ? 1.0f : (ql == 3 ? 0.8f : (ql == 4 ? 0.65f : (ql == 5 ? 0.5f : 0.4f))))));   // 메뉴·설명·결과 화면은 글씨가 또렷하도록 최대 2배까지 직접 그려요
-		if (state == 2 && rs > 1f) rs = rs < 1.05f ? 1f : (float)Math.Floor(rs * 4f) / 4f;   // 창 크기를 끌어 바꿀 때 배율이 1픽셀마다 달라져 그림·배경을 매번 새로 만들던 문제: 배율을 0.25 단위로 맞춰요
-		if (state == 2 && rs > 1f && rs < 1.05f) rs = 1f;   // 게임 중 배율이 1.0x(예: 101%)처럼 1에 아주 가까우면 1배로 그려서 늘려 붙여요: 1:1이 아닌 그림 확대가 프레임마다 쌓여 14프레임/초까지 느려지던 로그(화면배율 1.011667) 대응
+		// 그림은 화면 크기 그대로 그려요 (Px 가 배율에 상관없이 빠르게 그려서, 1.01배·0.93배 같은 창에서도 1배와 속도가 같아요)
+		// 고해상도 화면에서는 게임 중 1.5배까지만 직접 그리고 그 위는 늘려 보여요. 저사양 모드는 1배까지. 메뉴·설명·결과는 글씨가 또렷하게 2배까지
+		float cap = state == 2 ? (Arcade.LowSpec ? 1f : 1.5f) : 2f; if (state == 2 && ql > 0) cap = Math.Min(cap, ql == 1 ? 1.25f : (ql == 2 ? 1f : (ql == 3 ? 0.85f : (ql == 4 ? 0.7f : (ql == 5 ? 0.55f : 0.45f)))));
+		if (sizing && state == 2 && lastRs > 0f) cap = lastRs; float rs = Math.Min(S, cap); if (!sizing) lastRs = rs;   // 창 크기를 끌어 바꾸는 동안에는 배경을 매번 새로 만들지 않고 늘려 보여요
 		double tInner = 0, tBlit = 0; long tq = Stopwatch.GetTimestamp(); bool done = false;
 		bool lowRes = state == 2 && !paused && rs < S - 0.01f; defList.Clear(); float defK = 1f; MiniGame.Defer = lowRes ? defList : null;
 		if (useGdi && ClientSize.Width > 0 && ClientSize.Height > 0)
 		{
 			try
 			{
-				int ow = (int)Math.Ceiling(CW * rs), oh = (int)Math.Ceiling(MiniGame.H * rs);
-				if (dib == null || dib.W != ow || dib.H != oh) { if (dib != null) dib.Dispose(); dib = new GdiBuf(ow, oh); dib.Bmp.SetResolution(96f * rs, 96f * rs); }
-				using (Graphics og = Graphics.FromImage(dib.Bmp)) { MiniGame.PS = rs; paintScale = rs; try { OnPaintInner(og); DrawSpeaker(og); DrawRotate(og); } catch (Exception ex) { Program.LogErr(ex); } }
+				int ow = rs == S ? GW : (int)Math.Round(CW * rs), oh = rs == S ? GH : (int)Math.Round(MiniGame.H * rs);
+				if (dib == null || dib.W != ow || dib.H != oh) { if (dib != null) dib.Dispose(); dib = null; dib = new GdiBuf(ow, oh); dib.Bmp.SetResolution(96f * rs, 96f * rs); }
+				using (Graphics og = Graphics.FromImage(dib.Bmp)) { MiniGame.PS = rs; paintScale = rs; Px.Begin(og, dib.Bits, ow, oh); try { OnPaintInner(og); DrawSpeaker(og); DrawRotate(og); } catch (Exception ex) { PaintErr(ex); } finally { Px.End(); } }
 				MiniGame.PS = 0; MiniGame.Defer = null; defK = GW / (float)ow; long tm1 = Stopwatch.GetTimestamp(); tInner = (tm1 - tq) * 1000.0 / Stopwatch.Frequency;
 				IntPtr hdc = e.Graphics.GetHdc();
 				try { done = dib.Blit(hdc, gx, gy, GW, GH, ow != GW || oh != GH, ql >= 3); }
@@ -1844,16 +1852,15 @@ internal sealed class MaryongGame : Form
 		}
 		if (!done)
 		{
-			if (S > rs + 0.01f && ClientSize.Width > 0 && ClientSize.Height > 0)
+			if (ClientSize.Width > 0 && ClientSize.Height > 0)
 			{
-				int ow = (int)Math.Ceiling(CW * rs), oh = (int)Math.Ceiling(MiniGame.H * rs);
-				if (offBmp == null || offBmp.Width != ow || offBmp.Height != oh) { if (offBmp != null) offBmp.Dispose(); offBmp = new Bitmap(ow, oh, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); offBmp.SetResolution(96f * rs, 96f * rs); }
+				int ow = rs == S ? GW : (int)Math.Round(CW * rs), oh = rs == S ? GH : (int)Math.Round(MiniGame.H * rs);
+				if (off == null || off.W != ow || off.H != oh) { if (off != null) off.Dispose(); off = null; off = new MemBuf(ow, oh); off.Bmp.SetResolution(96f * rs, 96f * rs); }
 				defList.Clear(); MiniGame.Defer = lowRes ? defList : null; defK = GW / (float)ow;
-				using (Graphics og = Graphics.FromImage(offBmp)) { MiniGame.PS = rs; paintScale = rs; try { OnPaintInner(og); DrawSpeaker(og); DrawRotate(og); } catch (Exception ex) { Program.LogErr(ex); } }
-				MiniGame.PS = 0; Graphics eg = e.Graphics; eg.InterpolationMode = InterpolationMode.Bilinear; eg.PixelOffsetMode = PixelOffsetMode.Half; eg.CompositingMode = CompositingMode.SourceCopy;
-				eg.DrawImage(offBmp, new Rectangle(gx, gy, GW, GH), 0, 0, offBmp.Width, offBmp.Height, GraphicsUnit.Pixel); eg.CompositingMode = CompositingMode.SourceOver;
+				using (Graphics og = Graphics.FromImage(off.Bmp)) { MiniGame.PS = rs; paintScale = rs; Px.Begin(og, off.Bits, ow, oh); try { OnPaintInner(og); DrawSpeaker(og); DrawRotate(og); } catch (Exception ex) { PaintErr(ex); } finally { Px.End(); } }
+				MiniGame.PS = 0; Graphics eg = e.Graphics; eg.InterpolationMode = ow == GW && oh == GH ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBilinear; eg.PixelOffsetMode = PixelOffsetMode.Half; eg.CompositingMode = CompositingMode.SourceCopy;
+				eg.DrawImage(off.Bmp, new Rectangle(gx, gy, GW, GH), 0, 0, ow, oh, GraphicsUnit.Pixel); eg.CompositingMode = CompositingMode.SourceOver;
 			}
-			else { MiniGame.PS = 0; MiniGame.Defer = null; defList.Clear(); paintScale = S; GraphicsState gs0 = e.Graphics.Save(); e.Graphics.TranslateTransform(gx, gy); OnPaintInner(e.Graphics); try { DrawSpeaker(e.Graphics); DrawRotate(e.Graphics); } catch { } e.Graphics.Restore(gs0); }
 		}
 		MiniGame.Defer = null;
 		if (defList.Count > 0) { try { FlushText(e.Graphics, defK); } catch (Exception ex) { Program.LogErr(ex); } defList.Clear(); }
@@ -1877,7 +1884,7 @@ internal sealed class MaryongGame : Form
 				{
 					double qa = qSum / qN; qSum = 0; qN = 0;
 					if (qa > 12.0 && ql < (qa > 20.0 ? 6 : 1)) { qGood = 0; qBad++; if (qBad >= 3) { ql++; qBad = 0; if (ql >= 4 && !Arcade.LowSpec) { Arcade.LowSpec = true; Anim.PerfNote("계속 느려서 저사양 모드를 켰어요"); } Anim.PerfNote("화질 낮춤 → " + ql + " (평균 " + qa.ToString("0.0") + "ms)"); } }
-					else if (qa < 5.0 && ql > (Arcade.LowSpec ? 4 : 0)) { qBad = 0; qGood++; if (qGood >= 4) { ql--; qGood = 0; Anim.PerfNote("화질 되돌림 → " + ql); } }
+					else if (qa < 5.0 && ql > 0) { qBad = 0; qGood++; if (qGood >= 4) { ql--; qGood = 0; Anim.PerfNote("화질 되돌림 → " + ql); } }
 					else { qBad = 0; qGood = 0; }
 				}
 			}
@@ -1893,7 +1900,7 @@ internal sealed class MaryongGame : Form
 	}
 	private float menuT; private float[] menuHv;
 	private GdiBuf dib; private bool useGdi = !File.Exists(Path.Combine(Program.DataDir, "gdi.off")); private double pInner, pBlit;
-	private Bitmap offBmp; private float paintScale = 1f; private int ql, qBad, qGood, qSlow, qSkip = 90; private double qSum; private int qN;
+	private MemBuf off; private bool sizing; private float lastRs, paintScale = 1f; private int ql, qBad, qGood, qSlow, qSkip = 90; private double qSum; private int qN;
 	private void OnPaintInner(Graphics gr)
 	{
 		GameFrameStamp(); Gfx.HQ(gr); gr.InterpolationMode = InterpolationMode.Bilinear; if (ql >= 3) { gr.SmoothingMode = SmoothingMode.HighSpeed; gr.PixelOffsetMode = PixelOffsetMode.HighSpeed; }
@@ -1945,7 +1952,7 @@ internal sealed class MaryongGame : Form
 					using (Pen bp = new Pen(Color.FromArgb((int)(60 + 150 * hv), hv > 0.5f ? Color.FromArgb(255, 226, 130) : Color.White), 1.4f)) gr.DrawPath(bp, cp);
 				}
 				using (GraphicsPath tp = Gfx.Round(new RectangleF(r.X + 22, r.Y + 4, r.Width - 44, 4), 2)) using (SolidBrush tb = new SolidBrush(Color.FromArgb((int)(150 + 90 * hv), ac))) gr.FillPath(tb, tp);
-				if (m.Mascot != null) { float mh = 50f + 3f * hv, mw = mh * m.Mascot.Width / m.Mascot.Height; gr.InterpolationMode = InterpolationMode.Bilinear; gr.DrawImage(ImgCache.Get(m.Mascot, mw * paintScale, mh * paintScale), r.X + 16, r.Y + 6 - 1.5f * hv, mw, mh); gr.InterpolationMode = InterpolationMode.HighQualityBicubic; }
+				if (m.Mascot != null) { float mh = 50f + 3f * hv, mw = mh * m.Mascot.Width / m.Mascot.Height; Px.Img(gr, m.Mascot, r.X + 16, r.Y + 6 - 1.5f * hv, mw, mh); }
 				{ string isn; Bitmap isb = null; if (MiniGame.IconSpr.TryGetValue(m.Key, out isn)) isb = Spr.Get(isn);
 					if (isb != null) { float ih = 50f + 4f * hv, iw = ih * isb.Width / isb.Height; if (iw > 56f) { iw = 56f; ih = iw * isb.Height / isb.Width; } Spr.Draw(gr, isn, r.X + r.Width - 40, r.Y + 34 - 2f * hv, iw, ih, hv * (float)Math.Sin(tt * 9) * 5f); }
 					else m.Icon(gr, r.X + r.Width - 46, r.Y + 36 - 2f * hv); }
@@ -2085,13 +2092,13 @@ internal sealed class GdiBuf : IDisposable
 	[System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool StretchBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int sw, int sh, uint rop);
 	[System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
 	[System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool GdiFlush();
-	public readonly int W, H; public readonly Bitmap Bmp; private IntPtr dc, hbm, old;
+	public readonly int W, H; public readonly Bitmap Bmp; public readonly IntPtr Bits; private IntPtr dc, hbm, old;
 	public GdiBuf(int w, int h)
 	{
 		W = w; H = h; BIH bi = new BIH(); bi.Size = 40; bi.Width = w; bi.Height = -h; bi.Planes = 1; bi.BitCount = 32; IntPtr bits;
 		dc = CreateCompatibleDC(IntPtr.Zero); if (dc == IntPtr.Zero) throw new InvalidOperationException("dc");
 		hbm = CreateDIBSection(dc, ref bi, 0, out bits, IntPtr.Zero, 0); if (hbm == IntPtr.Zero || bits == IntPtr.Zero) { DeleteDC(dc); throw new InvalidOperationException("dib"); }
-		old = SelectObject(dc, hbm); Bmp = new Bitmap(w, h, w * 4, System.Drawing.Imaging.PixelFormat.Format32bppPArgb, bits);
+		old = SelectObject(dc, hbm); Bits = bits; Bmp = new Bitmap(w, h, w * 4, System.Drawing.Imaging.PixelFormat.Format32bppPArgb, bits);
 	}
 	public bool Blit(IntPtr hdc, int x, int y, int cw, int ch, bool stretch, bool fast)
 	{

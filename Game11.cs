@@ -14,15 +14,13 @@ internal sealed class CoverGame : MiniGame
 	private readonly List<Db> debs = new List<Db>();
 	private readonly List<Db> holes = new List<Db>();
 	private static readonly Dictionary<string, Bitmap> flipC = new Dictionary<string, Bitmap>();
+	public static void ClearCache() { foreach (Bitmap b in flipC.Values) if (b != null) b.Dispose(); flipC.Clear(); }
 	private static Bitmap Flip(string n) { Bitmap r; if (flipC.TryGetValue(n, out r)) return r; Bitmap s0 = Spr.Get(n); if (s0 != null) { r = new Bitmap(s0); r.RotateFlip(RotateFlipType.RotateNoneFlipX); } else r = null; flipC[n] = r; return r; }
 	private void Sp(Graphics g, string n, float cx, float bottom, float h, bool flip, float alpha, bool white)
 	{
 		Bitmap b = flip ? Flip(n) : Spr.Get(n); if (b == null) return; float w = b.Width * h / b.Height; System.Drawing.Image im = ImgCache.Get(b, w * ImgCache.Scale(g), h * ImgCache.Scale(g));
-		using (System.Drawing.Imaging.ImageAttributes ia = new System.Drawing.Imaging.ImageAttributes())
-		{
-			System.Drawing.Imaging.ColorMatrix cm = new System.Drawing.Imaging.ColorMatrix(); cm.Matrix33 = alpha; if (white) { cm.Matrix40 = 0.55f; cm.Matrix41 = 0.55f; cm.Matrix42 = 0.55f; } ia.SetColorMatrix(cm);
-			g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(im, new Rectangle((int)(cx - w / 2), (int)(bottom - h), (int)Math.Ceiling(w), (int)Math.Ceiling(h)), 0, 0, im.Width, im.Height, GraphicsUnit.Pixel, ia);
-		}
+		if (white) im = Vfx.Tint(im as Bitmap, "white");   // 맞은 순간 하얗게: 색을 바꾼 그림을 한 번만 만들어 둬요
+		Px.Part(g, im, new RectangleF(cx - w / 2f, bottom - h, w, h), new RectangleF(0, 0, im.Width, im.Height), alpha);
 	}
 	private class Tr { public float X1, Y1, X2, Y2, T, T0, Wd, Len, Age; public Color C; public bool Slow; }
 	private class Cs { public float X, Y, Vx, Vy, R, Vr, T; public bool Big; }
@@ -267,7 +265,7 @@ internal sealed class CoverGame : MiniGame
 		if (k == 0 || k == 2)
 		{
 			Bitmap gb = vecGun ? null : Spr.Get(k == 0 ? "ms_g_pistol" : "ms_g_rifle");
-			if (gb != null) { float gw = k == 0 ? 40f : 74f, gh = gw * gb.Height / gb.Width; g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.DrawImage(gb, k == 0 ? -4f : -6f, k == 0 ? -10f : -gh * 0.52f, gw, gh); g.Restore(st); return; }
+			if (gb != null) { float gw = k == 0 ? 40f : 74f, gh = gw * gb.Height / gb.Width; Px.Img(g, gb, k == 0 ? -4f : -6f, k == 0 ? -10f : -gh * 0.52f, gw, gh); g.Restore(st); return; }
 		}
 		using (SolidBrush acb = new SolidBrush(acc)) using (SolidBrush dk = new SolidBrush(Color.FromArgb(34, 38, 50))) using (SolidBrush lt = new SolidBrush(Color.FromArgb(220, 228, 240)))
 		{
@@ -334,7 +332,7 @@ internal sealed class CoverGame : MiniGame
 		Bitmap bk = Spr.Get("mascot_back"); if (bk == null) return; float w = h * bk.Width / bk.Height;
 		using (SolidBrush sb = new SolidBrush(Color.FromArgb(46, 0, 0, 0))) g.FillEllipse(sb, cx - w * 0.3f, bottom - 4, w * 0.6f, 9);
 		System.Drawing.Image im = ImgCache.Get(bk, w * ImgCache.Scale(g), h * ImgCache.Scale(g));
-		GraphicsState st = g.Save(); g.TranslateTransform(cx, bottom - h / 2); g.RotateTransform(tilt); g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(im, -w / 2, -h / 2, w, h); g.Restore(st);
+		Px.Spin(g, im, cx, bottom - h / 2, w, h, tilt, false, 1f);
 	}
 	public override void Draw(Graphics g, double t)
 	{
@@ -359,9 +357,9 @@ internal sealed class CoverGame : MiniGame
 	{
 		BgImg(g, "bg_street", Color.FromArgb(70, 80, 120), Color.FromArgb(210, 160, 130));
 		GraphicsState world = g.Save(); if (camK > 0.1f) g.TranslateTransform(0f, camK * 0.5f * (float)Math.Sin(t * 70));
-		if (Spr.Get("bg_street") == null) using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 60, 90))) for (int i = 0; i < 7; i++) { float bh = 60f + (i * 37 % 50); g.FillRectangle(b, i * 60 - 10, 190f - bh, 52, bh + 10); }
-		if (Spr.Get("bg_street") == null) using (SolidBrush b = new SolidBrush(Color.FromArgb(104, 100, 112))) g.FillRectangle(b, 0, 190, LW, 248);
-		if (Spr.Get("bg_street") == null) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) for (int i = 0; i < 8; i++) g.FillRectangle(b, i * 56 + 10, 290, 28, 4);
+		if (!Spr.Has("bg_street")) using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 60, 90))) for (int i = 0; i < 7; i++) { float bh = 60f + (i * 37 % 50); g.FillRectangle(b, i * 60 - 10, 190f - bh, 52, bh + 10); }
+		if (!Spr.Has("bg_street")) using (SolidBrush b = new SolidBrush(Color.FromArgb(104, 100, 112))) g.FillRectangle(b, 0, 190, LW, 248);
+		if (!Spr.Has("bg_street")) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) for (int i = 0; i < 8; i++) g.FillRectangle(b, i * 56 + 10, 290, 28, 4);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 255, 100, 90))) g.FillRectangle(b, LW - 10, 190, 10, 248);
 		if (sel) { g.Restore(world); DrawSelect(g, t); return; }
 		float a = AimAng(), e1 = peek * peek * (3f - 2f * peek);
@@ -408,11 +406,11 @@ internal sealed class CoverGame : MiniGame
 		else
 		{
 			float gx, gy, mx2, my2; Hold(gun == 0 ? hand : 0, a, out gx, out gy, out mx2, out my2);
-			if (flashT > 0f) { Bitmap fb = Spr.Get(gun == 1 ? "ms_fl2" : (gun == 3 ? "ms_fl3" : "ms_fl1")); if (fb != null) { float fw = gun == 1 ? 62f : (gun == 3 ? 54f : (gun == 0 ? 34f : 40f)), fh = fw * fb.Height / fb.Width; GraphicsState fs = g.Save(); g.TranslateTransform(mx2, my2); g.RotateTransform(a * 57.2958f); g.DrawImage(fb, fw * 0.1f, -fh / 2f, fw, fh); g.Restore(fs); } }
+			if (flashT > 0f) { Bitmap fb = Spr.Get(gun == 1 ? "ms_fl2" : (gun == 3 ? "ms_fl3" : "ms_fl1")); if (fb != null) { float fw = gun == 1 ? 62f : (gun == 3 ? 54f : (gun == 0 ? 34f : 40f)), fh = fw * fb.Height / fb.Width; GraphicsState fs = g.Save(); g.TranslateTransform(mx2, my2); g.RotateTransform(a * 57.2958f); Px.Img(g, fb, fw * 0.1f, -fh / 2f, fw, fh); g.Restore(fs); } }
 		}
 		// 연기 · 탄피 · 총알 궤적
 		foreach (Sm s in smk) { float k = Math.Max(0f, Math.Min(1f, s.T / s.L)); if (Spr.Get("ms_sm0") != null) DrawFx(g, "sm" + Math.Min(5, (int)((1f - k) * 6f)), s.X, s.Y, s.R * 3.4f, 0.9f); else using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(110 * k), 205, 205, 215))) g.FillEllipse(b, s.X - s.R, s.Y - s.R, s.R * 2, s.R * 2); }
-		foreach (Cs c in cas) { Bitmap cb = Spr.Get(c.Big ? "ms_cs1" : "ms_cs3"); if (cb == null) continue; float cw = c.Big ? 8f : 3.4f, ch = cw * cb.Height / cb.Width; GraphicsState st = g.Save(); g.TranslateTransform(c.X, c.Y); g.RotateTransform(c.R * 57.3f); g.DrawImage(cb, -cw / 2, -ch / 2, cw, ch); g.Restore(st); }
+		foreach (Cs c in cas) { Bitmap cb = Spr.Get(c.Big ? "ms_cs1" : "ms_cs3"); if (cb == null) continue; float cw = c.Big ? 8f : 3.4f, ch = cw * cb.Height / cb.Width; Px.Spin(g, cb, c.X, c.Y, cw, ch, c.R * 57.3f, false, 1f); }
 		foreach (Tr q in tr)
 		{
 			float L = q.Len; if (L < 1f) continue; float ux = (q.X2 - q.X1) / L, uy = (q.Y2 - q.Y1) / L; float head = Math.Min(L, q.Age * (q.Slow ? 3200f : 2400f)), tail = Math.Max(0f, head - (q.Slow ? 260f : 110f));

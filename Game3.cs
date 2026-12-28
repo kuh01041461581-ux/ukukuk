@@ -113,7 +113,7 @@ internal sealed class BasketGame : MiniGame
 	}
 	public override void Draw(Graphics g, double tm)
 	{
-		BgImg(g, "bg_plaza", Color.FromArgb(38, 30, 80), Color.FromArgb(120, 86, 150)); if (Spr.Get("bg_plaza") != null) using (SolidBrush ob = new SolidBrush(Color.FromArgb(110, 30, 24, 70))) g.FillRectangle(ob, -curOX, 0, curLW, H);
+		BgImg(g, "bg_plaza", Color.FromArgb(38, 30, 80), Color.FromArgb(120, 86, 150)); if (Spr.Has("bg_plaza")) using (SolidBrush ob = new SolidBrush(Color.FromArgb(110, 30, 24, 70))) g.FillRectangle(ob, -curOX, 0, curLW, H);
 		using (Pen p = new Pen(Color.FromArgb(30, 255, 255, 255), 2f)) for (int i = 0; i <= 8; i++) g.DrawLine(p, i * 50f, 0, i * 50f, 560);
 		for (int i = 0; i < 4; i++) { float lx = 50 + i * 100; using (SolidBrush b = new SolidBrush(Color.FromArgb(30, 255, 240, 190))) g.FillPolygon(b, new PointF[] { new PointF(lx - 10, 0), new PointF(lx + 10, 0), new PointF(lx + 46, 560), new PointF(lx - 46, 560) }); using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 255, 244, 210))) g.FillEllipse(b, lx - 9, 6, 18, 9); }
 		if (Spr.Get("ms_bk_crowd") != null) { float cj = ((made > 0 && popT > 0) || streak >= 3) ? -Math.Abs((float)Math.Sin(tm * 8)) * 4f : 0f; Bitmap cb = Spr.Get("ms_bk_crowd"); float cw = 392f, chh = cw * cb.Height / cb.Width; Spr.Draw(g, "ms_bk_crowd", W / 2f, 512f - chh / 2f + cj, cw, chh, 0f); } else for (int row = 0; row < 3; row++) for (int k = 0; k < 14; k++) { float cxp = k * 31f + (row % 2) * 15f + 8f, cyp = 470 + row * 28f; bool cheer = (made > 0 && popT > 0) || streak >= 3; float jmp = cheer ? -Math.Abs((float)Math.Sin(tm * 8 + k + row)) * 6f : 0f; Color hc = Color.FromArgb(60, 30 + (k * 53) % 120, 50 + (k * 29 + row * 40) % 120, 120); using (SolidBrush cb = new SolidBrush(Color.FromArgb(70, 22, 16, 50))) g.FillEllipse(cb, cxp - 11, cyp + 4 + jmp, 22, 34); using (SolidBrush hb2 = new SolidBrush(hc)) g.FillEllipse(hb2, cxp - 6, cyp - 6 + jmp, 12, 12); }
@@ -186,7 +186,7 @@ internal sealed class BowlGame : MiniGame
 	private readonly List<Pin> pins = new List<Pin>();
 	private const float HalfW = 0.525f, LaneLen = 9f, PR = 0.085f, BR = 0.095f, PH = 0.62f, Hk = 3.4f;
 	// 배경 그림(레인이 그려진 것)이 있으면 카메라를 고정하고 그 그림의 레인 모양에 투영을 맞춰요 (그림 위에 핀·공만 올려요)
-	private static readonly bool B2 = Spr.Get("bg_bowl2") != null;
+	private static readonly bool B2 = Spr.Has("bg_bowl2");
 	private static readonly float CamY = B2 ? 0.911f : 1.9f, FL = B2 ? 1884f : 440f, HorY = B2 ? 25.8f : 180f, CamNear = B2 ? -4.95f : -2.5f, CamFar = B2 ? -4.95f : 3.9f;
 	private float angV, spinDir; private float TanA { get { return angV * 0.010f; } }
 	private float wob, hookK = 1f, bx, bz, bvx, bvz, spin, power, rollX, drift, chargeT, pressX, cam = CamNear, roll, settle, msgT, ballFade = 1f; private int state, frame, throwNo, downBefore; private bool wasHold, gutter; private string msg = "";
@@ -346,10 +346,8 @@ internal sealed class BowlGame : MiniGame
 		if (p.Fall > 0f) g.RotateTransform(p.Dir * 84f * p.Fall * p.Fall * (3f - 2f * p.Fall));
 		using (SolidBrush sh = new SolidBrush(Color.FromArgb(al / 4, 0, 0, 0))) g.FillEllipse(sh, -w * 1.1f, -h * 0.03f, w * 2.2f, h * 0.07f);
 		if (al >= 250 && Spr.Draw(g, "ms_m_bw_pin", 0f, -h * 0.5f + 2f, Math.Max(3f, h * 0.41f), h + 4f, 0f)) { g.Restore(st); return; }
-		Bitmap sp = PinBitmap(h, w, ImgCache.Scale(g)); RectangleF dr = new RectangleF(-w - 2f, -h - 2f, 2f * w + 4f, h + 6f); InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
-		if (al >= 250) g.DrawImage(sp, dr, new RectangleF(0, 0, sp.Width, sp.Height), GraphicsUnit.Pixel);
-		else using (System.Drawing.Imaging.ImageAttributes ia = new System.Drawing.Imaging.ImageAttributes()) { ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new float[][] { new float[] { 1, 0, 0, 0, 0 }, new float[] { 0, 1, 0, 0, 0 }, new float[] { 0, 0, 1, 0, 0 }, new float[] { 0, 0, 0, al / 255f, 0 }, new float[] { 0, 0, 0, 0, 1 } })); g.DrawImage(sp, Rectangle.Round(dr), 0, 0, sp.Width, sp.Height, GraphicsUnit.Pixel, ia); }
-		g.InterpolationMode = im0; g.Restore(st);
+		Bitmap sp = PinBitmap(h, w, ImgCache.Scale(g)); RectangleF dr = new RectangleF(-w - 2f, -h - 2f, 2f * w + 4f, h + 6f);
+		Px.Part(g, sp, dr, new RectangleF(0, 0, sp.Width, sp.Height), al >= 250 ? 1f : al / 255f); g.Restore(st);
 	}
 	private static readonly float[][] BallSpots = { new float[] { -0.35f, 0.25f, 0.10f, 0 }, new float[] { 0.02f, 0.38f, 0.10f, 0 }, new float[] { -0.12f, -0.08f, 0.10f, 0 }, new float[] { -1.0f, 0.9f, 0.16f, 1 }, new float[] { 0.9f, 1.7f, 0.2f, 1 }, new float[] { 0.1f, 2.9f, 0.18f, 1 }, new float[] { -0.8f, 3.9f, 0.2f, 1 }, new float[] { 0.7f, 4.6f, 0.16f, 1 }, new float[] { -0.2f, 5.6f, 0.2f, 1 }, new float[] { 1.3f, 3.2f, 0.18f, 1 }, new float[] { -1.4f, 2.0f, 0.18f, 1 } };
 	// 공 표면의 구멍·무늬를 구 위에 얹어서 굴러가는 방향으로 돌려요 (평면 회전이 아니라 앞으로 구르는 느낌)
@@ -388,8 +386,8 @@ internal sealed class BowlGame : MiniGame
 	public override void Draw(Graphics g, double tm)
 	{
 		// 볼링장 벽·천장
-		BgImg(g, Spr.Get("bg_bowl2") != null ? "bg_bowl2" : "bg_bowl", Color.FromArgb(18, 14, 44), Color.FromArgb(70, 38, 110));
-		bool b2 = Spr.Get("bg_bowl2") != null;
+		BgImg(g, Spr.Has("bg_bowl2") ? "bg_bowl2" : "bg_bowl", Color.FromArgb(18, 14, 44), Color.FromArgb(70, 38, 110));
+		bool b2 = Spr.Has("bg_bowl2");
 		if (!b2) for (int i = 0; i < 7; i++) { float lx = 30 + i * 56; using (SolidBrush b = new SolidBrush(Color.FromArgb(60 + (i % 2) * 40, 255, 220, 160))) g.FillEllipse(b, lx - 14, 18 + (i % 2) * 10, 28, 8); }
 		if (!b2) using (Pen p = new Pen(Color.FromArgb(120, 255, 90, 160), 3f)) g.DrawLine(p, 60, 120, 340, 120);
 		if (!b2) using (Pen p = new Pen(Color.FromArgb(90, 90, 200, 255), 3f)) g.DrawLine(p, 90, 134, 310, 134);
@@ -642,10 +640,10 @@ internal sealed class SlingGame : MiniGame
 	public override void Draw(Graphics g, double tm)
 	{
 		BgImg(g, "bg_sling", Color.FromArgb(120, 180, 236), Color.FromArgb(226, 240, 252));
-		if (Spr.Get("bg_sling") == null) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 255, 255, 255))) { g.FillEllipse(b, 30, 90, 110, 34); g.FillEllipse(b, 240, 140, 130, 38); }
-		if (Spr.Get("bg_sling") == null) { using (SolidBrush hb = new SolidBrush(Color.FromArgb(90, 150, 200, 200))) { g.FillEllipse(hb, -80, Floor - 70, 320, 140); g.FillEllipse(hb, 160, Floor - 46, 340, 100); } using (SolidBrush hb = new SolidBrush(Color.FromArgb(110, 110, 175, 150))) g.FillEllipse(hb, 20, Floor - 30, 300, 70); }
-		if (Spr.Get("bg_sling") == null) using (LinearGradientBrush gb = new LinearGradientBrush(new RectangleF(0, Floor, LW, H - Floor), Color.FromArgb(96, 170, 100), Color.FromArgb(56, 130, 84), 90f)) g.FillRectangle(gb, 0, Floor, LW, H - Floor);
-		if (Spr.Get("bg_sling") == null) using (Pen gp = new Pen(Color.FromArgb(90, 40, 110, 60), 2f)) for (int k = 0; k < 26; k++) { float gx = k * 16f + (k % 3) * 3f, gy = Floor + 8 + (k % 4) * 14f; g.DrawLine(gp, gx, gy, gx - 2, gy - 6); g.DrawLine(gp, gx, gy, gx + 3, gy - 5); }
+		if (!Spr.Has("bg_sling")) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 255, 255, 255))) { g.FillEllipse(b, 30, 90, 110, 34); g.FillEllipse(b, 240, 140, 130, 38); }
+		if (!Spr.Has("bg_sling")) { using (SolidBrush hb = new SolidBrush(Color.FromArgb(90, 150, 200, 200))) { g.FillEllipse(hb, -80, Floor - 70, 320, 140); g.FillEllipse(hb, 160, Floor - 46, 340, 100); } using (SolidBrush hb = new SolidBrush(Color.FromArgb(110, 110, 175, 150))) g.FillEllipse(hb, 20, Floor - 30, 300, 70); }
+		if (!Spr.Has("bg_sling")) using (LinearGradientBrush gb = new LinearGradientBrush(new RectangleF(0, Floor, LW, H - Floor), Color.FromArgb(96, 170, 100), Color.FromArgb(56, 130, 84), 90f)) g.FillRectangle(gb, 0, Floor, LW, H - Floor);
+		if (!Spr.Has("bg_sling")) using (Pen gp = new Pen(Color.FromArgb(90, 40, 110, 60), 2f)) for (int k = 0; k < 26; k++) { float gx = k * 16f + (k % 3) * 3f, gy = Floor + 8 + (k % 4) * 14f; g.DrawLine(gp, gx, gy, gx - 2, gy - 6); g.DrawLine(gp, gx, gy, gx + 3, gy - 5); }
 		using (Pen p = new Pen(Color.FromArgb(120, 255, 255, 255), 2f)) g.DrawLine(p, 0, Floor, LW, Floor);
 		for (int si2 = 0; si2 < st.Count; si2++)
 		{   // 벽: 재질마다 색만 다른 둥근 모서리 블록 (게임 전체의 동글동글한 분위기에 맞춰요)

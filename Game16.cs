@@ -357,7 +357,7 @@ internal sealed class CityHallGame : MiniGame
 	public override void Draw(Graphics g, double t)
 	{
 		float sc = Math.Max(1f, Math.Min(2f, ImgCache.Scale(g))); if (dirty) Rebuild(); if (scene == null || sceneDirty || Math.Abs(sceneSc - sc) > 0.01f) RenderScene(sc);
-		GraphicsState st0 = g.Save(); g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; if (quakeT > 0f) g.TranslateTransform((float)Math.Sin(t * 70) * 3.2f * Math.Min(1f, quakeT), (float)Math.Cos(t * 63) * 2f * Math.Min(1f, quakeT)); g.DrawImage(scene, 0, 0, W, H); g.Restore(st0);
+		GraphicsState st0 = g.Save(); if (quakeT > 0f) g.TranslateTransform((float)Math.Sin(t * 70) * 3.2f * Math.Min(1f, quakeT), (float)Math.Cos(t * 63) * 2f * Math.Min(1f, quakeT)); Px.Part(g, scene, new RectangleF(0, 0, W, H), new RectangleF(0, 0, scene.Width, scene.Height), 1f); g.Restore(st0);
 		g.SmoothingMode = SmoothingMode.AntiAlias;
 		// 폭발 범위 표시
 		if (aimOk && !Over && !won && weapon != 7) { PointF a = Pr(ax, ay, az); float r = WR[weapon] * S; using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 255, 70, 50))) g.FillEllipse(b, a.X - r, a.Y - r * sinE, r * 2, r * 2 * sinE); using (Pen p = new Pen(Color.FromArgb(150 + (int)(60 * Math.Sin(ringT * 8)), 255, 90, 60), 1.6f)) g.DrawEllipse(p, a.X - r, a.Y - r * sinE, r * 2, r * 2 * sinE); }

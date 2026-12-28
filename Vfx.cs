@@ -7,15 +7,8 @@ using System.Drawing.Imaging;
 // 이펙트 도우미: 그림 한 장을 늘이고·돌리고·옅게 하고·색을 바꿔서 여러 모양으로 써요
 internal static class Vfx
 {
-	private static readonly ImageAttributes[] ia = new ImageAttributes[21];
-	private static ImageAttributes IA(float a)
-	{
-		int i = (int)Math.Round(Math.Max(0f, Math.Min(1f, a)) * 20f); ImageAttributes x = ia[i];
-		if (x == null) { x = new ImageAttributes(); ColorMatrix cm = new ColorMatrix(); cm.Matrix33 = i / 20f; x.SetColorMatrix(cm); ia[i] = x; }
-		return x;
-	}
 	private static readonly Dictionary<string, Bitmap> tc = new Dictionary<string, Bitmap>();
-	public static void ClearTint() { tc.Clear(); }
+	public static void ClearTint() { foreach (Bitmap b in tc.Values) if (b != null) b.Dispose(); tc.Clear(); }
 	// 이름 붙인 색 변형 (곱 r,g,b · 더함 r,g,b)
 	private static readonly Dictionary<string, float[]> Tn = new Dictionary<string, float[]> {
 		{ "red",    new float[] { 1.15f, 0.55f, 0.5f, 0.12f, 0f, 0f } },
@@ -43,12 +36,7 @@ internal static class Vfx
 	{
 		if (b == null || alpha <= 0.03f || w < 1f || h < 1f) return;
 		float sc = ImgCache.Scale(g); System.Drawing.Image im = ImgCache.Get(b, w * sc, h * sc);
-		float hw = w / 2f, hh = h / 2f, rr = rot * 0.0174533f, cs = (float)Math.Cos(rr), sn = (float)Math.Sin(rr);
-		float ax = flip ? hw : -hw, bx = flip ? -hw : hw;   // 왼쪽위 · 오른쪽위 · 왼쪽아래
-		PointF[] d = { new PointF(cx + ax * cs + hh * sn, cy + ax * sn - hh * cs), new PointF(cx + bx * cs + hh * sn, cy + bx * sn - hh * cs), new PointF(cx + ax * cs - hh * sn, cy + ax * sn + hh * cs) };
-		InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
-		g.DrawImage(im, d, new RectangleF(0, 0, im.Width, im.Height), GraphicsUnit.Pixel, alpha >= 0.97f ? null : IA(alpha));
-		g.InterpolationMode = im0;
+		Px.Spin(g, im, cx, cy, w, h, rot, flip, alpha >= 0.97f ? 1f : alpha);
 	}
 	private static readonly Dictionary<int, Bitmap> gl = new Dictionary<int, Bitmap>();
 	// 부드럽게 퍼지는 빛 (딱딱한 원 대신)

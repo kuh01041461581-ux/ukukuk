@@ -52,7 +52,7 @@ internal sealed class MoleGame : MiniGame
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 56, 34))) g.FillEllipse(b, cx - 20, cy + 2, 40, 16);
 		PF.Face(g, cx, cy - 2, 12, Color.FromArgb(236, 120, 72), 1);
 	}
-	private static PointF Hole(int i) { return new PointF(80f + (i % 3) * 120f, (Spr.Get("bg_mole") != null ? 248f + (i / 3) * 84f : 235f + (i / 3) * 105f)); }
+	private static PointF Hole(int i) { return new PointF(80f + (i % 3) * 120f, (Spr.Has("bg_mole") ? 248f + (i / 3) * 84f : 235f + (i / 3) * 105f)); }
 	private static readonly string[] TagN = { "반복 민원", "책임자 나와", "환불해줘", "정보공개 청구", "폭언 민원", "기한 독촉", "담당자 교체", "SNS 폭로" };
 	private static readonly int[] TagK = { 0, 1, 0, 2, 1, 2, 0, 1 };   // 0 일반(파랑) · 1 악성(빨강, 빨리 숨고 +5) · 2 서류형(초록)
 	private static void TagPlate(Graphics g, Mo m, float x, float y)
@@ -128,7 +128,7 @@ internal sealed class MoleGame : MiniGame
 		Bitmap sp = Spr.Get(m.Hit ? "ms_m_mo4" : MoFr[(int)(m.Age * 4f) % 4]); if (sp == null) return false;
 		float w = m.Hit ? 104f : 96f, full = w * sp.Height / sp.Width, vis = full * 0.68f; float sc = ImgCache.Scale(g);
 		System.Drawing.Image im = ImgCache.Get(sp, w * sc, full * sc);
-		g.DrawImage(im, new RectangleF(h.X - w / 2f, cy - 36f, w, vis), new RectangleF(0, 0, im.Width, im.Height * 0.68f), GraphicsUnit.Pixel); return true;
+		Px.Part(g, im, new RectangleF(h.X - w / 2f, cy - 36f, w, vis), new RectangleF(0, 0, im.Width, im.Height * 0.68f), 1f); return true;
 	}
 	private void Critter(Graphics g, Mo m, PointF h, float rise, double t)
 	{
@@ -173,15 +173,13 @@ internal sealed class MoleGame : MiniGame
 				using (Pen tp = new Pen(Color.FromArgb(120, 40, 110, 60), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) for (int q = 0; q < 7; q++) { float tx = -56 + q * 18.6f, ty = 12 + (q % 2) * 4; g2.DrawLine(tp, tx, ty, tx - 3, ty - 8); g2.DrawLine(tp, tx, ty, tx + 3, ty - 9); }
 			}
 		}
-		InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
-		if (back) g.DrawImage(holeBack, new RectangleF(h.X - 56f, h.Y - 14f, 112f, 46f), new RectangleF(0, 0, holeBack.Width, holeBack.Height), GraphicsUnit.Pixel);
-		else g.DrawImage(holeFront, new RectangleF(h.X - 58f, h.Y - 6f, 116f, 40f), new RectangleF(0, 0, holeFront.Width, holeFront.Height), GraphicsUnit.Pixel);
-		g.InterpolationMode = im0;
+		if (back) Px.Part(g, holeBack, new RectangleF(h.X - 56f, h.Y - 14f, 112f, 46f), new RectangleF(0, 0, holeBack.Width, holeBack.Height), 1f);
+		else Px.Part(g, holeFront, new RectangleF(h.X - 58f, h.Y - 6f, 116f, 40f), new RectangleF(0, 0, holeFront.Width, holeFront.Height), 1f);
 	}
 		public override void Draw(Graphics g, double t)
 	{
 		BgImg(g, "bg_mole", Color.FromArgb(96, 178, 112), Color.FromArgb(52, 126, 82));
-		if (Spr.Get("bg_mole") == null)
+		if (!Spr.Has("bg_mole"))
 		{
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) { g.FillEllipse(b, 30, 96, 130, 26); g.FillEllipse(b, 250, 120, 120, 24); }
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 255, 250, 200))) g.FillPolygon(b, new PointF[] { new PointF(330, 0), new PointF(400, 0), new PointF(240, 330), new PointF(130, 330) });
@@ -194,7 +192,7 @@ internal sealed class MoleGame : MiniGame
 			foreach (Mo m in mos)
 			{
 				if (m.Cell != i) continue;
-				GraphicsState s = g.Save(); g.SetClip(new RectangleF(h.X - 70, h.Y - 130, 140, 130 + 8));
+				GraphicsState s = g.Save(); Px.ClipRect(g, new RectangleF(h.X - 70, h.Y - 130, 140, 130 + 8));
 				Critter(g, m, h, Rise(m), t); g.Restore(s);
 				if (m.Age < 0.25f && !m.Hit) { float dk = m.Age / 0.25f; using (SolidBrush db = new SolidBrush(Color.FromArgb((int)(190 * (1f - dk)), 120, 80, 48))) for (int q = 0; q < 6; q++) { float ang = q * 1.05f; g.FillEllipse(db, h.X + (float)Math.Cos(ang) * (22 + 30 * dk) - 3, h.Y - 4 - dk * 22 - (float)Math.Abs(Math.Sin(ang)) * 10 * dk, 6, 6); } }
 				if (m.Hit && m.HitT > 0f) { float rk = 1f - m.HitT / 0.28f; using (Pen rp2 = new Pen(Color.FromArgb((int)(200 * (1f - rk)), 255, 244, 190), 3f)) g.DrawEllipse(rp2, h.X - 20 - rk * 40, h.Y - 70 - rk * 20, 40 + rk * 80, 40 + rk * 40); }
@@ -322,7 +320,7 @@ internal sealed class ShellGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		BgImg(g, "bg_desk", Color.FromArgb(24, 34, 70), Color.FromArgb(56, 76, 130)); if (Spr.Get("bg_desk") == null) Twinkle(g, t);
+		BgImg(g, "bg_desk", Color.FromArgb(24, 34, 70), Color.FromArgb(56, 76, 130)); if (!Spr.Has("bg_desk")) Twinkle(g, t);
 		using (SolidBrush cb = new SolidBrush(Color.FromArgb(70, 120, 40, 70))) { g.FillRectangle(cb, 0, 0, 30, BaseY); g.FillRectangle(cb, W - 30, 0, 30, BaseY); }
 		using (Pen cp = new Pen(Color.FromArgb(40, 255, 200, 220), 2f)) for (int k = 0; k < 4; k++) { g.DrawLine(cp, 6 + k * 7, 0, 6 + k * 7, BaseY); g.DrawLine(cp, W - 6 - k * 7, 0, W - 6 - k * 7, BaseY); }
 		using (SolidBrush sp = new SolidBrush(Color.FromArgb(phase == 2 ? 26 : 38, 255, 240, 190))) g.FillPolygon(sp, new PointF[] { new PointF(150, 0), new PointF(250, 0), new PointF(W - 20, BaseY), new PointF(20, BaseY) });

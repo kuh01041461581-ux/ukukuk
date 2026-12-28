@@ -282,7 +282,7 @@ internal sealed class MatchPuzzleGame : MiniGame
 			for (int i = 0; i < 5; i++) { double ang = t * 3 + i * 1.2566; float rx = cx + (float)Math.Cos(ang) * s * 0.26f, ry = cy + (float)Math.Sin(ang) * s * 0.26f; using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(230 * a), Col[i]))) g.FillEllipse(b, rx - 5, ry - 5, 10, 10); }
 			using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(240 * a), 255, 255, 255))) g.FillEllipse(b, cx - 5, cy - 5, 10, 10); return;
 		}
-		if (v == 5 && sp >= 22 && sp < 24) { if (Spr.Get("ms_blk_ice") != null) { Bitmap ib = Spr.Get("ms_blk_ice"); if (a >= 0.99f) g.DrawImage(ib, r); else { fade.Matrix33 = a; g.DrawImage(ib, new Rectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height), 0, 0, ib.Width, ib.Height, GraphicsUnit.Pixel, fade); } } else using (GraphicsPath gp = Gfx.Round(r, 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(220 * a), 150, 210, 255))) g.FillPath(b, gp); if (sp == 23) using (Pen p = new Pen(Color.FromArgb((int)(230 * a), 255, 255, 255), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(p, cx - 10, cy - 12, cx - 2, cy - 1); g.DrawLine(p, cx - 2, cy - 1, cx - 8, cy + 9); g.DrawLine(p, cx - 2, cy - 1, cx + 9, cy + 3); g.DrawLine(p, cx + 9, cy + 3, cx + 12, cy + 11); } return; }
+		if (v == 5 && sp >= 22 && sp < 24) { if (Spr.Get("ms_blk_ice") != null) { Bitmap ib = Spr.Get("ms_blk_ice"); Px.Img(g, ib, r.X, r.Y, r.Width, r.Height, a); } else using (GraphicsPath gp = Gfx.Round(r, 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(220 * a), 150, 210, 255))) g.FillPath(b, gp); if (sp == 23) using (Pen p = new Pen(Color.FromArgb((int)(230 * a), 255, 255, 255), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(p, cx - 10, cy - 12, cx - 2, cy - 1); g.DrawLine(p, cx - 2, cy - 1, cx - 8, cy + 9); g.DrawLine(p, cx - 2, cy - 1, cx + 9, cy + 3); g.DrawLine(p, cx + 9, cy + 3, cx + 12, cy + 11); } return; }
 		if (v == 5 && sp >= 24) { using (GraphicsPath gp = Gfx.Round(r, 7)) { using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb((int)(255 * a), 214, 220, 232), Color.FromArgb((int)(255 * a), 104, 112, 130), 90f)) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb((int)(255 * a), 52, 58, 74), 3f)) g.DrawPath(p, gp); } using (Pen p = new Pen(Color.FromArgb((int)(150 * a), 60, 66, 84), 2f)) { g.DrawLine(p, r.X + 6, r.Y + 6, r.Right - 6, r.Bottom - 6); g.DrawLine(p, r.Right - 6, r.Y + 6, r.X + 6, r.Bottom - 6); } using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * a), 70, 76, 94))) { g.FillEllipse(b, r.X + 3, r.Y + 3, 6, 6); g.FillEllipse(b, r.Right - 9, r.Y + 3, 6, 6); g.FillEllipse(b, r.X + 3, r.Bottom - 9, 6, 6); g.FillEllipse(b, r.Right - 9, r.Bottom - 9, 6, 6); } if (sp == 25) using (Pen p = new Pen(Color.FromArgb((int)(240 * a), 30, 34, 46), 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(p, cx - 9, cy - 11, cx + 1, cy); g.DrawLine(p, cx + 1, cy, cx - 5, cy + 11); } return; }
 		if (v == 5) { using (GraphicsPath gp = Gfx.Round(r, 8)) { using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb((int)(255 * a), 170, 172, 182), Color.FromArgb((int)(255 * a), 92, 96, 110), 90f)) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb((int)(240 * a), 60, 64, 78), 2.4f)) g.DrawPath(p, gp); } using (Pen p = new Pen(Color.FromArgb((int)(200 * a), 50, 54, 68), 1.8f)) { g.DrawLine(p, cx - 8, cy - 10, cx + 2, cy); g.DrawLine(p, cx + 2, cy, cx - 4, cy + 10); if (sp == 20) g.DrawLine(p, cx + 2, cy, cx + 11, cy + 4); } if (sp == 21) using (Pen p = new Pen(Color.FromArgb((int)(220 * a), 235, 235, 245), 2f)) g.DrawRectangle(p, r.X + 4, r.Y + 4, r.Width - 8, r.Height - 8); return; }
 		if (sp == 1 || sp == 2 || sp == 4 || sp == 5 || sp == 6)
@@ -297,8 +297,7 @@ internal sealed class MatchPuzzleGame : MiniGame
 		else
 		{
 			Bitmap bb = Base(v);
-			if (a >= 0.99f) g.DrawImage(bb, r);
-			else { fade.Matrix33 = a; g.DrawImage(bb, new Rectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height), 0, 0, bb.Width, bb.Height, GraphicsUnit.Pixel, fade); }
+			Px.Img(g, bb, r.X, r.Y, r.Width, r.Height, a);
 		}
 		if (sp == 4)
 		{
@@ -339,7 +338,7 @@ internal sealed class MatchPuzzleGame : MiniGame
 		GraphicsState st0 = g.Save(); if (shk > 0f) g.TranslateTransform((float)Math.Sin(t * 70) * shk * 14f, 0f);
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(GX - 6, GY - 6, N * CELL + 12, N * CELL + 12), 14)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 12, 18, 40))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(120, 255, 255, 255), 2f)) g.DrawPath(p, gp); }
 		for (int r = 0; r < N; r++) for (int c = 0; c < N; c++) if ((r + c) % 2 == 0) using (SolidBrush b = new SolidBrush(Color.FromArgb(22, 255, 255, 255))) g.FillRectangle(b, GX + c * CELL, GY + r * CELL, CELL, CELL);
-		GraphicsState st1 = g.Save(); g.SetClip(new RectangleF(GX, GY, N * CELL, N * CELL));
+		GraphicsState st1 = g.Save(); Px.ClipRect(g, new RectangleF(GX, GY, N * CELL, N * CELL));
 		for (int r = 0; r < N; r++) for (int c = 0; c < N; c++)
 		{
 			if (grid[r, c] < 0) continue; float x = GX + c * CELL, y = GY + (r + off[r, c]) * CELL;

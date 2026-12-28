@@ -786,13 +786,13 @@ internal sealed class SurvivalGame : MiniGame
 	{
 		float cx = px - 200f, cy = py - 330f;
 		g.FillRectangle(Br(StCol[stage]), -curOX, 0, curLW, H);
-		Bitmap flb = stage == 3 ? Spr.Get("bg_t_grass") : (stage == 4 ? Spr.Get("bg_t_conc") : (stage == 5 ? Spr.Get("bg_t_dirt") : (stage == 6 ? Spr.Get("bg_t_sand") : (stage == 7 ? Spr.Get("bg_t_snow") : null))));
+		string flb = stage == 3 ? "bg_t_grass" : (stage == 4 ? "bg_t_conc" : (stage == 5 ? "bg_t_dirt" : (stage == 6 ? "bg_t_sand" : (stage == 7 ? "bg_t_snow" : null)))); if (flb != null && !Spr.Has(flb)) flb = null;
 		if (flb != null)
 		{
-			float tsz = 256f; int fx0 = (int)Math.Floor(cx / tsz), fy0 = (int)Math.Floor(cy / tsz); g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-			int exF = (int)Math.Ceiling(curOX / tsz); for (int fy = fy0; fy <= fy0 + 3; fy++) for (int fx = fx0 - exF; fx <= fx0 + 2 + exF; fx++) g.DrawImage(flb, new RectangleF((float)Math.Floor(fx * tsz - cx), (float)Math.Floor(fy * tsz - cy), tsz + 1f, tsz + 1f), new RectangleF(0, 0, flb.Width, flb.Height), GraphicsUnit.Pixel);
-			if (stage == 5) g.FillRectangle(Br(Color.FromArgb(110, 24, 22, 70)), -curOX, 0, curLW, H);
-			if (stage == 7) g.FillRectangle(Br(Color.FromArgb(90, 70, 100, 150)), -curOX, 0, curLW, H);
+			float tsz = 256f; int fx0 = (int)Math.Floor(cx / tsz), fy0 = (int)Math.Floor(cy / tsz);
+			int exF = (int)Math.Ceiling(curOX / tsz); for (int fy = fy0; fy <= fy0 + 3; fy++) for (int fx = fx0 - exF; fx <= fx0 + 2 + exF; fx++) Px.Bg(g, flb, new RectangleF((float)Math.Floor(fx * tsz - cx), (float)Math.Floor(fy * tsz - cy), tsz + 1f, tsz + 1f), RectangleF.Empty, false);
+			if (stage == 5) Px.Fill(g, Color.FromArgb(110, 24, 22, 70), -curOX, 0, curLW, H);
+			if (stage == 7) Px.Fill(g, Color.FromArgb(90, 70, 100, 150), -curOX, 0, curLW, H);
 		}
 		int tx0 = (int)Math.Floor(cx / 80f) - 1, ty0 = (int)Math.Floor(cy / 80f) - 1;
 		int exT = (int)Math.Ceiling(curOX / 80f); for (int ty = ty0; ty <= ty0 + 9; ty++) for (int tx = tx0 - exT; tx <= tx0 + 6 + exT; tx++)
@@ -933,9 +933,9 @@ internal sealed class SurvivalGame : MiniGame
 					float fw = e.R * (e.T == 3 ? 3.3f : 2.8f), bob = (float)Math.Sin(t * 7 + e.X * 0.05f) * (e.T == 1 ? 3.5f : 1.5f);
 					RectangleF dr = new RectangleF(sx - fw / 2f, sy - fw * 0.56f + bob, fw, fw);
 					int ti = e.Hit > 0 ? 1 : (freezeT > 0 ? 2 : (e.IsBoss && e.Bi > 0 ? 3 + e.Bi : 0));
-					g.InterpolationMode = InterpolationMode.Bilinear; System.Drawing.Image fbs = ImgCache.Get(fb, dr.Width * ImgCache.Scale(g), dr.Height * ImgCache.Scale(g));
+					System.Drawing.Image fbs = ImgCache.Get(fb, dr.Width * ImgCache.Scale(g), dr.Height * ImgCache.Scale(g));
 					if (ti != 0) fbs = Tinted(fbs, e.T, ti);   // 색 보정은 한 번만 구워 두고 재사용 (매 프레임 색행렬 변환은 느려요)
-					g.DrawImage(fbs, dr, new RectangleF(0, 0, fbs.Width, fbs.Height), GraphicsUnit.Pixel);
+					Px.Part(g, fbs, dr, new RectangleF(0, 0, fbs.Width, fbs.Height), 1f);
 				}
 			}
 			else FoeDraw(g, e, sx, sy, t);
@@ -1055,7 +1055,7 @@ internal sealed class SurvivalGame : MiniGame
 				using (Pen pp = new Pen(Color.FromArgb(150, bc), 5f)) { pp.StartCap = LineCap.Round; pp.EndCap = LineCap.Round; g.DrawLine(pp, psx, psy, ex, ey); }
 				using (Pen pp = new Pen(Color.FromArgb(240, 255, 245, 245), 1.8f)) g.DrawLine(pp, psx, psy, ex, ey);
 				{ Bitmap lb = Spr.Get("ms_pj9"); if (Spr.Get("ms_wlas20") != null && !evo[5]) { Bitmap lw = Spr.Get("ms_wlas2" + ((int)(t * 14) & 3)); float lww = 70f, lwh = lww * lw.Height / lw.Width; Spr.Draw(g, "ms_wlas2" + ((int)(t * 14) & 3), ex - (float)Math.Cos(a) * lww * 0.5f, ey - (float)Math.Sin(a) * lww * 0.5f, lww, lwh, a * 57.2958f); }
-				else if (lb != null && !evo[5]) { float pul = 1f + 0.12f * (float)Math.Sin(t * 14); float fw0 = 64f * pul, dw = fw0 * 0.45f, dh = fw0 * lb.Height / lb.Width; g.DrawImage(lb, new RectangleF(ex - dw * 0.82f, ey - dh / 2f, dw, dh), new RectangleF(lb.Width * 0.55f, 0, lb.Width * 0.45f, lb.Height), GraphicsUnit.Pixel); float ox2 = psx + (float)Math.Cos(a) * 14f, oy2 = psy + (float)Math.Sin(a) * 14f; g.FillEllipse(Br(Color.FromArgb(120, 255, 90, 110)), ox2 - 5, oy2 - 5, 10, 10); }
+				else if (lb != null && !evo[5]) { float pul = 1f + 0.12f * (float)Math.Sin(t * 14); float fw0 = 64f * pul, dw = fw0 * 0.45f, dh = fw0 * lb.Height / lb.Width; Px.Part(g, lb, new RectangleF(ex - dw * 0.82f, ey - dh / 2f, dw, dh), new RectangleF(lb.Width * 0.55f, 0, lb.Width * 0.45f, lb.Height), 1f); float ox2 = psx + (float)Math.Cos(a) * 14f, oy2 = psy + (float)Math.Sin(a) * 14f; g.FillEllipse(Br(Color.FromArgb(120, 255, 90, 110)), ox2 - 5, oy2 - 5, 10, 10); }
 				else { g.FillEllipse(Br(Color.FromArgb(90, bc)), ex - 9, ey - 9, 18, 18); g.FillEllipse(Br(Color.White), ex - 3.5f, ey - 3.5f, 7, 7); } }
 			}
 		}
@@ -1245,6 +1245,7 @@ internal sealed class SurvivalGame : MiniGame
 		MkAttr(new float[][] { new float[] { 1.0f, 0, 0, 0, 0 }, new float[] { 0, 0.6f, 0, 0, 0 }, new float[] { 0, 0, 1.2f, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 0.03f, 0, 0.05f, 0, 1 } }),
 		MkAttr(new float[][] { new float[] { 1.25f, 0, 0, 0, 0 }, new float[] { 0, 0.85f, 0, 0, 0 }, new float[] { 0, 0, 0.4f, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 0.05f, 0.02f, 0, 0, 1 } }) };
 	private static void Rr(Graphics g, Color c, float x, float y, float w, float h, float rad) { using (GraphicsPath gp = Gfx.Round(new RectangleF(x, y, w, h), rad)) g.FillPath(Br(c), gp); }
+	public static void ClearCache() { foreach (Bitmap b in mobCache.Values) if (b != null) b.Dispose(); mobCache.Clear(); foreach (System.Drawing.Image b in tintCache.Values) if (b != null) b.Dispose(); tintCache.Clear(); }
 	private static readonly Dictionary<long, Bitmap> mobCache = new Dictionary<long, Bitmap>();
 	private static readonly Dictionary<long, System.Drawing.Image> tintCache = new Dictionary<long, System.Drawing.Image>();
 	// 좀비 스프라이트 (니케 시트): 걷는 그림을 시간에 따라 바꿔 그리고, 플레이어가 있는 쪽을 바라보게 뒤집어요
@@ -1307,19 +1308,9 @@ internal sealed class SurvivalGame : MiniGame
 		int f = (int)((t * 9.0 + e.X * 0.05) % ZCnt[e.T]); if (f < 0) f = 0; Bitmap zb = Spr.Get("ms_" + ZPre[e.T] + (1 + f)); if (zb == null) return;
 		float h = e.R * (e.T == 3 ? 3.5f : 3.0f), w = h * zb.Width / zb.Height, bob = (float)Math.Abs(Math.Sin(t * 7 + e.X * 0.05f)) * 2f;
 		float top = sy + e.R * 0.62f - h - bob, x0 = sx - w / 2f; bool flip = px < e.X; float k = ImgCache.Scale(g);
-		System.Drawing.Image im = ImgCache.Get(zb, w * k, h * k); InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
-		PointF[] dst = flip ? new[] { new PointF(x0 + w, top), new PointF(x0, top), new PointF(x0 + w, top + h) } : new[] { new PointF(x0, top), new PointF(x0 + w, top), new PointF(x0, top + h) };
-		if (e.Hit > 0 || freezeT > 0)
-		{
-			using (System.Drawing.Imaging.ImageAttributes ia = new System.Drawing.Imaging.ImageAttributes())
-			{
-				float[][] m = e.Hit > 0 ? new float[][] { new float[] { 1, 0, 0, 0, 0 }, new float[] { 0, 1, 0, 0, 0 }, new float[] { 0, 0, 1, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 0.55f, 0.55f, 0.55f, 0, 1 } }
-					: new float[][] { new float[] { 0.6f, 0, 0, 0, 0 }, new float[] { 0, 0.8f, 0, 0, 0 }, new float[] { 0, 0, 1, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 0.05f, 0.12f, 0.3f, 0, 1 } };
-				ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(m)); g.DrawImage(im, dst, new RectangleF(0, 0, im.Width, im.Height), GraphicsUnit.Pixel, ia);
-			}
-		}
-		else g.DrawImage(im, dst, new RectangleF(0, 0, im.Width, im.Height), GraphicsUnit.Pixel);
-		g.InterpolationMode = im0;
+		System.Drawing.Image im = ImgCache.Get(zb, w * k, h * k);
+		if (e.Hit > 0 || freezeT > 0) im = Vfx.Tint(im as Bitmap, e.Hit > 0 ? "white" : "ice");   // 맞은 순간·얼었을 때 색은 한 번만 구워 두고 재사용해요
+		Px.Spin(g, im, x0 + w / 2f, top + h / 2f, w, h, 0f, flip, 1f);
 	}
 	private Bitmap MobBmp(En e, float k)
 	{

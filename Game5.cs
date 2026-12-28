@@ -81,7 +81,7 @@ internal sealed class ArcheryGame : MiniGame
 	private static Color RingCol(int r) { return r >= 9 ? Color.FromArgb(250, 214, 70) : r >= 7 ? Color.FromArgb(226, 70, 70) : r >= 5 ? Color.FromArgb(70, 130, 224) : r >= 3 ? Color.FromArgb(40, 40, 50) : Color.FromArgb(246, 246, 246); }
 	public override void Draw(Graphics g, double t)
 	{
-		BgImg(g, Spr.Get("bg_arch2") != null ? "bg_arch2" : "bg_arch", Color.FromArgb(120, 190, 240), Color.FromArgb(150, 214, 130));
+		BgImg(g, Spr.Has("bg_arch2") ? "bg_arch2" : "bg_arch", Color.FromArgb(120, 190, 240), Color.FromArgb(150, 214, 130));
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 255, 255, 255))) { g.FillEllipse(b, 30, 60, 90, 24); g.FillEllipse(b, 250, 80, 110, 26); }
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 70, 130, 70))) g.FillRectangle(b, 0, 430, W, 170);
 		// 받침대

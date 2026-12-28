@@ -220,20 +220,20 @@ internal sealed class FreeKickGame : MiniGame
 	public override void Draw(Graphics g, double tm)
 	{
 		// 하늘 · 관중석 · 광고판
-		Bitmap sb0 = Spr.Get("bg_soccer");
-		if (sb0 != null) { using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(-curOX, 0, curLW, 96), Color.FromArgb(4, 8, 44), Color.FromArgb(6, 14, 74), 90f)) g.FillRectangle(lb, -curOX, 0, curLW, 96); float bsc = ImgCache.Scale(g); System.Drawing.Image bim = ImgCache.Get(sb0, W * bsc, H * bsc); InterpolationMode m0 = g.InterpolationMode; PixelOffsetMode po0 = g.PixelOffsetMode; CompositingMode cm0 = g.CompositingMode; g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.CompositingMode = CompositingMode.SourceCopy; GraphicsState wst = g.Save(); g.TranslateTransform(-curOX, 0f); g.ScaleTransform((float)curLW / W, 1f); g.DrawImage(bim, new Rectangle(0, 84, W, H - 84), 0, 0, bim.Width, (int)(bim.Height * (H - 84f) / H), GraphicsUnit.Pixel); g.Restore(wst); g.InterpolationMode = m0; g.PixelOffsetMode = po0; g.CompositingMode = cm0; }
+		bool sb0 = Spr.Has("bg_soccer");
+		if (sb0) { using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(-curOX, 0, curLW, 96), Color.FromArgb(4, 8, 44), Color.FromArgb(6, 14, 74), 90f)) g.FillRectangle(lb, -curOX, 0, curLW, 96); Px.Bg(g, "bg_soccer", new RectangleF(-curOX, 84f, curLW, H - 84f), new RectangleF(0f, 0f, 1f, (H - 84f) / H), false); }
 		else {
 		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 0, W, HorY + 2), Color.FromArgb(24, 34, 74), Color.FromArgb(96, 130, 190), 90f)) g.FillRectangle(lb, 0, 0, W, HorY + 2);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(48, 52, 76))) g.FillRectangle(b, 0, HorY - 62, W, 62); }
-		if (sb0 == null) { Color[] cc = { Color.FromArgb(232, 84, 92), Color.FromArgb(250, 210, 90), Color.FromArgb(120, 190, 250), Color.FromArgb(240, 240, 250), Color.FromArgb(120, 210, 150) }; for (int row = 0; row < 4; row++) for (int i = 0; i < 44; i++) { int sd = row * 53 + i * 17; using (SolidBrush b = new SolidBrush(cc[sd % 5])) g.FillEllipse(b, (i * 9.3f + row * 4f) % 400f, HorY - 58 + row * 13f, 5f, 6f); } }
-		if (sb0 == null) {
+		if (!sb0) { Color[] cc = { Color.FromArgb(232, 84, 92), Color.FromArgb(250, 210, 90), Color.FromArgb(120, 190, 250), Color.FromArgb(240, 240, 250), Color.FromArgb(120, 210, 150) }; for (int row = 0; row < 4; row++) for (int i = 0; i < 44; i++) { int sd = row * 53 + i * 17; using (SolidBrush b = new SolidBrush(cc[sd % 5])) g.FillEllipse(b, (i * 9.3f + row * 4f) % 400f, HorY - 58 + row * 13f, 5f, 6f); } }
+		if (!sb0) {
 		FloodTower(g, 28f, 10f, HorY - 58f, 4, 3, 140f, HorY + 10f, tm); FloodTower(g, W - 28f, 10f, HorY - 58f, 4, 3, W - 140f, HorY + 10f, tm);
 		FloodTower(g, 92f, 52f, HorY - 58f, 3, 2, 170f, HorY, tm); FloodTower(g, W - 92f, 52f, HorY - 58f, 3, 2, W - 170f, HorY, tm);
 		}
-		if (sb0 == null) { Color[] ad = { Color.FromArgb(230, 60, 80), Color.FromArgb(40, 130, 220), Color.FromArgb(250, 180, 40), Color.FromArgb(40, 170, 120) }; float zA = dist + 6f; for (int i = -5; i < 5; i++) { PointF a1 = P(i * 5f, 0f, zA), a2 = P(i * 5f + 5f, 1.0f, zA); using (SolidBrush b = new SolidBrush(ad[(i + 5) % 4])) g.FillRectangle(b, Math.Min(a1.X, a2.X), a2.Y, Math.Abs(a2.X - a1.X) + 0.5f, Math.Abs(a1.Y - a2.Y)); } PointF t1 = P(-12f, 0.5f, zA), t2 = P(12f, 0.5f, zA); Txt(g, "마룡 · 익산시", 8.5f, 2, Color.FromArgb(235, 255, 255, 255), (t1.X + t2.X) / 2f - 60f, t1.Y - 7f, 120f, 14f, StringAlignment.Center); }
+		if (!sb0) { Color[] ad = { Color.FromArgb(230, 60, 80), Color.FromArgb(40, 130, 220), Color.FromArgb(250, 180, 40), Color.FromArgb(40, 170, 120) }; float zA = dist + 6f; for (int i = -5; i < 5; i++) { PointF a1 = P(i * 5f, 0f, zA), a2 = P(i * 5f + 5f, 1.0f, zA); using (SolidBrush b = new SolidBrush(ad[(i + 5) % 4])) g.FillRectangle(b, Math.Min(a1.X, a2.X), a2.Y, Math.Abs(a2.X - a1.X) + 0.5f, Math.Abs(a1.Y - a2.Y)); } PointF t1 = P(-12f, 0.5f, zA), t2 = P(12f, 0.5f, zA); Txt(g, "마룡 · 익산시", 8.5f, 2, Color.FromArgb(235, 255, 255, 255), (t1.X + t2.X) / 2f - 60f, t1.Y - 7f, 120f, 14f, StringAlignment.Center); }
 		// 잔디 (원근 줄무늬)
-		if (sb0 == null) using (SolidBrush b = new SolidBrush(Color.FromArgb(46, 128, 66))) g.FillRectangle(b, 0, HorY, W, H - HorY);
-		if (sb0 == null) for (int i = 0; i < 18; i++) { float z0 = -CamBack + 0.5f + i * i * 0.22f + i * 1.4f, z1 = z0 + (1.4f + i * 0.44f) * 0.5f; if (i % 2 != 0) continue; PointF a = P(-80f, 0f, z0), bb = P(80f, 0f, z0), c2 = P(80f, 0f, z1), d = P(-80f, 0f, z1); using (SolidBrush b = new SolidBrush(Color.FromArgb(24, 255, 255, 255))) g.FillPolygon(b, new PointF[] { a, bb, c2, d }); }
+		if (!sb0) using (SolidBrush b = new SolidBrush(Color.FromArgb(46, 128, 66))) g.FillRectangle(b, 0, HorY, W, H - HorY);
+		if (!sb0) for (int i = 0; i < 18; i++) { float z0 = -CamBack + 0.5f + i * i * 0.22f + i * 1.4f, z1 = z0 + (1.4f + i * 0.44f) * 0.5f; if (i % 2 != 0) continue; PointF a = P(-80f, 0f, z0), bb = P(80f, 0f, z0), c2 = P(80f, 0f, z1), d = P(-80f, 0f, z1); using (SolidBrush b = new SolidBrush(Color.FromArgb(24, 255, 255, 255))) g.FillPolygon(b, new PointF[] { a, bb, c2, d }); }
 		using (Pen lp = new Pen(Color.FromArgb(200, 255, 255, 255), 2f))
 		{
 			g.DrawLine(lp, P(-30f, 0f, dist), P(30f, 0f, dist));

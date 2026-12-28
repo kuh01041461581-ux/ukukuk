@@ -217,7 +217,7 @@
 				try { backC = new Bitmap((int)Math.Ceiling(W * bk), (int)Math.Ceiling(H * bk), System.Drawing.Imaging.PixelFormat.Format32bppPArgb); backK = bk; using (Graphics bg = Graphics.FromImage(backC)) { bg.SmoothingMode = SmoothingMode.AntiAlias; bg.ScaleTransform(bk, bk); DrawBack(bg); } }
 				catch { backC = null; }
 			}
-			if (backC != null) { InterpolationMode bi = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(backC, new RectangleF(0, 0, W, H), new RectangleF(0, 0, backC.Width, backC.Height), GraphicsUnit.Pixel); g.InterpolationMode = bi; }
+			if (backC != null) Px.Part(g, backC, new RectangleF(0, 0, W, H), new RectangleF(0, 0, backC.Width, backC.Height), 1f);
 			else DrawBack(g);
 			if (itemMode >= 0) { for (int c = 0; c < NC; c++) { Tw q = TwAt(c); bool ok = itemMode == 0 ? (itemSel < 0 ? q != null : q == null) : q != null; if (!ok) continue; PointF p = Cell(c); using (Pen pe = new Pen(Color.FromArgb((int)(150 + 100 * Math.Sin(t * 8)), ICol[itemMode]), 3f) { DashStyle = DashStyle.Dash }) g.DrawRectangle(pe, p.X - 28, p.Y - 28, 56, 56); } }
 			Tw st = sel >= 0 ? TwAt(sel) : null;
@@ -242,6 +242,7 @@
 			DrawHud(g, t, st);
 		}
 		private static Bitmap backC; private static float backK; private static bool backBad;
+		public static void ClearCache() { if (backC != null) backC.Dispose(); backC = null; }
 		private void DrawBack(Graphics g)
 		{
 			g.Clear(Color.FromArgb(90, 150, 90));

@@ -1113,6 +1113,7 @@ Quips.cs
 Sfx.cs
 Bench.cs
 Vfx.cs
+Px.cs
 -resource:spr\ms_kart_me_air.png,spr.ms_kart_me_air.png
 -resource:spr\ms_kart_me_ban.png,spr.ms_kart_me_ban.png
 -resource:spr\ms_kart_me_bst.png,spr.ms_kart_me_bst.png

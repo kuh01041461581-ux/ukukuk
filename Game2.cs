@@ -129,7 +129,7 @@ internal sealed class MemoryGame : MiniGame
 			if (s == 0) { using (GraphicsPath p = Gfx.Star(cx, cy, r, r * 0.48f)) g.FillPath(b, p); }
 			else if (s == 1) { using (GraphicsPath p = new GraphicsPath()) { p.AddBezier(cx, cy + r, cx - r * 1.5f, cy - r * 0.2f, cx - r * 0.6f, cy - r * 1.2f, cx, cy - r * 0.4f); p.AddBezier(cx, cy - r * 0.4f, cx + r * 0.6f, cy - r * 1.2f, cx + r * 1.5f, cy - r * 0.2f, cx, cy + r); g.FillPath(b, p); } }
 			else if (s == 2) { g.FillEllipse(b, cx - r, cy - r, r * 2, r * 2); using (SolidBrush k = new SolidBrush(Color.FromArgb(40, 44, 90))) g.FillEllipse(k, cx - r * 0.4f, cy - r * 1.1f, r * 2, r * 2); }
-			else if (s == 3 && mas != null) { float h = r * 2.3f, w = h * mas.Width / mas.Height; g.DrawImage(mas, cx - w / 2, cy - h / 2, w, h); }
+			else if (s == 3 && mas != null) { float h = r * 2.3f, w = h * mas.Width / mas.Height; Px.Img(g, mas, cx - w / 2, cy - h / 2, w, h); }
 			else if (s == 4) { g.FillPolygon(b, new PointF[] { new PointF(cx, cy - r), new PointF(cx + r * 0.8f, cy), new PointF(cx, cy + r), new PointF(cx - r * 0.8f, cy) }); }
 			else if (s == 5) { using (Pen p = new Pen(c[5], r * 0.4f)) g.DrawEllipse(p, cx - r * 0.8f, cy - r * 0.8f, r * 1.6f, r * 1.6f); }
 			else if (s == 6) { g.FillPolygon(b, new PointF[] { new PointF(cx, cy - r), new PointF(cx + r, cy + r * 0.8f), new PointF(cx - r, cy + r * 0.8f) }); }
@@ -137,6 +137,7 @@ internal sealed class MemoryGame : MiniGame
 		}
 	}
 	private Bitmap backBmp; private float backK, backW;
+	private static float ScY(Graphics g) { using (Matrix m = g.Transform) return (float)Math.Round(Math.Abs(m.Elements[3]) * 8f) / 8f; }   // 뒤집히는 카드는 가로 배율이 계속 바뀌어서, 세로 배율(1/8 단위)로 카드 뒷면을 한 번만 만들어요
 	private Bitmap BackBmp(float w, float h, float k)
 	{
 		if (backBmp != null && Math.Abs(backK - k) < 0.01f && Math.Abs(backW - w) < 0.5f) return backBmp;
@@ -170,11 +171,11 @@ internal sealed class MemoryGame : MiniGame
 			using (GraphicsPath gp = Gfx.Round(rr, 12))
 			{
 				if (face) { using (SolidBrush b = new SolidBrush(st[i] == 2 ? Color.FromArgb(120, 70, 190, 150) : (bad ? Color.FromArgb(255, 232, 232) : Color.FromArgb(244, 246, 255)))) g.FillPath(b, gp); }
-				else { Bitmap bk = BackBmp(rr.Width, rr.Height, ImgCache.Scale(g)); InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(bk, rr, new RectangleF(0, 0, bk.Width, bk.Height), GraphicsUnit.Pixel); g.InterpolationMode = im0; }   // 카드 뒷면은 한 번만 그려 두고 재사용
+				else { Bitmap bk = BackBmp(rr.Width, rr.Height, ScY(g)); Px.Part(g, bk, rr, new RectangleF(0, 0, bk.Width, bk.Height), 1f); }   // 카드 뒷면은 한 번만 그려 두고 재사용
 				if (st[i] == 2) using (Pen mp = new Pen(Color.FromArgb(90 + (int)(60 * Math.Sin(t * 4 + i)), 255, 220, 100), 3f)) g.DrawPath(mp, gp);
 				if (face) using (Pen p = new Pen(Color.FromArgb(80, 255, 255, 255), 2f)) g.DrawPath(p, gp);
 			}
-			if (face) { Image fi = this.face[sym[i] % 8]; if (fi != null) { float hh = r.Height - 14, ww = hh * fi.Width / fi.Height; if (ww > r.Width - 8) { ww = r.Width - 8; hh = ww * fi.Height / fi.Width; } g.DrawImage(fi, -ww / 2, -hh / 2, ww, hh); } else Sym(g, sym[i], 0, 0, 20, Mascot); }
+			if (face) { Image fi = this.face[sym[i] % 8]; if (fi != null) { float hh = r.Height - 14, ww = hh * fi.Width / fi.Height; if (ww > r.Width - 8) { ww = r.Width - 8; hh = ww * fi.Height / fi.Width; } Px.Img(g, fi, -ww / 2, -hh / 2, ww, hh); } else Sym(g, sym[i], 0, 0, 20, Mascot); }
 			g.Restore(gs);
 		}
 		if (combo >= 2 && comboT > 0) Txt(g, combo + " 콤보!  +" + 40 * Math.Min(combo, 5), 17f, 2, Color.FromArgb((int)(255 * Math.Min(1.0, comboT)), 255, 214, 90), 0, 76, W, 32, StringAlignment.Center); Txt(g, "카드를 눌러 뒤집어요", 11f, 0, Color.FromArgb(160, 255, 255, 255), 0, 532, W, 22, StringAlignment.Center);
@@ -380,7 +381,7 @@ internal sealed class TypeGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		BgImg(g, "bg_desk", Color.FromArgb(18, 24, 60), Color.FromArgb(40, 60, 110)); if (Spr.Get("bg_desk") == null) Twinkle(g, t);
+		BgImg(g, "bg_desk", Color.FromArgb(18, 24, 60), Color.FromArgb(40, 60, 110)); if (!Spr.Has("bg_desk")) Twinkle(g, t);
 		string ty = Typed ?? ""; string tyNs = NoSp(ty); int okNs = 0; while (okNs < tyNs.Length && okNs < NoSp(target).Length && tyNs[okNs] == NoSp(target)[okNs]) okNs++;
 		int ok = 0; { int cnt = 0; while (ok < target.Length && cnt < okNs) { if (target[ok] != ' ') cnt++; ok++; } }   // 띄어쓰기는 건너뛰고 맞은 글자 수만큼 색칠
 		using (GraphicsPath tp0 = Gfx.Round(new RectangleF(W / 2f - 78f, 156f, 156f, 22f), 11)) using (SolidBrush tb0 = new SolidBrush(Color.FromArgb(150, 12, 20, 44))) g.FillPath(tb0, tp0);
@@ -540,7 +541,7 @@ internal sealed class StressGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		bool clayBg = Spr.Get("bg_clay") != null; if (clayBg) BgImg(g, "bg_clay", Color.FromArgb(34, 46, 104), Color.FromArgb(104, 132, 200)); else { Bg(g, Color.FromArgb(34, 46, 104), Color.FromArgb(104, 132, 200)); Twinkle(g, t); }
+		bool clayBg = Spr.Has("bg_clay"); if (clayBg) BgImg(g, "bg_clay", Color.FromArgb(34, 46, 104), Color.FromArgb(104, 132, 200)); else { Bg(g, Color.FromArgb(34, 46, 104), Color.FromArgb(104, 132, 200)); Twinkle(g, t); }
 		if (!clayBg) using (LinearGradientBrush sg = new LinearGradientBrush(new RectangleF(0, H - 260, W, 230), Color.FromArgb(0, 255, 170, 120), Color.FromArgb(56, 255, 170, 120), 90f)) g.FillRectangle(sg, 0, H - 260, W, 230);
 		if (!clayBg) { List<PointF> tr1 = new List<PointF> { new PointF(0, H - 36) }; for (float x = 0; x <= W; x += 6) tr1.Add(new PointF(x, H - 70 - 14 * (float)Math.Abs(Math.Sin(x * 0.07 + 1)) - 8 * (float)Math.Sin(x * 0.21))); tr1.Add(new PointF(W, H - 36)); using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 52, 60))) g.FillPolygon(b, tr1.ToArray()); }
 		if (!clayBg) using (SolidBrush b = new SolidBrush(Color.FromArgb(46, 70, 52))) g.FillRectangle(b, 0, H - 40, W, 40);
@@ -555,7 +556,7 @@ internal sealed class StressGame : MiniGame
 		Image im = soldier ?? Mascot; float h = 124f, sh = kick * 3f;
 		if (im != null)
 		{
-			float w = h * im.Width / im.Height; g.DrawImage(im, PX - w / 2 - 6 + sh, H - 34 - h + 8, w, h);
+			float w = h * im.Width / im.Height; Px.Img(g, im, PX - w / 2 - 6 + sh, H - 34 - h + 8, w, h);
 		}
 		DrawGun(g, t); }
 		foreach (Sm m in sms) { float u = m.Age / m.Life; if (m.Ring) { float rr = m.R + 36f * u; using (Pen rp = new Pen(Color.FromArgb((int)(220 * (1 - u)), m.C), 3f * (1 - u) + 0.6f)) g.DrawEllipse(rp, m.X - rr, m.Y - rr, rr * 2, rr * 2); } else { float rr = m.R * (0.8f + u * 1.4f); using (SolidBrush sb = new SolidBrush(Color.FromArgb((int)(120 * (1 - u)), m.C))) g.FillEllipse(sb, m.X - rr, m.Y - rr, rr * 2, rr * 2); } }

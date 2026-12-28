@@ -276,7 +276,8 @@ def parse_util(path, year=2026, sheet=None, prev=None):
 
 def parse_ledger_xlsx(wb, sheet=None):
     """통계목별 조회 엑셀(e-호조 내려받기)에서 실집행액을 읽습니다. 없으면 None.
-    실집행액 = '집행누계액'. 이월(명시·사고) 행은 제외하고 '당해예산'만 읽습니다."""
+    실집행액 = '집행누계액'. entries 에는 '당해예산'만 담고, 이월(명시·사고) 행은 carry 에 따로 담습니다.
+    재원 열이 있는 파일이면 재원별 예산·집행을 funds 에 모으고, 재원 때문에 나뉜 줄은 하나로 합칩니다."""
     need = {"세부사업": None, "통계목": None, "예산구분": None, "예산현액": None,
             "원인행위누계액": None, "결의누계액": None, "지급누계액": None, "집행누계액": None}
     for ws in ([wb[sheet]] if sheet and sheet in wb.sheetnames else wb.worksheets):
@@ -291,23 +292,37 @@ def parse_ledger_xlsx(wb, sheet=None):
                     cols[k] = i + 1
         if not (cols["세부사업"] and cols["통계목"] and cols["집행누계액"]):
             continue
-        entries, skipped = [], 0
+        src = next((i + 1 for row in head_rows for i, v in enumerate(row)
+                    if re.fullmatch(r"재원(구분|명|유형)?", re.sub(r"\s", "", txt(v)))), None)
+        entries, carry, funds, seen, skipped = [], [], {}, {}, 0
         for r in range(1, ws.max_row + 1):
             code = ws.cell(r, cols["통계목"]).value
             code = str(code).strip() if code is not None else ""
             if not code.isdigit() or len(code) != 5:
                 continue
             dtype = str(ws.cell(r, cols["예산구분"]).value or "").strip() if cols["예산구분"] else ""
-            if dtype and dtype != "당해예산":
-                skipped += 1
-                continue
             g = lambda k: num(ws.cell(r, cols[k]).value) if cols[k] else 0
-            entries.append({
+            e = {
                 "biz": txt(ws.cell(r, cols["세부사업"]).value), "code": code,
                 "name": txt(ws.cell(r, cols["통계목"] + 1).value),
                 "budget": g("예산현액") or 0, "commit": g("원인행위누계액") or 0,
                 "resolved": g("결의누계액") or 0, "paid": g("집행누계액") or 0, "order": g("지급누계액") or 0,
-            })
+            }
+            old = bool(dtype and dtype != "당해예산")
+            if old:
+                skipped += 1
+                e["kind"] = dtype
+            elif src and txt(ws.cell(r, src).value):
+                f = funds.setdefault((e["biz"], code, txt(ws.cell(r, src).value)), {"budget": 0, "paid": 0})
+                f["budget"] += e["budget"]
+                f["paid"] += e["paid"]
+            key = (e["biz"], code, dtype)
+            if src and key in seen:   # 재원만 다른 줄
+                for k in ("budget", "commit", "resolved", "paid", "order"):
+                    seen[key][k] += e[k]
+                continue
+            seen[key] = e
+            (carry if old else entries).append(e)
         if entries:
             dept = ""
             dc = next((i + 1 for i, v in enumerate([ws.cell(1, c).value for c in range(1, min(ws.max_column, 40) + 1)]) if v and "부서" in str(v)), None)
@@ -317,7 +332,8 @@ def parse_ledger_xlsx(wb, sheet=None):
                     if v and v not in ("합계",):
                         dept = v
                         break
-            return {"entries": entries, "skipped": skipped, "sheet": ws.title, "dept": dept}
+            return {"entries": entries, "skipped": skipped, "sheet": ws.title, "dept": dept, "carry": carry,
+                    "funds": [{"biz": b, "code": c, "src": x, **f} for (b, c, x), f in funds.items()]}
     return None
 
 

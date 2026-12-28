@@ -60,23 +60,29 @@ function detectDoc(lines) {
 }
 
 /* ===== 합본예산서(세출예산사업명세서, 천원) ===== */
+const FUND_LINE = /^\(?([국균기특대조도시군구채])\)?\s+(△?[\d,]+)(?:\s+△?[\d,]+){0,2}\)?$/;   // 재원 줄: 「국 162,630」, 추경은 「시 84,125 79,125 5,000」(예산액·기정액·증감)
 function parseBudgetDoc(lines) {
-  const SKIP = /^(부서|정책|단위)\s*:|부서ㆍ정책|경정액|^예산액|전년도예산액|^- ?\d+ ?-$/;
+  const SKIP = /^(부서|정책|단위)\s*:|부서ㆍ정책|경정액|^예산액|전년도예산액|^- ?\d+ ?-$|^\(단위|^전년도$|^기 ?정 ?액$|^세 ?출 ?예 ?산 ?사 ?업/;
   const entries = new Map(); const order = [];
   // 편성목(3자리 코드) 줄의 들여쓰기 = xMok
   let xMok = null;
   for (const l of lines) { if (/^\d{3}\s+\S/.test(l.text) && splitLine(l.text).nums.length) { xMok = l.x0; break; } }
   if (xMok == null) throw new Error('편성목(201 일반운영비 등) 줄을 찾지 못했습니다. 세출예산사업명세서 PDF가 맞는지 확인하세요.');
+  const funds = new Map(); let to = null;   // to: 바로 앞에 나온 사업·편성목의 재원을 담을 곳
+  const whole = {}, depts = []; let dept = '';           // 여러 과가 한 파일에 든 예산서: 쪽마다 있는 ‘부서:’ 줄로 나눈다
   const stack = []; let cur = null, mok = null, block = 'base', lastParent = '', lastDetail = null, prevHeader = null;
   for (const l of lines) {
-    const t = l.text; if (!t || SKIP.test(t)) continue;
+    const t = l.text; if (!t) continue; const dl = t.match(/^부서\s*:\s*(\S+)/); if (dl) { dept = dl[1]; if (!depts.includes(dept)) depts.push(dept); }
+    if (SKIP.test(t)) continue;
+    const fl = l.x0 > xMok + 12 && t.match(FUND_LINE);
+    if (fl) { if (to) to[fl[1]] = (to[fl[1]] || 0) + amt(fl[2]) * 1000; continue; }
     if (/^\(?[국균도시]\s/.test(t) || /^[국균도시]$/.test(t)) continue;        // 재원(국·도·시) 줄
     const { label, nums } = splitLine(t);
     if (!label) continue;
-    if (l.x0 < 50) continue;                                                      // 부서·제목
+    if (l.x0 < 50) { to = whole; continue; }                                      // 부서·제목 (과 전체의 재원은 어느 것이 자체 재원인지 볼 때만 쓴다)
     const first = label.charAt(0);
     if (first === '○' || (first === 'o' && l.x0 >= xMok + 12)) {                  // 산출내역
-      if (!cur) continue; const lvl = first === '○' ? 1 : 2; const text = label.slice(1).trim();
+      to = null; if (!cur) continue; const lvl = first === '○' ? 1 : 2; const text = label.slice(1).trim();
       if (lvl === 1) lastParent = text;
       lastDetail = { lvl, text, parent: lvl === 2 ? lastParent : '', amt: firstAmt(nums), blk: block };
       cur.raw.push(lastDetail); prevHeader = null; continue;
@@ -89,17 +95,21 @@ function parseBudgetDoc(lines) {
     }
     if (/^(본예산|추경)/.test(label)) { block = label.startsWith('본예산') ? 'base' : 'chg'; lastParent = ''; lastDetail = null; continue; }
     let m;
-    if ((m = label.match(/^(\d{3})\s+(.+)$/)) && nums.length) { mok = { code: m[1], name: m[2] }; prevHeader = null; lastDetail = null; continue; }
+    if ((m = label.match(/^(\d{3})\s+(.+)$/)) && nums.length) { mok = { code: m[1], name: m[2] }; prevHeader = null; lastDetail = null; to = null;
+      const top = stack[stack.length - 1]; if (top) { const b = top.by[m[1]] = top.by[m[1]] || { a: 0, f: {} }; b.a += (firstAmt(nums) || 0) * 1000; to = b.f; } continue; }
     if ((m = label.match(/^(\d{2})\s+(.+)$/)) && nums.length && mok && stack.length) {
       const biz = stack[stack.length - 1];
-      const code = mok.code + m[1]; const key = biz.name + '|' + code;
-      cur = { biz: biz.name, unit: stack.length > 1 ? stack[stack.length - 2].name : '', mok: mok.name, code, name: m[2], amount: (firstAmt(nums) || 0) * 1000, raw: [] };
-      entries.set(key, cur); order.push(key); block = 'base'; lastParent = ''; lastDetail = null; prevHeader = null; continue;
+      const unit = stack.length > 1 ? stack[stack.length - 2].name : '', at = [dept, unit, biz.name].join('|');
+      const code = mok.code + m[1]; const key = at + '|' + code;
+      cur = { biz: biz.name, unit, dept, mok: mok.name, code, name: m[2], amount: (firstAmt(nums) || 0) * 1000, raw: [] };
+      if (Object.keys(biz.f).length) funds.set(at, { biz: biz.name, dept, f: biz.f, by: biz.by }); to = null;
+      if (!entries.has(key)) order.push(key); entries.set(key, cur);   // 같은 줄이 또 나오면(본예산서 뒤에 추경 예산서) 뒤의 것을 쓴다
+      block = 'base'; lastParent = ''; lastDetail = null; prevHeader = null; continue;
     }
     // 정책·단위·세부사업 머리줄
     if (nums.length && l.x0 < xMok - 3) {
       while (stack.length && stack[stack.length - 1].x0 >= l.x0 - 0.5) stack.pop();
-      const node = { x0: l.x0, name: label }; stack.push(node); prevHeader = node; cur = null; mok = null; lastDetail = null; continue;
+      const node = { x0: l.x0, name: label, f: {}, by: {} }; to = node.f; stack.push(node); prevHeader = node; cur = null; mok = null; lastDetail = null; continue;
     }
     if (!nums.length && prevHeader && Math.abs(l.x0 - prevHeader.x0) < 1.5) {    // 긴 세부사업명 줄바꿈
       prevHeader.name = (prevHeader.name + label).replace(/\s+/g, ' '); continue;
@@ -118,7 +128,22 @@ function parseBudgetDoc(lines) {
   }
   const title = lines.slice(0, 6).map(l => l.text).find(t => /추경|본예산|예산/.test(t) && /20\d\d/.test(t)) || '';
   const dm = lines.slice(0, 12).map(l => l.text.match(/부서\s*:\s*([^\s]+)/)).find(Boolean);
-  return { kind: 'budget', entries: result, title, dept: dm ? dm[1] : '' };
+  return { kind: 'budget', entries: result, title, dept: dm ? dm[1] : '', depts, funds: [...funds.values()],
+    own: ['구', '군', '시'].find(ch => whole[ch] || [...funds.values()].some(x => x.f[ch])) || '시' };   // 자체 재원의 글자: 자치구 예산서의 ‘시’는 시도비
+}
+/* 여러 과가 함께 든 예산서면 한 과만 남긴다: 지금 장부의 과가 있으면 그 과, 없으면 고르게 한다 */
+async function budgetOneDept(doc) {
+  if (doc.depts.length < 2) return doc;
+  const d = doc.depts.includes(S.dept) ? S.dept : await new Promise(resolve => {
+    let done = false; const fin = v => { if (done) return; done = true; closeDlg(); resolve(v); };
+    openDlg(`<h3>어느 과 예산을 읽을까요?</h3><p class="sub" style="margin:0 0 10px">이 예산서에는 ${doc.depts.length}개 과가 함께 들어 있습니다. 고른 과의 사업만 읽습니다.</p>
+      <select id="bd-sel" class="fsel" style="width:100%">${doc.depts.map(x => `<option>${esc(x)}</option>`).join('')}</select>
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-bd="">취소</button><button class="btn primary" data-bd="ok">이 과만 읽기</button></div>`, d => {
+      d.onclose = () => { if (!done) { done = true; resolve(''); } };
+      d.onclick = ev => { const b = ev.target.closest('[data-bd]'); if (b) fin(b.dataset.bd ? $('#bd-sel', d).value : ''); };
+    });
+  });
+  return d ? { ...doc, dept: d, entries: doc.entries.filter(e => e.dept === d), funds: doc.funds.filter(x => x.dept === d) } : null;
 }
 
 /* 공공운영비 산출내역에서 전기·상하수도·통신 예산 추정 */

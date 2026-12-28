@@ -37,6 +37,7 @@ function parseAmt(r, col) {
 function txParse(rows, map) {
   const out = [], hs = ((rows[0] && rows[0].header) || []).map(hnorm), at = re => hs.findIndex(h => re.test(h));
   const iNo = at(/^지급(명령)?번호$/), iAcc = at(/^회계(구분|명)?$/), iDept = at(/^부서(명)?$/);
+  const iDed = /지급액/.test(hs[map.amt] || '') ? at(/^공제(금)?액$/) : -1;   // 실지급액 + 공제액 = 세출로 잡히는 금액
   for (const r of rows) {
     const d = normDate(r.cells[map.date]); const amt = map.amt >= 0 ? parseAmt(r, map.amt) : null;
     if (!d || amt == null || amt === 0) continue;
@@ -44,8 +45,8 @@ function txParse(rows, map) {
     let code = (codeCell.match(/\d{5}/) || [])[0] || ''; let name = codeCell.replace(/\d{5}/, '').trim();
     if (!code) { const m3 = codeCell.match(/(\d{3})\s*[-.]\s*(\d{2})/); if (m3) { code = m3[1] + m3[2]; name = codeCell.replace(m3[0], '').trim(); } }
     if (!code) { const k = Object.keys(TX_NAME_CODE).find(n => hnorm(codeCell).includes(n)); if (k) code = TX_NAME_CODE[k]; }
-    const cell = i => i >= 0 ? String(r.cells[i] || '').trim() : '', no = cell(iNo);
-    out.push({ ...(no ? { no: [cell(iAcc), cell(iDept), no].join('/') } : {}), d, biz: map.biz >= 0 ? String(r.cells[map.biz] || '').trim() : '', code, name, amt,
+    const cell = i => i >= 0 ? String(r.cells[i] || '').trim() : '', no = cell(iNo), ded = iDed >= 0 ? parseAmt(r, iDed) : 0;
+    out.push({ ...(no ? { no: [cell(iAcc), cell(iDept), no].join('/') } : {}), ...(ded ? { ded } : {}), d, biz: map.biz >= 0 ? String(r.cells[map.biz] || '').trim() : '', code, name, amt,
       memo: map.memo >= 0 ? String(r.cells[map.memo] || '').trim() : '', vendor: map.vendor >= 0 ? String(r.cells[map.vendor] || '').trim() : '' });
   }
   return out;
@@ -74,8 +75,9 @@ function txLineOf(t) {
 }
 
 /* ---- 불러오기 창 ---- */
-const TXI = { rows: [], file: '', map: {}, headers: [] };
-function openTxImport(rows, file) {
+const TXI = { rows: [], file: '', map: {}, headers: [], settle: false };
+function openTxImport(rows, file, settle) {   // settle: 결산 점검에서 열었으면 끝나고 그 화면으로 돌아간다
+  TXI.settle = !!settle;
   // 시트 하나만 사용: 날짜·금액 열이 있는 시트 우선
   const bySheet = {}; rows.forEach(r => (bySheet[r.sheet] = bySheet[r.sheet] || []).push(r));
   const best = Object.values(bySheet).sort((a, b) => b.length - a.length)[0] || [];
@@ -100,7 +102,7 @@ $('#dlg').addEventListener('change', e => { const k = e.target.dataset.txm; if (
 $('#dlg').addEventListener('click', e => {
   const b = e.target.closest('[data-txa]'); if (!b) return;
   if (b.dataset.txa === 'close') { closeDlg(); return; }
-  if (b.dataset.txa === 'apply') { const added = txMerge(txParse(TXI.rows, TXI.map)); save(); closeDlg(); UI.dsub = 'tx'; UI.dsub && showTab('daily'); toast(`${added.toLocaleString('ko-KR')}건을 새로 불러왔습니다 (전체 ${(S.tx || []).length.toLocaleString('ko-KR')}건)`); }
+  if (b.dataset.txa === 'apply') { const added = txMerge(txParse(TXI.rows, TXI.map)); save(); closeDlg(); if (TXI.settle) showTab('settle'); else { UI.dsub = 'tx'; showTab('daily'); } toast(`${added.toLocaleString('ko-KR')}건을 새로 불러왔습니다 (전체 ${(S.tx || []).length.toLocaleString('ko-KR')}건)`); }
 });
 
 /* ---- 화면 ---- */

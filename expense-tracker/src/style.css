@@ -731,7 +731,7 @@ header.top,.card,.kpi,.cat-card,dialog,.drop,.alert,.todo-chip,.frow{background:
 header.top{border-width:0 0 1px 0!important;border-radius:0!important;margin:0!important}
 .card,.kpi,.cat-card{border-radius:12px!important}
 dialog{border-radius:14px!important;box-shadow:0 18px 48px -12px rgba(20,28,45,.35)!important}
-dialog::backdrop{background:rgba(20,28,45,.45)!important}
+dialog::backdrop{background:rgba(20,28,45,.45)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .kpi::after{display:none!important}
 .cat-card::before{height:3px;background:var(--c)}
 .alert{border-left:4px solid var(--text-3)!important}
@@ -1450,3 +1450,46 @@ table.txt tr.txh td.num{text-align:right}
 
 .txgo{margin-left:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface,#fff);color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;padding:2px 9px;cursor:pointer;white-space:nowrap;vertical-align:middle}
 .txgo:hover{border-color:var(--accent)}
+
+/* ===== 결산 점검 ===== */
+#p-settle .st-top{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:0;padding:0;margin-top:12px;overflow:hidden}
+.st-sum,.st-s{padding:14px 18px;min-width:0}
+.st-s{border-left:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.st-s .row{margin-top:auto;padding-top:6px}
+.st-n{font-size:26px;font-weight:800;line-height:1.25}
+.st-ok{color:var(--good)}
+.st-sn{font-size:14.5px;font-weight:700}
+.st-st{font-size:12.5px;color:var(--text-2);line-height:1.5}
+table.stt thead th{text-align:left}table.stt thead th.r{text-align:right}
+table.stt td{vertical-align:top;padding-top:10px;padding-bottom:10px}
+table.stt .st-b{text-align:left;font-size:15px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+table.stt .st-b .hint{display:block;font-weight:500;margin-top:2px}
+table.stt .st-t{text-align:left;font-size:13.5px;line-height:1.5;color:var(--text-2);word-break:keep-all;overflow-wrap:anywhere}
+table.stt .st-t b{color:var(--text)}
+table.stt .st-v{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.stt .st-a{text-align:right;white-space:nowrap}
+.st-r{margin-top:4px;padding:5px 9px;border-radius:6px;background:var(--surface-2);color:var(--text);font-size:13px;line-height:1.5}
+.st-k{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--bad-soft);color:var(--bad)}
+.st-k.tx,.st-k.order{background:var(--warn-soft);color:var(--warn)}
+.st-k.input{background:var(--track);color:var(--text-2)}
+.st-scr{max-height:420px;overflow:auto}
+.st-more{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.st-more summary{cursor:pointer;font-size:13.5px;font-weight:700;color:var(--text)}
+#p-settle .stt .car{display:inline-block;width:1.1em;color:var(--text-2)}
+#p-settle td.stq{white-space:nowrap}
+#p-settle tr.stfd>td{background:var(--surface-2);padding:12px 16px 14px;text-align:left}
+table.stf{background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px}
+table.stf td,table.stf th{padding:6px 8px;vertical-align:middle}
+table.stf .cellin{width:100%;min-width:108px;font-size:14px;border-color:var(--line);background:var(--surface-2)}
+table.stf td.num{font-size:14px}table.stf td:first-child{white-space:nowrap}
+#p-settle tr.stfd:hover table.stf tr:not(.tot) td{background:transparent}
+table.stf tr.stf-l td{color:var(--text-2);border-top:1px solid var(--line)}
+.st-i{margin-top:8px;font-size:13.5px;line-height:1.55;color:var(--text-2)}.st-i b{color:var(--text)}
+tr.st-hit td{background:var(--warn-soft)}
+.fiwrap thead th{text-align:left}.fiwrap thead th.r{text-align:right}
+.fi-map{max-height:24vh}.fi-map td,.fi-map th{white-space:nowrap}.fi-map .fsel{max-width:150px}
+@media (max-width:1100px){#p-settle .st-top{grid-template-columns:1fr 1fr}.st-s:nth-child(3){border-left:0}.st-s{border-top:1px solid var(--line)}}
+/* 탭이 11개: 1280 화면에서도 한 줄에 다 보이게 */
+nav.tabs button{padding:7px 14px}.tabsep{margin:0 4px}
+@media (max-width:1460px){nav.tabs button{padding:7px 10px}.tabsep{margin:0 3px}}
+@media (max-width:1330px){nav.tabs button{padding:7px 7px;font-size:13px}.tabsep{margin:0 1px}}

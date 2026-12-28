@@ -39,8 +39,8 @@ $('#p-settings').addEventListener('click', e => {
   } else if (a === 'reset') {
     if (confirm('처음 상태로 되돌릴까요? 입력한 내용이 모두 사라집니다.') && confirm('정말 되돌릴까요? (백업을 먼저 저장했는지 확인하세요)')) { S = window.__SEED__ ? deepCopy(window.__SEED__) : emptyState(); save(); init(); toast('처음 상태로 되돌렸습니다'); }
   } else if (a === 'newyear') {
-    const y = +$('#s-year').value; if (!y || !confirm(`${y}년 새 장부를 시작합니다.\n- 지출·지급예정·비고·월별 금액이 비워집니다(예산액은 유지 → 새 예산서를 불러와 갱신하세요)\n- 올해 월별 금액은 '전년' 비교값으로 보관됩니다\n먼저 백업 파일을 저장하셨나요?`)) return;
-    S.year = y; S.asOf = y + '-01-01'; S.memo = '';
+    const y = +$('#s-year').value; if (!y || !confirm(`${y}년 새 장부를 시작합니다.\n- 지출·지급예정·비고·월별 금액·재원별 금액이 비워집니다(예산액은 유지 → 새 예산서를 불러와 갱신하세요)\n- 올해 월별 금액은 '전년' 비교값으로 보관됩니다\n먼저 백업 파일을 저장하셨나요?`)) return;
+    S.year = y; S.asOf = y + '-01-01'; S.memo = ''; S.fund = {};
     S.lines.forEach(l => { l.spent = 0; l.scheduled = []; l.note = ''; l.ehojo = null; l.grant = null; });
     for (const k in S.util) S.util[k].items.forEach(it => { it.dec = it.amt[11]; it.py = it.amt.slice(); it.amt = Array(12).fill(null); it.rcv = Array(12).fill(it.inactive ? 2 : 0); it.paid = Array(12).fill(false); });
     S.utilBudget = { elec: null, water: null, tel: null }; UI.util.month = null; save(); init(); toast(`${y}년 장부를 시작했습니다`);
@@ -51,10 +51,10 @@ $('#p-settings').addEventListener('change', e => { if (e.target.id === 's-thrlow
 /* 숫자 칸을 떠날 때 콤마 형식 복원 */
 document.addEventListener('focusout', e => { const t = e.target; if (t.matches && t.matches('input.cellin[inputmode="numeric"]')) { const v = parseNum(t.value); if (v != null && !isNaN(v)) t.value = won(v); } });
 
-function tabList() { if (S.opt && S.opt.helper) return [['sort', '고지서 분류'], ['guide', '사용법'], ['settings', '설정·백업']]; if (S.opt && S.opt.mgr) { const m = [['mgr', '사업담당자 예산관리']]; if (!(S.opt.biz === false)) m.push(['biz', '전체 사업 진척'], ['report', '과 요약 보고서'], ['doc', '보고서 출력']); m.push(['import', '파일 불러오기'], ['guide', '사용법'], ['settings', '설정·백업']); return m; }
-  const t = [['daily', '일상경비 집행현황'], ['util', '공공요금 집행현황'], ['sort', '고지서 분류'], ['mgr', '사업담당자 예산관리']]; if (!(S.opt && S.opt.biz === false)) t.push(['biz', '전체 사업 진척'], ['report', '과 요약 보고서'], ['doc', '보고서 출력']); t.push(['import', '파일 불러오기'], ['guide', '사용법'], ['settings', '설정·백업']); return t; }
-const TABS_ALL = ['daily', 'util', 'sort', 'mgr', 'biz', 'report', 'doc', 'import', 'guide', 'settings'];
-const RENDER = { daily: renderDaily, util: renderUtil, sort: renderSort, mgr: renderMgr, biz: renderBiz, report: renderReport, doc: renderDoc, import: renderImport, guide: renderGuide, settings: renderSettings };
+function tabList() { if (S.opt && S.opt.helper) return [['sort', '고지서 분류'], ['guide', '사용법'], ['settings', '설정·백업']]; if (S.opt && S.opt.mgr) { const m = [['mgr', '사업담당자 예산관리'], ['settle', '결산 점검']]; if (!(S.opt.biz === false)) m.push(['biz', '전체 사업 진척'], ['report', '과 요약 보고서'], ['doc', '보고서 출력']); m.push(['import', '파일 불러오기'], ['guide', '사용법'], ['settings', '설정·백업']); return m; }
+  const t = [['daily', '일상경비 집행현황'], ['util', '공공요금 집행현황'], ['sort', '고지서 분류'], ['mgr', '사업담당자 예산관리'], ['settle', '결산 점검']]; if (!(S.opt && S.opt.biz === false)) t.push(['biz', '전체 사업 진척'], ['report', '과 요약 보고서'], ['doc', '보고서 출력']); t.push(['import', '파일 불러오기'], ['guide', '사용법'], ['settings', '설정·백업']); return t; }
+const TABS_ALL = ['daily', 'util', 'sort', 'mgr', 'settle', 'biz', 'report', 'doc', 'import', 'guide', 'settings'];
+const RENDER = { daily: renderDaily, util: renderUtil, sort: renderSort, mgr: renderMgr, settle: renderSettle, biz: renderBiz, report: renderReport, doc: renderDoc, import: renderImport, guide: renderGuide, settings: renderSettings };
 function showTab(t) {
   UI._noKeep = true; UI.tab = t; $$('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
   TABS_ALL.forEach(k => { $('#p-' + k).hidden = k !== t; }); RENDER[t](); UI._noKeep = false; window.scrollTo(0, 0);

@@ -15,14 +15,25 @@ async function handleFiles(files, intent) {
   if (other) toast('엑셀(.xlsx·.xls)과 PDF만 읽을 수 있습니다 — 건너뛴 파일 ' + other + '개');
   const forms = [];
   for (const f of xls) { const res = await importExcelFile(f, intent); if (res && res.form) forms.push(res); }
-  const isTx = f => intent === 'tx' || (intent !== 'form' && looksLikeTx(f.form));
-  const txs = forms.filter(isTx), pays = forms.filter(f => !isTx(f));
-  if (txs.length) openTxImport(txs.flatMap(f => f.form.map(r => ({ ...r, file: f.file }))), txs.map(f => f.file).join(', '));
-  else if (pays.length) { const tp = pays.find(f => isTplForm(f.form)); openPayForm(pays.flatMap(f => f.form.map(r => ({ ...r, file: f.file }))), pays.map(f => f.file).join(', '), tp && tp.b64); }
-  if (pdfs.length) {
-    showTab('import');
-    for (const f of pdfs) await handlePdf(f);     // 여러 PDF는 종류별로 각각 미리보기에 쌓임
-  }
+  const isTx = f => intent === 'tx' || (intent !== 'form' && intent !== 'fund' && looksLikeTx(f.form));
+  const isFund = f => !isTx(f) && (intent === 'fund' || (intent !== 'form' && looksLikeFund(f.form)));
+  const txs = forms.filter(isTx), funds = forms.filter(isFund), pays = forms.filter(f => !isTx(f) && !isFund(f));
+  const rowsOf = L => L.flatMap(f => f.form.map(r => ({ ...r, file: f.file }))), names = L => L.map(f => f.file).join(', ');
+  const steps = [];   // 여러 종류를 한꺼번에 넣으면 확인 창을 하나씩 차례로 연다
+  if (txs.length) steps.push(() => openTxImport(rowsOf(txs), names(txs), intent === 'settle'));
+  funds.forEach(f => steps.push(() => openFundImport(rowsOf([f]), f.file)));
+  if (pays.length && intent === 'settle') alert(`통계목별 조회·지급명령 목록·재원별 금액 엑셀이 아닌 것 같습니다.\n${names(pays)}\n\n재원별 금액 엑셀이라면 [재원별 금액]의 [엑셀 넣기]로 넣어 주세요.`);
+  else if (pays.length) steps.push(() => { const tp = pays.find(f => isTplForm(f.form)); openPayForm(rowsOf(pays), names(pays), tp && tp.b64); });
+  const next = () => { const f = steps.shift(); if (!f) return; f(); if (steps.length) $('#dlg').addEventListener('close', () => setTimeout(next, 0), { once: true }); };
+  if (pdfs.length) steps.push(async () => {   // PDF 는 맨 뒤에: 과를 고르는 창이 엑셀 확인 창과 겹치지 않게
+    const st = intent === 'settle' || intent === 'fund'; if (!st) showTab('import'); else toast('PDF를 읽는 중… 큰 파일은 10~20초 걸릴 수 있습니다');
+    for (const f of pdfs) {     // 여러 PDF는 종류별로 각각 미리보기에 쌓임
+      const r = await handlePdf(f); if (!st) continue; showTab('settle');
+      if (r && r.said) toast(r.said + (S.biz ? '' : ' — 통계목별 조회 엑셀까지 넣으면 화면에 나옵니다'));
+      else if (r) alert(r.err || '이 PDF에서 국비·도비가 들어간 사업을 찾지 못했습니다.\n재원(국·도·시) 줄이 있는 세출예산사업명세서(합본예산서) PDF인지 확인하세요.');
+    }
+  });
+  next();
 }
 function looksLikeTx(rows) {
   const h = ((rows[0] && rows[0].header) || []).map(hnorm).join('|');
@@ -34,26 +45,28 @@ async function importExcelFile(file, intent) {
     toast('엑셀을 읽는 중… ' + file.name);
     const b64 = await fileToBase64(file);
     let opts = null;
-    if (intent !== 'form' && intent !== 'tx') {   // 탭이 여러 개인 엑셀: 어느 탭을 읽을지 고르게 함
+    const asForm = ['form', 'tx', 'fund'].includes(intent);
+    if (!asForm) {   // 탭이 여러 개인 엑셀: 어느 탭을 읽을지 고르게 함
       try {
         const ins = await api().inspect_xlsx(file.name, b64, S.year);
         if (ins && !ins.error && ins.sheets.length > 1 && ins.sheets.some(x => x.kinds.length)) { opts = await pickTabs(file.name, ins); if (!opts) return; }
       } catch (e) { /* 검사에 실패하면 예전처럼 자동으로 읽음 */ }
     }
-    const r = await api().import_xlsx_data(file.name, b64, S.year, (intent === 'form' || intent === 'tx') ? 'form' : 'auto', opts || undefined);
+    const r = await api().import_xlsx_data(file.name, b64, S.year, asForm ? 'form' : 'auto', opts || undefined);
     if (r.error) { alert(r.error); return; }
     if (r.form) return { form: r.form, file: file.name, b64 };
     if (r.ledger) {
       const d = new Date(file.lastModified || Date.now());
       const asOf = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       if (!(await checkDept(r.ledger.dept))) return;
-      S.biz = { asOf, file: file.name, entries: r.ledger.entries }; S.opt = S.opt || {}; pushHist(S.biz);
+      S.biz = { asOf, file: file.name, entries: r.ledger.entries, carry: r.ledger.carry || [] }; S.opt = S.opt || {}; pushHist(S.biz); fundRekey(); fundFromLedger(r.ledger.funds);
+      if (intent === 'settle') { save(); showTab('settle'); toast(`통계목별 조회를 불러왔습니다 (${asOf} 기준)`); return; }
       if (S.opt.biz !== false) toast('과 전체 예산 자료를 불러왔습니다 — [전체 사업 진척]·[과 요약 보고서] 탭에서 볼 수 있습니다');
       save();   // 전체 사업 진척용(설정에서 켜면 보임)
       if ((S.opt && S.opt.mgr) || UI.mgrImport) { UI.mgrImport = false; showTab('mgr'); toast('통계목별 조회를 불러왔습니다 — [사업 고르기]로 내 사업을 선택하세요'); return; }
       if (!S.lines.length) {   // 새 장부: 일상경비 항목을 자동으로 만든다
         const made = linesFromEntries(r.ledger.entries, asOf);
-        if (made.length) { S.lines = made; S.asOf = asOf; $('#asof').value = asOf; save(); UI.dsub = 'now'; showTab('daily'); toast(`${S.dept || ''} 일상경비 ${made.length}개 항목을 만들었습니다 — 안 쓰는 항목은 숨겨 주세요`); setTimeout(listDialog, 300); return; }
+        if (made.length) { S.lines = made; S.asOf = asOf; $('#asof').value = asOf; save(); UI.dsub = 'now'; showTab('daily'); toast(`${S.dept || ''} 일상경비 ${made.length}개 항목을 만들었습니다 — 안 쓰는 항목은 숨겨 주세요`); setTimeout(() => { if (!$('#dlg').open) listDialog(); }, 300); return; }
       }
       UI.imp = UI.imp || {}; UI.imp.ledger = { kind: 'ledger', entries: r.ledger.entries, asOf, file: file.name, src: 'xlsx', skipped: r.ledger.skipped };
       showTab('import'); toast('통계목별 조회 엑셀(실집행액)을 읽었습니다 — 아래에서 적용할 항목을 확인하세요'); return;

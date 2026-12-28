@@ -146,8 +146,8 @@ function todoSummary() {
     return { k, nm, missing, unpaid, amt };
   });
 }
-/* 검색: 띄어쓰기로 나눈 낱말이 모두 들어 있으면 일치 (번호의 - 는 무시) */
-const normQ = s => String(s || '').toLowerCase().replace(/[\s\-]/g, '');
+/* 검색: 띄어쓰기로 나눈 낱말이 모두 들어 있으면 일치 (번호의 - 와 금액의 쉼표는 무시) */
+const normQ = s => String(s || '').toLowerCase().replace(/[\s\-]|,(?=\d{3})/g, '');
 function matchItem(it, q, extra) {
   const terms = String(q || '').split(/\s+/).map(normQ).filter(Boolean); if (!terms.length) return true;
   const hay = normQ([it.name, it.no1, it.no2, it.memo, it.forward, it.carrier, extra].join(' '));

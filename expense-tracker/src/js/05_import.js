@@ -11,14 +11,14 @@ async function checkDept(dept) {
     // 부서명이 없는 기존 장부에 자료가 있는 경우: 같은 과인지 먼저 묻는다
     if (confirm(`이 장부에는 부서명이 지정돼 있지 않습니다.\n불러온 자료는 '${dept}' 자료입니다.\n\n지금 장부가 '${dept}' 것이 맞나요?\n\n[확인] 같은 과입니다 → 부서명을 '${dept}'로 지정하고 이어서 불러옵니다\n[취소] 다른 과 장부입니다 → '${dept}' 새 장부로 시작합니다(지금 장부는 자동 복사)`)) { S.dept = dept; save(); updateTitle(); return true; }
     if (IS_EXE) { try { await api().snapshot('전환전-부서없음'); } catch (e) { } }
-    S.dept = dept; S.lines = []; S.memo = ''; S.tx = []; S.utilBudget = { elec: null, water: null, tel: null };
+    S.dept = dept; S.lines = []; S.memo = ''; S.tx = []; S.fund = {}; S.utilBudget = { elec: null, water: null, tel: null };
     for (const k of ['elec', 'water', 'tel']) S.util[k] = emptySec(k);
     save(); updateTitle(); return true;
   }
   if (S.dept === dept) return true;
   if (!confirm(`다른 과 자료입니다.\n\n현재 장부: ${S.dept}\n불러온 자료: ${dept}\n\n'${dept}' 새 장부로 시작할까요?\n(지금 장부는 자동으로 따로 복사해 둡니다)\n\n[취소]를 누르면 불러오기를 중단합니다.`)) return false;
   if (IS_EXE) { try { await api().snapshot('전환전-' + S.dept); } catch (e) { } }
-  S.dept = dept; S.lines = []; S.memo = ''; S.tx = []; S.utilBudget = { elec: null, water: null, tel: null };
+  S.dept = dept; S.lines = []; S.memo = ''; S.tx = []; S.fund = {}; S.utilBudget = { elec: null, water: null, tel: null };
   for (const k of ['elec', 'water', 'tel']) S.util[k] = emptySec(k);
   save(); updateTitle(); return true;
 }
@@ -32,27 +32,27 @@ function linesFromEntries(entries, asOf) {
   return out.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 }
 
-async function handlePdf(file) {
+async function handlePdf(file) {   // 돌려주는 값: { said: 재원별 예산 안내 글 } · { err: 오류 글 } · 취소했거나 이미 안내했으면 null
   const st = $('#imp-status'); const set = t => { if (st) st.textContent = t; };
   try {
     set('PDF를 읽는 중… (큰 파일은 10~20초 걸릴 수 있습니다)');
     const lines = await pdfToLines(file, (p, n) => set(`PDF를 읽는 중… ${p}/${n}쪽`));
-    let kind = detectDoc(lines);
-    if (kind === 'ledger') { set('통계목별 조회 PDF는 쓰지 않습니다 — 실집행액이 들어 있는 통계목별 조회 "엑셀"을 올려 주세요.'); toast('통계목별 조회는 엑셀로 불러오세요'); return; }
+    let kind = detectDoc(lines), said = '';
+    if (kind === 'ledger') { set('통계목별 조회 PDF는 쓰지 않습니다 — 실집행액이 들어 있는 통계목별 조회 "엑셀"을 올려 주세요.'); toast('통계목별 조회는 엑셀로 불러오세요'); return null; }
     if (!kind) kind = 'budget';
     if (kind === 'budget') {
-      const doc = parseBudgetDoc(lines); doc.file = file.name; if (!(await checkDept(doc.dept))) { set('불러오기를 취소했습니다.'); return; } UI.imp = UI.imp || {}; UI.imp.budget = doc;
-      set(`합본예산서로 인식: 편성목 ${doc.entries.length}건을 찾았습니다.`);
+      const doc = await budgetOneDept(parseBudgetDoc(lines)); if (doc) doc.file = file.name; if (!doc || !(await checkDept(doc.dept))) { set('불러오기를 취소했습니다.'); return null; } UI.imp = UI.imp || {}; UI.imp.budget = doc;
+      said = fundFromBudget(doc); set(`합본예산서로 인식: ${doc.depts.length > 1 ? `${doc.depts.length}개 과 중 ${doc.dept}만 읽어 ` : ''}편성목 ${doc.entries.length}건을 찾았습니다.${said ? ` ${said}. [결산 점검]에서 볼 수 있습니다.` : ''}`);
     }
-    renderImport(true);
-  } catch (e) { console.error(e); set('⚠ ' + (e.message || e)); toast('PDF를 읽지 못했습니다'); }
+    renderImport(true); return { said };
+  } catch (e) { console.error(e); set('⚠ ' + (e.message || e)); toast('PDF를 읽지 못했습니다'); return { err: String(e.message || e) }; }
 }
 
 function renderImport(keepStatus) {
   const P = $('#p-import'); const imp = UI.imp || {}; const prev = keepStatus ? ($('#imp-status') || {}).textContent : '';
   let h = `<div class="card"><h2>파일 불러오기 (PDF · 엑셀)</h2>
     <p class="sub" style="margin:0 0 10px">합본예산서(PDF), 통계목별 조회 엑셀(실집행액), 일상경비·공공요금 엑셀을 올리면 자동으로 종류를 알아보고 채워 줍니다. 여러 파일을 한꺼번에 끌어 놓아도 됩니다. 파일은 이 컴퓨터 안에서만 읽으며 어디로도 전송되지 않습니다.</p>
-    <div class="note-box" style="margin:0 0 10px">통계목별 조회는 <b>「실집행액」 체크 후, 표시 위의 파란색 아이콘 버튼</b>으로 내려받으세요. 아래쪽 [출력] 버튼으로 받으면 실집행액이 없고 결의액만 나옵니다. (자세한 설명: [사용법] 탭)</div><ul class="help" style="margin:0 0 12px;padding-left:18px"><li><b>합본예산서</b>(세출예산사업명세서) → <b>총예산액</b>과 공공요금 연 예산 자동 입력</li><li><b>통계목별 조회 엑셀</b>(e-호조 내려받기) → <b>실집행액</b>(지출액)과 원인행위·결의액 자동 입력</li></ul>
+    <div class="note-box" style="margin:0 0 10px">통계목별 조회는 <b>「실집행액」 체크 후, 표시 위의 파란색 아이콘 버튼</b>으로 내려받으세요. 아래쪽 [출력] 버튼으로 받으면 실집행액이 없고 결의액만 나옵니다. (자세한 설명: [사용법] 탭)</div><ul class="help" style="margin:0 0 12px;padding-left:18px"><li><b>합본예산서</b>(세출예산사업명세서) → <b>총예산액</b>과 공공요금 연 예산, 국비·도비가 들어간 사업의 <b>재원별 예산</b>(결산 점검) 자동 입력. 여러 과가 함께 든 PDF면 우리 과만 읽습니다</li><li><b>통계목별 조회 엑셀</b>(e-호조 내려받기) → <b>실집행액</b>(지출액)과 원인행위·결의액 자동 입력</li></ul>
     <div class="drop" id="drop"><div style="font-size:15px;font-weight:600">PDF·엑셀 파일을 이 창 아무 곳에나 끌어 놓거나</div><div style="margin:8px 0"><button class="btn primary" data-act="pick">파일 선택 (탐색기 열기)</button></div><div id="imp-status" class="muted">${esc(prev || '')}</div></div></div>`;
   if (imp.budget) h += budgetPreview(imp.budget);
   if (imp.ledger) h += ledgerPreview(imp.ledger);

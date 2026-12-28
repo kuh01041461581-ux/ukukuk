@@ -58,7 +58,7 @@ internal abstract class MiniGame
 	{
 		float cy = (float)cyd;
 		if (string.IsNullOrEmpty(s) || alpha <= 0.02f) return;
-		Font f = Theme.F(pt, 1); float tw = Gfx.MeasureL(s, f) + 4f, pw = Math.Min(curLW - 20f, tw + 34f), ph = pt * 1.75f + 9f; RectangleF r = new RectangleF((curLW - pw) / 2f, cy - ph / 2f, pw, ph);
+		Font f = Theme.F(pt, 1); float tw = Gfx.NeedL(s, f) + 4f, room = curLW - 54f; bool two = tw > room * 1.12f; float pw = Math.Min(curLW - 20f, two ? tw * 0.56f + 44f : tw + 34f), ph = pt * (two ? 3.35f : 1.75f) + 9f; if (two) pw = Math.Min(curLW - 20f, Math.Max(pw, room * 0.7f)); RectangleF r = new RectangleF((curLW - pw) / 2f, cy - ph / 2f, pw, ph);
 		int A = (int)(255 * Math.Min(1f, alpha));
 		using (GraphicsPath sh = Gfx.Round(new RectangleF(r.X, r.Y + 2.5f, r.Width, r.Height), ph / 2f)) using (SolidBrush sb = new SolidBrush(Color.FromArgb(A * 55 / 255, 0, 0, 0))) g.FillPath(sb, sh);
 		using (GraphicsPath gp = Gfx.Round(r, ph / 2f))
@@ -67,7 +67,7 @@ internal abstract class MiniGame
 			using (Pen p = new Pen(Color.FromArgb(A * 80 / 255, 190, 215, 255), 1.2f)) g.DrawPath(p, gp);
 		}
 		using (SolidBrush d = new SolidBrush(Color.FromArgb(A, 255, 205, 80))) g.FillEllipse(d, r.X + 11f, cy - 3f, 6f, 6f);
-		Txt(g, s, pt, 1, gold ? Color.FromArgb(A, 255, 232, 150) : Color.FromArgb(A, 255, 255, 255), r.X + 22f, r.Y, r.Width - 28f, r.Height, StringAlignment.Center);
+		Txt(g, s, pt, 1, gold ? Color.FromArgb(A, 255, 232, 150) : Color.FromArgb(A, 255, 255, 255), r.X + 22f, r.Y, r.Width - 28f, r.Height, StringAlignment.Center, two);
 	}
 	protected static float Clamp(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 	private static readonly Dictionary<string, int> lineCache = new Dictionary<string, int>();
@@ -81,7 +81,7 @@ internal abstract class MiniGame
 			if (!lineCache.TryGetValue(lk, out ln))
 			{
 				ln = 1;
-				try { float tw = g.MeasureString(s, Theme.F(pt, wt)).Width; if (tw > w * 1.3f) ln = Math.Min(3, (int)Math.Ceiling(tw / (w * 0.9f))); } catch { }
+				try { float tw = Gfx.NeedL(s, Theme.F(pt, wt)); if (tw > w * 1.3f) ln = Math.Min(3, (int)Math.Ceiling(tw / (w * 0.9f))); } catch { }
 				if (lineCache.Count > 600) lineCache.Clear(); lineCache[lk] = ln;
 			}
 			if (ln > 1) { float nh = h * ln * 0.92f; y -= (nh - h) / 2f; h = nh; pt *= 0.93f; wrap = true; }
@@ -1444,7 +1444,7 @@ internal sealed class MaryongGame : Form
 		tb = new TextBox(); tb.BorderStyle = BorderStyle.FixedSingle; tb.Font = Fonts.Native(14f); tb.Visible = false;
 		tb.SetBounds(gx + (int)(20 * S), gy + (int)(516 * S), (int)(360 * S), (int)(34 * S)); Controls.Add(tb);
 		MouseMove += delegate(object o, MouseEventArgs e) { float nx = (e.X - gx) / S - POX, ny = (e.Y - gy) / S; if (Math.Abs(nx - inp.Mx) + Math.Abs(ny - inp.My) > 0.5f) inp.MouseMoved = true; inp.Mx = nx; inp.My = ny; };
-		MouseDown += delegate(object o, MouseEventArgs e) { if ((state == 2 || state == 1 || state == 3) && g != null && g.WideCap && (e.X - gx) / S > CW - 46 && (e.Y - gy) / S > 70 && (e.Y - gy) / S < 100) { ToggleOrient(); return; } if ((e.X - gx) / S > CW - 46 && (e.Y - gy) / S > 34 && (e.Y - gy) / S < 66) { Sfx.GameOn = !Sfx.GameOn; if (Sfx.GameOn) Sfx.Play("ok"); return; } mouseHeld = true; dnX = (e.X - gx) / S; dnY = (e.Y - gy) / S; inp.Mx = dnX - POX; inp.My = dnY; OnTap((e.X - gx) / S - POX, (e.Y - gy) / S); };
+		MouseDown += delegate(object o, MouseEventArgs e) { float tx0 = (e.X - gx) / S, ty0 = (e.Y - gy) / S; if ((state == 2 || state == 1 || state == 3) && g != null && g.WideCap && tx0 > CW - 76 && tx0 <= CW - 41 && ty0 >= 0 && ty0 < 39) { ToggleOrient(); return; } if (tx0 > CW - 41 && tx0 < CW && ty0 >= 0 && ty0 < 39) { Sfx.GameOn = !Sfx.GameOn; if (Sfx.GameOn) Sfx.Play("ok"); return; } mouseHeld = true; dnX = (e.X - gx) / S; dnY = (e.Y - gy) / S; inp.Mx = dnX - POX; inp.My = dnY; OnTap((e.X - gx) / S - POX, (e.Y - gy) / S); };
 		MouseUp += delegate(object o, MouseEventArgs e) { mouseHeld = false; if (state == 2 && g != null) { float ddx = (e.X - gx) / S - dnX, ddy = (e.Y - gy) / S - dnY; if (Math.Abs(ddx) + Math.Abs(ddy) > 24f) g.Swipe(ddx, ddy); } };
 		Deactivate += delegate { mouseHeld = false; if (state == 2 && finT <= 0f) paused = true; };
 		KeyDown += delegate(object o, KeyEventArgs e)
@@ -1606,18 +1606,22 @@ internal sealed class MaryongGame : Form
 		state = 3; Sfx.Play("ok2"); this.Focus();
 	}
 
+	// 점수·남은 시간 뒤에 까는 반투명 바탕: 밝은 배경에서도 흰 글씨가 잘 읽혀요
+	private static void HudPill(Graphics gr, float x, float w) { using (GraphicsPath p = Gfx.Round(new RectangleF(x, 7f, w, 28f), 14f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(118, 10, 16, 40))) gr.FillPath(b, p); }
+	private readonly string[] hudS = new string[2]; private readonly float[] hudWd = new float[2];
+	private float HudW(int i, string s, float pt) { if (hudS[i] != s) { hudS[i] = s; hudWd[i] = Gfx.NeedL(s, Theme.F(pt, 2)); } return hudWd[i]; }
 	private static void GameFrameStamp() { Program.FrameStamp(); }
 	// 오른쪽 위 스피커 버튼 (눌러서 소리 켜기/끄기 · M 키)
 	private void DrawRotate(Graphics gr)
 	{
-		if (!(state == 2 || state == 1 || state == 3) || g == null || !g.WideCap) return; bool w = CW > MiniGame.W; if (orientPend) { string pn = MiniGame.WantWide ? "다음 판부터 세로" : "다음 판부터 가로"; MiniGame.Hint(gr, pn, 600 - 40, 10f, true, 1f); } float x = CW - 34, y = 74;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 8, y - 5, 30, 26), 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) gr.FillPath(b, gp);
+		if (!(state == 2 || state == 1 || state == 3) || g == null || !g.WideCap) return; bool w = CW > MiniGame.W; if (orientPend) { string pn = MiniGame.WantWide ? "다음 판부터 세로" : "다음 판부터 가로"; MiniGame.Hint(gr, pn, 600 - 40, 10f, true, 1f); } float x = CW - 64, y = 12;
+		using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 6, y - 5, 30, 26), 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb(118, 10, 16, 40))) gr.FillPath(b, gp);
 		using (Pen p = new Pen(Color.FromArgb(235, 255, 255, 255), 1.8f)) { if (w) gr.DrawRectangle(p, x - 1, y + 2, 20, 12); else gr.DrawRectangle(p, x + 4, y - 2, 12, 20); }
 	}
 	private void DrawSpeaker(Graphics gr)
 	{
-		bool on = Sfx.GameOn && Program.SoundOn; float x = CW - 34, y = 40;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 8, y - 5, 30, 26), 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb(on ? 70 : 40, 255, 255, 255))) gr.FillPath(b, gp);
+		bool on = Sfx.GameOn && Program.SoundOn; float x = CW - 30, y = 12;
+		using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 5, y - 5, 30, 26), 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb(118, 10, 16, 40))) gr.FillPath(b, gp);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(on ? 235 : 140, 255, 255, 255))) { gr.FillPolygon(b, new PointF[] { new PointF(x, y + 5), new PointF(x + 5, y + 5), new PointF(x + 11, y), new PointF(x + 11, y + 16), new PointF(x + 5, y + 11), new PointF(x, y + 11) }); }
 		using (Pen p = new Pen(Color.FromArgb(on ? 235 : 140, 255, 255, 255), 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
 		{
@@ -1970,11 +1974,12 @@ internal sealed class MaryongGame : Form
 		}
 		MiniGame.curLW = g.LW; MiniGame.curOX = g.PlayOX; GraphicsState pst = gr.Save(); if (MiniGame.curOX != 0f) gr.TranslateTransform(MiniGame.curOX, 0f); g.Draw(gr, tt); g.Fx.Draw(gr); gr.Restore(pst);
 		// 점수판
-			MiniGame.Txt(gr, "점수 " + (state == 2 ? (int)Math.Round(Math.Abs(dispScore - g.Score) < 0.6f ? g.Score : dispScore) : g.Score), 16f + 5f * Math.Max(0f, hudBump), 2, hudBump > 0 ? Color.FromArgb(255, 226, 120) : Color.White, 14, 8, 180, 30, StringAlignment.Near);
+			string sct = "점수 " + (state == 2 ? (int)Math.Round(Math.Abs(dispScore - g.Score) < 0.6f ? g.Score : dispScore) : g.Score);
+			HudPill(gr, 8f, HudW(0, sct, 15f) + 16f); MiniGame.Txt(gr, sct, 15f + 4f * Math.Max(0f, hudBump), 2, hudBump > 0 ? Color.FromArgb(255, 226, 120) : Color.White, 16, 7, 220, 30, StringAlignment.Near);
 		if (state == 2) foreach (float[] fp in floats) { float a = 1f - fp[0] / 0.9f; MiniGame.Txt(gr, (fp[1] > 0 ? "+" : "") + (int)fp[1], 13f, 2, fp[1] > 0 ? Color.FromArgb((int)(255 * a), 255, 226, 120) : Color.FromArgb((int)(255 * a), 255, 130, 140), 112, 30 - fp[0] * 26f, 80, 22, StringAlignment.Near); }
 		string rt = g.RightText;
 		if (state == 2 && introT <= 0f && !g.NoLimit) { float fr0 = Math.Max(0f, 1f - g.PlayT / 60f); using (SolidBrush tb2 = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) gr.FillRectangle(tb2, 0, 0, CW, 4); using (SolidBrush tb2 = new SolidBrush(fr0 > 0.2f ? Color.FromArgb(200, 120, 230, 200) : Color.FromArgb(230, 255, 130, 120))) gr.FillRectangle(tb2, 0, 0, CW * fr0, 4); }
-		if (state == 2 && rt.Length > 0) MiniGame.Txt(gr, rt, 14f, 2, Color.White, CW - 190, 8, 176, 30, StringAlignment.Far);
+		if (state == 2 && rt.Length > 0) { float rr = CW - (g.WideCap ? 82f : 46f), rw = Math.Min(HudW(1, rt, 13f), rr - 130f); HudPill(gr, rr - rw - 12f, rw + 14f); MiniGame.Txt(gr, rt, 13f, 2, Color.White, rr - rw - 5f, 7, rw + 2f, 30, StringAlignment.Center); }
 			if (state == 2 && introT > 0) 			{ 				float ph = (introT * 1000f) % 650f / 650f; float sc = 1f + 0.9f * ph; string s = introNum > 0 ? introNum.ToString() : "시작!"; int a = introNum > 0 ? (int)(255 * (1f - ph * 0.6f)) : 255; 				using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 8, 10, 30))) gr.FillRectangle(b, 0, 190, CW, 150); 				MiniGame.Txt(gr, s, 54f * sc / 1.5f, 2, introNum > 0 ? Color.FromArgb(a, 255, 255, 255) : Color.FromArgb(255, 255, 214, 90), 0, 214, MiniGame.W, 100, StringAlignment.Center); 				MiniGame.Txt(gr, g.Name, 13f, 1, Color.FromArgb(220, 255, 255, 255), 0, 302, MiniGame.W, 24, StringAlignment.Center); 			} 			if (state == 2 && finT > 0) 			{ 				float u = Math.Min(1f, (1.25f - finT) / 0.22f); float sc = 2.2f - 1.2f * (1f - (1f - u) * (1f - u)); 				using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 8, 10, 30))) gr.FillRectangle(b, 0, 230, MiniGame.W, 110); 				MiniGame.Txt(gr, "끝!", 40f * sc / 1.5f, 2, Color.FromArgb(255, 255, 214, 90), 0, 244, MiniGame.W, 80, StringAlignment.Center); 			}
 		if (state == 2 && paused)
 		{

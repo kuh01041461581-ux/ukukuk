@@ -418,8 +418,10 @@ internal static class Gfx
 			float avail = r.Width - 3f; bool w2 = wrap; k = 1f;
 			try
 			{
-				if (!w2 && Measure(g, s, f) > avail && r.Height >= f.GetHeight(g) * 1.9f) w2 = true;
-				if (!w2) { float w = Measure(g, s, f); if (w > avail) k = Math.Max(0.72f, avail / w * 0.985f); }
+				// 그릴 때와 똑같은 방식으로 재요 (여백 없이 재면 '들어간다'고 보고 그리다가 끝이 … 로 잘렸어요). 조금 넘칠 땐 줄을 바꾸기보다 글자를 살짝 줄여요
+				float need = wrap ? 0f : Need(g, s, f), room = r.Width - 0.5f;
+				if (!w2 && need > room * 1.12f && r.Height >= f.GetHeight(g) * 1.9f) w2 = true;
+				if (!w2) { if (need > room) k = Math.Max(0.66f, room / need * 0.985f); }
 				else
 				{
 					float[] ks = { 1f, 0.94f, 0.88f, 0.82f, 0.76f, 0.7f, 0.64f }; k = 0.64f;
@@ -462,6 +464,16 @@ internal static class Gfx
 			g.TextRenderingHint = oh;
 		}
 	}
+
+	// 한 줄로 그릴 때 실제로 필요한 폭 (Text 가 그리는 방식 그대로: 양옆 여백 포함)
+	private static StringFormat needSf;
+	private static float Need(Graphics g, string s, Font f)
+	{
+		if (Fonts.IsPrivate(f) && !Fonts.Covers(s)) f = Fonts.Fallback(f); if (!Fonts.IsPrivate(f)) return Measure(g, s, f);
+		if (needSf == null) { needSf = new StringFormat(StringFormatFlags.NoClip | StringFormatFlags.NoWrap); needSf.HotkeyPrefix = HotkeyPrefix.None; needSf.Trimming = StringTrimming.None; }
+		TextRenderingHint oh = g.TextRenderingHint; g.TextRenderingHint = TextRenderingHint.AntiAlias; float w = g.MeasureString(s, f, 100000, needSf).Width; g.TextRenderingHint = oh; return w;
+	}
+	public static float NeedL(string s, Font f) { return Need(LogicalG, s, f); }
 
 	public static float Measure(Graphics g, string s, Font f)
 	{

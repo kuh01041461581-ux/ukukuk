@@ -1,4 +1,3 @@
 # 폴더  모드  인자
-base games steps=600,every=10,1@0,0.93@0,1.0116@0,1.5@0,shots
-new games steps=600,every=10,1@0,0.93@0,1.0116@0,1.5@0,shots
-p_new games steps=360,every=12,top=7,0.93@0
+new games steps=600,every=10,1@0,0.93@0,shots
+p_new games steps=360,every=12,top=9,0.93@0

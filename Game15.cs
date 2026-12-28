@@ -21,7 +21,7 @@ internal sealed class MatchPuzzleGame : MiniGame
 	public override string Costume { get { return "g_puzzle"; } }
 	public override string Name { get { return "마룡이 퍼즐"; } }
 	public override string Key { get { return "puzzle"; } }
-	public override string Desc { get { return "같은 마룡이 3개를 맞춰 터뜨려요"; } }
+	public override string Desc { get { return "같은 마룡이 3개를 터뜨려요"; } }
 	public override string Help { get { return "마룡이를 눌러 옆 칸과 바꾸거나 끌어서 자리를 바꿔요\n같은 마룡이 3개 이상을 한 줄로 모으면 터져요 (4개·L·T·5개는 특수 블록!)\n특수 블록은 옆 칸과 바꾸면 바로 터지고, 특수끼리 바꾸면 합체 폭발\n정해진 횟수 안에 스테이지 목표를 이루면 다음 스테이지!"; } }
 	public override string RightText { get { return "스테이지 " + stage + " · " + moves + "번"; } }
 	public override void Icon(Graphics g, float cx, float cy)

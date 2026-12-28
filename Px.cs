@@ -144,6 +144,24 @@ internal static unsafe class Px
 		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(x, y - 1f, w, h + 2f), a, b, 90f)) g.FillRectangle(lb, x, y, w, h);
 	}
 
+	// ── 작은 사각형(볼록한 네 점) ── 시청 철거처럼 한 장면에 수천 개를 칠할 때, GDI+ 를 거치지 않고 그림 메모리에 바로 칠해요
+	public static void Quad(IntPtr mem, int w, int h, float sc, PointF[] p, Color col)
+	{
+		float ax = p[0].X * sc, ay = p[0].Y * sc, bx = p[1].X * sc, by = p[1].Y * sc, cx = p[2].X * sc, cy = p[2].Y * sc, dx = p[3].X * sc, dy = p[3].Y * sc;
+		float mn = ay < by ? ay : by, mx = ay > by ? ay : by; if (cy < mn) mn = cy; if (cy > mx) mx = cy; if (dy < mn) mn = dy; if (dy > mx) mx = dy;
+		int y0 = Up(mn), y1 = Up(mx); if (y0 < 0) y0 = 0; if (y1 > h) y1 = h; if (y0 >= y1) return; uint c = 0xFF000000u | ((uint)col.R << 16) | ((uint)col.G << 8) | col.B; uint* row = (uint*)mem + (long)y0 * w;
+		for (int y = y0; y < y1; y++, row += w)
+		{
+			float l = 1e9f, r = -1e9f, x;
+			if ((ay <= y) != (by <= y)) { x = ax + (y - ay) * (bx - ax) / (by - ay); if (x < l) l = x; if (x > r) r = x; }
+			if ((by <= y) != (cy <= y)) { x = bx + (y - by) * (cx - bx) / (cy - by); if (x < l) l = x; if (x > r) r = x; }
+			if ((cy <= y) != (dy <= y)) { x = cx + (y - cy) * (dx - cx) / (dy - cy); if (x < l) l = x; if (x > r) r = x; }
+			if ((dy <= y) != (ay <= y)) { x = dx + (y - dy) * (ax - dx) / (ay - dy); if (x < l) l = x; if (x > r) r = x; }
+			if (l > r) continue; int a = Up(l), e = Up(r); if (a < 0) a = 0; if (e > w) e = w; for (uint* d = row + a, q = row + e; d < q;) *d++ = c;
+		}
+	}
+	private static int Up(float v) { int i = (int)v; return v > i ? i + 1 : i; }
+
 	// ── 반투명 색으로 넓은 곳 덮기 ──
 	public static void Fill(Graphics g, Color c, float x, float y, float w, float h)
 	{

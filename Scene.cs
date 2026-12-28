@@ -157,8 +157,8 @@ internal static class Scene
 		Grad(g, new RectangleF(0, 0, lw, H), new Color[] { Rgb(24, 58, 96), Rgb(20, 74, 104), Rgb(14, 48, 84) }, new float[] { 0f, 0.5f, 1f }); Glow(g, lw / 2f, H * 0.48f, lw * 0.75f, H * 0.52f, Rgb(70, 170, 190), 92);
 		using (Pen p = new Pen(Color.FromArgb(13, 255, 255, 255), 1f)) for (float k = -H; k < lw + H; k += 26f) { g.DrawLine(p, k, 0, k + H, H); g.DrawLine(p, k, H, k + H, 0); }
 		Random r = new Random(2); for (int i = 0; i < 1500; i++) using (SolidBrush b = new SolidBrush(Color.FromArgb(7 + r.Next(10), r.Next(2) == 0 ? Color.White : Color.Black))) g.FillRectangle(b, (float)r.NextDouble() * lw, (float)r.NextDouble() * H, 1.1f, 1.1f);
-		using (GraphicsPath q = Gfx.Round(new RectangleF(13f, 100f, lw - 26f, 440f), 26f)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(44, 4, 16, 36))) g.FillPath(b, q); using (Pen p = new Pen(Color.FromArgb(150, 226, 190, 110), 1.6f)) g.DrawPath(p, q); }
-		using (GraphicsPath q = Gfx.Round(new RectangleF(18f, 105f, lw - 36f, 430f), 22f)) using (Pen p = new Pen(Color.FromArgb(60, 226, 190, 110), 1f)) g.DrawPath(p, q);
+		using (GraphicsPath q = Gfx.Round(new RectangleF(13f, 98f, lw - 26f, 434f), 26f)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(44, 4, 16, 36))) g.FillPath(b, q); using (Pen p = new Pen(Color.FromArgb(150, 226, 190, 110), 1.6f)) g.DrawPath(p, q); }
+		using (GraphicsPath q = Gfx.Round(new RectangleF(18f, 103f, lw - 36f, 424f), 22f)) using (Pen p = new Pen(Color.FromArgb(60, 226, 190, 110), 1f)) g.DrawPath(p, q);
 		Vignette(g, lw, 130);
 	}
 

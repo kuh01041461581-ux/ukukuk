@@ -27,12 +27,12 @@ internal sealed class CityHallGame : MiniGame
 	private sealed class Storm { public float X, Z, Dx, Dz, Age, Life, Tick; }
 	private readonly List<float[]> bq = new List<float[]>(); private readonly List<Blk> burn = new List<Blk>(); private float bqT, brT;
 	private readonly List<Storm> storms = new List<Storm>(); private float nukeT, nx, ny, nz;
-	private bool aimOk; private float ax, ay, az; private Bitmap scene; private float sceneSc; private readonly float sinE = (float)Math.Sin(EL), cosE = (float)Math.Cos(EL);
+	private bool aimOk; private float ax, ay, az; private static MemBuf scene, skyBuf; private readonly float sinE = (float)Math.Sin(EL), cosE = (float)Math.Cos(EL);
 	public override bool Crosshair { get { return true; } }
 	public override string Costume { get { return "군복_공군"; } }
 	public override string Name { get { return "시청 철거 대작전"; } }
 	public override string Key { get { return "hall"; } }
-	public override string Desc { get { return "구청사를 부수고 신청사를 지어요"; } }
+	public override string Desc { get { return "구청사를 부수고 새로 지어요"; } }
 	public override string Help { get { return "① 철거: 클릭으로 발사 · 1~8(아래 버튼)로 무기 바꾸기 · A/D 또는 ◀▶로 화면 돌리기\n건물 아래를 부수면 위쪽이 통째로 무너져요 · 88% 이상 부수면 ② 건설!\n② 건설: 마구 클릭하면 신청사가 한 층씩 올라가요 (10층) · 60초 안에 준공하면 보너스\n※ 회색 기둥은 단단해요 · 빨간 통은 폭발해서 주변까지 불타요"; } }
 	public override string RightText { get { return phase == 0 ? Pct() + "%" : buildStep + "/10층"; } }
 	private int Pct() { return hallTotal <= 0 ? 0 : (int)Math.Round(100.0 * (hallTotal - hallAlive) / hallTotal); }
@@ -154,12 +154,17 @@ internal sealed class CityHallGame : MiniGame
 	}
 	private static Color Mul(Color c, float f, int a = 255) { return Color.FromArgb(a, Math.Min(255, (int)(c.R * f)), Math.Min(255, (int)(c.G * f)), Math.Min(255, (int)(c.B * f))); }
 	// 처음 열 때 끊기지 않게, 앱이 한가할 때 장면 만들기를 한 번 미리 돌려 둬요 (임시 인스턴스라 실제 게임과 겹치지 않아요)
-	public void Warm() { try { Reset(); using (Bitmap bm = new Bitmap((int)W, (int)H)) using (Graphics g = Graphics.FromImage(bm)) Draw(g, 0.0); if (scene != null) { scene.Dispose(); scene = null; } } catch { } }
-	private void RenderScene(float sc)
+	public void Warm() { try { Reset(); using (Bitmap bm = new Bitmap((int)W, (int)H)) using (Graphics g = Graphics.FromImage(bm)) Draw(g, 0.0); ClearCache(); } catch { } }
+	public static void ClearCache() { if (scene != null) scene.Dispose(); scene = null; if (skyBuf != null) skyBuf.Dispose(); skyBuf = null; }
+	private unsafe void RenderScene(float sc)
 	{
-		if (scene == null || Math.Abs(sceneSc - sc) > 0.01f) { if (scene != null) scene.Dispose(); scene = new Bitmap((int)Math.Ceiling(W * sc), (int)Math.Ceiling(H * sc), System.Drawing.Imaging.PixelFormat.Format32bppPArgb); sceneSc = sc; }
-		using (Graphics g = Graphics.FromImage(scene))
+		int pw = (int)Math.Round(W * sc), ph = (int)Math.Round(H * sc);
+		if (scene == null || scene.W != pw || scene.H != ph)
 		{
+			// 하늘·구름·먼 산은 돌려도 그대로라 한 번만 그려 둬요
+			ClearCache(); scene = new MemBuf(pw, ph); skyBuf = new MemBuf(pw, ph);
+			using (Graphics g = Graphics.FromImage(skyBuf.Bmp))
+			{
 			g.ScaleTransform(sc, sc); g.SmoothingMode = SmoothingMode.None;
 			using (LinearGradientBrush sky = new LinearGradientBrush(new RectangleF(0, 0, W, 300), Color.FromArgb(130, 190, 246), Color.FromArgb(220, 238, 248), 90f)) g.FillRectangle(sky, 0, 0, W, 300);
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(214, 232, 214))) g.FillRectangle(b, 0, 300, W, H - 300);
@@ -167,27 +172,32 @@ internal sealed class CityHallGame : MiniGame
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 255, 255, 255))) { g.FillEllipse(b, 40, 80, 90, 24); g.FillEllipse(b, 70, 70, 60, 26); g.FillEllipse(b, 270, 110, 100, 24); g.FillEllipse(b, 300, 100, 56, 24); }
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 130, 168, 150))) g.FillPolygon(b, new[] { new PointF(0, 250), new PointF(60, 218), new PointF(110, 190), new PointF(150, 176), new PointF(196, 196), new PointF(250, 220), new PointF(320, 200), new PointF(400, 236), new PointF(400, 280), new PointF(0, 280) });   // 미륵산 느낌의 먼 산
 			using (SolidBrush b = new SolidBrush(Color.White)) { for (int k = 4; k >= 0; k--) { b.Color = Color.FromArgb(k == 0 ? 235 : 26, 255, 244, 190); float rr = k == 0 ? 17f : 17f + k * 12f; g.FillEllipse(b, 330 - rr, 62 - rr, rr * 2, rr * 2); } b.Color = Color.FromArgb(120, 150, 170, 196); int[] sh = { 8, 22, 14, 30, 18, 12, 26, 16, 10, 24 }; for (int k = 0; k < 10; k++) g.FillRectangle(b, 6 + k * 41, 280 - sh[k], 20 + (k % 3) * 6, sh[k] + 2); }
-			g.SmoothingMode = SmoothingMode.None;
+			}
+		}
+		Buffer.MemoryCopy((void*)skyBuf.Bits, (void*)scene.Bits, (long)pw * ph * 4, (long)pw * ph * 4);
+		using (Graphics g = Graphics.FromImage(scene.Bmp))
+		{
+			g.ScaleTransform(sc, sc); g.SmoothingMode = SmoothingMode.None;
 			PointF[] outer = { Pr(-8, 0, -8), Pr(N + 8, 0, -8), Pr(N + 8, 0, N + 8), Pr(-8, 0, N + 8) }; using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 196, 120))) g.FillPolygon(b, outer);
 			PointF[] inner = { Pr(0, 0, 0), Pr(N, 0, 0), Pr(N, 0, N), Pr(0, 0, N) }; using (SolidBrush b = new SolidBrush(Color.FromArgb(172, 208, 132))) g.FillPolygon(b, inner);
 			FillRect(g, 3, 12, 24, 24, Color.FromArgb(222, 214, 196)); FillRect(g, 0, 24, N, N, Color.FromArgb(120, 124, 132)); FillRect(g, 5.5f, 1f, 21.5f, 11.5f, Color.FromArgb(176, 170, 158)); FillRect(g, 6.5f, 1.8f, 20.5f, 10.8f, Color.FromArgb(198, 194, 184));
 			{ Random gr = new Random(7); using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 116, 170, 96))) for (int k = 0; k < 90; k++) { float gx = (float)gr.NextDouble() * (N + 12) - 6, gz = (float)gr.NextDouble() * (N + 12) - 6; if (gx > 1 && gx < N - 1 && gz > 1 && gz < N - 1) continue; PointF gp = Pr(gx, 0, gz); g.FillRectangle(b, gp.X, gp.Y, 3, 2); g.FillRectangle(b, gp.X + 4, gp.Y - 2, 2, 3); } }
 			for (int i = 0; i < 9; i++) FillRect(g, 1 + i * 3f, 25.9f, 2.2f + i * 3f, 26.1f, Color.FromArgb(240, 240, 232));
-			using (Pen eo = new Pen(Color.FromArgb(30, 24, 24, 52), 1f)) using (Pen eh = new Pen(Color.FromArgb(34, 255, 255, 255), 1f))
+			g.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
 			for (int i = 0; i < vis.Count; i++)
 			{
 				Blk b = vis[i]; op[4] = Empty(b.X, b.Y + 1, b.Z); for (int s = 0; s < 4; s++) op[s] = Empty(b.X + Nx[s], b.Y, b.Z + Nz[s]);
 				int n = Faces(b.X, b.Y, b.Z, op); float dm = b.Hp < b.Max * 0.99f ? 0.78f + 0.22f * Math.Max(0f, b.Hp / b.Max) : 1f;
 				for (int f = 0; f < n; f++)
 				{
-					shb.Color = Mul(b.C, fs[f] * dm); g.FillPolygon(shb, fp[f]);
-					if (b.Win && fk[f] < 4) { PointF[] q = fp[f]; PointF a0 = Lerp(q[0], q[1], 0.2f), a1 = Lerp(q[0], q[1], 0.8f), b0 = Lerp(q[3], q[2], 0.2f), b1 = Lerp(q[3], q[2], 0.8f); PointF[] w = { Lerp(a0, b0, 0.25f), Lerp(a1, b1, 0.25f), Lerp(a1, b1, 0.75f), Lerp(a0, b0, 0.75f) }; using (SolidBrush wb = new SolidBrush(Mul(Color.FromArgb(96, 130, 176), fs[f]))) g.FillPolygon(wb, w); }
+					Px.Quad(scene.Bits, pw, ph, sc, fp[f], Mul(b.C, fs[f] * dm));
+					if (b.Win && fk[f] < 4) { PointF[] q = fp[f]; PointF a0 = Lerp(q[0], q[1], 0.2f), a1 = Lerp(q[0], q[1], 0.8f), b0 = Lerp(q[3], q[2], 0.2f), b1 = Lerp(q[3], q[2], 0.8f); winQ[0] = Lerp(a0, b0, 0.25f); winQ[1] = Lerp(a1, b1, 0.25f); winQ[2] = Lerp(a1, b1, 0.75f); winQ[3] = Lerp(a0, b0, 0.75f); Px.Quad(scene.Bits, pw, ph, sc, winQ, Mul(Color.FromArgb(96, 130, 176), fs[f])); }
 				}
 			}
-			g.SmoothingMode = SmoothingMode.AntiAlias;
 		}
 		sceneDirty = false;
 	}
+	private readonly PointF[] winQ = new PointF[4];
 	private static PointF Lerp(PointF a, PointF b, float t) { return new PointF(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t); }
 	private void FillRect(Graphics g, float x0, float z0, float x1, float z1, Color c) { PointF[] p = { Pr(x0, 0, z0), Pr(x1, 0, z0), Pr(x1, 0, z1), Pr(x0, 0, z1) }; using (SolidBrush b = new SolidBrush(c)) g.FillPolygon(b, p); }
 	// ── 조준·발사 ─────────────────────────────────────────────
@@ -356,8 +366,8 @@ internal sealed class CityHallGame : MiniGame
 	// ── 그리기 ────────────────────────────────────────────────
 	public override void Draw(Graphics g, double t)
 	{
-		float sc = Math.Max(1f, Math.Min(2f, ImgCache.Scale(g))); if (dirty) Rebuild(); if (scene == null || sceneDirty || Math.Abs(sceneSc - sc) > 0.01f) RenderScene(sc);
-		GraphicsState st0 = g.Save(); if (quakeT > 0f) g.TranslateTransform((float)Math.Sin(t * 70) * 3.2f * Math.Min(1f, quakeT), (float)Math.Cos(t * 63) * 2f * Math.Min(1f, quakeT)); Px.Part(g, scene, new RectangleF(0, 0, W, H), new RectangleF(0, 0, scene.Width, scene.Height), 1f); g.Restore(st0);
+		float sc = Math.Max(0.3f, Math.Min(2f, ImgCache.Scale(g))); if (dirty) Rebuild(); if (scene == null || sceneDirty || scene.W != (int)Math.Round(W * sc)) RenderScene(sc);   // 화면과 똑같은 크기로 만들어 두면 늘리거나 줄이지 않고 그대로 복사해요
+		GraphicsState st0 = g.Save(); if (quakeT > 0f) g.TranslateTransform((float)Math.Sin(t * 70) * 3.2f * Math.Min(1f, quakeT), (float)Math.Cos(t * 63) * 2f * Math.Min(1f, quakeT)); if (!Px.CopyBg(g, scene.Bmp, 0f, 0f)) Px.Part(g, scene.Bmp, new RectangleF(0, 0, W, H), new RectangleF(0, 0, scene.W, scene.H), 1f); g.Restore(st0);
 		g.SmoothingMode = SmoothingMode.AntiAlias;
 		// 폭발 범위 표시
 		if (aimOk && !Over && !won && weapon != 7) { PointF a = Pr(ax, ay, az); float r = WR[weapon] * S; using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 255, 70, 50))) g.FillEllipse(b, a.X - r, a.Y - r * sinE, r * 2, r * 2 * sinE); using (Pen p = new Pen(Color.FromArgb(150 + (int)(60 * Math.Sin(ringT * 8)), 255, 90, 60), 1.6f)) g.DrawEllipse(p, a.X - r, a.Y - r * sinE, r * 2, r * 2 * sinE); }

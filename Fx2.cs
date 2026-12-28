@@ -63,7 +63,7 @@ internal static class ImgCache
 	private static readonly Dictionary<System.Drawing.Image, Dictionary<int, Bitmap>> cache = new Dictionary<System.Drawing.Image, Dictionary<int, Bitmap>>(); private static int count;
 	public static void Clear() { foreach (Dictionary<int, Bitmap> dd in cache.Values) { foreach (Bitmap x in dd.Values) x.Dispose(); dd.Clear(); } cache.Clear(); count = 0; Px.ClearBg(); Px.ClearConv(); Scene.ClearStrips();
 		// 게임마다 따로 만들어 둔 그림도 같이 돌려줘요 (안 그러면 다른 게임을 할 때도 메모리에 계속 남아 있어요)
-		Vfx.ClearTint(); BatGame.ClearCache(); CoverGame.ClearCache(); SurvivalGame.ClearCache(); SoliGame.ClearCache(); RandomTdGame.ClearCache(); CurlGame.ClearCache(); }
+		Vfx.ClearTint(); BatGame.ClearCache(); CoverGame.ClearCache(); SurvivalGame.ClearCache(); SoliGame.ClearCache(); RandomTdGame.ClearCache(); CurlGame.ClearCache(); CityHallGame.ClearCache(); }
 	public static float Scale(Graphics g) { try { float[] e; using (Matrix m = g.Transform) e = m.Elements; return (float)Math.Sqrt(e[0] * e[0] + e[1] * e[1]); } catch { return 1f; } }
 	// 화면에 pw×ph 픽셀로 그릴 거면 그 크기에 맞춰 줄인 그림을 돌려줘요 (이미 작으면 원본)
 	public static System.Drawing.Image Get(System.Drawing.Image src, float pwF, float phF)

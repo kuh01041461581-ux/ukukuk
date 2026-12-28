@@ -463,7 +463,7 @@ internal sealed class JumpGame : MiniGame
 	public override string Costume { get { return "캠핑"; } }
 	public override string Name { get { return "장애물 점프"; } }
 	public override string Key { get { return "jump"; } }
-	public override string Desc { get { return "코인을 먹고 낭떠러지를 넘어요!"; } }
+	public override string Desc { get { return "코인 먹고 낭떠러지 점프!"; } }
 	public override string Help { get { return "톡 누르면 낮은 점프, 꾹 누르면 높고 긴 점프예요\n공중 발판 위에 올라탈 수 있어요 (위에 코인!)\n별 아이템 = 거대화(장애물을 부수고 낭떠러지도 건너요) · 시계 아이템 = 시간이 느려져요\n코인을 이어서 먹으면 콤보 보너스! 장애물을 아슬아슬하게 넘으면 +5\n(낭떠러지 끝·착지 직전에 눌러도 점프돼요)"; } }
 	public override string RightText { get { return "코인 " + coinCnt; } }
 	public override void Reset() { dst.Clear(); runT = 0; landT = 0; wasAir = false; obs.Clear(); coins.Clear(); pops.Clear(); pfs.Clear(); items.Clear(); giantT = 0; slowT = 0; itemT = 9f; grace = 0; lastGiant = -99; Score = 0; y = Ground; vy = 0; speed = 300; dist = 0; nextGap = 380; onGround = true; falling = false; Over = false; hitT = 0; time = 0; coinPts = 0; coinCnt = 0; fallT = 0; buf = 0; chainT = 0; chain = 0; nearCnt = 0; }
@@ -1046,7 +1046,7 @@ internal sealed class SuikaGame : MiniGame
 	private float dropX = W / 2f, cool, chainT; private int chain, cur, next; private float overT; private bool mouseMode;
 	public override string Name { get { return "수박 합치기"; } }
 	public override string Key { get { return "suika"; } }
-	public override string Desc { get { return "같은 마룡이를 합쳐 큰 마룡이까지"; } }
+	public override string Desc { get { return "같은 마룡이끼리 합쳐요"; } }
 	public override string Help { get { return "마우스(또는 ← →)로 위치를 잡고\n클릭(스페이스)으로 떨어뜨려요. 같은 옷의 마룡이끼리 합쳐져요\n합치기를 연달아 이어가면 연쇄 보너스!"; } }
 	public override string RightText { get { return "다음 " + (faces != null ? faces[next].Key : Nm[next]); } }
 	public override void Reset() { if (faces == null) faces = Program.GameFaces(10); fs.Clear(); rgs.Clear(); Score = 0; Over = false; cool = 0.3f; overT = 0; cur = Rnd.Next(4); next = Rnd.Next(4); dropX = W / 2f; }
@@ -1517,7 +1517,7 @@ internal sealed partial class MaryongGame : Form
 	private int playedN, totalN; private bool hiddenOpen;
 	private int page; private TextBox tb; private int rkIdx, pendScore;
 	private string quip = ""; private object quipG; private int quipS = -1;
-	private RectangleF OkBtn { get { return new RectangleF(120, 392, 160, 46); } }
+	private RectangleF OkBtn { get { return new RectangleF(110, 420, 180, 44); } }
 	private RectangleF BackBtn { get { return new RectangleF(8f - POX, 7f, 92f, 28f); } }   // 설명 화면 왼쪽 위 (가로 화면에서도 창 맨 왼쪽)
 	private RectangleF AgainBtn { get { return new RectangleF(212, 470, 168, 46); } }
 	private RectangleF ListBtn { get { return new RectangleF(20, 470, 168, 46); } }
@@ -1584,6 +1584,7 @@ internal sealed partial class MaryongGame : Form
 
 	private void Finish()
 	{
+		dayAt = -99;
 		state = 3; board = LoadBoard(g.Key);
 		try { if (Arcade.Check(g.Key, g.Score)) { Sfx.Play("fanfare"); Confetti.Fire(Bounds); Bubble.Say("오늘의 도전 성공!" + (Arcade.Streak >= 2 ? " " + Arcade.Streak + "번 연속!" : "") + " 호감도가 올랐어요", 3.5); } } catch { }
 		if (Arcade.Diff != 1) { prevBest = board.Count > 0 ? board[0].Value : 0; newRecord = false; thisKey = ""; Sfx.Play("over"); return; }   // 쉬움·어려움은 기록에 올리지 않아요
@@ -1593,7 +1594,7 @@ internal sealed partial class MaryongGame : Form
 		if (g.Score > 0 && (board.Count < 5 || g.Score > board[board.Count - 1].Value))
 		{
 			pendScore = g.Score; state = 4; try { if (Rank.On) Rank.Fetch(g.Key, true); } catch { } Sfx.Play(newRecord ? "record" : "ok2"); if (newRecord) Confetti.Fire(Bounds);
-			try { tb.Text = Rank.LastName; tb.Visible = true; tb.SelectAll(); tb.Focus(); } catch { }
+			try { tb.Text = Rank.LastName; tb.MaxLength = 8; tb.TextAlign = HorizontalAlignment.Center; PlaceTb(); tb.Visible = true; tb.SelectAll(); tb.Focus(); } catch { }
 			return;
 		}
 		Sfx.Play("over");
@@ -1607,8 +1608,8 @@ internal sealed partial class MaryongGame : Form
 		board = board.OrderByDescending(k => k.Value).Take(5).ToList();
 		try { Directory.CreateDirectory(Program.DataDir); string[] ln = board.Select(k => k.Key + "|" + k.Value).ToArray(); File.WriteAllLines(RankPath(g.Key), ln); string bk = Path.Combine(Program.DataDir, "rank_backup"); Directory.CreateDirectory(bk); File.WriteAllLines(Path.Combine(bk, Path.GetFileName(RankPath(g.Key))), ln); } catch { }
 		best[g.Key] = board[0].Value; Rank.Submit(g.Key, nm, pendScore); if (gated) { AddRun(); if (Runs >= 3) { gated = false; try { Bubble.Say("게임 메뉴가 열렸어요!", 2.5); Confetti.Fire(Bounds); } catch { } } }
-		try { tb.Visible = false; tb.TextAlign = HorizontalAlignment.Left; tb.Font = Fonts.Native(14f); tb.MaxLength = 32767; tb.SetBounds(gx + (int)(20 * S), gy + (int)(516 * S), (int)(360 * S), (int)(34 * S)); tb.Text = ""; } catch { }
-		state = 3; Sfx.Play("ok2"); this.Focus();
+		try { tb.Visible = false; tb.TextAlign = HorizontalAlignment.Left; tb.Font = Fonts.Native(14f); tb.MaxLength = 32767; tb.Text = ""; } catch { }
+		state = 3; PlaceTb(); Sfx.Play("ok2"); this.Focus();
 	}
 
 	// 점수·남은 시간 뒤에 까는 반투명 바탕: 밝은 배경에서도 흰 글씨가 잘 읽혀요
@@ -1683,7 +1684,7 @@ internal sealed partial class MaryongGame : Form
 		int vw = CW; wide = vw == MiniGame.W ? cw > ch * 0.95f : cw > ch * (vw / (float)MiniGame.H) + 240f;
 		if (wide) { S = Math.Max(0.35f, Math.Min(ch / (float)MiniGame.H, (cw - 220f) / vw)); gx = 0; gy = (int)((ch - MiniGame.H * S) / 2f); }
 		else { S = Math.Max(0.35f, Math.Min(cw / (float)vw, ch / (float)MiniGame.H)); gx = (int)((cw - vw * S) / 2f); gy = (int)((ch - MiniGame.H * S) / 2f); }
-		try { if (tb != null) tb.SetBounds(gx + (int)(20 * S), gy + (int)((g != null ? g.InputY : 516f) * S), (int)(360 * S), (int)(34 * S)); } catch { }
+		PlaceTb();
 		sideSig = ""; ql = 0; qSlow = 0; qSum = 0; qN = 0; qBad = 0; qSkip = 90; Invalidate();
 	}
 	private void ToggleWide()
@@ -1870,68 +1871,8 @@ internal sealed partial class MaryongGame : Form
 				Btn(gr, BackBtn, gated ? "다른 게임" : "게임 메뉴", false);
 				HelpCard(gr, g, best[g.Key], tt);
 			}
-			else if (state == 4)
-			{
-				Card(gr, new RectangleF(22f, 52f, MiniGame.W - 44f, 408f));
-				if (newRecord) { Spr.Draw(gr, "ms_cstar", MiniGame.W / 2f, -140f + (float)((tt * 70) % 760), 300f, 316f, 0f); } if (newRecord) { float cp0 = 1f + 0.06f * (float)Math.Sin(tt * 6); Spr.Draw(gr, "ms_cray", MiniGame.W / 2f, 96f, 330f, 330f, (float)(tt * 25) % 360f); Spr.Draw(gr, "ms_cf", MiniGame.W / 2f, 120f, 340f * cp0, 340f * cp0 * 198f / 300f, 0f); } if (newRecord) { float wob = (float)Math.Sin(tt * 4) * 4f; Spr.Draw(gr, "ms_glow", 56f, 92f + wob, 80f, 80f, wob); Spr.Draw(gr, "ms_glow", MiniGame.W - 56f, 92f - wob, -80f, 80f, -wob); Spr.Draw(gr, "ms_medal", MiniGame.W / 2f, 42f, 34f, 39f, wob * 0.8f); }
-				if (newRecord && Spr.Get("ms_ui_medal") != null) Spr.Draw(gr, "ms_ui_medal", MiniGame.W - 66f, 176f, 40f, 49f, (float)Math.Sin(tt * 3) * 6f);
-				if (newRecord) Spr.Draw(gr, "ms_rib", MiniGame.W / 2f, 96f, 270f, 127f, 0f); else Spr.Draw(gr, "ms_crn", MiniGame.W / 2f, 40f, 52f, 42f, (float)Math.Sin(tt * 3) * 4f); if (newRecord) MiniGame.Txt(gr, "신기록!", 28f, 2, Color.FromArgb(150, 8, 30, 100), 1.5f, 56.5f, MiniGame.W, 50, StringAlignment.Center); MiniGame.Txt(gr, newRecord ? "신기록!" : "랭킹 진입!", 28f, 2, newRecord ? Color.White : Color.FromArgb(255, 214, 90), 0, newRecord ? 55 : 70, MiniGame.W, 50, StringAlignment.Center);
-				MiniGame.Txt(gr, pendScore + "점", 34f, 2, Color.White, 0, 114, MiniGame.W, 54, StringAlignment.Center);
-				MiniGame.Txt(gr, g.Name, 11f, 1, Color.FromArgb(180, 255, 255, 255), 0, 166, MiniGame.W, 20, StringAlignment.Center);
-				float blink = 0.55f + 0.45f * (float)Math.Sin(tt * 6);
-				MiniGame.Txt(gr, "이름을 적어 주세요", 14f, 2, Color.FromArgb((int)(255 * blink), 140, 235, 200), 0, 186, MiniGame.W, 26, StringAlignment.Center);
-				// 다른 사람들 기록: 온라인 순위(받아오면) 또는 이 PC의 기록 위에 내 점수가 어디 끼는지 미리 보여 줘요
-				{
-					bool onl = Rank.On && Rank.Status(g.Key) == 2; List<KeyValuePair<string, int>> src = onl ? Rank.Get(g.Key) : LoadBoard(g.Key);
-					MiniGame.Txt(gr, (onl ? "다른 사람들 기록 (온라인 TOP)" : (Rank.On && Rank.Status(g.Key) == 1 ? "다른 사람들 기록 불러오는 중…" : (Rank.On ? "서버에 연결 못 했어요 · 이 PC의 기록" : "이 PC의 기록"))), 9.5f, 1, Color.FromArgb(200, 170, 200, 255), 0, 214, MiniGame.W, 18, StringAlignment.Center);
-					List<KeyValuePair<string, int>> pv = new List<KeyValuePair<string, int>>(src); int mi = 0; while (mi < pv.Count && pv[mi].Value >= pendScore) mi++; pv.Insert(mi, new KeyValuePair<string, int>("(나) 이름 입력 중", pendScore));
-					for (int i = 0; i < Math.Min(8, pv.Count); i++)
-					{
-						bool me = i == mi; RectangleF rr = new RectangleF(40f, 234f + i * 17f, MiniGame.W - 80f, 16f);
-						if (me) using (GraphicsPath rp = Gfx.Round(rr, 9f)) { using (SolidBrush rb = new SolidBrush(Color.FromArgb(80, 120, 230, 190))) gr.FillPath(rb, rp); using (Pen rpn = new Pen(Color.FromArgb(160, 140, 235, 200), 1f)) gr.DrawPath(rpn, rp); }
-						Color tc = me ? Color.FromArgb(150, 245, 210) : (i == 0 ? Color.FromArgb(255, 220, 110) : Color.White);
-						MiniGame.Txt(gr, (i + 1).ToString(), 9.5f, 2, i < 3 ? Color.FromArgb(255, 220, 110) : Color.FromArgb(190, 255, 255, 255), rr.X + 4f, rr.Y, 20f, rr.Height, StringAlignment.Center);
-						MiniGame.Txt(gr, pv[i].Key, 9.5f, me ? 1 : 0, tc, rr.X + 28f, rr.Y, 150f, rr.Height, StringAlignment.Near);
-						MiniGame.Txt(gr, pv[i].Value + "점", 9.5f, 1, tc, rr.Right - 86f, rr.Y, 80f, rr.Height, StringAlignment.Far);
-					}
-				}
-				MiniGame.Txt(gr, "최대 8글자 · Enter 로 등록", 10f, 0, Color.FromArgb(170, 255, 255, 255), 0, 372, MiniGame.W, 20, StringAlignment.Center);
-				Btn(gr, OkBtn, "등록하기", true);
-				if (Rank.On) MiniGame.Txt(gr, "온라인 랭킹에도 올라가요", 9.5f, 0, Color.FromArgb(140, 255, 226, 140), 0, 448, MiniGame.W, 18, StringAlignment.Center);
-			}
-			else
-			{
-				Card(gr, new RectangleF(22f, 96f, MiniGame.W - 44f, 356f));
-				if (newRecord && Spr.Get("ms_ch0") == null) { float wob = (float)Math.Sin(tt * 4) * 4f; Spr.Draw(gr, "ms_glow", 62f, 82f + wob, 76f, 76f, wob); Spr.Draw(gr, "ms_glow", MiniGame.W - 62f, 82f - wob, -76f, 76f, -wob); }
-				if (Spr.Get("ms_ch0") != null)
-				{
-					float wob2 = (float)Math.Sin(tt * 4) * 4f; string cp = newRecord ? "ms_ch0" : ((prevBest <= 0 || g.Score * 10 >= prevBest * 5) ? "ms_ch5" : (g.Score <= 0 ? "ms_ch4" : "ms_ch2")); string cq = newRecord ? "ms_ch3" : (cp == "ms_ch5" ? "ms_ch1" : cp);
-					if (newRecord) { Spr.Draw(gr, cp, 56f, 92f + wob2, 82f, 84f, 0f); Spr.Draw(gr, cq, MiniGame.W - 56f, 92f - wob2, -82f, 82f, 0f); }
-					else { Spr.Draw(gr, cp, 52f, 94f, 70f, 72f, 0f); Spr.Draw(gr, cq, MiniGame.W - 52f, 94f, -70f, 72f, 0f); }
-				}
-				if (Spr.Get("ms_ui_st1") != null)
-				{
-					float ratio = newRecord ? 1f : (prevBest > 0 ? g.Score / (float)prevBest : 0.5f); int ns = newRecord ? 3 : (ratio >= 0.7f ? 2 : (ratio >= 0.35f ? 1 : 0));
-					for (int si = 0; si < 3; si++) { string sn = si < ns ? "ms_ui_st1" : "ms_ui_st2"; float sc2 = si < ns && newRecord ? 1f + 0.06f * (float)Math.Sin(tt * 6 + si) : 1f; Spr.Draw(gr, sn, MiniGame.W / 2f + (si - 1) * 36f, 30f, 30f * sc2, 29f * sc2, 0f); }
-				}
-				if (newRecord && Spr.Get("ms_rib") != null) { Spr.Draw(gr, "ms_rib", MiniGame.W / 2f, 112f, 190f, 90f, 0f); MiniGame.Txt(gr, "신기록!", 21f, 2, Color.FromArgb(150, 8, 30, 100), 1f, 82f, MiniGame.W, 40, StringAlignment.Center); MiniGame.Txt(gr, "신기록!", 21f, 2, Color.White, 0, 81f, MiniGame.W, 40, StringAlignment.Center); } else MiniGame.Txt(gr, newRecord ? "신기록!" : "끝!", 24f, 2, newRecord ? Color.FromArgb(255, 214, 90) : Color.White, 0, 108, MiniGame.W, 40, StringAlignment.Center);
-				MiniGame.Txt(gr, g.Score + "점", 34f, 2, Color.White, 0, 146, MiniGame.W, 54, StringAlignment.Center);
-				{ string sub = newRecord ? (prevBest > 0 ? "이전 최고 " + prevBest + "점 → +" + (g.Score - prevBest) + "점 갱신!" : "첫 기록이에요!") : (prevBest > g.Score ? "최고 기록까지 " + (prevBest - g.Score) + "점 남았어요" : ""); MiniGame.Txt(gr, sub, 11f, 1, Color.FromArgb(255, 255, 214, 90), 0, 200, MiniGame.W, 22, StringAlignment.Center); }
-				using (Pen dp = new Pen(Color.FromArgb(60, 190, 215, 255), 1f)) gr.DrawLine(dp, 46f, 232f, MiniGame.W - 46f, 232f);
-				MiniGame.Txt(gr, g.Name + "  TOP 5", 10.5f, 1, Color.FromArgb(200, 170, 200, 255), 0, 238, MiniGame.W, 20, StringAlignment.Center);
-				for (int i = 0; i < board.Count; i++)
-				{
-					bool me = board[i].Key == thisKey && board[i].Value == g.Score; RectangleF rr = new RectangleF(38f, 262f + i * 26f, MiniGame.W - 76f, 23f);
-					if (me) using (GraphicsPath rp = Gfx.Round(rr, 11f)) { using (SolidBrush rb = new SolidBrush(Color.FromArgb(70, 120, 230, 190))) gr.FillPath(rb, rp); using (Pen rpn = new Pen(Color.FromArgb(150, 140, 235, 200), 1f)) gr.DrawPath(rpn, rp); }
-					Color tc = me ? Color.FromArgb(150, 245, 210) : (i == 0 ? Color.FromArgb(255, 220, 110) : Color.White);
-					MiniGame.Txt(gr, (i + 1).ToString(), 11f, 2, i < 3 ? Color.FromArgb(255, 220, 110) : Color.FromArgb(190, 255, 255, 255), rr.X + 6f, rr.Y, 22f, rr.Height, StringAlignment.Center);
-					MiniGame.Txt(gr, board[i].Key, 11f, (i == 0 || me) ? 1 : 0, tc, rr.X + 34f, rr.Y, 150f, rr.Height, StringAlignment.Near);
-					MiniGame.Txt(gr, board[i].Value + "점", 11f, 1, tc, rr.Right - 96f, rr.Y, 90f, rr.Height, StringAlignment.Far);
-				}
-				if (quipG != g || quipS != g.Score) { quip = Quips.Get(g.Key, g.Score, newRecord); quipG = g; quipS = g.Score; Bond.Game(); }
-				MiniGame.Txt(gr, quip, 11f, 1, Color.FromArgb(225, 255, 255, 255), 38, 408, MiniGame.W - 76, 44, StringAlignment.Center, true);
-				Btn(gr, ListBtn, gated ? "다음 게임" : "게임 메뉴", false); Btn(gr, AgainBtn, "다시 하기", true);
-			}
+			else if (state == 4) PaintName(gr);
+			else PaintResult(gr);
 			if (gAnim != null) gr.Restore(gAnim);
 			gr.Restore(gOx);
 		}

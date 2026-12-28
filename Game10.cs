@@ -20,7 +20,7 @@ internal sealed class FreeKickGame : MiniGame
 	public override string Costume { get { return "축구"; } }
 	public override string Name { get { return "프리킥"; } }
 	public override string Key { get { return "kick"; } }
-	public override string Desc { get { return "세기·감아차기로 골을 넣어요"; } }
+	public override string Desc { get { return "감아 차서 골을 넣어요"; } }
 	public override string Help { get { return "마우스로 골대 위 조준 → 왼쪽 아래 공을 눌러 맞출 곳 고르기(좌우=감기는 정도, 위=낮고 빠르게, 아래=띄워 차기 · A/D/W/S 키도 돼요)\n클릭 → 파워 게이지에서 원하는 세기에 클릭(세면 빠르지만 빗나가기 쉬워요) → 정확도 게이지 가운데 초록 칸에서 클릭하면 조준대로 정확히 차요\n처음엔 빈 골대 · 골을 넣을수록 골키퍼 → 수비벽 → 점프하는 벽 · 거리도 멀어져요 · 기회 3번"; } }
 	public override string RightText { get { return "골 " + goals + " · 기회 " + lives; } }
 	public override void Icon(Graphics g, float cx, float cy)

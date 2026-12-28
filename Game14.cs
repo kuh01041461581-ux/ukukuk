@@ -33,7 +33,7 @@
 		public override string Costume { get { return "g_tower"; } }
 		public override string Name { get { return "마룡이 랜덤타워디펜스"; } }
 		public override string Key { get { return "rtd"; } }
-		public override string Desc { get { return "랜덤 소환 · 합쳐서 더 강하게!"; } }
+		public override string Desc { get { return "합칠수록 강해지는 타워!"; } }
 		public override string Help { get { return "빈 칸을 누르면 코인으로 타워가 랜덤 소환돼요\n같은 종류·같은 등급 타워를 차례로 누르면 한 등급 위 타워로 합쳐져요\n위치 변경·리롤은 아래 아이템으로만! (웨이브 보상)\n적이 40마리를 넘으면 패배 · F 키 = 2배속 · Space 로 바로 시작"; } }
 		public override string RightText { get { return (Rd > 0 ? "Lv" + (Rd + 1) + " " : "") + "웨이브 " + Math.Max(1, Ww); } }
 		public override void Icon(Graphics g, float cx, float cy)

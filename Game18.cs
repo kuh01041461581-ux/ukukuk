@@ -14,7 +14,7 @@ internal sealed class KartGame : MiniGame
 	public override bool NoLimit { get { return true; } }
 	public override string Name { get { return "마룡이 카트"; } }
 	public override string Key { get { return "kart"; } }
-	public override string Desc { get { return "코스 9개 · 부스트·점프 발판 · CPU 5대와 3바퀴"; } }
+	public override string Desc { get { return "CPU 5대와 3바퀴 대결!"; } }
 	public override string Help { get { return "먼저 코스를 골라요\n←→(또는 마우스)로 핸들 · 가속은 자동 · ↓ 브레이크\n커브에서 스페이스/Shift로 드리프트 → 게이지를 모아 부스터!\n아이템은 Z·X·Ctrl(또는 칸 클릭) · 3바퀴를 먼저 돌면 1등!"; } }
 	public override string RightText { get { return lap < Laps ? (lap + 1) + "/" + Laps + "바퀴" : "완주"; } }
 	public override void Icon(Graphics g, float cx, float cy) { DrawKart(g, cx, cy + 16, 34f, Color.FromArgb(40, 170, 150), true, 0f, 0f, "ms_kart_me0"); }
@@ -862,7 +862,7 @@ internal sealed class KartGame : MiniGame
 	{
 		Bg(g, Color.FromArgb(40, 70, 120), Color.FromArgb(20, 36, 70));
 		Txt(g, "코스를 골라요", 17f, 2, Color.White, 0, 38, W, 30, StringAlignment.Center);
-		Txt(g, "카드를 누르거나 숫자 1~9 · ★ 이 많을수록 어려워요", 9f, 1, Color.FromArgb(200, 220, 235, 255), 0, 67, W, 16, StringAlignment.Center);
+		Txt(g, "카드를 누르거나 숫자 1~9 · 별이 많을수록 어려워요", 9f, 1, Color.FromArgb(200, 220, 235, 255), 0, 67, W, 16, StringAlignment.Center);
 		for (int k = 0; k < Th.Length; k++)
 		{
 			Thm th = Th[k]; RectangleF r = CardR(k); bool hv = k == hovCard, big = r.Width > 140f; if (hv) r.Inflate(3, 3); float ph = (float)Math.Round(r.Height * (big ? 0.63f : 0.6f)), hz = (float)Math.Round(ph * 0.7f), cx = r.X + r.Width / 2f;

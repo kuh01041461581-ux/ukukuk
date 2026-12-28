@@ -179,7 +179,7 @@ internal sealed class MemoryGame : MiniGame
 			if (face) { Image fi = this.face[sym[i] % 8]; if (fi != null) { float hh = r.Height - 14, ww = hh * fi.Width / fi.Height; if (ww > r.Width - 8) { ww = r.Width - 8; hh = ww * fi.Height / fi.Width; } Px.Img(g, fi, -ww / 2, -hh / 2, ww, hh); } else Sym(g, sym[i], 0, 0, 20, Mascot); }
 			g.Restore(gs);
 		}
-		if (combo >= 2 && comboT > 0) Txt(g, combo + " 콤보!  +" + 40 * Math.Min(combo, 5), 17f, 2, Color.FromArgb((int)(255 * Math.Min(1.0, comboT)), 255, 214, 90), 0, 76, W, 32, StringAlignment.Center); Txt(g, "카드를 눌러 뒤집어요", 11f, 0, Color.FromArgb(160, 255, 255, 255), 0, 532, W, 22, StringAlignment.Center);
+		if (combo >= 2 && comboT > 0) Txt(g, combo + " 콤보!  +" + 40 * Math.Min(combo, 5), 17f, 2, Color.FromArgb((int)(255 * Math.Min(1.0, comboT)), 255, 214, 90), 0, 76, W, 32, StringAlignment.Center); Txt(g, "카드를 눌러 뒤집어요", 11f, 0, Color.FromArgb(190, 255, 255, 255), 0, 541, W, 22, StringAlignment.Center);
 	}
 }
 
@@ -452,7 +452,7 @@ internal sealed class StressGame : MiniGame
 	private static readonly Color[] Pal = { Color.FromArgb(232, 84, 92), Color.FromArgb(238, 128, 60), Color.FromArgb(150, 96, 214), Color.FromArgb(70, 130, 232), Color.FromArgb(216, 80, 150), Color.FromArgb(90, 120, 150) };
 	public override string Name { get { return "클레이 사격"; } }
 	public override string Key { get { return "shoot"; } }
-	public override string Desc { get { return "두 발씩 쏘고 장전! 접시를 깨요"; } }
+	public override string Desc { get { return "날아가는 접시를 맞혀요"; } }
 	public override string Help { get { return "마우스로 조준하고 클릭해서 쏴요 (스페이스도 돼요)\n두 발까지 연속으로 쏠 수 있고, 두 발을 다 쏘면 장전해야 해요\n날아가는 접시(악성 민원 · 야근 · 결재 대기…)를\n샷건으로 한 번에 깨뜨려요! (부채꼴로 퍼져서 두 개도 한 번에) 월급 · 칭찬 · 연차 접시는 감점,\n금색 '퇴근!' 접시는 시간 +3초"; } }
 	public override string RightText { get { return Math.Ceiling(left) + "초"; } }
 	public override bool Crosshair { get { return true; } }

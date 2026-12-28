@@ -453,7 +453,7 @@ internal sealed class SlingGame : MiniGame
 	public override string Costume { get { return "g_sling"; } }
 	public override string Name { get { return "새총"; } }
 	public override string Key { get { return "sling"; } }
-	public override string Desc { get { return "새총으로 민원 탑을 무너뜨려요"; } }
+	public override string Desc { get { return "민원 탑을 무너뜨려요"; } }
 	public override string Help { get { return "공을 뒤로 당겼다 놓으면 날아가요\n통나무가 굴러 부딪히면 민원도 쓰러져요\n공은 5발 · 민원을 다 없애면 다음 판 (적게 쏠수록 ★ 보너스)\n아래 특수탄을 눌러 고르고 쏘세요: 관통(민원 통과) · 바운스(튕김) · 폭탄 · 불꽃(나무 벽) · 얼음(파편)\nTNT 통을 맞히면 폭발! · 홀수 판 클리어 → 묵직한 공 · 2판부터 공중에서 클릭하면 분열"; } }
 	public override string RightText { get { return "공 " + shots + "발"; } }
 	public override void Reset() { heavy = 0; splitCharge = 0; for (int i = 0; i < 6; i++) stock[i] = 0; stock[1] = 1; stock[2] = 1; sel = 0; impPend = false; fxT = 0; Score = 0; Over = false; wave = 0; shots = 5; msg = ""; msgT = 0; wasHold = false; NewWave(); }

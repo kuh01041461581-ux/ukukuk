@@ -19,7 +19,7 @@ internal sealed class CurlGame : MiniGame
 	public override string Name { get { return "컬링"; } }
 	public override bool OwnStart { get { return true; } }
 	public override string Key { get { return "curl"; } }
-	public override string Desc { get { return "CPU와 대결! 회전을 줘서 휘어 던져요"; } }
+	public override string Desc { get { return "돌을 휘어 던지는 대결!"; } }
 	public override string Help { get { return "CPU와 번갈아 돌을 4개씩 밀어요 · 과녁 중심에 가장 가까운 쪽이 점수를 가져가요\n① 마우스로 방향을 잡고 누르면 방향이 고정돼요 ② 누른 채 좌우로 끌면 회전(휘어짐)\n③ 힘 게이지가 알맞을 때 놓기 · 미끄러지는 동안 스톤 앞쪽(노란 영역)을 누르고 있으면 문질러서 더 멀리·곧게 가요\n노란 선(힘 부족) 앞에서 멈춘 돌은 빠져요 · 상대 돌을 쳐내도 돼요\nCPU가 던진 돌도 앞을 누르고 있으면 비질할 수 있어요 → 더 멀리 미끄러져 과녁을 지나치게!"; } }
 	public override string RightText { get { return "나 " + myPts + " : " + cpuPts + " CPU"; } }
 	public override void Icon(Graphics g, float cx, float cy)
@@ -285,7 +285,7 @@ internal sealed class RhythmGame : MiniGame
 	public override string Costume { get { return "g_rhythm"; } }
 	public override string Name { get { return "리듬 도장"; } }
 	public override string Key { get { return "rhythm"; } }
-	public override string Desc { get { return "반주에 맞춰 도장을 찍어요 (누른 음이 선율)"; } }
+	public override string Desc { get { return "반주에 맞춰 도장 쾅!"; } }
 	public override string Help { get { return "도장이 아래 동그라미에 닿을 때 ← ↓ →(또는 A S D)나 해당 줄을 클릭 · 정확할수록 고득점\n노란 긴 막대는 꾹 · ×3 테두리는 세 번 연타 · 이어진 두 도장은 동시에\n검은 폭탄(×)은 누르지 마세요 · 금빛 노트 +8점\n놓치면 에너지가 줄고, 다 떨어지면 탈락 · 약 40초"; } }
 	public override string RightText { get { return combo >= 2 ? combo + "연속" : ""; } }
 	public override void Icon(Graphics g, float cx, float cy)
@@ -452,7 +452,7 @@ internal sealed class RunGame : MiniGame
 	public override string Costume { get { return "g_run"; } }
 	public override string Name { get { return "마룡이 런"; } }
 	public override string Key { get { return "run"; } }
-	public override string Desc { get { return "길을 바꾸고 점프하며 끝없이 달려요"; } }
+	public override string Desc { get { return "피하고 점프하며 달려요"; } }
 	public override string Help { get { return "← → (또는 화면 왼쪽·오른쪽 클릭)으로 길을 바꾸고, ↑ · 스페이스 (또는 화면 위쪽 클릭)로 점프해요\n콘·바리케이드는 피하고, 낮은 서류 더미는 점프로 넘어요 · 동전을 모아요\n파란 방패는 한 번 막아 주고, 자석은 동전을 끌어와요\n초록 버섯을 먹으면 6초 동안 커져서 장애물을 부수며 달려요 · 하트 3개"; } }
 	public override string RightText { get { return "하트 " + lives + " · 단계 " + stage; } }
 	public override void Icon(Graphics g, float cx, float cy)
@@ -637,7 +637,7 @@ internal sealed class FlapGame : MiniGame
 	public override bool WideCap { get { return true; } }
 	public override string Name { get { return "마룡이 날기"; } }
 	public override string Key { get { return "flap"; } }
-	public override string Desc { get { return "탄막을 뚫고 보스를 쓰러뜨려요"; } }
+	public override string Desc { get { return "탄막을 뚫고 보스까지!"; } }
 	public override string Help { get { return "마우스(또는 방향키·WASD)로 움직여요 · 미사일은 자동 발사!\n적의 빨강·분홍 탄환만 피하세요 (몸통 판정은 가운데 흰 점뿐)\n클릭(스페이스) = 필살기: 탄환을 지우고 큰 피해 (맞을 때 자동 발동도 해요)\n아이템 P 강화 · A 보조포대 · S 속도 · B 필살기 · ★ 점수 · 보스를 잡으면 아이템 우수수!"; } }
 	public override string RightText { get { return "필살기 " + bombs; } }
 	public override void Icon(Graphics g, float cx, float cy)

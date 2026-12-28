@@ -18,7 +18,7 @@ internal static class WinBench
 	private static void W(string s) { Console.WriteLine(s); sb.AppendLine(s); }
 	public static void Run(string mode, string dir, string arg)
 	{
-		outDir = dir; Directory.CreateDirectory(dir); Application.EnableVisualStyles(); using (Bitmap wb = new Bitmap(4, 4)) using (Graphics wg = Graphics.FromImage(wb)) wg.Clear(Color.Red);
+		outDir = dir; Directory.CreateDirectory(dir); if (mode == "wins") { Wins(arg); return; } Application.EnableVisualStyles(); using (Bitmap wb = new Bitmap(4, 4)) using (Graphics wg = Graphics.FromImage(wb)) wg.Clear(Color.Red);
 		try
 		{
 			if (mode == "gdip") Gdip();
@@ -188,9 +188,17 @@ internal static class WinBench
 				ln += (r.Avg.ToString("0.0") + "/" + r.Med.ToString("0.0") + "/" + r.P95.ToString("0.0") + "/" + r.Max.ToString("0") + (c.Value < 0 ? " q" + r.Ql : "")).PadLeft(30); if (r.Errs > 0) er += " [오류 " + r.Errs + " " + r.Err + "]";
 				if (prof) { W("  -- " + m.Key + " 배율 " + c.Key + " 화질 " + c.Value + " 평균 " + r.Avg.ToString("0.0") + "ms"); foreach (string s in Prof.Dump(Math.Max(1, r.N), top)) W("     " + s); }
 			}
-			W(ln + er);
+			GC.Collect(); GC.WaitForPendingFinalizers(); using (Process pr = Process.GetCurrentProcess()) W(ln + er + "  | " + (pr.PrivateMemorySize64 / 1048576) + "MB (관리 " + GC.GetTotalMemory(false) / 1048576 + ")" + CacheMB());
 		}
 		if (File.Exists(lp)) { string t = File.ReadAllText(lp); W("== error.log (" + t.Length + "자)"); W(t.Substring(0, Math.Min(6000, t.Length))); } else W("== error.log 없음");
+	}
+	// 그림 캐시가 차지하는 메모리(MB): 원본 · 크기 맞춘 그림 · 배경 · 글씨
+	private static string CacheMB()
+	{
+		Func<object, double> mb = null; HashSet<object> seen = new HashSet<object>(); mb = delegate(object o) { if (o == null || !seen.Add(o)) return 0; Bitmap b = o as Bitmap; try { if (b != null) return b.Width * (double)b.Height * 4 / 1048576; } catch { return 0; } System.Collections.IDictionary d = o as System.Collections.IDictionary; double s = 0; if (d != null) { foreach (object v in d.Values) s += mb(v); return s; } System.Collections.IEnumerable en = o as System.Collections.IEnumerable; if (en != null && !(o is string)) { foreach (object v in en) s += mb(v); return s; } if (o.GetType().IsClass && !(o is string)) foreach (string n in new[] { "B", "Bmp" }) { FieldInfo f = o.GetType().GetField(n, BF); if (f != null) s += mb(f.GetValue(o)); } return s; };
+		StringBuilder q = new StringBuilder(); Assembly a = typeof(MaryongGame).Assembly; foreach (string[] n in new[] { new[] { "원본", "Spr", "cache" }, new[] { "맞춘", "ImgCache", "cache" }, new[] { "배경", "Px", "exs" }, new[] { "변환", "Px", "conv" }, new[] { "띠", "Scene", "strips" }, new[] { "글씨", "MiniGame", "txtCache" }, new[] { "단색배경", "MiniGame", "bgCache" }, new[] { "색조", "Vfx", "tint" }, new[] { "옷", "Program", "outfitCache" } })
+			try { Type t = a.GetType(n[1]); FieldInfo f = t == null ? null : t.GetField(n[2], BF); if (f == null) continue; double v = mb(f.GetValue(null)); if (v > 0.05) q.Append(" " + n[0] + " " + v.ToString("0.0")); } catch { }
+		return q.ToString();
 	}
 	private sealed class Timer0 { private readonly object t; public Timer0(object o) { t = o; } public void Stop() { Call(t, "Stop"); } }
 	// ── 실제 앱을 그대로 켜서(트레이·펫·설정 포함) 창을 하나씩 열어 보고, 마지막에 게임을 실제로 돌려 초당 프레임을 재요 ──
@@ -213,8 +221,8 @@ internal static class WinBench
 		add("06_confetti", delegate { SM("Confetti", "Fire", new Rectangle(200, 100, 600, 500)); }); add("07_arcade", delegate { MaryongGame.OpenMenu(); }); add("07_arcade_wide", delegate { MaryongGame c = (MaryongGame)Get(typeof(MaryongGame), "cur"); c.ClientSize = new Size(669, 558); });
 		string[] play = (arg.Length > 0 ? arg : "flap+kart+volley+surv+hall").Split('+'); foreach (string p0 in play) { string pk = p0; add("08_play_" + pk, delegate { MaryongGame c = (MaryongGame)Get(typeof(MaryongGame), "cur"); if (c == null || c.IsDisposed) MaryongGame.OpenGame(pk); else { Set(c, "state", 0); MaryongGame.OpenGame(pk); } c = (MaryongGame)Get(typeof(MaryongGame), "cur"); c.Activate(); Call(c, "StartGame"); Set(c, "introT", 0f); MiniGame g = (MiniGame)Get(c, "g"); try { g.Click(120, 200); } catch { } }); }
 		add("09_close", delegate { MaryongGame c = (MaryongGame)Get(typeof(MaryongGame), "cur"); if (c != null) c.Close(); });
-		int k = -1; bool shot = false; Timer t = new Timer(); t.Interval = 4000; string cur = "";
-		t.Tick += delegate
+		int k = -1; bool shot = false; Timer t = null; string cur = "";
+		EventHandler step = delegate
 		{
 			t.Stop();
 			try
@@ -226,7 +234,9 @@ internal static class WinBench
 			catch (Exception ex) { W("!! 단계 " + cur + " " + ex); }
 			t.Start();
 		};
-		t.Start(); SM("Program", "Main"); W("앱이 먼저 끝났어요");
+		// 앱의 메시지 루프가 돌기 시작한 뒤에 단계를 시작해요 (미리 창을 만들면 앱의 오류 처리 설정이 실패해요)
+		System.Threading.Thread th = new System.Threading.Thread(delegate() { Control ui = null; for (int i = 0; i < 100; i++) { System.Threading.Thread.Sleep(300); ui = (Control)Fld(typeof(Program), "ui").GetValue(null); if (ui != null && ui.IsHandleCreated) break; } System.Threading.Thread.Sleep(2500); if (ui == null) { W("앱 창을 못 찾았어요"); Environment.Exit(3); } ui.BeginInvoke((Action)delegate { t = new Timer(); t.Interval = 1500; t.Tick += step; t.Start(); }); });
+		th.IsBackground = true; th.Start(); SM("Program", "Main"); W("앱이 먼저 끝났어요"); Environment.Exit(4);
 	}
 	private static void Scenes(string arg)
 	{

@@ -1,3 +1,4 @@
 # 폴더  모드  인자
 new wins flap+kart+volley+hall
-base wins flap+kart+volley+hall
+base games steps=600,every=10,0.93@0
+new games steps=600,every=10,0.93@0,shots

@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           cd w; grep -v '^#' ../new/bench/run.txt | tr -d '\r' | while read -r k mode args; do
-            [ -n "$k" ] || continue; echo "::group::$k $mode $args"; (cd $k && timeout 1500 ./launch.exe app.exe $mode ../out_${k}_$mode "$args" </dev/null) || echo "종료 코드 $?"; echo "::endgroup::"
+            [ -n "$k" ] || continue; echo "::group::$k $mode $args"; (cd $k && timeout 420 ./launch.exe app.exe $mode ../out_${k}_$mode "$args" </dev/null) || echo "종료 코드 $?"; echo "::endgroup::"
           done
       - uses: actions/upload-artifact@v4
         if: always()

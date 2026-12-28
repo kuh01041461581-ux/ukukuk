@@ -16,6 +16,44 @@ def flesh(D):
     L = a @ np.array([.3, .59, .11]); o = D.copy()
     for c in range(3): o[..., c] = np.where(m, np.interp(L, [k for k, _ in TONE], [v[c] for _, v in TONE]).round(), a[..., c]).astype(np.uint8)
     return o
+# 여자 시장의 살을 하얗게: 지금 살색(어두운 쪽부터)과 하얀 쪽으로 옮기는 비율. FAIR=0 이면 원래 색, 1 이 기본, 1.25 면 아주 하얗다
+FAIR = float(os.environ.get('FAIR', '1')); LW = np.array([.3, .59, .11])
+SKIN = [(158, 71, 52), (177, 81, 58), (206, 105, 75), (219, 117, 83), (229, 130, 92), (238, 142, 100), (247, 156, 108), (251, 168, 116), (252, 177, 124), (252, 184, 133), (253, 191, 143), (253, 200, 154), (253, 204, 161), (252, 210, 178), (254, 226, 203), (255, 244, 232)]
+PALE = [0, .12, .27, .33, .38, .42, .46, .48, .49, .50, .51, .53, .54, .56, .62, .75]; HAIR = [(20, (39, 16, 17)), (33, (55, 22, 22)), (45, (78, 32, 29)), (62, (104, 41, 33)), (85, (138, 57, 42))]
+TAIL = ('angry', 's3_angry', 's4_calm', 's4_happy', 's4_angry', 's5_calm', 's5_happy', 's5_angry')   # 눈썹 모양이 평소와 다른 얼굴
+def hue(a):
+    r, g, b = [a[..., i].astype(float) for i in range(3)]; mx = np.maximum(np.maximum(r, g), b); d = np.maximum(mx - np.minimum(np.minimum(r, g), b), 1e-6); return np.where(mx == r, (g - b) / d * 60, 180.)
+def step(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def flesh_zone(a, keep):
+    """살 덩어리(이목구비 포함). 머리카락의 밝은 결은 덩어리가 작아 빠진다"""
+    from scipy import ndimage as ndi
+    h = hue(a); m = keep & (h > 10) & (h < 44) & (a[..., 0] > 228) & (a[..., 1] > 138); lb, n = ndi.label(m); z = ndi.sum(m, lb, range(1, n + 1)); m = np.isin(lb, 1 + np.nonzero(z >= 25)[0]); m |= ndi.binary_closing(m, iterations=3); return ndi.binary_dilation(ndi.binary_fill_holes(m), iterations=2) & keep
+def pale(a, zone, k):
+    """살색만 밝기별로 하얀 쪽 색표로 옮긴다. 입술(붉은 색상)·눈썹(어두운 색)·옷은 그대로"""
+    L = a.astype(float) @ LW; h = hue(a); s = (step(h, 7, 14) * (1 - step(h, 38, 46)) * (L > 95) * zone)[..., None]; c = np.array(SKIN, float); c = np.c_[c @ LW, c + (np.array([255, 250, 247.]) - c) * np.array(PALE)[:, None] * k]
+    return (a * (1 - s) + np.stack([np.interp(L, c[:, 0], c[:, i]) for i in (1, 2, 3)], -1) * s).round().clip(0, 255).astype(np.uint8)
+def fair(full, keep, oval, dressed, k=None):
+    """살을 하얗게. 평소 그림의 살 자리를 모두에게 쓰고 표정(타원)·대머리·폭탄머리는 바뀐 자리에 제 그림의 살 자리를 더한다 → 조각 경계의 화소가 서로 같다. 반환 (그림, 표정 조각 자리)"""
+    k = FAIR if k is None else k; yy, xx = np.mgrid[0:B.H, 0:B.W]; x = xx - (NECK['nx'] if dressed else B.MIDX['f']); y = yy - (NECK['down'] if dressed else 0); base = full['base']; box = lambda a, b, c, d: (x >= a) & (x <= b) & (y >= c) & (y <= d)
+    ear = box(-30, -20, 72, 86) | box(18, 27, 72, 86); neck = box(-16, 16, 98, 112); own = flesh_zone(base, keep['base']) | ((ear | neck) & keep['base'] & (base[..., 0] > 150)); F = {}   # 귀·목 그늘은 머리카락 결과 색이 같아 자리로 정한다
+    for n, a in full.items():
+        z = {'thin': B.THIN.get('f'), 'perm': B.PERM.get('f')}.get(n); f = flesh_zone(a, keep[n]); h = hue(a); L = a.astype(float) @ LW
+        zone = own | (oval & f) if z is None else np.where(z, f | (ear & (a[..., 0] > 150) & (h > 8) & (h < 32)), own); o = pale(a, zone, k)
+        if dressed and k > 0:                              # 드레스에 이은 목: 오른쪽의 짙은 얼룩은 둘레 그늘 색으로, 머리끝의 보랏빛 테두리는 머리색으로
+            q = np.ones_like(neck) if z is None else ~z; o[q & box(7, 13, 102, 109) & (a[..., 0] > 150) & (h > 8) & (h < 30) & (L < 142)] = pale(np.array([[[219, 117, 83]]]), np.ones((1, 1), bool), k)[0, 0]
+            e = q & box(-34, 34, 94, 124) & (L < 90) & ((a == (44, 26, 28)).all(-1) | ((h < 0) & (a[..., 2] > a[..., 1] + 8) & (a[..., 0] < 125))); o[e] = np.stack([np.interp(L[e], [v for v, _ in HAIR], [c[i] for _, c in HAIR]) for i in range(3)], -1).round()
+        F[n] = o
+    if k > 0:                                              # 표정 타원 밖에 남던 평소 얼굴의 눈썹 꼬리·속눈썹 끝을, 눈썹이 바뀐 얼굴에서만 살로 덮는다
+        at = lambda u, v: (v + (NECK['down'] if dressed else 0), u + (NECK['nx'] if dressed else B.MIDX['f'])); W = F['base']; skin = {(u, v): W[at(u, 60 if v < 62 else 64)] for u in (15, 16, 17) for v in (61, 62, 63)}; skin.update({(u, v): W[at(u, 66)] for u in (16, 17) for v in (67, 68, 69)}); oval = oval.copy()
+        for q, c in skin.items():
+            if oval[at(*q)]: continue
+            for n in F:
+                if n in TAIL: F[n][at(*q)] = c
+            oval[at(*q)] = True
+        for n, Z in (('thin', B.THIN), ('perm', B.PERM)):  # 대머리·폭탄머리: 왼쪽 눈썹 끝에 비치던 평소 앞머리 끝 두 점
+            if n in F and 'f' in Z:
+                for v in (64, 65): F[n][at(-15, v)] = F[n][at(-16, v)]; Z['f'][at(-15, v)] = True
+    return F, oval
 def dress(full, keep, oval, cut, chin):
     D = flesh(np.asarray(Image.open(M.root + '/assets/gpt/bust/body_dress.png').convert('RGBA'))); dx = NECK['nx'] - B.MIDX['f']; dn = NECK['down']; F, K = {}, {}
     for n in full:
@@ -36,6 +74,7 @@ def main():
     for w in ('m0', 'f', 'm2'):
         r, pz = R[w]; [t.update({w: z}) for t, z in zip((B.PERM, B.THIN), pz) if z is not None]; full, keep, oval, cut, chin, miss = r; bad += len(miss)
         if w == 'f' and not suit: full, keep, oval, cut, chin = dress(full, keep, oval, cut, chin)
+        if w == 'f': full, oval = fair(full, keep, oval, not suit)
         for t in '345':
             for e, o in (('calm', 'base'), ('happy', 'happy'), ('angry', 'angry')):
                 if f's{t}_{e}' not in full: full[f's{t}_{e}'] = full[o]; keep[f's{t}_{e}'] = keep[o]

@@ -4,7 +4,7 @@ package com.seoultycoon.st2;
 final class GfxLib {
     static final String G = "org/kwis/msp/lcdui/Graphics";
     static int makeGfx(Host H, Surf s) { int h = H.newObj(H.classfor(G)); H.st.put(h, s); return h; }
-    static int newImage(Host H, Surf s) { int h = H.newObj(H.classfor("org/kwis/msp/lcdui/Image")); H.st.put(h, s); return h; }
+    static int newImage(Host H, Surf s) { int h = H.newObj(H.classfor("org/kwis/msp/lcdui/Image")); H.st.put(h, s); H.heap.pixNew += 4L * s.w * s.h * (1 + Surf.K * Surf.K); return h; }
     static Surf surf(Host H, int h) { return (Surf) H.st.get(h); }
     static Surf decode(Host H, byte[] d) {
         int[] wh = new int[2]; int[] px = H.pf.decodePng(d, wh); if (px == null) return null;
@@ -203,6 +203,7 @@ final class GfxLib {
     static { String[][] m = {{"롯데시네", "롯데시네마"}, {"코스트코점", "코스트코 익산점"}, {"WL호텔", "웨스턴라이프호텔"}, {"테슬라본사", "테슬라 익산본사"}, {"KTX익산", "KTX 익산역"}, {"예술전당", "익산예술의전당"},
         {"마룡식당", "마룡이식당"}, {"원광대병원 ", "원광대병원"}, {"원광대학교 ", "원광대학교"}, {"익산 야구장", "익산야구장"}}; for (String[] e : m) FULL.put(e[0], e[1]); }
     static String fullName(String s) { String f = FULL.get(s); return f != null ? f : s; }
+    static void clearLeft(byte[] m, int w, int h, int n) { if (m != null) for (int j = 0; j < h; j++) for (int i = 0; i < Math.min(n, w); i++) m[j * w + i] = 0; }
     static boolean special(Host H, Surf dst, Surf src, int x, int y) {
         if (!dst.hasClip) return false;
         int cx = dst.cx, cy = dst.cy, cw = dst.cw, ch = dst.ch;
@@ -219,6 +220,7 @@ final class GfxLib {
         if (src.w == 30 && src.h == 80 && ch <= 14) {                                                    // 비서 이름표: 원본은 글자 그림(8명 x 3글자). 이름 칸에 맞춰 고해상도 글꼴로 직접 쓴다
             int row = Math.round((float) (cy - y) / 10f); if (row < 0 || row >= SEC_NAMES.length) return false;
             int sc = dst.color; boolean hcn = dst.hasClip; dst.hasClip = false; int[] dm = new int[2]; byte[] m = H.pf.renderText(SEC_NAMES[row], dm); int[] d2 = new int[2]; byte[] hm = H.pf.renderTextHd(SEC_NAMES[row], cw * Surf.K, d2);
+            if (cy >= 70 && cx > 50) { clearLeft(m, dm[0], dm[1], 2 * cw / 3); clearLeft(hm, d2[0], d2[1], 2 * cw / 3 * Surf.K + 1); }   // 뒤에 겹친 탭은 끝 글자만 보인다 → 앞 글자 끝이 점으로 비어져 나오지 않게 지운다
             dst.setColor(0x000000); dst.drawMask(m, dm[0], dm[1], cx + 1, cy - 1, hm, d2[0], d2[1]); dst.setColor(0xFFFFFF); dst.drawMask(m, dm[0], dm[1], cx, cy - 2, hm, d2[0], d2[1]);
             dst.color = sc; dst.hasClip = hcn; return true; }
         if (src.w == 70 && src.h == 9) {                                                                 // 시청 팝업 메뉴 라벨

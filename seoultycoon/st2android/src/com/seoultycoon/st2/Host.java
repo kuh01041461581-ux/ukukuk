@@ -16,7 +16,8 @@ public final class Host {
 
     public final ThumbVm vm = new ThumbVm();
     final Platform pf;
-    int lowPtr = LOW, hiPtr = HI, hiMapped = HI;
+    int lowPtr = LOW;
+    final Heap heap;                        // 객체·핸들이 사는 높은 힙(자리 배정과 청소)
 
     // ---- 호스트 함수(매직 주소)
     interface Fn { long call(int[] a, int[] s); }
@@ -27,7 +28,7 @@ public final class Host {
     int magicPtr = ThumbVm.MAGIC;
 
     public Host(Platform pf, byte[] image) {
-        this.pf = pf;
+        this.pf = pf; heap = new Heap(this);
         vm.map(BASE, IMGSZ); vm.map(STACK, STACK_SZ); vm.map(LOW, LOW_SZ); vm.map(ThumbVm.MAGIC, 0x1000); vm.map(0, 0x1000);
         vm.write(BASE, image, 0, image.length);
         vm.hook = this::onHost;
@@ -47,7 +48,7 @@ public final class Host {
             (a, s) -> { long n = ((long) a[1] << 32) | (a[0] & 0xffffffffL), d = ((long) a[3] << 32) | (a[2] & 0xffffffffL);
                 if (d == 0) { vm.r[2] = 0; vm.r[3] = 0; return 0; } long q = n / d, m = n % d; vm.r[2] = (int) m; vm.r[3] = (int) (m >> 32); return q; },
             (a, s) -> { int b = a[0]; for (int i = 0; i < 8; i++) w32(b + 4 * i, vm.r[4 + i]); w32(b + 32, vm.r[12]); w32(b + 36, vm.r[13]); w32(b + 40, vm.r[14]); return 0; },
-            (a, s) -> { int b = a[0]; for (int i = 0; i < 8; i++) vm.r[4 + i] = r32(b + 4 * i); vm.r[12] = r32(b + 32); vm.r[13] = r32(b + 36); vm.r[14] = r32(b + 40); return a[1] == 0 ? 1 : a[1]; }};
+            (a, s) -> jump(a[0], a[1])};
         String[] nm = {"memset", "memcpy", "ldivmod", "setjmp", "longjmp"};
         for (int i = 0; i < 5; i++) {
             HFn h = new HFn(); h.name = nm[i]; h.ret = i == 2 ? 'J' : 'I'; h.fn = fn[i]; hfns.add(h);
@@ -58,11 +59,7 @@ public final class Host {
     }
 
     // ================================================================ 메모리 헬퍼
-    int alloc(int n) {                       // 높은 힙(객체/핸들) — 필요 시 페이지 추가 매핑
-        n = (n + 15) & ~15; int a = hiPtr; hiPtr += n;
-        while (hiMapped < hiPtr) { vm.map(hiMapped, 0x10000); hiMapped += 0x10000; }
-        return a;
-    }
+    int alloc(int n) { return heap.alloc(n, Heap.PERM); }      // 높은 힙의 영구 블록(표·런타임 자료). 객체는 newObj/newArray
     int allocLow(int n) { n = (n + 15) & ~15; int a = lowPtr; lowPtr += n; if (lowPtr > LOW + LOW_SZ) throw new IllegalStateException("low heap"); return a; }
     int r32(int a) { return vm.r32(a); }
     void w32(int a, int v) { vm.w32(a, v); }
@@ -97,7 +94,7 @@ public final class Host {
         if (h.ret == 'J' || h.ret == 'D') { vm.r[1] = (int) (v >>> 32); vm.r[0] = (int) v; } else vm.r[0] = (int) v;
     }
     public String describe(int body) { int C = vm.r32(body) >>> 5; int I = vm.r32(C + 8); StringBuilder sb = new StringBuilder(cstr(vm.r32(I), 60) + " size=" + vm.u16(I + 0x1a) + " nf=" + vm.u16(I + 0x20) + " fields:"); int fa = vm.r32(I + 0x14); for (int i = 0; i < vm.u16(I + 0x20) && i < 40; i++) { int F = vm.r32(fa + 4 * i); sb.append(" [" + i + " off=" + vm.r32(F + 0xc) + "]"); } return sb.toString(); }
-    boolean verbose = false; public int hiEnd() { return hiPtr; } public void vmWatch(int a) { vm.watch = a; } public void vmWatchVal(int v) { vm.watchVal = v; } public void setVerbose(boolean v) { verbose = v; }
+    boolean verbose = false; public int hiEnd() { return heap.limit(); } public void vmWatch(int a) { vm.watch = a; } public void vmWatchVal(int v) { vm.watchVal = v; } public void setVerbose(boolean v) { verbose = v; }
     public java.io.PrintStream trace;
     public final ArrayList<String> recent = new ArrayList<>();
     public int dateYear = 1, dateMonth = 1; public String defaultName = "시장";
@@ -206,14 +203,17 @@ public final class Host {
     final HashMap<Integer, int[]> ar = new HashMap<>();      // 핸들 -> {body, n, esz}
     int newObj(int C) {
         int size = u16(r32(C + 8) + 0x1a);
-        int body = alloc(4 + size + 8); w32(body, C << 5);
-        int h = alloc(8); w32(h, body); return h;
+        int body = heap.alloc(4 + size + 8, Heap.OBJ); w32(body, C << 5);
+        int h = heap.alloc(8, Heap.HANDLE); w32(h, body); return h;
     }
     int newArray(int C, int n, int esz) {
         if (n < 0 || (long) n * esz > 4_000_000L) { pf.log("!!! huge array " + n + " " + esz); vm.stop = true; threw = true; n = 0; }
-        int body = alloc(8 + n * esz + 8); w32(body, C << 5); w32(body + 4, n);
-        int h = alloc(8); w32(h, body); ar.put(h, new int[]{body, n, esz}); return h;
+        int body = heap.alloc(8 + n * esz + 8, primArray(C) ? Heap.PRIM : Heap.OBJ); w32(body, C << 5); w32(body + 4, n);
+        int h = heap.alloc(8, Heap.HANDLE); w32(h, body); ar.put(h, new int[]{body, n, esz}); return h;
     }
+    final HashMap<Integer, Boolean> primCls = new HashMap<>();
+    /** 숫자 배열([B [I …)인가: 안에 핸들이 있을 수 없으므로 청소할 때 내용을 훑지 않는다 */
+    boolean primArray(int C) { Boolean b = primCls.get(C); if (b == null) { String nm = cstr(r32(r32(C + 8)), 60); b = nm.length() == 2 && nm.charAt(0) == '['; primCls.put(C, b); } return b; }
     int[] arrInfo(int h) { int[] i = ar.get(h); if (i != null) return i; int body = r32(h); return new int[]{body, r32(body + 4), 1}; }
     int jstr(String s) { int h = newObj(classfor("java/lang/String")); st.put(h, s); return h; }
     String pystr(int h) { if (h == 0) return null; Object o = st.get(h); return o instanceof String ? (String) o : ""; }
@@ -316,8 +316,26 @@ public final class Host {
             return newArray(classfor("[" + (nm.startsWith("[") ? nm : "L" + nm + ";")), a[1], 4);
         }
         if (a[2] == BASE + 0x7bd65) return a[1];                             // checkcast
-        pf.log("!!! THROW " + cstr(a[0], 80) + String.format(" lr=%x", vm.r[14] - BASE)); vm.stop = true; threw = true; return 0;
+        return raise(cstr(a[0], 80));
     }
+    // ================================================================ 예외(try/catch)
+    /** 실행 중인 try 구역의 사슬이 걸리는 칸(런타임의 스레드 구조체 +0x20). 구역 = {메소드, this, 바깥 구역, 지금 바이트코드 위치, 예외 객체, 함수표, setjmp 버퍼...} */
+    int tryTop() { return r32(r32(BASE + 0xad8d0)) + 0x20; }
+    /** 예외 던지기: 메소드의 예외표(+8, 개수 +0x10, 항목 {시작, 끝, 처리기, 종류})를 안쪽 구역부터 찾아 그 처리기로 건너간다.
+     *  이 게임의 catch 는 모두 java/lang/Exception 이라 종류는 따지지 않아도 된다. 잡는 곳이 없으면 그 스레드(또는 이번 콜백)만 끝난다.
+     *  (예전에는 예외가 나면 게임 전체가 멈췄다. 예: 시청 > 정보 > 학교·지역의 "접속중입니다") */
+    long raise(String name) {
+        int top = tryTop(), f = r32(top);
+        for (int g = 0; f != 0 && g < 64; g++, f = r32(f + 8)) {
+            int m = r32(f), pc = r32(f + 0xc), tb = r32(m + 8);
+            for (int i = 0, n = u16(m + 0x10); i < n; i++) { int e = r32(tb + 4 * i); if (pc < r32(e) || pc >= r32(e + 4)) continue;
+                pf.log("CATCH " + name + String.format(" lr=%x -> %s @%x", vm.r[14] - BASE, cstr(r32(m + 0xc), 80), r32(e + 8)));
+                w32(top, f); w32(f + 0x10, newObj(classfor("java/lang/Exception"))); return jump(f + 0x18, r32(e + 8)); }
+        }
+        pf.log("!!! THROW " + name + String.format(" lr=%x", vm.r[14] - BASE)); vm.stop = true; threw = true; return 0;
+    }
+    /** longjmp: setjmp 가 b 에 적어 둔 레지스터를 되돌려, 그 자리로 v 를 들고 돌아간다 */
+    int jump(int b, int v) { for (int i = 0; i < 8; i++) vm.r[4 + i] = r32(b + 4 * i); vm.r[12] = r32(b + 32); vm.r[13] = r32(b + 36); vm.r[14] = r32(b + 40); return v == 0 ? 1 : v; }
     long jbAastore(int[] a, int[] s) {
         int arr = a[0], idx = a[1], val = a[2];
         if (a[3] == BASE + 0x7bf5d) { int[] dims = new int[a[1]]; for (int i = 0; i < dims.length; i++) dims[i] = r32(a[2] + 4 * i); return multi(a[0], dims, 0); }
@@ -350,9 +368,9 @@ public final class Host {
 
     // ================================================================ 이미지 코드 호출(중첩 포함)
     void nested(int code, int... args) {
-        int[] ctx = vm.save(); boolean st0 = vm.stop;
+        int[] ctx = vm.save(); boolean st0 = vm.stop; int top = tryTop(), keep = r32(top); w32(top, 0);     // 바깥 코드의 catch 로 건너뛰지 않게 구역 사슬을 따로 쓴다
         vm.r[13] = (vm.r[13] - 0x400) & ~7; for (int i = 0; i < args.length; i++) vm.r[i] = args[i]; vm.r[14] = ThumbVm.RET | 1;
-        vm.run(code, 100_000_000); vm.restore(ctx); vm.stop = st0;
+        vm.run(code, 100_000_000); vm.restore(ctx); vm.stop = st0; w32(top, keep); threw = false;
     }
     void initClass(int C) {
         int fl = u16(C + 0x12); if ((fl & 8) != 0) return; w16(C + 0x12, fl | 8);
@@ -390,20 +408,21 @@ public final class Host {
     Lib.Thr curThread;
     void yieldNow(int ms) { if (curThread != null) curThread.wake = vnow + ms; vm.stop = true; }
     /** 한 스레드를 한 조각(최대 count 명령) 실행. 완료되면 done */
+    static int stackTop(int n) { return STACK + STACK_SZ - 0x100 - (n + 1) * 0x20000; }
     void runSlice(Lib.Thr t, int count) {
-        curThread = t;
+        curThread = t; int top = tryTop();
         if (t.ctx == null) {
             int code = findCode(t.target, "()V+run");
             if (code == 0) { pf.log("thread: run() not found for " + cnameOf(t.target)); t.done = true; curThread = null; return; }
-            vm.r[13] = STACK + STACK_SZ - 0x100 - (t.n + 1) * 0x20000; vm.r[14] = ThumbVm.RET | 1; vm.r[0] = 0; vm.r[1] = t.target;
+            w32(top, 0); vm.r[13] = stackTop(t.n); vm.r[14] = ThumbVm.RET | 1; vm.r[0] = 0; vm.r[1] = t.target;
             vm.run(code, count);
         } else {
-            vm.restore(t.ctx);
+            w32(top, t.tries); vm.restore(t.ctx);
             if (vm.r[15] >= ThumbVm.MAGIC && vm.r[15] < ThumbVm.MAGIC_END && vm.r[15] != ThumbVm.RET) vm.resumeFromMagic();
             vm.run(vm.r[15], count);
         }
-        if (vm.r[15] == ThumbVm.RET || threw) t.done = true; else t.ctx = vm.save();
-        curThread = null;
+        if (vm.r[15] == ThumbVm.RET || threw) t.done = true; else { t.ctx = vm.save(); t.tries = r32(top); }
+        w32(top, 0); threw = false; curThread = null;
     }
     int findCode(int h, String suffix) {
         int C = clsOf(h), vt = r32(C + 0xc), n = u16(C + 0x10); int plus = suffix.lastIndexOf('+'); String want = suffix.substring(plus + 1), sig = suffix.substring(0, plus);
@@ -416,9 +435,9 @@ public final class Host {
     int vcall(int h, String suffix, int... args) {
         int code = findCode(h, suffix); if (code == 0) { pf.log("vcall not found " + suffix + " " + cnameOf(h)); return 0; }
         int[] a = new int[args.length + 2]; a[1] = h; System.arraycopy(args, 0, a, 2, args.length);
-        int[] ctx = vm.save();
+        int[] ctx = vm.save(); int top = tryTop(); w32(top, 0);
         int r = call(code, a, null);
-        vm.restore(ctx); return r;
+        vm.restore(ctx); w32(top, 0); threw = false; return r;
     }
     // 입력 이벤트 큐 (UI 스레드 → 게임 스레드)
     final ArrayDeque<int[]> keyQ = new ArrayDeque<>();
@@ -427,10 +446,11 @@ public final class Host {
 
     public int currentCard = 0; public boolean repaintReq = true;
     public Surf screen = new Surf(SCREEN_W, SCREEN_H, true);
-    public int gfxScreen;
+    public int gfxScreen; int jlet;                                  // jlet: 앱 객체(화면·스레드가 모두 여기서 이어진다)
+    final HashSet<Integer> playing = new HashSet<>();                 // 재생 중인 소리의 핸들(번호로 쓰이므로 치우지 않는다)
     /** 앱 시작: Seoul2.<init>, startApp */
     public void startApp() {
-        int C = BASE + 0xac804, I = r32(C + 8), obj = newObj(C);
+        int C = BASE + 0xac804, I = r32(C + 8), obj = newObj(C); jlet = obj;
         int ms = r32(I + 0xc);
         int init = r32(r32(ms)) & ~1, start = r32(r32(ms + 4)) & ~1;
         call(init, new int[]{0, obj}, null); call(start, new int[]{0, obj, 0}, null);
@@ -475,6 +495,7 @@ public final class Host {
     }
     public boolean tick0(int dtMs) {
         if (verbose && trace != null) trace.println("TICK " + vnow);
+        heap.maybe();                                                  // 실행 중인 게임 코드가 없는 유일한 시점
         int[] k; while ((k = pollKey()) != null) { if (currentCard != 0) vcall(currentCard, "(II)Z+keyNotify", k[0], k[1]); }
         scaleAcc += dtMs * timeScale; int adv = (int) scaleAcc; scaleAcc -= adv;
         long end = vnow + adv;

@@ -5,7 +5,7 @@ assets/st2_text/*.json(원본 추출본) 에 st2android/mod/text_map.json 의 �
 import os, json, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = root + '/assets/st2_text'; mod = root + '/st2android/mod'
-rules = json.load(open(mod + '/text_map.json', encoding='utf-8'))['replace']
+tmap = json.load(open(mod + '/text_map.json', encoding='utf-8')); rules = tmap['replace']; fixed = dict(tmap.get('set', {}))   # set: 파일#번호 → 최종 문장
 n = 0
 for f in sorted(os.listdir(src)):
     if not f.endswith('.json'): continue
@@ -13,7 +13,7 @@ for f in sorted(os.listdir(src)):
     out = []
     for s in strs:
         for a, b in rules: s = s.replace(a, b)
-        out.append(s)
+        out.append(fixed.pop(f'{f[:-5]}#{len(out)}', s))
     if out == strs:
         p = f'{mod}/{f[:-5]}.d'
         if os.path.exists(p): os.remove(p)
@@ -22,6 +22,7 @@ for f in sorted(os.listdir(src)):
     if len(enc) != 32 or any(len(e) > 255 for e in enc): sys.exit(f'{f}: 문자열 수/길이 초과')
     data = bytes(len(e) for e in enc) + b''.join(enc)
     open(f'{mod}/{f[:-5]}.d', 'wb').write(data); n += 1
+if fixed: sys.exit(f'set 의 자리가 없음: {list(fixed)}')
 print(n, '개 .d 생성 →', mod)
 
 # ---- 코드 이미지(client.bin1116) 안의 UTF-16 문자열 패치: 글자 수가 같은 치환만 허용 ----

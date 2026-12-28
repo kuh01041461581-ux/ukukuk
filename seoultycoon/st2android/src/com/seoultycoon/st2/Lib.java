@@ -16,7 +16,7 @@ final class Lib {
     static class FileRef { String name; int mode; int pos; byte[] buf = new byte[0]; }
     static final class FBS extends BS { final FileRef f; FBS(FileRef f) { super(f.buf); this.f = f; }
         @Override byte[] take(int n) { b = f.buf; p = f.pos; byte[] d = super.take(n); f.pos = p; return d; } }
-    static class Thr { int h; int[] ctx; boolean done; long wake; int n; int target; }
+    static class Thr { int h; int[] ctx; boolean done; long wake; int n; int target; int tries; }      // tries: 이 스레드가 들어가 있는 try 구역(스레드를 바꿀 때 갈아 끼운다)
 
     static void install(final Host H) {
         final Charset cs = cs();
@@ -136,8 +136,8 @@ final class Lib {
         H.reg("org/kwis/msp/media/Clip", "(Ljava/lang/String;)V+<init>", (t, a) -> 0);
         H.reg("org/kwis/msp/media/Clip", "(Ljava/lang/String;[B)V+<init>", (t, a) -> { H.st.put(t, H.arrayBytes((int) a[1])); return 0; });
         H.reg("org/kwis/msp/media/Clip", "(I)Z+setVolume", (t, a) -> { H.pf.setClipVolume((int) a[0]); return 1; });
-        H.reg("org/kwis/msp/media/Player", "(Lorg/kwis/msp/media/Clip;Z)Z+play", (t, a) -> { Object d = H.st.get(t); if (d instanceof byte[]) H.pf.playClip(t, (byte[]) d, a[0] != 0); return 1; });
-        H.reg("org/kwis/msp/media/Player", "(Lorg/kwis/msp/media/Clip;)Z+stop", (t, a) -> { H.pf.stopClip(t); return 1; });
+        H.reg("org/kwis/msp/media/Player", "(Lorg/kwis/msp/media/Clip;Z)Z+play", (t, a) -> { Object d = H.st.get(t); if (d instanceof byte[]) { H.playing.add(t); H.pf.playClip(t, (byte[]) d, a[0] != 0); } return 1; });
+        H.reg("org/kwis/msp/media/Player", "(Lorg/kwis/msp/media/Clip;)Z+stop", (t, a) -> { H.playing.remove(t); H.pf.stopClip(t); return 1; });
         H.reg("org/kwis/msp/media/Vibrator", "(II)V+on", (t, a) -> 0);
         GfxLib.install(H);
     }

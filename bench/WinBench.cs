@@ -25,6 +25,7 @@ internal static class WinBench
 			else if (mode == "games") Games(arg);
 			else if (mode == "shots") Shots(arg);
 			else if (mode == "scene") Scenes(arg);
+			else if (mode == "wins") Wins(arg);
 		}
 		catch (Exception ex) { W("FATAL " + ex); }
 		File.WriteAllText(Path.Combine(dir, mode + ".txt"), sb.ToString(), new UTF8Encoding(true));
@@ -192,6 +193,41 @@ internal static class WinBench
 		if (File.Exists(lp)) { string t = File.ReadAllText(lp); W("== error.log (" + t.Length + "자)"); W(t.Substring(0, Math.Min(6000, t.Length))); } else W("== error.log 없음");
 	}
 	private sealed class Timer0 { private readonly object t; public Timer0(object o) { t = o; } public void Stop() { Call(t, "Stop"); } }
+	// ── 실제 앱을 그대로 켜서(트레이·펫·설정 포함) 창을 하나씩 열어 보고, 마지막에 게임을 실제로 돌려 초당 프레임을 재요 ──
+	private static void SM(string type, string m, params object[] a)
+	{
+		Type t = typeof(MaryongGame).Assembly.GetType(type); foreach (MethodInfo mi in t.GetMethods(BF)) if (mi.Name == m && mi.GetParameters().Length == a.Length) { mi.Invoke(null, a); return; } throw new MissingMethodException(type + "." + m);
+	}
+	private static string Mem0() { using (Process p = Process.GetCurrentProcess()) { p.Refresh(); return "전용 " + p.PrivateMemorySize64 / 1048576 + "MB · 작업집합 " + p.WorkingSet64 / 1048576 + "MB · GDI " + GetGuiResources(p.Handle, 0) + " · USER " + GetGuiResources(p.Handle, 1); } }
+	[System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetGuiResources(IntPtr h, int f);
+	private static void ScreenShot(string name) { Rectangle b = Screen.PrimaryScreen.Bounds; using (Bitmap bm = new Bitmap(b.Width, b.Height, PixelFormat.Format24bppRgb)) { using (Graphics g = Graphics.FromImage(bm)) g.CopyFromScreen(b.Location, Point.Empty, b.Size); bm.Save(Path.Combine(outDir, name + ".png"), ImageFormat.Png); } }
+	private static void Wins(string arg)
+	{
+		File.WriteAllText(Path.Combine(Program.DataDir, "perf.on"), "1"); string lp = LogPath; if (File.Exists(lp)) File.Delete(lp); W("화면 " + Screen.PrimaryScreen.Bounds + " · DPI " + Dpi.Scale);
+		List<KeyValuePair<string, Action>> st = new List<KeyValuePair<string, Action>>(); Action<string, Action> add = (n, a) => st.Add(new KeyValuePair<string, Action>(n, a)); List<Form> baseF = null;
+		add("00_first", delegate { }); add("01_settings", delegate { SM("Program", "OpenSettingsPublic"); });
+		for (int q = 0; q < 13; q++) { int pg = q; add("02_page" + q.ToString("00"), delegate { ((Action<int>)Fld(typeof(Program), "settingsGo").GetValue(null))(pg); }); }
+		foreach (string f in new[] { "JournalForm", "ReviewForm", "LottoForm", "TarotForm", "FortuneForm", "PalmForm", "FaceForm", "RaiseForm" }) { string fn = f; add("03_" + f, delegate { SM(fn, "Open"); }); }
+		add("04_palette", delegate { SM("PaletteForm", "Toggle"); }); add("04_charpad", delegate { ((Form)Activator.CreateInstance(typeof(MaryongGame).Assembly.GetType("CharPad"), true)).Show(); });
+		add("05_status", delegate { SM("Program", "ShowStatusToast"); }); add("05_break", delegate { SM("Program", "ShowBreakToast", (object)new[] { "0", "잠깐 쉬어요", "물 한 잔 어때요?", "10:00" }); }); add("05_quit", delegate { SM("Program", "ShowQuitToast", DateTime.Now.AddMinutes(3), false); });
+		add("06_confetti", delegate { SM("Confetti", "Fire", new Rectangle(200, 100, 600, 500)); }); add("07_arcade", delegate { MaryongGame.OpenMenu(); }); add("07_arcade_wide", delegate { MaryongGame c = (MaryongGame)Get(typeof(MaryongGame), "cur"); c.ClientSize = new Size(669, 558); });
+		string[] play = (arg.Length > 0 ? arg : "flap+kart+volley+surv+hall").Split('+'); foreach (string p0 in play) { string pk = p0; add("08_play_" + pk, delegate { MaryongGame c = (MaryongGame)Get(typeof(MaryongGame), "cur"); if (c == null || c.IsDisposed) MaryongGame.OpenGame(pk); else { Set(c, "state", 0); MaryongGame.OpenGame(pk); } c = (MaryongGame)Get(typeof(MaryongGame), "cur"); c.Activate(); Call(c, "StartGame"); Set(c, "introT", 0f); MiniGame g = (MiniGame)Get(c, "g"); try { g.Click(120, 200); } catch { } }); }
+		add("09_close", delegate { MaryongGame c = (MaryongGame)Get(typeof(MaryongGame), "cur"); if (c != null) c.Close(); });
+		int k = -1; bool shot = false; Timer t = new Timer(); t.Interval = 4000; string cur = "";
+		t.Tick += delegate
+		{
+			t.Stop();
+			try
+			{
+				if (shot) { ScreenShot(cur); W(cur + " · " + Mem0() + " · 창 " + string.Join(",", Application.OpenForms.Cast<Form>().Where(f => f.Visible).Select(f => f.GetType().Name).ToArray())); shot = false; if (baseF != null && !cur.StartsWith("02") && !cur.StartsWith("01") && !cur.StartsWith("07") && !cur.StartsWith("08")) foreach (Form f in Application.OpenForms.Cast<Form>().ToArray()) if (!baseF.Contains(f)) try { f.Close(); } catch { } if (cur == "02_page12") foreach (Form f in Application.OpenForms.Cast<Form>().ToArray()) if (f.GetType().Name == "SettingsForm") try { f.Close(); } catch { } if (baseF == null) baseF = new List<Form>(Application.OpenForms.Cast<Form>()); t.Interval = 350; t.Start(); return; }
+				k++; if (k >= st.Count) { string pl = Path.Combine(Program.DataDir, "perf.log"); if (File.Exists(pl)) foreach (string l in File.ReadAllLines(pl)) if (l.Contains("프레임/초")) W("PERF " + l); W("끝 · " + Mem0()); if (File.Exists(lp)) W("== error.log\n" + File.ReadAllText(lp)); else W("== error.log 없음"); File.WriteAllText(Path.Combine(outDir, "wins.txt"), sb.ToString(), new UTF8Encoding(true)); Environment.Exit(0); }
+				cur = st[k].Key; try { st[k].Value(); } catch (Exception ex) { W("!! " + cur + " " + First(ex) + " " + (ex.InnerException ?? ex).Message); } shot = true; t.Interval = cur.StartsWith("08") ? 16000 : (cur.StartsWith("09") ? 6000 : 1500);
+			}
+			catch (Exception ex) { W("!! 단계 " + cur + " " + ex); }
+			t.Start();
+		};
+		t.Start(); SM("Program", "Main"); W("앱이 먼저 끝났어요");
+	}
 	private static void Scenes(string arg)
 	{
 		Type sc = typeof(MaryongGame).Assembly.GetType("Scene"); if (sc == null) return;

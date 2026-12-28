@@ -14,7 +14,7 @@ internal sealed class CoverGame : MiniGame
 	private readonly List<Db> debs = new List<Db>();
 	private readonly List<Db> holes = new List<Db>();
 	private static readonly Dictionary<string, Bitmap> flipC = new Dictionary<string, Bitmap>();
-	public static void ClearCache() { foreach (Bitmap b in flipC.Values) if (b != null) b.Dispose(); flipC.Clear(); }
+	public static void ClearCache() { foreach (Bitmap b in flipC.Values) if (b != null) b.Dispose(); flipC.Clear(); if (emptyHeart != null) emptyHeart.Dispose(); emptyHeart = null; }
 	private static Bitmap Flip(string n) { Bitmap r; if (flipC.TryGetValue(n, out r)) return r; Bitmap s0 = Spr.Get(n); if (s0 != null) { r = new Bitmap(s0); r.RotateFlip(RotateFlipType.RotateNoneFlipX); } else r = null; flipC[n] = r; return r; }
 	private void Sp(Graphics g, string n, float cx, float bottom, float h, bool flip, float alpha, bool white)
 	{
@@ -53,15 +53,20 @@ internal sealed class CoverGame : MiniGame
 	public override bool HideCursor { get { return !sel; } }
 		public override string Help { get { return "먼저 총을 골라요 (쌍권총·샷건·돌격소총·저격총)\n마우스를 누르고 있으면 벽 위로 올라와 (뒷모습) 쏘고, 떼면 벽 앞에 숨어서 (앞모습) 장전해요\n왼쪽에서 오른쪽으로 걸어가는 적을 막아요 · 오른쪽 끝에 닿으면 하트 -1\n상자 뒤의 적은 총알이 막혀요 · 게이지가 차면 스페이스(또는 필살 버튼)로 필살기"; } }
 	// 에너지 하트: 에셋 하트(가득) / 흑백으로 흐려진 하트(빈 칸)
-	private static System.Drawing.Imaging.ImageAttributes emptyHeart;
+	private static Bitmap emptyHeart;   // 잃은 하트(회색): 한 번만 만들어 두고 써요
 	private static void HeartIcon(Graphics g, float cx, float cy, bool full, bool hit)
 	{
 		Bitmap hb = Spr.Get("ms_fl_heart");
 		if (hb == null) { using (SolidBrush b = new SolidBrush(full ? Color.FromArgb(240, 80, 100) : Color.FromArgb(90, 255, 255, 255))) g.FillEllipse(b, cx - 9f, cy - 8f, 18f, 16f); return; }
 		float w = 24f, h = w * hb.Height / hb.Width;
 		if (full) { float k = hit ? 1.15f : 1f; Spr.Draw(g, "ms_fl_heart", cx, cy, w * k, h * k, 0f); return; }
-		if (emptyHeart == null) { emptyHeart = new System.Drawing.Imaging.ImageAttributes(); emptyHeart.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new float[][] { new[] { 0.3f, 0.3f, 0.3f, 0, 0 }, new[] { 0.59f, 0.59f, 0.59f, 0, 0 }, new[] { 0.11f, 0.11f, 0.11f, 0, 0 }, new[] { 0, 0, 0, 0.4f, 0 }, new[] { 0, 0, 0, 0, 1f } })); }
-		g.DrawImage(hb, new Rectangle((int)(cx - w / 2f), (int)(cy - h / 2f), (int)w, (int)h), 0, 0, hb.Width, hb.Height, GraphicsUnit.Pixel, emptyHeart);
+		if (emptyHeart == null)
+			using (System.Drawing.Imaging.ImageAttributes ia = new System.Drawing.Imaging.ImageAttributes())
+			{
+				ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new float[][] { new[] { 0.3f, 0.3f, 0.3f, 0, 0 }, new[] { 0.59f, 0.59f, 0.59f, 0, 0 }, new[] { 0.11f, 0.11f, 0.11f, 0, 0 }, new[] { 0, 0, 0, 0.4f, 0 }, new[] { 0, 0, 0, 0, 1f } }));
+				emptyHeart = new Bitmap(hb.Width, hb.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); using (Graphics q = Graphics.FromImage(emptyHeart)) q.DrawImage(hb, new Rectangle(0, 0, hb.Width, hb.Height), 0, 0, hb.Width, hb.Height, GraphicsUnit.Pixel, ia);
+			}
+		Px.Img(g, emptyHeart, cx - w / 2f, cy - h / 2f, w, h);
 	}
 	public override string RightText { get { return "하트 " + lives + " · 처치 " + kills; } }
 	public override void Icon(Graphics g, float cx, float cy)

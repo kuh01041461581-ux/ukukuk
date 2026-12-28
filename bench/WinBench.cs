@@ -18,7 +18,7 @@ internal static class WinBench
 	private static void W(string s) { Console.WriteLine(s); sb.AppendLine(s); }
 	public static void Run(string mode, string dir, string arg)
 	{
-		outDir = dir; Directory.CreateDirectory(dir); Application.EnableVisualStyles();
+		outDir = dir; Directory.CreateDirectory(dir); Application.EnableVisualStyles(); using (Bitmap wb = new Bitmap(4, 4)) using (Graphics wg = Graphics.FromImage(wb)) wg.Clear(Color.Red);
 		try
 		{
 			if (mode == "gdip") Gdip();
@@ -43,6 +43,7 @@ internal static class WinBench
 	}
 	private static void Gdip()
 	{
+		try { W("gdiplus " + FileVersionInfo.GetVersionInfo(Process.GetCurrentProcess().Modules.Cast<ProcessModule>().First(x => x.ModuleName.ToLower() == "gdiplus.dll").FileName).FileVersion); } catch (Exception ex) { W("gdiplus ? " + ex.Message); }
 		W("OS " + Environment.OSVersion + " CLR " + Environment.Version + " 64bit=" + Environment.Is64BitProcess + " CPU " + Environment.ProcessorCount);
 		SmoothingMode[] sms = { SmoothingMode.None, SmoothingMode.AntiAlias }; PixelOffsetMode[] pos = { PixelOffsetMode.None, PixelOffsetMode.Half };
 		W("== 1) 배경 한 장 (400x600 PArgb) 을 배율별로 화면 전체에 그리기 [ms]");
@@ -75,6 +76,21 @@ internal static class WinBench
 							ln += k + "=" + Time(delegate { g.DrawImage(src, new RectangleF(50.3f, 60.7f, 100, 100), new RectangleF(0, 0, 120, 120), GraphicsUnit.Pixel); }, 60).ToString("0.000");
 							GraphicsState st = g.Save(); g.TranslateTransform(100, 100); g.RotateTransform(12f); ln += " 회전=" + Time(delegate { g.DrawImage(src, new RectangleF(-50, -50, 100, 100), new RectangleF(0, 0, 120, 120), GraphicsUnit.Pixel); }, 60).ToString("0.000"); g.Restore(st);
 							g.ResetTransform(); ln += " 1:1=" + Time(delegate { g.DrawImage(same, new Rectangle(50, 60, same.Width, same.Height), 0, 0, same.Width, same.Height, GraphicsUnit.Pixel); }, 60).ToString("0.000") + " | "; g.ScaleTransform(S, S);
+						}
+				W(ln);
+			}
+		W("== 3b) 투명 스프라이트 100x100, 곱게(HighQualityBilinear)·색행렬·정수 위치 [ms]");
+		foreach (float S in new[] { 1f, 0.93f, 1.5f })
+			using (Bitmap dst = new Bitmap(500, 700, PixelFormat.Format32bppPArgb)) using (Bitmap src = Noise(120, 120, PixelFormat.Format32bppPArgb, true)) using (Bitmap same = Noise((int)Math.Round(100 * S), (int)Math.Round(100 * S), PixelFormat.Format32bppPArgb, true)) using (ImageAttributes ia = new ImageAttributes())
+			{
+				ColorMatrix cmx = new ColorMatrix(); cmx.Matrix33 = 0.5f; ia.SetColorMatrix(cmx); string ln = "배율 " + S.ToString("0.000") + ": ";
+				foreach (SmoothingMode sm in sms) foreach (InterpolationMode im in new[] { InterpolationMode.NearestNeighbor, InterpolationMode.Bilinear, InterpolationMode.HighQualityBilinear })
+						using (Graphics g = Graphics.FromImage(dst))
+						{
+							g.SmoothingMode = sm; g.PixelOffsetMode = PixelOffsetMode.Half; g.InterpolationMode = im; g.ScaleTransform(S, S); ln += (sm == SmoothingMode.None ? "N" : "A") + (im == InterpolationMode.NearestNeighbor ? "nn" : im == InterpolationMode.Bilinear ? "bl" : "HL") + " 소수위치=" + Time(delegate { g.DrawImage(src, new RectangleF(50.3f, 60.7f, 100, 100), new RectangleF(0, 0, 120, 120), GraphicsUnit.Pixel); }, 60).ToString("0.000");
+							ln += " 정수위치=" + Time(delegate { g.DrawImage(src, new Rectangle(50, 60, 100, 100), 0, 0, 120, 120, GraphicsUnit.Pixel); }, 60).ToString("0.000") + " 색행렬=" + Time(delegate { g.DrawImage(src, new Rectangle(50, 60, 100, 100), 0, 0, 120, 120, GraphicsUnit.Pixel, ia); }, 60).ToString("0.000");
+							GraphicsState st = g.Save(); g.TranslateTransform(100, 100); g.RotateTransform(12f); ln += " 회전=" + Time(delegate { g.DrawImage(src, new RectangleF(-50, -50, 100, 100), new RectangleF(0, 0, 120, 120), GraphicsUnit.Pixel); }, 60).ToString("0.000"); g.Restore(st);
+							g.ResetTransform(); ln += " 1:1색행렬=" + Time(delegate { g.DrawImage(same, new Rectangle(50, 60, same.Width, same.Height), 0, 0, same.Width, same.Height, GraphicsUnit.Pixel, ia); }, 60).ToString("0.000") + " | "; g.ScaleTransform(S, S);
 						}
 				W(ln);
 			}

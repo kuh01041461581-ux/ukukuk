@@ -70,22 +70,25 @@ _ref = root + '/assets/iksan_ref'
 if os.path.exists(_ref + '/maryong_full.png'): _dot(_ref + '/maryong_full.png', 168, 180, 56).save(root + '/st2android/mod/25.m', format='PNG')
 if os.path.exists(_ref + '/iksan_logo.jpg'): _dot(_ref + '/iksan_logo.jpg', 200, 90, 40).save(root + '/st2android/mod/24.m', format='PNG')
 
-# 타이틀 그림(1.m, 176x178)은 화면(240) 가운데에만 그려져 좌우가 파란 띠로 빈다 → 좌우 32칸씩을 가장자리 그림을 뒤집어 이어 붙여 화면 폭을 채운다
-_t1 = Image.open(root + '/work/st2/1.m').convert('RGBA'); _wide = Image.new('RGBA', (240, _t1.height), (0, 0, 0, 0)); _wide.alpha_composite(_t1, (32, 0))
-_SW = 6                                                             # 가장자리 6칸(하늘·구름·풀밭만 있는 부분)을 뒤집어 가며 이어 붙인다(건물이 복제되지 않게)
-_ls = _t1.crop((0, 0, _SW, _t1.height)); _rs = _t1.crop((176 - _SW, 0, 176, _t1.height))
-for _k in range(0, 32 // _SW + 1):
-    _a = _ls.transpose(Image.FLIP_LEFT_RIGHT) if _k % 2 == 0 else _ls; _wide.alpha_composite(_a, (max(0, 32 - _SW * (_k + 1)), 0)) if 32 - _SW * (_k + 1) >= -_SW + 1 else None
-    _b = _rs.transpose(Image.FLIP_LEFT_RIGHT) if _k % 2 == 0 else _rs
-    if 208 + _SW * _k < 240: _wide.alpha_composite(_b, (208 + _SW * _k, 0))
-_wide.alpha_composite(_t1, (32, 0))
-_wide.save(root + '/st2android/mod/1.m', format='PNG')
-# 그림 윗변이 배경 파랑과 선으로 갈라져 보이지 않게, 위 14줄을 배경색으로 서서히 섞는다
-_BG = (44, 164, 220); _pw = _wide.load()
-for _y in range(14):
-    _k = 1 - _y / 14.0
-    for _x in range(240):
-        _r, _g, _b, _a = _pw[_x, _y]
-        if _a: _pw[_x, _y] = (int(_r + (_BG[0] - _r) * _k), int(_g + (_BG[1] - _g) * _k), int(_b + (_BG[2] - _b) * _k), 255)
-        else: _pw[_x, _y] = _BG + (255,)
-_wide.save(root + '/st2android/mod/1.m', format='PNG')
+# 타이틀 그림(1.m, 176x178)은 화면(240) 가운데에만 그려져 좌우 32칸이 빈다 → 원본 구름과 같은 식(흰 몸 + 하늘빛 그늘 + 밝은 밑선)으로 구름을 이어 그린다.
+# 좌표는 원본 그림 기준(왼쪽 -32~-1, 오른쪽 176~207). 원 여러 개를 겹쳐 뭉게뭉게한 윤곽을 만들고, 이음새 줄(x=0, 175)에서 원본 구름의 높이와 맞춘다.
+_T = _np.asarray(Image.open(root + '/work/st2/1.m').convert('RGB')).astype(float).copy(); _TH = 178; _K = 8; _WH = (255, 255, 255); _SH = (181, 224, 249); _BG = _np.array([44, 164, 220.])
+_T[174:178, 171:176] = _WH                                          # 오른쪽 아래 귀퉁이의 토막 난 그늘
+_SKY = _np.array([[int(h[i:i + 2], 16) for i in (0, 2, 4)] for h, n in (('38a3da', 16), ('3ca4dc', 6), ('44a4dc', 3), ('44acdc', 2), ('4cacdc', 6), ('54acdd', 4), ('5bb4e4', 6), ('6cbbe4', 8), ('7bc4e4', 8), ('8bcbec', 5), ('95ccec', 114)) for _ in range(n)], float)      # 줄마다의 하늘색
+_yy, _xx = _np.mgrid[0:_TH * _K, 0:240 * _K]; _yy = (_yy + .5) / _K; _xx = (_xx + .5) / _K - 32
+_wide = _np.broadcast_to(_SKY[:, None], (_TH, 240, 3)).copy()
+def _put(m, c): a = m.reshape(_TH, _K, 240, _K).mean((1, 3))[..., None]; _wide[:] = _wide * (1 - a) + _np.array(c, float) * a
+def _discs(L, dy=0.): return _np.logical_or.reduce([(_xx - x) ** 2 + (_yy - y - dy) ** 2 < r * r for x, y, r in L])
+def _below(L, dy=0.): return _yy >= _np.min([_np.where(r * r > (_xx[0] - x) ** 2, y + dy - _np.sqrt(_np.maximum(r * r - (_xx[0] - x) ** 2, 0)), 1e9) for x, y, r in L], 0)[None]
+def _cloud(L, sh): _put(_discs(L, sh + 1.1), (222, 241, 251)); _put(_discs(L, sh), _SH); _put(_discs(L), _WH)      # 떠 있는 구름
+def _bank(L, rim): _put(_below(L), _WH); _put(_below(L, rim), _SH)                                                  # 뒤쪽 구름 더미: 흰 테 + 그늘
+_cloud([(-1, 50, 3.5), (-7.5, 48.2, 6), (-14.5, 50.6, 4.4), (-19.8, 52.6, 2.6), (-4, 51, 3), (-23, 54.2, 1.3)], 4)
+_cloud([(176.5, 15, 4.6), (181.5, 13.6, 6.2), (190, 15.6, 5), (196.4, 18.2, 3.2), (186, 17, 4), (200.4, 20.2, 1.7)], 5.2)
+_cloud([(176.5, 46, 2), (181, 44.6, 4), (188.5, 42.6, 6), (197, 44.4, 5), (204, 46.4, 3.4), (192, 46, 4), (208.4, 48, 1.8)], 4)
+_bank([(-6.5, 72, 9.6), (-19, 69.5, 9), (-31.5, 71.5, 8)], 6.5); _bank([(183, 68.5, 9.8), (196, 66, 9), (208, 69, 9)], 6)
+_put(_below([(2, 101, 10), (-11, 98.5, 10.5), (-26, 101, 10)]) | _below([(181, 94, 8), (193, 88.5, 9.5), (206, 92, 9)]), _WH)      # 앞쪽 흰 구름
+for _a, _b, _l in ((101.6, 104.6, 2.6), (108.6, 113.6, 3.6), (126.8, 128.6, 1.6)): _put((_xx >= 176) & (((_xx - 176) / _l) ** 2 + ((_yy - (_a + _b) / 2) / ((_b - _a) / 2)) ** 2 < 1), _SH)      # 원본의 하늘빛 홈을 둥글게 끝맺는다
+_wide[:, 32:208] = _T
+for _y in range(14):                                                # 그림 윗변이 배경 파랑과 선으로 갈라져 보이지 않게: 하늘만 배경색으로 서서히(비행기·탑·먹구름은 또렷하게)
+    _k = 1 - _y / 14; _m = _np.abs(_wide[_y] - _SKY[_y]).max(-1) < 12; _wide[_y][_m] = _wide[_y][_m] * (1 - _k) + _BG * _k
+Image.fromarray(_wide.round().clip(0, 255).astype(_np.uint8)).convert('RGBA').save(root + '/st2android/mod/1.m', format='PNG')

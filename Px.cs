@@ -19,6 +19,10 @@ internal static unsafe class Px
 	public static void Begin(Graphics g, IntPtr mem, int w, int h) { if (Off) { tg = null; return; } tg = g; bits = (byte*)mem; bw = w; bh = h; bst = w * 4; }
 	public static void End() { tg = null; bits = null; }
 	public static bool On(Graphics g) { return tg != null && ReferenceEquals(g, tg); }
+	// 화면을 그리는 도중에 다른 그림(메뉴 밑그림 등)을 잠깐 만들 때: 지금 대상을 기억해 뒀다가 되돌려요
+	public struct Keep { internal Graphics G; internal byte* B; internal int W, H; }
+	public static Keep Hold() { return new Keep { G = tg, B = bits, W = bw, H = bh }; }
+	public static void Back(Keep k) { tg = k.G; bits = k.B; bw = k.W; bh = k.H; bst = bw * 4; }
 	private static float[] T(Graphics g) { using (Matrix m = g.Transform) return m.Elements; }
 
 	// ── 그림 붙이기 ──
@@ -117,6 +121,27 @@ internal static unsafe class Px
 		BitmapData bd = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
 		try { long n = (x1 - x0) * 4L; byte* s = (byte*)bd.Scan0 + (y0 - y) * (long)bd.Stride + (x0 - x) * 4L, d = bits + y0 * (long)bst + x0 * 4L; for (int r = y0; r < y1; r++, s += bd.Stride, d += bst) Buffer.MemoryCopy(s, d, n, n); }
 		finally { b.UnlockBits(bd); }
+	}
+
+	// ── 위아래 그라데이션 ── 미리 만들어 둘 필요 없이 바로 채워요 (색이 자주 바뀌는 배경용)
+	public static void GradV(Graphics g, Color a, Color b, float x, float y, float w, float h)
+	{
+		if (On(g))
+		{
+			float[] e = T(g);
+			if (Math.Abs(e[1]) < 1e-4f && Math.Abs(e[2]) < 1e-4f && e[0] > 0f && e[3] > 0f)
+			{
+				float fy0 = y * e[3] + e[5], fh = Math.Max(1f, h * e[3]); int x0 = Math.Max(0, (int)Math.Round(x * e[0] + e[4])), x1 = Math.Min(bw, (int)Math.Round((x + w) * e[0] + e[4])), y0 = Math.Max(0, (int)Math.Round(fy0)), y1 = Math.Min(bh, (int)Math.Round(fy0 + fh));
+				for (int r = y0; r < y1; r++)
+				{
+					float k = Math.Max(0f, Math.Min(1f, (r + 0.5f - fy0) / fh)); float R = a.R + (b.R - a.R) * k, G = a.G + (b.G - a.G) * k, B = a.B + (b.B - a.B) * k; uint* d = (uint*)(bits + r * (long)bst) + x0, q = d + (x1 - x0);
+					uint c0 = 0xFF000000u | ((uint)(R + 0.25f) << 16) | ((uint)(G + 0.25f) << 8) | (uint)(B + 0.25f), c1 = 0xFF000000u | ((uint)Math.Min(255f, R + 0.75f) << 16) | ((uint)Math.Min(255f, G + 0.75f) << 8) | (uint)Math.Min(255f, B + 0.75f);
+					if (((r ^ x0) & 1) != 0) { uint t = c0; c0 = c1; c1 = t; } while (d + 1 < q) { *d++ = c0; *d++ = c1; } if (d < q) *d = c0;   // 두 색을 바둑판처럼 섞어서 띠가 져 보이지 않게
+				}
+				return;
+			}
+		}
+		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(x, y - 1f, w, h + 2f), a, b, 90f)) g.FillRectangle(lb, x, y, w, h);
 	}
 
 	// ── 반투명 색으로 넓은 곳 덮기 ──

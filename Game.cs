@@ -40,6 +40,8 @@ internal abstract class MiniGame
 	public virtual bool NoLimit { get { return false; } }   // true면 60초 제한 없이 끝날 때까지 (2048·수박처럼 시간이 필요 없는 게임)
 	public virtual string Costume { get { return null; } }
 	public virtual bool WideCap { get { return false; } }
+	public virtual bool OwnStart { get { return false; } }   // 코스·무기 고르기처럼 시작 화면이 따로 있거나 차례대로 하는 게임: 3·2·1 을 건너뛰어요
+	public bool WantIntro;   // 고르기가 끝나고 이제 3·2·1 을 세 달라는 표시
 	public virtual bool LiveOrient { get { return CenterPlay; } }   // 가로/세로를 바꿔도 하던 판을 그대로 이어갈 수 있는 게임 (놀이판이 가운데 고정이거나 위치를 새 폭에 맞춰 옮길 수 있는 게임)
 	public virtual void OnOrient(float k) { }   // 가로 폭이 k배로 바뀌었을 때 (이어서 하는 게임이 위치를 옮겨요)
 	public virtual bool CenterPlay { get { return false; } }   // 가로 화면에서도 놀이판은 세로 크기 그대로 가운데에 두고, 양옆은 배경으로 채워요
@@ -98,6 +100,11 @@ internal abstract class MiniGame
 			}
 			if (ln > 1) { float nh = h * ln * 0.92f; y -= (nh - h) / 2f; h = nh; pt *= 0.93f; wrap = true; }
 		}
+		if (wrap)
+		{
+			WrapT q = Wrapped(s, pt, wt, w, h, ha == StringAlignment.Center);
+			if (q.L.Count > 1 || q.L[0] != s) { float y0 = y + (h - q.L.Count * q.Lh) / 2f; for (int i = 0; i < q.L.Count; i++) Txt(g, q.L[i], q.Pt, wt, c, x, y0 + i * q.Lh, w, q.Lh, ha); return; }
+		}
 		// 지금 그리는 곳의 변환(배율·이동)을 그대로 따라가요: 카드처럼 옮기고 줄인 상태에서도 글씨가 제자리에 나와요
 		float[] el; using (Matrix mx = g.Transform) el = mx.Elements;
 		bool simple = Math.Abs(el[1]) < 1e-4f && Math.Abs(el[2]) < 1e-4f && el[0] > 0.05f && Math.Abs(el[0] - el[3]) < 1e-3f;
@@ -127,6 +134,16 @@ internal abstract class MiniGame
 			}
 		}
 		Gfx.Text(g, s, Theme.F(pt, wt), c, new RectangleF(x, y, w, h), ha, StringAlignment.Center, wrap);
+	}
+	// 여러 줄 글: 낱말 단위로 줄을 바꾸고, 칸 높이를 넘으면 글자를 조금씩 줄여요. 가운데 글은 줄 길이가 비슷하게
+	private sealed class WrapT { public List<string> L; public float Pt, Lh; }
+	private static readonly Dictionary<string, WrapT> wrapCache = new Dictionary<string, WrapT>();
+	private static WrapT Wrapped(string s, float pt, int wt, float w, float h, bool center)
+	{
+		string key = pt + "/" + wt + "/" + (int)w + "/" + (int)h + (center ? "c" : "n") + s; WrapT q; if (wrapCache.TryGetValue(key, out q)) return q; q = new WrapT();
+		foreach (float k in new float[] { 1f, 0.94f, 0.88f, 0.82f, 0.76f, 0.7f, 0.64f }) { q.Pt = pt * k; q.Lh = (q.Pt < 10f ? q.Pt + 0.5f : q.Pt) * 1.72f + 1f; q.L = Gfx.WrapWords(s, Theme.F(q.Pt, wt), w - 2f); if (q.L.Count * q.Lh <= h + 3f) break; }
+		if (center && q.L.Count > 1 && s.IndexOf('\n') < 0) for (float ww = w * 0.94f; ww > w * 0.5f; ww -= w * 0.06f) { List<string> l2 = Gfx.WrapWords(s, Theme.F(q.Pt, wt), ww); if (l2.Count > q.L.Count) break; q.L = l2; }
+		if (wrapCache.Count > 300) wrapCache.Clear(); wrapCache[key] = q; return q;
 	}
 	private static readonly System.Drawing.Imaging.ImageAttributes[] alphaAttrs = new System.Drawing.Imaging.ImageAttributes[17];
 	private static System.Drawing.Imaging.ImageAttributes AlphaAttr(int a)
@@ -250,10 +267,12 @@ internal abstract class MiniGame
 	}
 	protected static void Twinkle(Graphics g, double t)
 	{
-		for (int i = 0; i < 26; i++)
+		int n = (int)(18 * curLW / W);
+		for (int i = 0; i < n; i++)
 		{
-			float sx = (i * 97 % 400), sy = (i * 61 % 500); double tw = 0.5 + 0.5 * Math.Sin(t * 2 + i);
-			using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(40 + 120 * tw), 255, 255, 255))) g.FillEllipse(b, sx, sy, 2.4f, 2.4f);
+			// 황금비로 흩뿌려서 줄지어 보이지 않게 (예전엔 사선으로 늘어서고 가로 화면에서는 왼쪽에만 있었어요)
+			float sx = (float)((i * 0.61803399 + 0.13) % 1.0) * curLW - curOX, sy = (float)((i * 0.75487767 + 0.07) % 1.0) * 470f + 40f, sz = 1.4f + (i * 7 % 5) * 0.32f; double tw = 0.5 + 0.5 * Math.Sin(t * (1.3 + (i % 4) * 0.35) + i * 1.9);
+			using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(30 + 150 * tw * tw), 255, 255, 255))) g.FillEllipse(b, sx - sz / 2f, sy - sz / 2f, sz, sz);
 		}
 	}
 	protected static void Snow(Graphics g, double t, int n)
@@ -367,15 +386,9 @@ internal sealed class CatchGame : MiniGame
 	private void Pop(string s, float x, float y) { pop = s; popT = now; popAt = new PointF(x, y); }
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(14, 18, 54), Color.FromArgb(40, 52, 120)); Twinkle(g, t);
-		// 오로라 띠와 달빛 번짐 · 가끔 지나가는 별똥별
-		{ float sh0 = (float)Math.Sin(t * 0.4) * 12f; using (LinearGradientBrush ab = new LinearGradientBrush(new RectangleF(0, 100 + sh0, LW, 130), Color.Transparent, Color.Transparent, 90f)) { ColorBlend cb = new ColorBlend(3); cb.Colors = new Color[] { Color.FromArgb(0, 120, 255, 200), Color.FromArgb(30, 130, 210, 255), Color.FromArgb(0, 120, 255, 200) }; cb.Positions = new float[] { 0f, 0.5f, 1f }; ab.InterpolationColors = cb; g.FillRectangle(ab, 0, 100 + sh0, LW, 130); } }
+		// 배경(밤하늘 · 산 · 석탑)은 한 번만 그려 두고, 반짝이는 별 몇 개와 가끔 지나가는 별똥별만 매번 그려요
+		if (!Scene.Draw(g, "night", LW, 0f, Scene.Night)) Bg(g, Color.FromArgb(14, 18, 54), Color.FromArgb(40, 52, 120)); Twinkle(g, t);
 		{ double mp0 = (t * 0.23) % 1.0; if (mp0 < 0.12) { float u = (float)(mp0 / 0.12); float mx0 = 60 + 220 * (float)((int)(t * 0.23) * 0.37 % 1.0), my0 = 30 + u * 90; using (Pen mpn = new Pen(Color.FromArgb((int)(200 * (1 - u)), 255, 255, 240), 2f) { StartCap = LineCap.Round }) g.DrawLine(mpn, mx0 + u * 120, my0, mx0 + u * 120 - 36, my0 - 14); } }
-		using (SolidBrush mb2 = new SolidBrush(Color.FromArgb(14 + (int)(8 * Math.Sin(t * 1.3)), 255, 240, 200))) g.FillEllipse(mb2, 270, 34, 122, 122);
-		using (SolidBrush mb = new SolidBrush(Color.FromArgb(26, 255, 240, 200))) g.FillEllipse(mb, 292, 56, 78, 78);
-		using (SolidBrush mb = new SolidBrush(Color.FromArgb(225, 255, 246, 220))) g.FillEllipse(mb, 306, 70, 50, 50);
-		using (SolidBrush hb0 = new SolidBrush(Color.FromArgb(26, 34, 84))) { List<PointF> hp0 = new List<PointF> { new PointF(0, H) }; for (float hx = 0; hx <= LW; hx += 10) hp0.Add(new PointF(hx, H - 78 - 16 * (float)Math.Sin(hx * 0.013 + 3) - 8 * (float)Math.Sin(hx * 0.04))); hp0.Add(new PointF(LW, H)); g.FillPolygon(hb0, hp0.ToArray()); }
-		using (SolidBrush hb = new SolidBrush(Color.FromArgb(34, 40, 96))) { List<PointF> hp = new List<PointF> { new PointF(0, H) }; for (float hx = 0; hx <= LW; hx += 10) hp.Add(new PointF(hx, H - 46 - 20 * (float)Math.Sin(hx * 0.021 + 1) - 10 * (float)Math.Sin(hx * 0.06))); hp.Add(new PointF(LW, H)); g.FillPolygon(hb, hp.ToArray()); }
 		foreach (It it in items)
 		{
 			if (it.Kind != 2) for (int tk = 1; tk <= 3; tk++) using (SolidBrush tb2 = new SolidBrush(Color.FromArgb(100 / tk, 255, 236, 160))) { float tr = (it.Kind == 1 ? 8f : 6f) - tk; g.FillEllipse(tb2, it.X - tr, it.Y - tk * it.V * 0.024f - tr, tr * 2, tr * 2); }
@@ -538,29 +551,21 @@ internal sealed class JumpGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(28, 22, 70), Color.FromArgb(96, 70, 140)); Twinkle(g, t);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 255, 240, 200))) g.FillEllipse(b, 286, 80, 84, 84);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(235, 255, 244, 214))) g.FillEllipse(b, 298, 92, 60, 60);
-		for (int layer = 0; layer < 2; layer++)
-		{
-			float k = layer == 0 ? 0.12f : 0.3f, amp = layer == 0 ? 90f : 56f, baseY = Ground - (layer == 0 ? 30f : 8f);
-			List<PointF> pts = new List<PointF> { new PointF(-10, Ground) };
-			for (float x = -10; x <= LW + 10; x += 8) { float wx = x + dist * k; float hh = amp * (0.55f + 0.3f * (float)Math.Sin(wx * 0.011 + layer * 2) + 0.15f * (float)Math.Sin(wx * 0.031 + layer)); pts.Add(new PointF(x, baseY - hh)); }
-			pts.Add(new PointF(LW + 10, Ground));
-			using (SolidBrush b = new SolidBrush(layer == 0 ? Color.FromArgb(60, 46, 100) : Color.FromArgb(44, 34, 84))) g.FillPolygon(b, pts.ToArray());
-		}
-		for (int ff = 0; ff < 9; ff++) { float fxp = ((ff * 97 - (float)dist * 0.18f) % 440f + 440f) % 440f - 20f, fyp = Ground - 40 - (ff * 53) % 150 + (float)Math.Sin(t * 1.6 + ff) * 8f; using (SolidBrush fb = new SolidBrush(Color.FromArgb((int)(40 + 50 * Math.Abs(Math.Sin(t * 2 + ff))), 255, 240, 150))) g.FillEllipse(fb, fxp - 2.2f, fyp - 2.2f, 4.4f, 4.4f); }
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 34, 70))) g.FillRectangle(b, 0, Ground, LW, H - Ground);
-		using (LinearGradientBrush gb = new LinearGradientBrush(new RectangleF(0, Ground, LW, 26), Color.FromArgb(70, 120, 110, 180), Color.FromArgb(0, 120, 110, 180), 90f)) g.FillRectangle(gb, 0, Ground, LW, 26);
-		using (Pen p = new Pen(Color.FromArgb(120, 130, 180), 2f)) g.DrawLine(p, 0, Ground, LW, Ground);
-		float off = -(dist % 60f);
-		using (Pen p = new Pen(Color.FromArgb(60, 255, 255, 255), 2f)) for (float x = off; x < LW; x += 60) g.DrawLine(p, x, Ground + 16, x + 28, Ground + 16);
+		// 해 질 녘 퇴근길: 하늘·산은 한 번만 그려 두고, 건물과 가로수 띠만 다른 빠르기로 흘러가요 (멀수록 천천히)
+		if (!Scene.Draw(g, "dusk", LW, 0f, Scene.Dusk)) { Bg(g, Color.FromArgb(28, 22, 70), Color.FromArgb(96, 70, 140)); using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 34, 70))) g.FillRectangle(b, 0, Ground, LW, H - Ground); }
+		Scene.Strip(g, "duskcity", 760f, Ground - 189f, 190f, dist * 0.10f, LW, 0f, Scene.DuskCity);
+		Scene.Strip(g, "dusktree", 640f, Ground - 89f, 90f, dist * 0.34f, LW, 0f, Scene.DuskTrees);
+		for (int ff = 0; ff < 7; ff++) { float span = LW + 40f, fxp = ((ff * 97 - (float)dist * 0.5f) % span + span) % span - 20f, fyp = Ground - 34 - (ff * 53) % 90 + (float)Math.Sin(t * 1.6 + ff) * 8f; using (SolidBrush fb = new SolidBrush(Color.FromArgb((int)(40 + 70 * Math.Abs(Math.Sin(t * 2 + ff))), 255, 236, 150))) g.FillEllipse(fb, fxp - 2f, fyp - 2f, 4f, 4f); }
+		Px.Fill(g, Color.FromArgb(150, 132, 178), 0, Ground - 1f, LW, 3f); Px.Fill(g, Color.FromArgb(70, 255, 220, 200), 0, Ground + 2f, LW, 5f);
+		float off = -(dist % 90f);
+		using (SolidBrush lb = new SolidBrush(Color.FromArgb(120, 255, 226, 150))) for (float x = off; x < LW; x += 90) g.FillPolygon(lb, new PointF[] { new PointF(x + 6f, Ground + 40f), new PointF(x + 48f, Ground + 40f), new PointF(x + 44f, Ground + 46f), new PointF(x, Ground + 46f) });
 		// 낭떠러지: 땅을 파내고 어두운 구멍을 보여줘요
 		foreach (Ob o in obs)
 		{
 			if (o.Kind != 3) continue;
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 6, 24))) g.FillRectangle(b, o.X, Ground - 1, o.W, H - Ground + 1);
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 130, 180))) { g.FillRectangle(b, o.X - 3, Ground - 1, 3, H - Ground + 1); g.FillRectangle(b, o.X + o.W, Ground - 1, 3, H - Ground + 1); }
+			using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 132, 178))) { g.FillRectangle(b, o.X - 3, Ground - 1, 3, H - Ground + 1); g.FillRectangle(b, o.X + o.W, Ground - 1, 3, H - Ground + 1); }
+			using (LinearGradientBrush pb = new LinearGradientBrush(new RectangleF(o.X, Ground - 2, o.W, 62f), Color.FromArgb(120, 214, 110, 130), Color.FromArgb(0, 60, 20, 70), 90f)) g.FillRectangle(pb, o.X, Ground - 1, o.W, 60f);
 		}
 		foreach (Ob o in obs)
 		{
@@ -1321,7 +1326,7 @@ internal sealed class TowerGame : MiniGame
 	}
 }
 // ── 오락실 (게임 고르기 · 진행 · 기록) ───────────────────────
-internal sealed class MaryongGame : Form
+internal sealed partial class MaryongGame : Form
 {
 	[System.Runtime.InteropServices.DllImport("imm32.dll")] private static extern IntPtr ImmGetContext(IntPtr h);
 	[System.Runtime.InteropServices.DllImport("imm32.dll")] private static extern bool ImmReleaseContext(IntPtr h, IntPtr c);
@@ -1399,7 +1404,7 @@ internal sealed class MaryongGame : Form
 		try
 		{
 			if (cur == null || cur.IsDisposed || cur.state == 2 || cur.state == 4) return; cur.gated = false;
-			for (int i = 0; i < cur.games.Length; i++) if (cur.games[i].Key == key) { cur.g = cur.games[i]; cur.g.Reset(); cur.WarmLater(); cur.state = 1; cur.page = i / PerPage; Sfx.Play("ui_open"); cur.Invalidate(); break; }
+			for (int i = 0; i < cur.games.Length; i++) if (cur.games[i].Key == key) { cur.g = cur.games[i]; cur.g.Reset(); cur.WarmLater(); cur.state = 1; tab = 1; cur.page = i / cur.PerPage; Sfx.Play("ui_open"); cur.Invalidate(); break; }
 		}
 		catch (Exception ex) { Program.LogErr(ex); }
 	}
@@ -1407,7 +1412,7 @@ internal sealed class MaryongGame : Form
 	private static string RunsPath { get { return Path.Combine(Program.DataDir, "arcade_runs.txt"); } }
 	private static int Runs { get { if (!runsLoaded) { runsLoaded = true; try { int.TryParse(File.ReadAllText(RunsPath).Trim(), out runs); } catch { } } return runs; } }
 	private static void AddRun() { int n = Runs + 1; runs = n; try { Directory.CreateDirectory(Program.DataDir); File.WriteAllText(RunsPath, n.ToString()); } catch { } }
-	public static void OpenMenu() { codeEntry = true; Open(); codeEntry = false; if (cur != null && !cur.IsDisposed && cur.state != 2 && cur.state != 4) { cur.gated = false; cur.state = 0; cur.page = 0; cur.Invalidate(); } }
+	public static void OpenMenu() { codeEntry = true; Open(); codeEntry = false; if (cur != null && !cur.IsDisposed && cur.state != 2 && cur.state != 4) { cur.gated = false; cur.state = 0; cur.page = 0; cur.dayAt = -99; cur.Relayout(); cur.lastCW = cur.CW; } }
 	public static void Open()
 	{
 		try { if (cur != null && !cur.IsDisposed) { cur.WindowState = FormWindowState.Normal; cur.Activate(); return; } cur = new MaryongGame(); cur.Show(); cur.Activate(); }
@@ -1456,7 +1461,7 @@ internal sealed class MaryongGame : Form
 		tb = new TextBox(); tb.BorderStyle = BorderStyle.FixedSingle; tb.Font = Fonts.Native(14f); tb.Visible = false;
 		tb.SetBounds(gx + (int)(20 * S), gy + (int)(516 * S), (int)(360 * S), (int)(34 * S)); Controls.Add(tb);
 		MouseMove += delegate(object o, MouseEventArgs e) { float nx = (e.X - gx) / S - POX, ny = (e.Y - gy) / S; if (Math.Abs(nx - inp.Mx) + Math.Abs(ny - inp.My) > 0.5f) inp.MouseMoved = true; inp.Mx = nx; inp.My = ny; };
-		MouseDown += delegate(object o, MouseEventArgs e) { float tx0 = (e.X - gx) / S, ty0 = (e.Y - gy) / S; if ((state == 2 || state == 1 || state == 3) && g != null && g.WideCap && tx0 > CW - 76 && tx0 <= CW - 41 && ty0 >= 0 && ty0 < 39) { ToggleOrient(); return; } if (tx0 > CW - 41 && tx0 < CW && ty0 >= 0 && ty0 < 39) { Sfx.GameOn = !Sfx.GameOn; if (Sfx.GameOn) Sfx.Play("ok"); return; } mouseHeld = true; dnX = (e.X - gx) / S; dnY = (e.Y - gy) / S; inp.Mx = dnX - POX; inp.My = dnY; OnTap((e.X - gx) / S - POX, (e.Y - gy) / S); };
+		MouseDown += delegate(object o, MouseEventArgs e) { if (IconTap((e.X - gx) / S, (e.Y - gy) / S)) return; mouseHeld = true; dnX = (e.X - gx) / S; dnY = (e.Y - gy) / S; inp.Mx = dnX - POX; inp.My = dnY; OnTap((e.X - gx) / S - POX, (e.Y - gy) / S); };
 		MouseUp += delegate(object o, MouseEventArgs e) { mouseHeld = false; if (state == 2 && g != null) { float ddx = (e.X - gx) / S - dnX, ddy = (e.Y - gy) / S - dnY; if (Math.Abs(ddx) + Math.Abs(ddy) > 24f) g.Swipe(ddx, ddy); } };
 		Deactivate += delegate { mouseHeld = false; if (state == 2 && finT <= 0f) paused = true; };
 		KeyDown += delegate(object o, KeyEventArgs e)
@@ -1469,7 +1474,7 @@ internal sealed class MaryongGame : Form
 			if (!fresh) return;
 			if (state == 2 && paused) { paused = false; if (tb.Visible) tb.Focus(); return; }
 			if (e.KeyCode == Keys.P && state == 2 && introT <= 0f && !g.NeedsInput) { paused = true; return; }
-			if (state == 0) { if (e.KeyCode == Keys.Left) Turn(-1); else if (e.KeyCode == Keys.Right) Turn(1); return; }
+			if (state == 0) { MenuKey(e.KeyCode); return; }
 			if (state == 2) { if (!g.NeedsInput) g.Press(e.KeyCode); }
 			else if ((e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) && (state == 1 || state == 3)) StartGame();
 		};
@@ -1479,7 +1484,7 @@ internal sealed class MaryongGame : Form
 		Shown += delegate { sw.Restart(); last = 0; tm.Start(); };
 		try { Icon = MascotIcon(); ShowIcon = true; } catch { }
 		FormClosing += delegate { SaveLayout(); };
-		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } try { if (dib != null) dib.Dispose(); if (off != null) off.Dispose(); if (sideBmp != null) sideBmp.Dispose(); dib = null; off = null; sideBmp = null; } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
+		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } try { if (dib != null) dib.Dispose(); if (off != null) off.Dispose(); if (sideBmp != null) sideBmp.Dispose(); DropMenu(); dib = null; off = null; sideBmp = null; } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
 	}
 
 	// 이 버전을 처음 켤 때 한 번만, 이 PC에 저장된 게임 기록(순위표·최고 점수·보내지 못한 기록)을 비워요
@@ -1510,20 +1515,10 @@ internal sealed class MaryongGame : Form
 	}
 
 	private int playedN, totalN; private bool hiddenOpen;
-	private const int PerPage = 6;
 	private int page; private TextBox tb; private int rkIdx, pendScore;
-	private RectangleF RankBtn { get { return new RectangleF(12, 40, 84, 30); } }
 	private string quip = ""; private object quipG; private int quipS = -1;
 	private RectangleF OkBtn { get { return new RectangleF(120, 392, 160, 46); } }
-	private RectangleF RkPrev { get { return new RectangleF(26, 78, 48, 36); } }
-	private RectangleF RkNext { get { return new RectangleF(326, 78, 48, 36); } }
-	private RectangleF RkBack { get { return new RectangleF(120, 528, 160, 40); } }
-	private int Pages { get { return (games.Length + PerPage - 1) / PerPage; } }
-	private RectangleF CardRect(int i) { int k = i % PerPage; float cw = 172, chh = 128; return new RectangleF(20 + (k % 2) * (cw + 16), 98 + (k / 2) * (chh + 10), cw, chh); }
-	private RectangleF PrevBtn { get { return new RectangleF(20, 528, 80, 34); } }
-	private RectangleF NextBtn { get { return new RectangleF(300, 528, 80, 34); } }
-	private void Turn(int d) { if (Pages > 1) { page = (page + d + Pages) % Pages; Sfx.Play("ui_click"); } }
-	private RectangleF BackBtn { get { return new RectangleF(12, 40, 100, 30); } }
+	private RectangleF BackBtn { get { return new RectangleF(8f - POX, 7f, 92f, 28f); } }   // 설명 화면 왼쪽 위 (가로 화면에서도 창 맨 왼쪽)
 	private RectangleF AgainBtn { get { return new RectangleF(212, 470, 168, 46); } }
 	private RectangleF ListBtn { get { return new RectangleF(20, 470, 168, 46); } }
 
@@ -1567,26 +1562,24 @@ internal sealed class MaryongGame : Form
 		catch { }
 		finally { MiniGame.PS = 0; MiniGame.curLW = lw0; MiniGame.curOX = ox0; Sfx.GameOn = so; try { m.Fx.Clear(); m.Reset(); } catch { } }
 	}
-	private float POX { get { return g == null ? 0f : (state == 2 ? g.PlayOX : ((state == 1 || state == 3 || state == 4) ? (g.LW - MiniGame.W) / 2f : 0f)); } }
+	private float POX { get { return g == null ? (state == 5 ? (CW - MiniGame.W) / 2f : 0f) : (state == 2 ? g.PlayOX : ((state == 1 || state == 3 || state == 4) ? (g.LW - MiniGame.W) / 2f : (state == 5 ? (CW - MiniGame.W) / 2f : 0f))); } }
 	private bool orientPend;
 	private void FlipOrient() { float o = g != null ? g.LW : 400f; MiniGame.WantWide = !MiniGame.WantWide; MiniGame.SaveWide(); try { MiniGame.ClearTxt(); } catch { } if (state == 2 && g != null) { try { g.OnOrient(g.LW / o); } catch { } } }
 	// 가로/세로 바꾸기: 하던 판을 이어갈 수 있는 게임은 바로 바뀌고, 아닌 게임은 이번 판이 끝난 뒤(다시 시작·메뉴)에 바뀌어요 (판이 처음부터 다시 시작되지 않게)
 	private void ToggleOrient() { if (g == null) return; if (state != 2) { orientPend = false; FlipOrient(); if (state == 1) { try { g.Reset(); } catch { } } } else if (g.LiveOrient) { orientPend = false; FlipOrient(); } else { orientPend = !orientPend; Sfx.Play("ui_open"); } }
-	private string lastGKey = ""; private void StartGame() { if (orientPend) { orientPend = false; FlipOrient(); } if (warmPend) { warmPend = false; try { Warm(g); } catch { } } lastGKey = g.Key; Sfx.Ctx = g.Key; try { if (Rank.On) Rank.Fetch(g.Key, false); } catch { } qSum = 0; qN = 0; qBad = qGood = 0; bool again = state == 3; g.Fx.Clear(); g.Reset(); g.PlayT = 0f; state = 2; paused = false; stopT = 0f; dispScore = 0f; floats.Clear(); inp.MouseMoved = false; introT = again ? 1.9f : 2.6f; introNum = -1; finT = 0; lastScore = 0; hudBump = 0; g.Shake = 0; down.Clear(); mouseHeld = false; }
+	private string lastGKey = ""; private void StartGame() { if (orientPend) { orientPend = false; FlipOrient(); } if (warmPend) { warmPend = false; try { Warm(g); } catch { } } lastGKey = g.Key; Sfx.Ctx = g.Key; try { if (Rank.On) Rank.Fetch(g.Key, false); } catch { } qSum = 0; qN = 0; qBad = qGood = 0; bool again = state == 3; g.Fx.Clear(); g.Reset(); g.PlayT = 0f; state = 2; paused = false; stopT = 0f; dispScore = 0f; floats.Clear(); inp.MouseMoved = false; introT = g.OwnStart ? 0f : (again ? 1.9f : 2.6f); g.WantIntro = false; DropMenu(); AddRecent(g.Key); introNum = -1; finT = 0; lastScore = 0; hudBump = 0; g.Shake = 0; down.Clear(); mouseHeld = false; }
 
 	private void OnTap(float x, float y)
 	{
 		if (state == 0)
 		{
-			for (int i = page * PerPage; i < Math.Min(games.Length, (page + 1) * PerPage); i++) if (CardRect(i).Contains(x, y)) { g = games[i]; g.Reset(); WarmLater(); state = 1; Sfx.Play("ui_open"); return; }
-			if (RankBtn.Contains(x, y)) { OpenRank(page * PerPage); return; }
-			if (PrevBtn.Contains(x, y)) Turn(-1); else if (NextBtn.Contains(x, y)) Turn(1);
+			MenuTap(x, y);
 		}
 		else if (state == 4) { if (OkBtn.Contains(x, y)) Commit(); }
 		else if (state == 5) { if (RkBack.Contains(x, y)) GoMenu(); else if (RkPrev.Contains(x, y)) RankTurn(-1); else if (RkNext.Contains(x, y)) RankTurn(1); }
 		else if (state == 1) { if (BackBtn.Contains(x, y)) GoMenu(); else StartGame(); }
 		else if (state == 3) { if (ListBtn.Contains(x, y)) GoMenu(); else if (AgainBtn.Contains(x, y)) StartGame(); }
-		else if (state == 2) { if (paused) { paused = false; mouseHeld = false; if (tb.Visible) tb.Focus(); return; } g.Click(x, y); }
+		else if (state == 2) { if (paused) { PauseTap(x + POX, y); return; } g.Click(x, y); }
 	}
 
 	private void Finish()
@@ -1623,24 +1616,6 @@ internal sealed class MaryongGame : Form
 	private readonly string[] hudS = new string[2]; private readonly float[] hudWd = new float[2];
 	private float HudW(int i, string s, float pt) { if (hudS[i] != s) { hudS[i] = s; hudWd[i] = Gfx.NeedL(s, Theme.F(pt, 2)); } return hudWd[i]; }
 	private static void GameFrameStamp() { Program.FrameStamp(); }
-	// 오른쪽 위 스피커 버튼 (눌러서 소리 켜기/끄기 · M 키)
-	private void DrawRotate(Graphics gr)
-	{
-		if (!(state == 2 || state == 1 || state == 3) || g == null || !g.WideCap) return; bool w = CW > MiniGame.W; if (orientPend) { string pn = MiniGame.WantWide ? "다음 판부터 세로" : "다음 판부터 가로"; MiniGame.Hint(gr, pn, 600 - 40, 10f, true, 1f); } float x = CW - 64, y = 12;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 6, y - 5, 30, 26), 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb(118, 10, 16, 40))) gr.FillPath(b, gp);
-		using (Pen p = new Pen(Color.FromArgb(235, 255, 255, 255), 1.8f)) { if (w) gr.DrawRectangle(p, x - 1, y + 2, 20, 12); else gr.DrawRectangle(p, x + 4, y - 2, 12, 20); }
-	}
-	private void DrawSpeaker(Graphics gr)
-	{
-		bool on = Sfx.GameOn && Program.SoundOn; float x = CW - 30, y = 12;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 5, y - 5, 30, 26), 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb(118, 10, 16, 40))) gr.FillPath(b, gp);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(on ? 235 : 140, 255, 255, 255))) { gr.FillPolygon(b, new PointF[] { new PointF(x, y + 5), new PointF(x + 5, y + 5), new PointF(x + 11, y), new PointF(x + 11, y + 16), new PointF(x + 5, y + 11), new PointF(x, y + 11) }); }
-		using (Pen p = new Pen(Color.FromArgb(on ? 235 : 140, 255, 255, 255), 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-		{
-			if (on) { gr.DrawArc(p, x + 9, y + 3, 7, 10, -60, 120); gr.DrawArc(p, x + 11, y, 11, 16, -60, 120); }
-			else { gr.DrawLine(p, x + 14, y + 4, x + 21, y + 12); gr.DrawLine(p, x + 21, y + 4, x + 14, y + 12); }
-		}
-	}
 	private void Step()
 	{
 		Anim.GameBusy = Visible && WindowState != FormWindowState.Minimized;
@@ -1649,6 +1624,7 @@ internal sealed class MaryongGame : Form
 			if (hudBump > 0) hudBump -= dt * 3.5f; dispScore += (g != null ? g.Score - dispScore : 0f) * Math.Min(1f, dt * 14f); for (int fi = floats.Count - 1; fi >= 0; fi--) { floats[fi][0] += dt; if (floats[fi][0] > 0.9f) floats.RemoveAt(fi); } if (g != null && g.Shake > 0) g.Shake = Math.Max(0f, g.Shake - dt * 2.5f);
 			if (state == 2 && introT > 0) { introT -= dt; int num = introT > 1.9f ? 3 : (introT > 1.25f ? 2 : (introT > 0.6f ? 1 : 0)); if (num != introNum) { introNum = num; Sfx.Play(num > 0 ? "tick" : "ok2"); } g.Fx.Update(dt); }
 			else if (state == 2 && finT > 0) { finT -= dt; g.Fx.Update(dt); if (finT <= 0) Finish(); }
+			else if (state == 2 && g.WantIntro) { g.WantIntro = false; introT = 1.9f; introNum = -1; }
 			else if (state == 2)
 		{
 			inp.Down = down; inp.Hold = mouseHeld || down.Contains(Keys.Space) || down.Contains(Keys.Up) || down.Contains(Keys.W);
@@ -1671,52 +1647,7 @@ internal sealed class MaryongGame : Form
 	private void InvSlow(double now) { if (WindowState == FormWindowState.Minimized) return; if (Form.ActiveForm != this && now - lastInv < 0.125) return; if ((state == 1 || state == 3 || state == 4) && now - lastInv < 0.030) return; lastInv = now; if (!wide || SideSig() != sideSig) Invalidate(); else Invalidate(new Rectangle(gx, gy, GW + 1, GH + 1)); }   // 설명·결과 화면은 초당 30번이면 충분해요
 
 	private void Panel(Graphics gr, RectangleF r, Color c, float rad) { using (GraphicsPath p = Gfx.Round(r, rad)) using (SolidBrush b = new SolidBrush(c)) gr.FillPath(b, p); }
-	// 게임 시작 전 설명 카드: 제목 · 방법(번호/점 표시 줄) · 최고 기록 · 시작 안내를 깔끔하게 나눠서 보여줘요
 	private int lastDrawState = -1; private double stSince;
-	private static void HelpCard(Graphics gr, MiniGame g, int bestScore, double tt)
-	{
-		string[] lines = (g.Help ?? "").Split('\n'); float tw = 276f, y = 0f, fpt = 11f; float[] hs = new float[lines.Length]; string[] txt = new string[lines.Length]; string[] chip = new string[lines.Length];
-		string circ = "①②③④⑤⑥"; float ch = 0f;
-		for (int i = 0; i < lines.Length; i++)
-		{
-			string l = lines[i].Trim(); chip[i] = null; if (l.Length > 1 && circ.IndexOf(l[0]) >= 0) { chip[i] = (circ.IndexOf(l[0]) + 1).ToString(); l = l.Substring(1).Trim(); }
-			txt[i] = l;
-		}
-		// 글이 길면 글자를 조금씩 줄여서 카드가 화면(시작 버튼 포함) 안에 들어오게 해요 (측정은 화면 배율과 무관한 논리 크기로)
-		foreach (float tryPt in new float[] { 11f, 10.5f, 10f, 9.5f, 9f })
-		{
-			fpt = tryPt; Font fb = Theme.F(fpt, 0); y = 0f;
-			for (int i = 0; i < lines.Length; i++) { hs[i] = Math.Max(20f, Gfx.MeasureHL(txt[i], fb, tw - 12f) + 6f); y += hs[i] + 6f; }
-			ch = 66f + y + 16f; if (ch <= 454f) break;
-		}
-		float cy0 = Math.Max(60f, 250f - ch / 2f - 20f); cy0 = Math.Max(14f, Math.Min(cy0, 468f - ch)); RectangleF card = new RectangleF(22f, cy0, MiniGame.W - 44f, ch);
-		using (GraphicsPath sh = Gfx.Round(new RectangleF(card.X, card.Y + 4f, card.Width, card.Height), 20f)) using (SolidBrush sb = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) gr.FillPath(sb, sh);
-		using (GraphicsPath gp = Gfx.Round(card, 20f))
-		{
-			using (LinearGradientBrush lb = new LinearGradientBrush(card, Color.FromArgb(238, 30, 42, 86), Color.FromArgb(238, 16, 22, 52), 90f)) gr.FillPath(lb, gp);
-			using (Pen p = new Pen(Color.FromArgb(90, 170, 200, 255), 1.4f)) gr.DrawPath(p, gp);
-		}
-		MiniGame.Txt(gr, g.Name, 22f, 2, Color.White, card.X, card.Y + 12f, card.Width, 38f, StringAlignment.Center);
-		using (Pen p = new Pen(Color.FromArgb(120, 255, 205, 80), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) gr.DrawLine(p, MiniGame.W / 2f - 22f, card.Y + 54f, MiniGame.W / 2f + 22f, card.Y + 54f);
-		float yy = card.Y + 68f;
-		for (int i = 0; i < lines.Length; i++)
-		{
-			float cyc = yy + 11f;
-			if (chip[i] != null) { using (SolidBrush cb = new SolidBrush(Color.FromArgb(255, 255, 205, 80))) gr.FillEllipse(cb, card.X + 16f, cyc - 9f, 18f, 18f); MiniGame.Txt(gr, chip[i], 9.5f, 2, Color.FromArgb(255, 40, 30, 10), card.X + 16f, cyc - 9f, 18f, 18f, StringAlignment.Center); }
-			else using (SolidBrush cb = new SolidBrush(Color.FromArgb(200, 140, 190, 255))) gr.FillEllipse(cb, card.X + 22f, cyc - 3f, 6f, 6f);
-			MiniGame.Txt(gr, txt[i], fpt, 0, Color.FromArgb(255, 232, 238, 252), card.X + 42f, yy, tw - 6f, hs[i], StringAlignment.Near, true);
-			yy += hs[i] + 6f;
-		}
-		float by = card.Bottom + 18f; string bt = bestScore > 0 ? "내 최고 기록  " + bestScore + "점" : "첫 기록에 도전!";
-		using (GraphicsPath bp = Gfx.Round(new RectangleF(MiniGame.W / 2f - 80f, by, 160f, 28f), 14f)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 12, 20, 46))) gr.FillPath(b, bp); using (Pen p = new Pen(Color.FromArgb(120, 255, 205, 80), 1.2f)) gr.DrawPath(p, bp); }
-		MiniGame.Txt(gr, bt, 11f, 1, Color.FromArgb(255, 255, 222, 120), MiniGame.W / 2f - 80f, by, 160f, 28f, StringAlignment.Center);
-		float pulse = 1f + 0.035f * (float)Math.Sin(tt * 4); float sw = 190f * pulse, sh2 = 44f * pulse, sy = by + 48f; RectangleF sr = new RectangleF((MiniGame.W - sw) / 2f, sy, sw, sh2);
-		using (GraphicsPath sp = Gfx.Round(sr, sh2 / 2f)) { using (LinearGradientBrush lb = new LinearGradientBrush(sr, Color.FromArgb(255, 255, 220, 110), Color.FromArgb(255, 255, 170, 60), 90f)) gr.FillPath(lb, sp); }
-		MiniGame.Txt(gr, "화면을 눌러 시작", 14f, 2, Color.FromArgb(255, 60, 38, 8), sr.X, sr.Y, sr.Width, sr.Height, StringAlignment.Center);
-		float ny = sy + sh2 + 8f; string dk, dn; int dg; bool dd;
-		try { if (Arcade.Today(out dk, out dn, out dg, out dd) && dk == g.Key) { MiniGame.Txt(gr, dd ? "★ 오늘의 도전 완료!" : (Arcade.Diff == 0 ? "★ 오늘의 도전 · 보통 이상에서 " + dg + "점" : "★ 오늘의 도전 · " + dg + "점 이상"), 10.5f, 1, Color.FromArgb(255, 255, 226, 120), 0, ny, MiniGame.W, 18, StringAlignment.Center); ny += 20f; } } catch { }
-		if (Arcade.Diff != 1) MiniGame.Txt(gr, "난이도 " + Arcade.DiffNames[Arcade.Diff] + " · 기록은 보통에서만 올라가요", 9.5f, 0, Color.FromArgb(200, 190, 215, 255), 0, ny, MiniGame.W, 18, StringAlignment.Center);
-	}
 	// 결과·이름 입력·일시정지 화면이 함께 쓰는 둥근 카드
 	private static void Card(Graphics gr, RectangleF card)
 	{
@@ -1727,20 +1658,11 @@ internal sealed class MaryongGame : Form
 			using (Pen p = new Pen(Color.FromArgb(90, 170, 200, 255), 1.4f)) gr.DrawPath(p, gp);
 		}
 	}
-	private void Btn(Graphics gr, RectangleF r, string s, bool main)
-	{
-		using (GraphicsPath p = Gfx.Round(r, r.Height / 2f))
-		{
-			if (main) using (LinearGradientBrush lb = new LinearGradientBrush(r, Color.FromArgb(255, 255, 220, 110), Color.FromArgb(255, 255, 170, 60), 90f)) gr.FillPath(lb, p);
-			else { using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) gr.FillPath(b, p); using (Pen pn = new Pen(Color.FromArgb(110, 190, 215, 255), 1.2f)) gr.DrawPath(pn, p); }
-		}
-		MiniGame.Txt(gr, s, 12.5f, 2, main ? Color.FromArgb(60, 38, 8) : Color.White, r.X, r.Y, r.Width, r.Height, StringAlignment.Center);
-	}
 
 	// ── 창 크기 · 가로 모드 ──
 	// 창을 늘리고 줄이면 게임 화면이 비율 그대로 맞춰져요. 창이 가로로 넓으면 게임은 왼쪽에, 오른쪽엔 설명·기록 패널이 나와요 (F2 = 세로/가로 전환)
 	private int gx, gy; private bool wide; private Bitmap sideBmp; private string sideSig = "";
-	private int CW { get { return ((state >= 1 && state <= 4) && g != null) ? g.LW : MiniGame.W; } }   // 지금 화면의 가로 칸 수
+	private int CW { get { return ((state >= 1 && state <= 4) && g != null) ? g.LW : MenuW; } }   // 지금 화면의 가로 칸 수
 	private int lastCW = MiniGame.W; private bool autoWide;
 	private int GW { get { return (int)Math.Round(CW * S); } }
 	private int GH { get { return (int)Math.Round(MiniGame.H * S); } }
@@ -1856,7 +1778,7 @@ internal sealed class MaryongGame : Form
 			{
 				int ow = rs == S ? GW : (int)Math.Round(CW * rs), oh = rs == S ? GH : (int)Math.Round(MiniGame.H * rs);
 				if (dib == null || dib.W != ow || dib.H != oh) { if (dib != null) dib.Dispose(); dib = null; dib = new GdiBuf(ow, oh); dib.Bmp.SetResolution(96f * rs, 96f * rs); }
-				using (Graphics og = Graphics.FromImage(dib.Bmp)) { MiniGame.PS = rs; paintScale = rs; Px.Begin(og, dib.Bits, ow, oh); try { OnPaintInner(og); DrawSpeaker(og); DrawRotate(og); } catch (Exception ex) { PaintErr(ex); } finally { Px.End(); } }
+				using (Graphics og = Graphics.FromImage(dib.Bmp)) { MiniGame.PS = rs; paintScale = rs; Px.Begin(og, dib.Bits, ow, oh); try { OnPaintInner(og); DrawIcons(og); } catch (Exception ex) { PaintErr(ex); } finally { Px.End(); } }
 				MiniGame.PS = 0; MiniGame.Defer = null; defK = GW / (float)ow; long tm1 = Stopwatch.GetTimestamp(); tInner = (tm1 - tq) * 1000.0 / Stopwatch.Frequency;
 				IntPtr hdc = e.Graphics.GetHdc();
 				try { done = dib.Blit(hdc, gx, gy, GW, GH, ow != GW || oh != GH, ql >= 3); }
@@ -1873,7 +1795,7 @@ internal sealed class MaryongGame : Form
 				int ow = rs == S ? GW : (int)Math.Round(CW * rs), oh = rs == S ? GH : (int)Math.Round(MiniGame.H * rs);
 				if (off == null || off.W != ow || off.H != oh) { if (off != null) off.Dispose(); off = null; off = new MemBuf(ow, oh); off.Bmp.SetResolution(96f * rs, 96f * rs); }
 				defList.Clear(); MiniGame.Defer = lowRes ? defList : null; defK = GW / (float)ow;
-				using (Graphics og = Graphics.FromImage(off.Bmp)) { MiniGame.PS = rs; paintScale = rs; Px.Begin(og, off.Bits, ow, oh); try { OnPaintInner(og); DrawSpeaker(og); DrawRotate(og); } catch (Exception ex) { PaintErr(ex); } finally { Px.End(); } }
+				using (Graphics og = Graphics.FromImage(off.Bmp)) { MiniGame.PS = rs; paintScale = rs; Px.Begin(og, off.Bits, ow, oh); try { OnPaintInner(og); DrawIcons(og); } catch (Exception ex) { PaintErr(ex); } finally { Px.End(); } }
 				MiniGame.PS = 0; Graphics eg = e.Graphics; eg.InterpolationMode = ow == GW && oh == GH ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBilinear; eg.PixelOffsetMode = PixelOffsetMode.Half; eg.CompositingMode = CompositingMode.SourceCopy;
 				eg.DrawImage(off.Bmp, new Rectangle(gx, gy, GW, GH), 0, 0, ow, oh, GraphicsUnit.Pixel); eg.CompositingMode = CompositingMode.SourceOver;
 			}
@@ -1914,7 +1836,6 @@ internal sealed class MaryongGame : Form
 		}
 		else { pfT0 = 0; pfLast = 0; pfN = 0; pfCost = 0; pfMaxCost = 0; pfMaxGap = 0; }
 	}
-	private float menuT; private float[] menuHv;
 	private GdiBuf dib; private bool useGdi = !File.Exists(Path.Combine(Program.DataDir, "gdi.off")); private double pInner, pBlit;
 	private MemBuf off; private bool sizing; private float lastRs, paintScale = 1f; private int ql, qBad, qGood, qSlow, qSkip = 90; private double qSum; private int qN;
 	private void OnPaintInner(Graphics gr)
@@ -1922,85 +1843,21 @@ internal sealed class MaryongGame : Form
 		GameFrameStamp(); Gfx.HQ(gr); gr.InterpolationMode = InterpolationMode.Bilinear; if (ql >= 3) { gr.SmoothingMode = SmoothingMode.HighSpeed; gr.PixelOffsetMode = PixelOffsetMode.HighSpeed; }
 		gr.ScaleTransform(paintScale, paintScale);
 			if (state == 2 && g != null && g.Shake > 0f) { float ps = Math.Max(0.5f, paintScale); gr.TranslateTransform((float)Math.Round((Rz.NextDouble() * 2 - 1) * g.Shake * 7f * ps) / ps, (float)Math.Round((Rz.NextDouble() * 2 - 1) * g.Shake * 7f * ps) / ps); }   // 화면 흔들림은 픽셀 단위로 끊어서 배경 그림이 빠르게 붙도록 해요
-		if (state == 5)
-		{
-			using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, -1, MiniGame.W, MiniGame.H + 2), Color.FromArgb(14, 18, 54), Color.FromArgb(44, 56, 126), 90f)) gr.FillRectangle(lb, 0, 0, MiniGame.W, MiniGame.H);
-			for (int i = 0; i < 26; i++) { float sx = (i * 97 % 400), sy = (i * 61 % 560); double tw = 0.5 + 0.5 * Math.Sin(tt * 2 + i); using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(40 + 120 * tw), 255, 255, 255))) gr.FillEllipse(b, sx, sy, 2, 2); }
-			MiniGame m5 = games[rkIdx]; string key5 = m5.Key; int st5 = Rank.Status(key5);
-			MiniGame.Txt(gr, "명예의 전당", 22f, 2, Color.White, 0, 30, MiniGame.W, 40, StringAlignment.Center);
-			MiniGame.Txt(gr, m5.Name, 17f, 2, Color.FromArgb(255, 214, 90), 60, 80, MiniGame.W - 120, 30, StringAlignment.Center);
-			Btn(gr, RkPrev, "◀", false); Btn(gr, RkNext, "▶", false);
-			List<KeyValuePair<string, int>> rows = Rank.On && st5 == 2 ? Rank.Get(key5) : LoadBoard(key5);
-			string sub = !Rank.On ? "이 PC의 기록 (랭킹 서버가 연결되면 전체 순위가 나와요)" : (st5 == 1 ? "전체 순위를 불러오는 중..." : (st5 == 2 ? "전체 TOP 10 (온라인)" : (st5 == 3 ? "서버에 연결하지 못했어요 · 이 PC의 기록이에요" : "")));
-			MiniGame.Txt(gr, sub, 10f, 1, Color.FromArgb(200, 255, 255, 255), 0, 122, MiniGame.W, 20, StringAlignment.Center);
-			Color[] medal = { Color.FromArgb(255, 205, 70), Color.FromArgb(205, 214, 228), Color.FromArgb(222, 150, 96) };
-			for (int i = 0; i < 10; i++)
-			{
-				float ry = 150 + i * 36; RectangleF rr = new RectangleF(28, ry, 344, 32); bool has = i < rows.Count;
-				Panel(gr, rr, Color.FromArgb(has ? (i < 3 ? 46 : 28) : 14, 255, 255, 255), 12);
-				Color mc = i < 3 ? medal[i] : Color.FromArgb(150, 255, 255, 255);
-				using (SolidBrush mb = new SolidBrush(Color.FromArgb(has ? 230 : 70, mc))) gr.FillEllipse(mb, 36, ry + 4, 24, 24); MiniGame.Txt(gr, (i + 1).ToString(), 10.5f, 2, Color.FromArgb(40, 30, 50), 36, ry + 4, 24, 24, StringAlignment.Center);
-				if (has) { MiniGame.Txt(gr, rows[i].Key, 12.5f, i < 3 ? 2 : 1, Color.White, 72, ry + 2, 170, 28, StringAlignment.Near); MiniGame.Txt(gr, rows[i].Value + "점", 12.5f, 2, i < 3 ? mc : Color.FromArgb(235, 255, 255, 255), 240, ry + 2, 122, 28, StringAlignment.Far); }
-				else MiniGame.Txt(gr, "- - -", 11f, 0, Color.FromArgb(90, 255, 255, 255), 72, ry + 2, 170, 28, StringAlignment.Near);
-			}
-			Btn(gr, RkBack, "게임 메뉴", false);
-			return;
-		}
-		if (state == 0)
-		{
-			using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, -1, MiniGame.W, MiniGame.H + 2), Color.FromArgb(14, 18, 54), Color.FromArgb(44, 56, 126), 90f)) gr.FillRectangle(lb, 0, 0, MiniGame.W, MiniGame.H);
-			for (int i = 0; i < 26; i++) { float sx = (i * 97 % 400), sy = (i * 61 % 560); double tw = 0.5 + 0.5 * Math.Sin(tt * 2 + i); using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(40 + 120 * tw), 255, 255, 255))) gr.FillEllipse(b, sx, sy, 2.4f, 2.4f); }
-			MiniGame.Txt(gr, "마룡이 오락실", 22f, 2, Color.White, 0, 34, MiniGame.W, 40, StringAlignment.Center);
-			MiniGame.Txt(gr, "하고 싶은 게임을 눌러 보세요", 11f, 0, Color.FromArgb(200, 255, 255, 255), 0, 72, MiniGame.W, 24, StringAlignment.Center);
-			// 은은하게 떠다니는 빛망울
-			for (int i = 0; i < 7; i++) { float bx = (i * 151 + (float)tt * (6 + i * 2)) % 460 - 30, by = 90 + (i * 83) % 420 + (float)Math.Sin(tt * 0.5 + i) * 14; float br = 22 + (i % 3) * 14; using (SolidBrush b = new SolidBrush(Color.FromArgb(14 + (i % 3) * 5, 170, 190, 255))) gr.FillEllipse(b, bx - br, by - br, br * 2, br * 2); }
-			float mdt = (float)Math.Min(0.05, Math.Max(0.0, tt - menuT)); menuT = (float)tt; if (menuHv == null || menuHv.Length != PerPage) menuHv = new float[PerPage];
-			Color[] acc = { Color.FromArgb(255, 170, 120), Color.FromArgb(130, 210, 255), Color.FromArgb(190, 160, 255), Color.FromArgb(130, 230, 170), Color.FromArgb(255, 150, 190), Color.FromArgb(255, 214, 110) };
-			for (int i = page * PerPage; i < Math.Min(games.Length, (page + 1) * PerPage); i++)
-			{
-				RectangleF r0 = CardRect(i); MiniGame m = games[i]; int ci = i % PerPage;
-				bool hot = r0.Contains(inp.Mx, inp.My); menuHv[ci] += ((hot ? 1f : 0f) - menuHv[ci]) * Math.Min(1f, mdt * 14f); float hv = menuHv[ci];
-				RectangleF r = new RectangleF(r0.X, r0.Y - 3f * hv, r0.Width, r0.Height); Color ac = acc[(i * 5 + 1) % acc.Length];
-				using (GraphicsPath sp = Gfx.Round(new RectangleF(r.X + 1, r.Y + 5 + 2 * hv, r.Width - 2, r.Height), 20)) using (SolidBrush sb = new SolidBrush(Color.FromArgb((int)(55 + 35 * hv), 4, 6, 24))) gr.FillPath(sb, sp);
-				using (GraphicsPath cp = Gfx.Round(r, 20))
-				{
-					using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(r.X, r.Y - 0.5f, r.Width, r.Height + 1f), Color.FromArgb((int)(64 + 30 * hv), 255, 255, 255), Color.FromArgb((int)(24 + 16 * hv), 200, 215, 255), 90f)) gr.FillPath(lb, cp);
-					using (Pen bp = new Pen(Color.FromArgb((int)(60 + 150 * hv), hv > 0.5f ? Color.FromArgb(255, 226, 130) : Color.White), 1.4f)) gr.DrawPath(bp, cp);
-				}
-				using (GraphicsPath tp = Gfx.Round(new RectangleF(r.X + 22, r.Y + 4, r.Width - 44, 4), 2)) using (SolidBrush tb = new SolidBrush(Color.FromArgb((int)(150 + 90 * hv), ac))) gr.FillPath(tb, tp);
-				if (m.Mascot != null) { float mh = 50f + 3f * hv, mw = mh * m.Mascot.Width / m.Mascot.Height; Px.Img(gr, m.Mascot, r.X + 16, r.Y + 6 - 1.5f * hv, mw, mh); }
-				{ string isn; Bitmap isb = null; if (MiniGame.IconSpr.TryGetValue(m.Key, out isn)) isb = Spr.Get(isn);
-					if (isb != null) { float ih = 50f + 4f * hv, iw = ih * isb.Width / isb.Height; if (iw > 56f) { iw = 56f; ih = iw * isb.Height / isb.Width; } Spr.Draw(gr, isn, r.X + r.Width - 40, r.Y + 34 - 2f * hv, iw, ih, hv * (float)Math.Sin(tt * 9) * 5f); }
-					else m.Icon(gr, r.X + r.Width - 46, r.Y + 36 - 2f * hv); }
-				MiniGame.Txt(gr, m.Name, 14f, 2, Color.White, r.X, r.Y + 58, r.Width, 26, StringAlignment.Center);
-				MiniGame.Txt(gr, m.Desc, 9.5f, 0, Color.FromArgb(205, 255, 255, 255), r.X + 6, r.Y + 82, r.Width - 12, 22, StringAlignment.Center);
-				bool has = best[m.Key] > 0;
-				if (!has && (m.Key == "soli" || m.Key == "kart")) { RectangleF nb = new RectangleF(r.X + r.Width / 2f - 21f, r.Y + 12, 42, 18); using (GraphicsPath np = Gfx.Round(nb, 9)) using (SolidBrush nbb = new SolidBrush(Color.FromArgb(235, 255, 86, 110))) gr.FillPath(nbb, np); MiniGame.Txt(gr, "NEW", 8.5f, 2, Color.White, nb.X, nb.Y, nb.Width, nb.Height, StringAlignment.Center); }
-				MiniGame.Txt(gr, has ? "★ 최고 " + best[m.Key] + "점" : "아직 기록 없음", 10f, has ? 2 : 0, has ? Color.FromArgb(255, 214, 90) : Color.FromArgb(170, 255, 255, 255), r.X, r.Y + 102, r.Width, 22, StringAlignment.Center);
-			}
-			if (!hiddenOpen) MiniGame.Txt(gr, "? 비밀 게임 1종 : 모든 게임을 한 번씩 해보면 열려요 (" + playedN + " / " + totalN + ")", 9.5f, 1, Color.FromArgb(190, 255, 226, 140), 0, 502, MiniGame.W, 20, StringAlignment.Center);
-			if (Pages > 1) { Btn(gr, PrevBtn, "◀ 이전", false); Btn(gr, NextBtn, "다음 ▶", false); MiniGame.Txt(gr, (page + 1) + " / " + Pages, 11f, 1, Color.FromArgb(200, 255, 255, 255), 0, 528, MiniGame.W, 34, StringAlignment.Center); }
-			MiniGame.Txt(gr, "Esc : 닫기  ·  M : 소리", 9.5f, 0, Color.FromArgb(130, 255, 255, 255), 0, MiniGame.H - 28, MiniGame.W, 20, StringAlignment.Center);
-			{ bool rh = RankBtn.Contains(inp.Mx, inp.My); Panel(gr, RankBtn, Color.FromArgb(rh ? 90 : 55, 255, 214, 90), 15); if (Spr.Get("ms_ui_cup") != null) Spr.Draw(gr, "ms_ui_cup", 32f, 54f + (rh ? -1f : 0f), 24f, 26f, rh ? (float)Math.Sin(tt * 10) * 6f : 0f); else { gr.FillPolygon(Brushes.Gold, new PointF[] { new PointF(24, 49), new PointF(40, 49), new PointF(38, 59), new PointF(26, 59) }); gr.FillRectangle(Brushes.Gold, 30, 59, 4, 4); gr.FillRectangle(Brushes.Gold, 26, 63, 12, 2); } MiniGame.Txt(gr, "랭킹", 10.5f, 2, Color.FromArgb(255, 236, 170), 44, 40, 50, 30, StringAlignment.Near); }
-			return;
-		}
+		MiniGame.curLW = CW; MiniGame.curOX = 0f;
+		if (state == 5) { PaintRank(gr); return; }
+		if (state == 0) { PaintMenu(gr); return; }
 		MiniGame.curLW = g.LW; MiniGame.curOX = g.PlayOX; GraphicsState pst = gr.Save(); if (MiniGame.curOX != 0f) gr.TranslateTransform(MiniGame.curOX, 0f); g.Draw(gr, tt); g.Fx.Draw(gr); gr.Restore(pst);
 		// 점수판
+			if (state == 2) {
 			string sct = "점수 " + (state == 2 ? (int)Math.Round(Math.Abs(dispScore - g.Score) < 0.6f ? g.Score : dispScore) : g.Score);
-			HudPill(gr, 8f, HudW(0, sct, 15f) + 16f); MiniGame.Txt(gr, sct, 15f + 4f * Math.Max(0f, hudBump), 2, hudBump > 0 ? Color.FromArgb(255, 226, 120) : Color.White, 16, 7, 220, 30, StringAlignment.Near);
+			HudPill(gr, 8f, HudW(0, sct, 15f) + 16f); MiniGame.Txt(gr, sct, 15f + 4f * Math.Max(0f, hudBump), 2, hudBump > 0 ? Color.FromArgb(255, 226, 120) : Color.White, 16, 7, 220, 28, StringAlignment.Near); }
 		if (state == 2) foreach (float[] fp in floats) { float a = 1f - fp[0] / 0.9f; MiniGame.Txt(gr, (fp[1] > 0 ? "+" : "") + (int)fp[1], 13f, 2, fp[1] > 0 ? Color.FromArgb((int)(255 * a), 255, 226, 120) : Color.FromArgb((int)(255 * a), 255, 130, 140), 112, 30 - fp[0] * 26f, 80, 22, StringAlignment.Near); }
 		string rt = g.RightText;
 		if (state == 2 && introT <= 0f && !g.NoLimit) { float fr0 = Math.Max(0f, 1f - g.PlayT / 60f); using (SolidBrush tb2 = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) gr.FillRectangle(tb2, 0, 0, CW, 4); using (SolidBrush tb2 = new SolidBrush(fr0 > 0.2f ? Color.FromArgb(200, 120, 230, 200) : Color.FromArgb(230, 255, 130, 120))) gr.FillRectangle(tb2, 0, 0, CW * fr0, 4); }
-		if (state == 2 && rt.Length > 0) { float rr = CW - (g.WideCap ? 82f : 46f), rw = Math.Min(HudW(1, rt, 13f), rr - 130f); HudPill(gr, rr - rw - 12f, rw + 14f); MiniGame.Txt(gr, rt, 13f, 2, Color.White, rr - rw - 5f, 7, rw + 2f, 30, StringAlignment.Center); }
-			if (state == 2 && introT > 0) 			{ 				float ph = (introT * 1000f) % 650f / 650f; float sc = 1f + 0.9f * ph; string s = introNum > 0 ? introNum.ToString() : "시작!"; int a = introNum > 0 ? (int)(255 * (1f - ph * 0.6f)) : 255; 				using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 8, 10, 30))) gr.FillRectangle(b, 0, 190, CW, 150); 				MiniGame.Txt(gr, s, 54f * sc / 1.5f, 2, introNum > 0 ? Color.FromArgb(a, 255, 255, 255) : Color.FromArgb(255, 255, 214, 90), 0, 214, CW, 100, StringAlignment.Center); 				MiniGame.Txt(gr, g.Name, 13f, 1, Color.FromArgb(220, 255, 255, 255), 0, 302, CW, 24, StringAlignment.Center); 			} 			if (state == 2 && finT > 0) 			{ 				float u = Math.Min(1f, (1.25f - finT) / 0.22f); float sc = 2.2f - 1.2f * (1f - (1f - u) * (1f - u)); 				using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 8, 10, 30))) gr.FillRectangle(b, 0, 230, CW, 110); 				MiniGame.Txt(gr, "끝!", 40f * sc / 1.5f, 2, Color.FromArgb(255, 255, 214, 90), 0, 244, CW, 80, StringAlignment.Center); 			}
-		if (state == 2 && paused)
-		{
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 8, 10, 30))) gr.FillRectangle(b, 0, 0, CW, MiniGame.H);
-			Card(gr, new RectangleF(50f, 200f, CW - 100f, 132f));
-			MiniGame.Txt(gr, "일시정지", 24f, 2, Color.White, 0, 214f, CW, 44, StringAlignment.Center);
-			using (Pen dp = new Pen(Color.FromArgb(120, 255, 205, 80), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) gr.DrawLine(dp, CW / 2f - 22f, 262f, CW / 2f + 22f, 262f);
-			MiniGame.Txt(gr, "화면을 누르거나 아무 키나 누르면 계속해요", 11f, 1, Color.FromArgb(255, 255, 222, 120), 56f, 274f, CW - 112f, 40f, StringAlignment.Center, true);
-		}
+		if (state == 2 && rt.Length > 0) { float rr = IconsLeft - 5f, rw = Math.Min(HudW(1, rt, 13f), rr - 120f); HudPill(gr, rr - rw - 13f, rw + 13f); MiniGame.Txt(gr, rt, 13f, 2, Color.White, rr - rw - 7.5f, 7, rw + 2f, 28, StringAlignment.Center); }
+			if (state == 2 && introT > 0) PaintIntro(gr);
+			if (state == 2 && finT > 0) PaintFin(gr);
+		if (state == 2 && paused) PaintPause(gr);
 		if (state == 1 || state == 3 || state == 4)
 		{
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(180, 8, 10, 30))) gr.FillRectangle(b, 0, 0, CW, MiniGame.H);
@@ -2086,7 +1943,7 @@ internal sealed class MaryongGame : Form
 		if (k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down)
 		{
 			if (state == 2 && g != null && !g.NeedsInput) { if (down.Add(k)) g.Press(k); return true; }
-			if (state == 0) { if (down.Add(k)) Turn(k == Keys.Left ? -1 : 1); return true; }
+			if (state == 0) { if (down.Add(k)) MenuKey(k); return true; }
 			if (state == 5) { if (down.Add(k) && (k == Keys.Left || k == Keys.Right)) RankTurn(k == Keys.Left ? -1 : 1); return true; }
 		}
 		return base.ProcessCmdKey(ref msg, keyData);

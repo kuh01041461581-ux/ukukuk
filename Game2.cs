@@ -12,6 +12,7 @@ internal sealed class TimeGame : MiniGame
 	private int round, phase, streak; private double run, resT; private long t0; private float err; private int got; private string last = "", grade = "";
 	public override string Costume { get { return "정장"; } }
 	public override string Name { get { return "시간 맞추기"; } }
+	public override bool OwnStart { get { return true; } }
 	public override string Key { get { return "time"; } }
 	public override string Desc { get { return "속으로 세고 딱 맞춰 멈추기"; } }
 	public override string Help { get { return "목표 시간이 되면 클릭(스페이스)해서 멈춰요\n5초·8초는 처음 2초만 숫자가 보이고, 10초는 시작하자마자 숫자가 사라져요!\n±0.05초 안이면 PERFECT · 연속이면 보너스가 커져요"; } }
@@ -43,7 +44,7 @@ internal sealed class TimeGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(16, 20, 56), Color.FromArgb(48, 36, 100)); Twinkle(g, t);
+		if (!Scene.Draw(g, "clock", W, 0f, Scene.Clock)) Bg(g, Color.FromArgb(16, 20, 56), Color.FromArgb(48, 36, 100)); Twinkle(g, t);
 		int target = Targets[Math.Min(round, 2)];
 		Txt(g, "목표", 12f, 1, Color.FromArgb(180, 255, 255, 255), 0, 130, W, 24, StringAlignment.Center);
 		Txt(g, target + "초", 40f, 2, Color.FromArgb(255, 214, 90), 0, 154, W, 64, StringAlignment.Center);
@@ -160,7 +161,7 @@ internal sealed class MemoryGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(20, 28, 70), Color.FromArgb(52, 78, 140)); Twinkle(g, t);
+		if (!Scene.Draw(g, "table", W, 0f, Scene.Table)) Bg(g, Color.FromArgb(20, 28, 70), Color.FromArgb(52, 78, 140));
 		for (int i = 0; i < 16; i++)
 		{
 			RectangleF r = Cell(i); float f = flip[i]; float sx = Math.Abs((float)Math.Cos(f * Math.PI)); bool face = f > 0.5f;

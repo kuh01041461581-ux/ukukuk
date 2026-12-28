@@ -17,6 +17,7 @@ internal sealed class CurlGame : MiniGame
 	private float cdx, cdy, cv0, sweepX, sweepY, sweepA; // CPU 계획
 	public override string Costume { get { return "g_curl"; } }
 	public override string Name { get { return "컬링"; } }
+	public override bool OwnStart { get { return true; } }
 	public override string Key { get { return "curl"; } }
 	public override string Desc { get { return "CPU와 대결! 회전을 줘서 휘어 던져요"; } }
 	public override string Help { get { return "CPU와 번갈아 돌을 4개씩 밀어요 · 과녁 중심에 가장 가까운 쪽이 점수를 가져가요\n① 마우스로 방향을 잡고 누르면 방향이 고정돼요 ② 누른 채 좌우로 끌면 회전(휘어짐)\n③ 힘 게이지가 알맞을 때 놓기 · 미끄러지는 동안 스톤 앞쪽(노란 영역)을 누르고 있으면 문질러서 더 멀리·곧게 가요\n노란 선(힘 부족) 앞에서 멈춘 돌은 빠져요 · 상대 돌을 쳐내도 돼요\nCPU가 던진 돌도 앞을 누르고 있으면 비질할 수 있어요 → 더 멀리 미끄러져 과녁을 지나치게!"; } }
@@ -385,7 +386,8 @@ internal sealed class RhythmGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(40, 24, 70), Color.FromArgb(90, 40, 110)); Twinkle(g, t);
+		if (!Scene.Draw(g, "stage", W, 0f, Scene.Stage)) Bg(g, Color.FromArgb(40, 24, 70), Color.FromArgb(90, 40, 110));
+		for (int i = 0; i < 20; i++) { float eh = (10f + 34f * (float)Math.Abs(Math.Sin(t * (2.1 + (i * 7 % 5) * 0.55) + i * 1.3))) * (0.75f + 0.5f * Math.Max(flash[0], Math.Max(flash[1], flash[2]))); Px.Fill(g, Color.FromArgb(58, i % 3 == 0 ? 120 : 255, i % 3 == 1 ? 130 : 200, i % 3 == 2 ? 120 : 230), i * 20f + 3f, H - eh, 14f, eh); }   // 박자에 맞춰 출렁이는 막대
 		{ // 에너지 막대
 			hpShow += (hp - hpShow) * 0.2f; if (hpWarn > 0f) hpWarn -= 0.016f;
 			RectangleF er = new RectangleF(22, 130, 14, 320);   // 왼쪽 세로 막대 (아래에서 위로 차요)

@@ -10,6 +10,7 @@ internal sealed class SurvivalGame : MiniGame
 {
 	public override bool WideCap { get { return true; } }
 	public override bool CenterPlay { get { return true; } }
+	public override bool OwnStart { get { return true; } }
 	// 이펙트: 그림 한 장을 늘이고·돌리고·옅게 해서 여러 모양으로 써요
 	private class Vf { public string N, Tn, Fk; public int F0, Fn; public float X, Y, Vx, Vy, Rot, Spin, Age, Life, W0, W1, A, Sy; }
 	private class Cp { public float X, Y, Age, H; public string Pre; public bool Flip; }
@@ -168,14 +169,14 @@ internal sealed class SurvivalGame : MiniGame
 	{
 		if (Over) return;
 		if (mode == 3) { ChestClose(); return; }
-		if (mode == 2) { for (int i = 0; i < 6; i++) if (DfRect(i).Contains(x, y)) { SetDiff(i); Sfx.Play("tick"); return; } for (int i = 0; i < 8; i++) if (StRect(i).Contains(x, y)) { if (!Open(i)) { Sfx.Play("bad2"); return; } stage = i; mode = 0; Sfx.Play("ok2"); Say(StName[i] + " 근무 시작! (" + DName[diff] + ")"); return; } return; }
+		if (mode == 2) { for (int i = 0; i < 6; i++) if (DfRect(i).Contains(x, y)) { SetDiff(i); Sfx.Play("tick"); return; } for (int i = 0; i < 8; i++) if (StRect(i).Contains(x, y)) { if (!Open(i)) { Sfx.Play("bad2"); return; } stage = i; mode = 0; WantIntro = true; Sfx.Play("ok2"); Say(StName[i] + " 근무 시작! (" + DName[diff] + ")"); return; } return; }
 		if (mode == 1) { for (int i = 0; i < 3; i++) if (CardRect(i).Contains(x, y)) { Pick(i); return; } }
 		else if (mode == 0 && stress >= 100f) ClockOut(false);
 	}
 	public override void Press(Keys k)
 	{
 		if (mode == 3) { if (k == Keys.Space || k == Keys.Enter || k == Keys.Return) ChestClose(); return; }
-		if (mode == 2) { if (k == Keys.Left) { SetDiff(diff - 1); Sfx.Play("tick"); } else if (k == Keys.Right) { SetDiff(diff + 1); Sfx.Play("tick"); } else if (k >= Keys.D1 && k <= Keys.D8) { if (!Open(k - Keys.D1)) { Sfx.Play("bad2"); return; } stage = k - Keys.D1; mode = 0; Sfx.Play("ok2"); Say(StName[stage] + " 근무 시작! (" + DName[diff] + ")"); } return; }
+		if (mode == 2) { if (k == Keys.Left) { SetDiff(diff - 1); Sfx.Play("tick"); } else if (k == Keys.Right) { SetDiff(diff + 1); Sfx.Play("tick"); } else if (k >= Keys.D1 && k <= Keys.D8) { if (!Open(k - Keys.D1)) { Sfx.Play("bad2"); return; } stage = k - Keys.D1; mode = 0; WantIntro = true; Sfx.Play("ok2"); Say(StName[stage] + " 근무 시작! (" + DName[diff] + ")"); } return; }
 		if (mode == 0 && k == Keys.Space) { ClockOut(false); return; }
 		if (mode != 1) return;
 		if (k == Keys.Left || k == Keys.A) { lvSel = (lvSel + 2) % 3; Sfx.Play("tick"); return; }

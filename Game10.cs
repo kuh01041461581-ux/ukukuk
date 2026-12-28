@@ -221,7 +221,7 @@ internal sealed class FreeKickGame : MiniGame
 	{
 		// 하늘 · 관중석 · 광고판
 		bool sb0 = Spr.Has("bg_soccer");
-		if (sb0) { using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(-curOX, 0, curLW, 96), Color.FromArgb(4, 8, 44), Color.FromArgb(6, 14, 74), 90f)) g.FillRectangle(lb, -curOX, 0, curLW, 96); Px.Bg(g, "bg_soccer", new RectangleF(-curOX, 84f, curLW, H - 84f), new RectangleF(0f, 0f, 1f, (H - 84f) / H), false); }
+		if (sb0) { using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(-curOX, 0, curLW, 96), Color.FromArgb(4, 8, 44), Color.FromArgb(6, 14, 74), 90f)) g.FillRectangle(lb, -curOX, 0, curLW, 96); Px.Bg(g, "bg_soccer", new RectangleF(-curOX, 84f, curLW, H - 84f), new RectangleF(0f, 0f, 1f, (H - 84f) / H), false); using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(-curOX, 83f, curLW, 58f), Color.FromArgb(255, 6, 14, 70), Color.FromArgb(0, 6, 14, 70), 90f)) g.FillRectangle(lb, -curOX, 84f, curLW, 56f); }   // 하늘과 경기장 그림의 이음새가 줄로 보이지 않게
 		else {
 		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 0, W, HorY + 2), Color.FromArgb(24, 34, 74), Color.FromArgb(96, 130, 190), 90f)) g.FillRectangle(lb, 0, 0, W, HorY + 2);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(48, 52, 76))) g.FillRectangle(b, 0, HorY - 62, W, 62); }

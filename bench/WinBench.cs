@@ -24,6 +24,7 @@ internal static class WinBench
 			if (mode == "gdip") Gdip();
 			else if (mode == "games") Games(arg);
 			else if (mode == "shots") Shots(arg);
+			else if (mode == "scene") Scenes(arg);
 		}
 		catch (Exception ex) { W("FATAL " + ex); }
 		File.WriteAllText(Path.Combine(dir, mode + ".txt"), sb.ToString(), new UTF8Encoding(true));
@@ -191,11 +192,19 @@ internal static class WinBench
 		if (File.Exists(lp)) { string t = File.ReadAllText(lp); W("== error.log (" + t.Length + "자)"); W(t.Substring(0, Math.Min(6000, t.Length))); } else W("== error.log 없음");
 	}
 	private sealed class Timer0 { private readonly object t; public Timer0(object o) { t = o; } public void Stop() { Call(t, "Stop"); } }
+	private static void Scenes(string arg)
+	{
+		foreach (KeyValuePair<string, Action<Graphics, float>> kv in new Dictionary<string, Action<Graphics, float>> { { "night", Scene.Night }, { "dusk", Scene.Dusk }, { "table", Scene.Table }, { "rays", (g, w) => { Px.GradV(g, Color.FromArgb(255, 214, 120), Color.FromArgb(255, 150, 100), 0, 0, w, 600); Scene.Rays(g, w); } }, { "clock", Scene.Clock }, { "stage", Scene.Stage }, { "arena", Scene.Arena }, { "lobby", Scene.Lobby } })
+			foreach (int w in new[] { 400, 720 }) using (Bitmap b = new Bitmap(w, 600, PixelFormat.Format32bppPArgb)) { long t0 = Stopwatch.GetTimestamp(); using (Graphics g = Graphics.FromImage(b)) { Gfx.HQ(g); kv.Value(g, w); if (kv.Key == "dusk") { Scene.Strip(g, "dc", 760f, 482f - 176f, 190f, 40f, w, 0f, Scene.DuskCity); Scene.Strip(g, "dt", 640f, 482f - 88f, 90f, 100f, w, 0f, Scene.DuskTrees); } } W(kv.Key + " " + w + " " + Ms(Stopwatch.GetTimestamp() - t0).ToString("0") + "ms"); b.Save(Path.Combine(outDir, "s_" + kv.Key + "_" + w + ".png"), ImageFormat.Png); }
+	}
 	// ── 화면별 모습 저장: 메뉴 · 설명 · 카운트다운 · 일시정지 · 결과 · 이름 · 랭킹 ──
 	private static void Snap(MaryongGame f, string name)
 	{
-		using (Graphics fg = f.CreateGraphics()) using (BufferedGraphics bg = BufferedGraphicsManager.Current.Allocate(fg, f.ClientRectangle)) { for (int i = 0; i < 3; i++) Call(f, "OnPaint", new PaintEventArgs(bg.Graphics, f.ClientRectangle)); }
-		SaveFrame(f, Path.Combine(outDir, name + ".png"));
+		Size cs = f.ClientSize; using (Bitmap cb = new Bitmap(Math.Max(1, cs.Width), Math.Max(1, cs.Height), PixelFormat.Format32bppRgb)) using (Graphics cg = Graphics.FromImage(cb))
+		{
+			for (int i = 0; i < 3; i++) Call(f, "OnPaint", new PaintEventArgs(cg, new Rectangle(0, 0, cs.Width, cs.Height)));
+			cg.Flush(); using (Bitmap o = new Bitmap(cb.Width, cb.Height, PixelFormat.Format24bppRgb)) { using (Graphics g = Graphics.FromImage(o)) g.DrawImageUnscaled(cb, 0, 0); o.Save(Path.Combine(outDir, name + ".png"), ImageFormat.Png); }
+		}
 	}
 	private static void Shots(string arg)
 	{
@@ -205,7 +214,10 @@ internal static class WinBench
 		Action<MiniGame, bool> size = (m, wide) => { MiniGame.WantWide = wide; int lw = m == null ? 400 : m.LW; f.ClientSize = new Size((int)Math.Round(lw * sc), (int)Math.Round(600 * sc)); Call(f, "Relayout"); };
 		// 랭킹에 보일 기록 몇 개
 		foreach (string k in new[] { "bat", "kart" }) { try { File.WriteAllLines((string)Call(f, "RankPath", k), new[] { "홍길동|320", "마룡이|250", "주무관|180" }); } catch (Exception ex) { W("rank " + ex.Message); } }
-		Set(f, "state", 0); size(null, false); for (int pg = 0; pg < 12; pg++) { Set(f, "page", pg); try { if (pg * 6 >= games.Length) break; Snap(f, "u_menu" + pg); } catch (Exception ex) { W("menu " + ex.GetType().Name + " " + First(ex)); break; } }
+		Set(f, "state", 0); size(null, false); Set(f, "tt", 3.0); for (int pg = 0; pg < 12; pg++) { Set(f, "page", pg); try { if (pg >= (int)f.GetType().GetProperty("Pages", BF).GetValue(f, null)) break; Snap(f, "u_menu" + pg); } catch (Exception ex) { W("menu " + ex.GetType().Name + " " + First(ex)); break; } }
+		GameInput im = (GameInput)Get(f, "inp"); im.Mx = 200; im.My = 300; for (int q = 0; q < 12; q++) { Set(f, "tt", 3.0 + q * 0.05); Snap(f, "u_menu_hover"); } im.Mx = -50; im.My = -50;
+		Set(f, "state", 0); f.ClientSize = new Size((int)Math.Round(720 * sc), (int)Math.Round(600 * sc)); Call(f, "Relayout"); foreach (int tb in new[] { 1, 0, 2, 3, 4, 5 }) { Fld(f.GetType(), "tab").SetValue(null, tb); Set(f, "page", 0); Snap(f, "u_menuW_tab" + tb); } Fld(f.GetType(), "tab").SetValue(null, 1);
+		Set(f, "state", 5); Set(f, "rkIdx", 5); Snap(f, "u_rankW");
 		Set(f, "state", 5); Set(f, "rkIdx", Array.FindIndex(games, x => x.Key == "bat")); Set(f, "g", games[0]); size(null, false); Snap(f, "u_rank");
 		foreach (MiniGame m in games)
 		{

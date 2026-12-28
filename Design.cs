@@ -505,6 +505,24 @@ internal static class Gfx
 		TextRenderingHint oh = g.TextRenderingHint; g.TextRenderingHint = TextRenderingHint.AntiAlias; float w = g.MeasureString(s, f, 100000, needSf).Width; g.TextRenderingHint = oh; return w;
 	}
 	public static float NeedL(string s, Font f) { return Need(LogicalG, s, f); }
+	// 한글 줄바꿈: 낱말 가운데를 끊지 않고 띄어쓰기에서만 줄을 바꿔요 (윈도우 기본 방식은 '마우스로 움직여 / 요'처럼 끊어요)
+	public static List<string> WrapWords(string s, Font f, float w)
+	{
+		List<string> r = new List<string>();
+		foreach (string para in s.Replace("\r", "").Split('\n'))
+		{
+			string line = "";
+			foreach (string x in para.Split(' '))
+			{
+				string t = line.Length == 0 ? x : line + " " + x;
+				if (line.Length > 0 && NeedL(t, f) > w) { r.Add(line); line = x; } else line = t;
+			}
+			r.Add(line);
+		}
+		// 줄 맨 앞에 '·' 가 오면 윗줄 끝으로 올려요
+		for (int i = 1; i < r.Count; i++) if (r[i].StartsWith("· ")) { r[i - 1] += " ·"; r[i] = r[i].Substring(2); }
+		return r;
+	}
 
 	public static float Measure(Graphics g, string s, Font f)
 	{

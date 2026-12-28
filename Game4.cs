@@ -466,7 +466,8 @@ internal sealed class MicroGame : MiniGame
 	public override void Draw(Graphics g, double t)
 	{
 		Color[][] bgs = { new Color[] { Color.FromArgb(255, 214, 120), Color.FromArgb(255, 150, 100) }, new Color[] { Color.FromArgb(90, 120, 200), Color.FromArgb(40, 50, 110) }, new Color[] { Color.FromArgb(120, 214, 170), Color.FromArgb(50, 140, 130) }, new Color[] { Color.FromArgb(214, 160, 230), Color.FromArgb(120, 80, 170) }, new Color[] { Color.FromArgb(250, 150, 160), Color.FromArgb(200, 70, 110) }, new Color[] { Color.FromArgb(130, 200, 240), Color.FromArgb(60, 110, 190) } };
-		if (kind >= 6) Bg(g, cur.C1, cur.C2); else { int bi = Math.Max(0, Math.Min(5, kind)); Bg(g, bgs[bi][0], bgs[bi][1]); }
+		int bi = Math.Max(0, Math.Min(5, kind)); Color bc1 = kind >= 6 ? cur.C1 : bgs[bi][0], bc2 = kind >= 6 ? cur.C2 : bgs[bi][1];
+		Px.GradV(g, bc1, bc2, 0, 0, W, H); Scene.Strip(g, "rays", W, 0f, H, 0f, W, 0f, delegate(Graphics q) { Scene.Rays(q, W); });   // 문제마다 색이 바뀌어도 배경을 새로 만들지 않아요 (바뀌는 순간 멈칫하던 원인)
 		// 시간 막대
 		if (phase == 1) { float f = dur > 0 ? tl / dur : 0; using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) g.FillRectangle(b, 20, 562, W - 40, 10); using (SolidBrush b = new SolidBrush(f > 0.35f ? Color.FromArgb(255, 255, 255) : Color.FromArgb(255, 120, 120))) g.FillRectangle(b, 20, 562, (W - 40) * f, 10); }
 		if (phase >= 1) DrawKind(g, t);

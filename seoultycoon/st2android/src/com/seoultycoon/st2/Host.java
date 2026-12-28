@@ -435,9 +435,9 @@ public final class Host {
     int vcall(int h, String suffix, int... args) {
         int code = findCode(h, suffix); if (code == 0) { pf.log("vcall not found " + suffix + " " + cnameOf(h)); return 0; }
         int[] a = new int[args.length + 2]; a[1] = h; System.arraycopy(args, 0, a, 2, args.length);
-        int[] ctx = vm.save(); int top = tryTop(); w32(top, 0);
+        int[] ctx = vm.save(); int top = tryTop(), keep = r32(top); w32(top, 0);
         int r = call(code, a, null);
-        vm.restore(ctx); w32(top, 0); threw = false; return r;
+        vm.restore(ctx); w32(top, keep); threw = false; return r;
     }
     // 입력 이벤트 큐 (UI 스레드 → 게임 스레드)
     final ArrayDeque<int[]> keyQ = new ArrayDeque<>();

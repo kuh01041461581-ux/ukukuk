@@ -54,6 +54,13 @@ def fair(full, keep, oval, dressed, k=None):
             if n in F and 'f' in Z:
                 for v in (64, 65): F[n][at(-15, v)] = F[n][at(-16, v)]; Z['f'][at(-15, v)] = True
     return F, oval
+def tip(full, cut):
+    """남자 시장 둘째(m2): 앞머리 끝 한 줄이 표정 조각의 맨 윗줄에 들어 있어 대머리에서 눈썹 위의 검은 줄로 남던 것 → 대머리 그림의 바로 윗줄 살색으로. 굵은 눈썹(s4)은 그 줄이 눈썹이라 그대로"""
+    c = full['thin'][cut - 1, 49:58].copy(); full = {n: a.copy() for n, a in full.items()}; side = full['base'][cut + 1, 48].copy()
+    for n, a in full.items():
+        if n[:2] != 's4': a[cut, 49:58] = c
+        if n not in ('thin', 'perm'): a[cut, 48] = side      # 타원 밖 한 점은 얼굴 바탕(fd)에서 온다
+    return full
 def dress(full, keep, oval, cut, chin):
     D = flesh(np.asarray(Image.open(M.root + '/assets/gpt/bust/body_dress.png').convert('RGBA'))); dx = NECK['nx'] - B.MIDX['f']; dn = NECK['down']; F, K = {}, {}
     for n in full:
@@ -75,6 +82,7 @@ def main():
         r, pz = R[w]; [t.update({w: z}) for t, z in zip((B.PERM, B.THIN), pz) if z is not None]; full, keep, oval, cut, chin, miss = r; bad += len(miss)
         if w == 'f' and not suit: full, keep, oval, cut, chin = dress(full, keep, oval, cut, chin)
         if w == 'f': full, oval = fair(full, keep, oval, not suit)
+        if w == 'm2' and 'thin' in full: full = tip(full, cut)
         for t in '345':
             for e, o in (('calm', 'base'), ('happy', 'happy'), ('angry', 'angry')):
                 if f's{t}_{e}' not in full: full[f's{t}_{e}'] = full[o]; keep[f's{t}_{e}'] = keep[o]

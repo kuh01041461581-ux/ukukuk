@@ -2,6 +2,7 @@ package com.seoultycoon.st2;
 
 /** WIPI lcdui(Display/Card/Graphics/Image/Jlet) + lwc 최소 구현 (wipi_rt.py 의 그래픽부 이식) */
 final class GfxLib {
+    static final boolean LOGHD = System.getenv("LOGHD") != null, DILOG = System.getenv("DILOG") != null, LOGDIG = System.getenv("LOGDIG") != null, LOGSEC = System.getenv("LOGSEC") != null, LOGALL = System.getenv("LOGALL") != null, LOGFACE = System.getenv("LOGFACE") != null;     // 시험용 기록 스위치(그릴 때마다 묻지 않게 한 번만 읽는다)
     static final String G = "org/kwis/msp/lcdui/Graphics";
     static int makeGfx(Host H, Surf s) { int h = H.newObj(H.classfor(G)); H.st.put(h, s); return h; }
     static int newImage(Host H, Surf s) { int h = H.newObj(H.classfor("org/kwis/msp/lcdui/Image")); H.st.put(h, s); H.heap.pixNew += 4L * s.w * s.h * (1 + Surf.K * Surf.K); return h; }
@@ -18,7 +19,7 @@ final class GfxLib {
                 int[] wh2 = new int[2]; int[] p2 = H.pf.decodePng(java.util.Arrays.copyOfRange(d, o, e), wh2);
                 if (p2 != null && wh2[0] == s.w * Surf.K && wh2[1] == s.h * Surf.K) ph.add(p2); o = e; }
             if (ph.size() == 1) s.hp = ph.get(0); else if (ph.size() > 1) { s.hps = ph.toArray(new int[0][]); s.hp = ph.get(0); }
-            if (System.getenv("LOGHD") != null) H.pf.log("HDLAYER " + s.w + "x" + s.h + " phases=" + ph.size());
+            if (LOGHD) H.pf.log("HDLAYER " + s.w + "x" + s.h + " phases=" + ph.size());
             break; }
         for (int i = 8; i + 12 <= d.length; i++) if (d[i] == 'B' && d[i + 1] == 'I' && d[i + 2] == 'G' && d[i + 3] == 'H') {         // 통머리: 'BIGH' + 오프셋 2개(short) + PNG
             int bx = (short) (((d[i + 4] & 0xff) << 8) | (d[i + 5] & 0xff)), by = (short) (((d[i + 6] & 0xff) << 8) | (d[i + 7] & 0xff)); int[] wh3 = new int[2];
@@ -82,20 +83,20 @@ final class GfxLib {
             if ((anchor & 1) != 0) x -= src.w / 2; if ((anchor & 8) != 0) x -= src.w; if ((anchor & 2) != 0) y -= src.h / 2; if ((anchor & 32) != 0) y -= src.h;
             if (H.verbose) H.pf.log("DI src=" + src.w + "x" + src.h + " x=" + x + " y=" + y + " clip=" + (dst.hasClip ? dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch : "none") + " anchor=" + anchor + " lr=" + Integer.toHexString(H.vm.r[14] - Host.BASE));
             if (H.verbose && src.w == 77 && src.h == 11 && y == 5 && dst.cx == 6) { StringBuilder sb = new StringBuilder("STK"); for (int i = 0; i < 48; i++) { int w = H.vm.r32(H.vm.r[13] + 4 * i); if ((w & 1) == 1 && w > Host.BASE && w < Host.BASE + 0x83000) sb.append(' ').append(Integer.toHexString(w - Host.BASE)); } H.pf.log(sb.toString()); }
-            if (System.getenv("DILOG") != null && src.w >= 90 && src.w <= 100 && src.h >= 40) H.pf.log("BSPR " + src.w + "x" + src.h + " at " + x + "," + y + " clip=" + (dst.hasClip ? dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch : "none") + " lr=" + Integer.toHexString(H.vm.r[14] - Host.BASE) + stkAddrs(H) + " px0=" + Integer.toHexString(src.px[src.w * (src.h / 2) + src.w / 2]));
-            if (System.getenv("LOGDIG") != null && ((src.w == 50 && src.h == 9) || (src.w == 40 && src.h == 7) || (src.w == 41 && src.h == 9))) H.pf.log("DIG " + src.w + "x" + src.h + " at " + x + "," + y + " clip=" + (dst.hasClip ? dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch : "none") + " lr=" + Integer.toHexString(H.vm.r[14] - Host.BASE) + stkAddrs(H));
-            if (System.getenv("LOGSEC") != null && src.w == 30 && src.h == 80) H.pf.log("SEC at " + x + "," + y + " clip=" + (dst.hasClip ? dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch : "none"));
+            if (DILOG && src.w >= 90 && src.w <= 100 && src.h >= 40) H.pf.log("BSPR " + src.w + "x" + src.h + " at " + x + "," + y + " clip=" + (dst.hasClip ? dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch : "none") + " lr=" + Integer.toHexString(H.vm.r[14] - Host.BASE) + stkAddrs(H) + " px0=" + Integer.toHexString(src.px[src.w * (src.h / 2) + src.w / 2]));
+            if (LOGDIG && ((src.w == 50 && src.h == 9) || (src.w == 40 && src.h == 7) || (src.w == 41 && src.h == 9))) H.pf.log("DIG " + src.w + "x" + src.h + " at " + x + "," + y + " clip=" + (dst.hasClip ? dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch : "none") + " lr=" + Integer.toHexString(H.vm.r[14] - Host.BASE) + stkAddrs(H));
+            if (LOGSEC && src.w == 30 && src.h == 80) H.pf.log("SEC at " + x + "," + y + " clip=" + (dst.hasClip ? dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch : "none"));
             if (special(H, dst, src, x, y)) return 0;
             // --- 원본과 시트 간격이 달라 생기는 위치 보정(PC 에뮬레이터와 동일)
             boolean restore = false; int scx = dst.cx, scy = dst.cy, scw = dst.cw, sch = dst.ch;
             if (src.w == 56 && src.h == 96 && dst.hasClip && dst.ch == 12) { x -= 12; y -= 2; dst.cx -= 12; dst.cy -= 2; restore = true; }       // 메인 메뉴 글자 시트
-            if (System.getenv("LOGALL") != null && src.w >= 16 && src.w <= 140 && x > 40 && x < 200 && y > 100 && y < 200) H.pf.log("ALL " + src.w + "x" + src.h + " at " + x + "," + y + " p0=" + Integer.toHexString(src.px[src.px.length / 2]) + " p1=" + Integer.toHexString(src.px[src.px.length / 3]));
+            if (LOGALL && src.w >= 16 && src.w <= 140 && x > 40 && x < 200 && y > 100 && y < 200) H.pf.log("ALL " + src.w + "x" + src.h + " at " + x + "," + y + " p0=" + Integer.toHexString(src.px[src.px.length / 2]) + " p1=" + Integer.toHexString(src.px[src.px.length / 3]));
             if (src.skip) return 0;
             if (src.mayor >= 0) Surf.curMayor = src.mayor;
             if (src.bigs != null) { int k = Surf.curMayor; src.big = src.bigs[k]; src.bigW = src.bigAt[k][0]; src.bigH = src.bigAt[k][1]; src.bigX = src.bigAt[k][2]; src.bigY = src.bigAt[k][3]; }
             if (src.big != null) { dst.drawBig(src, x, y); return 0; }
-            if (System.getenv("LOGFACE") != null && ((src.w == 24 && src.h == 26) || (src.w >= 32 && src.w <= 34 && src.h >= 13 && src.h <= 15) || (src.w == 53 && src.h == 49) || (src.h >= 19 && src.h <= 23 && src.w >= 56 && src.w <= 70))) H.pf.log("FACE " + src.w + "x" + src.h + " at " + x + "," + y + " h=" + java.util.Arrays.hashCode(src.px));
-            if (System.getenv("DILOG") != null && ((src.w == 37 && src.h == 31) || (src.w == 77 && src.h == 11))) H.pf.log("L" + src.w + " at " + x + "," + y + " clip=" + dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch);
+            if (LOGFACE && ((src.w == 24 && src.h == 26) || (src.w >= 32 && src.w <= 34 && src.h >= 13 && src.h <= 15) || (src.w == 53 && src.h == 49) || (src.h >= 19 && src.h <= 23 && src.w >= 56 && src.w <= 70))) H.pf.log("FACE " + src.w + "x" + src.h + " at " + x + "," + y + " h=" + java.util.Arrays.hashCode(src.px));
+            if (DILOG && ((src.w == 37 && src.h == 31) || (src.w == 77 && src.h == 11))) H.pf.log("L" + src.w + " at " + x + "," + y + " clip=" + dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch);
             if (src.w == 77 && src.h == 11 && dst.hasClip && dst.cx - x == 42 && dst.cw == 10 && y == 5) return 0;   // 날짜 옆에 잘못 찍히던 동전 조각(시트 차이로 생긴 빈 칸)
             if (src.w == 77 && src.h == 11 && dst.hasClip && dst.cx - x >= 52) {     // 상단 바 아이콘: 게임은 더 넓은 시트(돈 52, 자재 63, 인력 78, D 89)를 가정 → 실제 시트의 칸(돈 42, 자재 51, 인력 61, D 70)을 골라 그린다
                 int off = dst.cx - x, sx, sw; if (off == 52) { sx = 42; sw = 9; } else if (off == 63) { sx = 51; sw = 10; } else if (off == 78) { sx = 61; sw = 9; } else if (off == 89 && dst.ch > 2) { sx = 70; sw = 7; } else return 0;

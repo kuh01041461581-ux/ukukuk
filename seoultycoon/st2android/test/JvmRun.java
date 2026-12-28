@@ -21,7 +21,7 @@ public class JvmRun {
                 g.setColor(Color.WHITE); float cx = 0; int by = 11 * K - 1;
                 for (int i = 0; i < s.length(); i++) { String ch = s.substring(i, i + 1); g.drawString(ch, cx, by); cx += fm.stringWidth(ch) + extra; } g.dispose();
                 byte[] r = new byte[w * h]; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) r[y * w + x] = (byte) (im.getRGB(x, y) >>> 24); dims[0] = w; dims[1] = h; return r; }
-            public byte[] renderText(String s, int[] dims) {
+            public byte[] renderText(String s, int[] dims) { if (System.getenv("TXLOG") != null) System.out.println("TX " + s);
                 BufferedImage m = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB); Graphics2D g = m.createGraphics(); g.setFont(font); FontMetrics fm = g.getFontMetrics(); int w = fm.stringWidth(s) + 1, h = 14; g.dispose();
                 BufferedImage im = new BufferedImage(Math.max(w, 1), h, BufferedImage.TYPE_INT_ARGB); g = im.createGraphics(); g.setFont(font); g.setColor(Color.WHITE); g.drawString(s, 0, 11); g.dispose();
                 byte[] r = new byte[w * h]; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) r[y * w + x] = (byte) (im.getRGB(x, y) >>> 24 >= 128 ? 255 : 0); dims[0] = w; dims[1] = h; return r; }
@@ -57,6 +57,29 @@ public class JvmRun {
                     else if (q[0].equals("r")) { StringBuilder sb = new StringBuilder("R"); int base = (int) Long.parseLong(q[1], 16); for (int i = -8; i < 24; i++) sb.append(' ').append(H.vm.r32(base + 4 * i)); System.out.println(sb); }   // r 주소 : 주변 32단어 읽기
                     else if (q[0].equals("d")) { int cls = H.classfor("[I"), end = H.hiEnd(), hdr = cls << 5, cnt = 0;                    // d 월 일 : 날짜 배열(int[12]) 에 쓰기
                         for (int aa = 0x50000000; aa < end; aa += 4) { if (H.vm.r32(aa) != hdr || H.vm.r32(aa + 4) != 12) continue; int y0 = H.vm.r32(aa + 8), m0 = H.vm.r32(aa + 12), d0 = H.vm.r32(aa + 16); if (y0 < 1 || y0 > 4 || m0 < 1 || m0 > 12 || d0 < 1 || d0 > 31) continue; H.vm.w32(aa + 12, Integer.parseInt(q[1])); H.vm.w32(aa + 16, Integer.parseInt(q[2])); cnt++; } System.out.println("D wrote " + cnt); }
+                    else if (q[0].equals("vb")) { H.setVerbose(q[1].equals("1")); }
+                    else if (q[0].equals("wb")) { H.vm.w8((int) Long.parseLong(q[1], 16), Integer.parseInt(q[2])); }
+                    else if (q[0].equals("mem")) { int b0 = (int) Long.parseLong(q[1], 16), n0 = Integer.parseInt(q[2]); StringBuilder sb = new StringBuilder("MEM " + q[1]); for (int i = 0; i < n0; i++) sb.append(' ').append(H.vm.r32(b0 + 4 * i)); System.out.println(sb); }
+                    else if (q[0].equals("mk")) {   // 원숭이 시험: mk 씨앗 횟수 틱  → 아무 키나 누르며 화면을 하나의 해시로 모은다
+                        java.util.Random rr = new java.util.Random(Long.parseLong(q[1])); int cnt = Integer.parseInt(q[2]), tk = Integer.parseInt(q[3]); int[] ks = {53, 53, 53, 53, 53, 50, 52, 54, 56, 50, 52, 54, 56, 48, 49, 51, 55, 57, 35, 42}; long hh = 1125899906842597L;
+                        for (int i = 0; i < cnt && !H.exited; i++) { int c = ks[rr.nextInt(ks.length)]; H.postKey(1, c); H.tick(dtm); H.postKey(2, c); for (int j = 0; j < tk; j++) H.tick(dtm);
+                            hh = hh * 31 + java.util.Arrays.hashCode(H.screen.px); hh = hh * 31 + java.util.Arrays.hashCode(H.screen.hd()); if (q.length > 5 && i % Integer.parseInt(q[5]) == 0) { BufferedImage im = new BufferedImage(480, 640, BufferedImage.TYPE_INT_RGB); im.setRGB(0, 0, 480, 640, H.screen.hd(), 0, 480); ImageIO.write(im.getSubimage(0, 0, 480, 592), "png", new File(q[4] + (i / Integer.parseInt(q[5])) + ".png")); } if (i % 25 == 24) System.out.println("MK " + q[1] + " " + (i + 1) + " " + Long.toHexString(hh)); }
+                        System.out.println("MKEND " + q[1] + " " + Long.toHexString(hh) + " exited=" + H.exited + " vnow=" + H.vnow); }
+                    else if (q[0].equals("gc")) { java.lang.reflect.Field f = H.getClass().getDeclaredField("heap"); f.setAccessible(true); Object hp = f.get(H); java.lang.reflect.Method m = hp.getClass().getDeclaredMethod("collect"); m.setAccessible(true); if (q.length > 1) m.invoke(hp); StringBuilder sb = new StringBuilder("GC"); for (String nm : new String[]{"collections", "lastFreed", "lastNanos", "end", "perms", "runs"}) { java.lang.reflect.Field g = hp.getClass().getDeclaredField(nm); g.setAccessible(true); sb.append(' ').append(nm).append('=').append(g.get(hp)); } System.out.println(sb); }
+                    else if (q[0].equals("rich")) {   // 시험용 넉넉한 상태: 자금·자재·인력, 비서 전원, 건물 배치 (같은 모양의 배열 모두에 쓴다)
+                        int hb = H.classfor("[B") << 5, n1 = 0, n2 = 0, n3 = 0; java.util.Random rr = new java.util.Random(Long.parseLong(q[1]));
+                        java.util.List<Integer> lots = new java.util.ArrayList<>(); byte[] put = new byte[32]; for (int i = 0; i < 32; i++) put[i] = (byte) rr.nextInt(48);
+                        for (int aa = 0x50000000; aa < H.hiEnd() - 64; aa += 4) { int v = H.vm.r32(aa);
+                            if (v == 446808346) { int m0 = H.vm.r32(aa + 4), t0 = H.vm.r32(aa + 8), w0 = H.vm.r32(aa + 12); if (m0 < 0 || m0 > 999999 || t0 < 0 || t0 > 9999 || w0 < 0 || w0 > 9999) continue; H.vm.w32(aa + 4, 9000); H.vm.w32(aa + 8, 900); H.vm.w32(aa + 12, 900); n1++; }
+                            else if (v == hb && H.vm.r32(aa + 4) == 8 && H.vm.r32(aa + 8) == -256 && H.vm.r32(aa + 12) == -1) { H.vm.w32(aa + 8, 50462976); H.vm.w32(aa + 12, 117835012); n2++; }
+                            else if (v == hb && H.vm.r32(aa + 4) == 32) { int ff = 0; for (int i = 0; i < 32; i++) if (H.vm.u8(aa + 8 + i) == 255) ff++; if (ff < 20) continue; for (int i = 0; i < 32; i++) if (H.vm.u8(aa + 8 + i) == 255 && i % 2 == 0) H.vm.w8(aa + 8 + i, put[i]); n3++; } }
+                        System.out.println("RICH 자금 " + n1 + " 비서 " + n2 + " 부지 " + n3); }
+                    else if (q[0].equals("hs")) {   // 메모리 통계: 게임 힙 끝, 호스트가 쥔 객체 수와 그림/바이트 크기
+                        java.lang.reflect.Field f = H.getClass().getDeclaredField("st"); f.setAccessible(true); java.util.Map<?, ?> m = (java.util.Map<?, ?>) f.get(H); long su = 0, by = 0, oth = 0; int ns = 0, nb = 0; java.util.IdentityHashMap<Object, Object> seen = new java.util.IdentityHashMap<>();
+                        java.util.TreeMap<String, Integer> kinds = new java.util.TreeMap<>();
+                        for (Object o : m.values()) { if (o == null) continue; kinds.merge(o.getClass().getSimpleName(), 1, Integer::sum); if (o instanceof Surf) { Surf u = (Surf) o; ns++; for (int[] x : new int[][]{u.px, u.hp, u.big}) if (x != null && seen.put(x, x) == null) su += 4L * x.length; if (u.bigs != null) for (int[] x : u.bigs) if (x != null && seen.put(x, x) == null) su += 4L * x.length; if (u.hps != null) for (int[] x : u.hps) if (seen.put(x, x) == null) su += 4L * x.length; }
+                            else if (o instanceof byte[]) { nb++; by += ((byte[]) o).length; } }
+                        System.out.println("HS heap=" + (H.hiEnd() - 0x50000000) / 1024 + "K st=" + m.size() + " surf=" + ns + "/" + su / 1024 + "K bytes=" + nb + "/" + by / 1024 + "K " + kinds); }
                     else if (q[0].equals("q")) { System.out.println("bye"); return; } }
                 Files.write(rd.resolve("done"), String.valueOf(System.nanoTime()).getBytes());
             }

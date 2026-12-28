@@ -1,4 +1,4 @@
-"""만능비서 '마룡이' 초상 시안 (빌드에 연결하지 않음. 사용자가 고르면 st2android/mod/f7.d 로 쓴다).
+"""만능비서 '마룡이'(7번) 초상: 익산 마스코트 얼굴. portrait_sheet.py 가 사람 초상을 다 쓴 뒤 st2android/mod/f7.d 를 이 그림으로 바꾼다.
 사용자가 준 마룡이 그림(assets/iksan_ref/maryong_full.png)에서 치켜든 팔을 내린 상반신을 만들어 62x64(원본 크기) + 124x128(고화질) 두 장으로 줄인다.
 사용: python3 -I tools/maryong_secretary.py 나올파일.d [미리보기.png]"""
 import io, os, sys

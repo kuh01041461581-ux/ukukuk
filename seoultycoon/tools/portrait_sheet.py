@@ -86,4 +86,7 @@ def build(style):
     for n, a in {**{f'f{i}': a for i, a in cuts().items()}, **extras()}.items():
         MS.use_palette([n], [(255, 255, 255)] if n[1:].isdigit() else []); o = MS.orig(n); b = io.BytesIO(); fit(a, o.width * 2, o.height * 2, style if n[1:].isdigit() or style != 'fine' else 'crisp', 0.97 if n[1:].isdigit() else 0.5, n == 'f13').save(b, format='PNG', optimize=True); open(f'{MS.mod}/{n}.d', 'wb').write(MS.first_png(f'{MS.src}/{n}.d') + b.getvalue())
     print('인물 초상 16명·장식', style)
-if __name__ == '__main__': build(os.environ.get('PORTRAIT', 'fine'))
+def mascot():
+    """7번 마룡이는 시트의 사람 얼굴 대신 익산 마스코트로(사용자 결정 12-28). MARYONG=0 이면 사람 얼굴 그대로"""
+    if os.environ.get('MARYONG', '1') == '1': import subprocess; subprocess.run([sys.executable, '-I', os.path.dirname(os.path.abspath(__file__)) + '/maryong_secretary.py', f'{MS.mod}/f7.d'], check=True); print('마룡이 → 마스코트')
+if __name__ == '__main__': build(os.environ.get('PORTRAIT', 'fine')); mascot()

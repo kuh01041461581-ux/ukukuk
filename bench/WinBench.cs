@@ -194,8 +194,9 @@ internal static class WinBench
 	private sealed class Timer0 { private readonly object t; public Timer0(object o) { t = o; } public void Stop() { Call(t, "Stop"); } }
 	private static void Scenes(string arg)
 	{
-		foreach (KeyValuePair<string, Action<Graphics, float>> kv in new Dictionary<string, Action<Graphics, float>> { { "night", Scene.Night }, { "dusk", Scene.Dusk }, { "table", Scene.Table }, { "rays", (g, w) => { Px.GradV(g, Color.FromArgb(255, 214, 120), Color.FromArgb(255, 150, 100), 0, 0, w, 600); Scene.Rays(g, w); } }, { "clock", Scene.Clock }, { "stage", Scene.Stage }, { "arena", Scene.Arena }, { "lobby", Scene.Lobby } })
-			foreach (int w in new[] { 400, 720 }) using (Bitmap b = new Bitmap(w, 600, PixelFormat.Format32bppPArgb)) { long t0 = Stopwatch.GetTimestamp(); using (Graphics g = Graphics.FromImage(b)) { Gfx.HQ(g); kv.Value(g, w); if (kv.Key == "dusk") { Scene.Strip(g, "dc", 760f, 482f - 176f, 190f, 40f, w, 0f, Scene.DuskCity); Scene.Strip(g, "dt", 640f, 482f - 88f, 90f, 100f, w, 0f, Scene.DuskTrees); } } W(kv.Key + " " + w + " " + Ms(Stopwatch.GetTimestamp() - t0).ToString("0") + "ms"); b.Save(Path.Combine(outDir, "s_" + kv.Key + "_" + w + ".png"), ImageFormat.Png); }
+		Type sc = typeof(MaryongGame).Assembly.GetType("Scene"); if (sc == null) return;
+		foreach (string n in new[] { "Night", "Dusk", "Table", "Clock", "Stage", "Arena", "Lobby" }) foreach (int w in new[] { 400, 720 })
+			using (Bitmap b = new Bitmap(w, 600, PixelFormat.Format32bppPArgb)) { long t0 = Stopwatch.GetTimestamp(); using (Graphics g = Graphics.FromImage(b)) { Gfx.HQ(g); sc.GetMethod(n).Invoke(null, new object[] { g, (float)w }); } W(n + " " + w + " " + Ms(Stopwatch.GetTimestamp() - t0).ToString("0") + "ms"); b.Save(Path.Combine(outDir, "s_" + n.ToLower() + "_" + w + ".png"), ImageFormat.Png); }
 	}
 	// ── 화면별 모습 저장: 메뉴 · 설명 · 카운트다운 · 일시정지 · 결과 · 이름 · 랭킹 ──
 	private static void Snap(MaryongGame f, string name)

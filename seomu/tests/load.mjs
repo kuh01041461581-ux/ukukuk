@@ -52,7 +52,7 @@ export const load = {
     await f.locator('#f2').setInputFiles(raw('fixtures/insurance.xlsx', '4대보험 고지서.xlsx')); await f.waitForSelector('#insT tbody tr', { timeout: 30000 }); await p.waitForTimeout(500);
   },
   async imgzip(p, f) {
-    const JSZip = require('jszip'); const z = await JSZip.loadAsync(fs.readFileSync(T + 'out/wage_daily.hwpx'));
+    const JSZip = require('jszip'); const z = await JSZip.loadAsync(fs.readFileSync(T + 'fixtures/daily.hwpx'));
     const jpg = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 2400; c.height = 1600; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 2400, 1600); g.addColorStop(0, '#89a'); g.addColorStop(1, '#452'); x.fillStyle = g; x.fillRect(0, 0, 2400, 1600); for (let i = 0; i < 9000; i++) { x.fillStyle = `hsl(${i * 7 % 360},50%,50%)`; x.fillRect(Math.random() * 2400, Math.random() * 1600, 14, 14); } return c.toDataURL('image/jpeg', .95).split(',')[1]; });
     for (let i = 1; i <= 4; i++) z.file(`BinData/image${i}.jpg`, Buffer.from(jpg, 'base64'));
     const buf = await z.generateAsync({ type: 'nodebuffer' });

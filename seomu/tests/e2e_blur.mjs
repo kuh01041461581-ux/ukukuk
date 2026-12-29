@@ -27,7 +27,7 @@ async function scan(html, more = '') { // 같은 것을 스캔한 것처럼 그�
 const pic = (w, h, js, type = 'image/png') => mk.evaluate(([w, h, js, type]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#eef'; x.fillRect(0, 0, w, h); x.fillStyle = '#222'; new Function('x', 'w', 'h', js)(x, w, h); return c.toDataURL(type, .95).split(',')[1]; }, [w, h, js, type]).then(s => Buffer.from(s, 'base64'));
 const CARD = "x.font='44px sans-serif';x.fillText('신청인 홍길동',60,120);x.fillText('900101-1234567',60,220);x.fillText('010-1234-5678',60,320);";
 async function hwpx(extra = {}) {
-  const z = await JSZip.loadAsync(fs.readFileSync(T + 'out/wage_claim.hwpx')), L = ['신청인 홍길동 (900101-1234567)', '휴대전화 010-1234-5678', '이메일 hong@korea.kr', '입금계좌 농협은행 302-1234-5678-91']; let k = 0, s = await z.file('Contents/section0.xml').async('string');
+  const z = await JSZip.loadAsync(fs.readFileSync(T + 'fixtures/claim.hwpx')), L = ['신청인 홍길동 (900101-1234567)', '휴대전화 010-1234-5678', '이메일 hong@korea.kr', '입금계좌 농협은행 302-1234-5678-91']; let k = 0, s = await z.file('Contents/section0.xml').async('string');
   s = s.replace(/<hp:t>(홍평일|1,653,940|전북은행|1021-01-0000001)<\/hp:t>/g, m => k < L.length ? `<hp:t>${L[k++]}</hp:t>` : m); z.file('Contents/section0.xml', s); z.file('Preview/PrvText.txt', L.join('\r\n') + '\r\n<성명><홍길동>');
   z.file('Contents/content.hpf', (await z.file('Contents/content.hpf').async('string')).replace(/<opf:title>[^<]*/, '<opf:title>홍길동 청구서').replace(/(name="creator" content="text">)[^<]*/, '$1박주무관').replace(/(name="lastsaveby" content="text">)[^<]*/, '$1박주무관'));
   for (const [n, d] of Object.entries(extra)) z.file(n, d); return z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });

@@ -78,4 +78,26 @@ t('두 번째 취합 때 이미 낸 사람은 유지, 안내 시트가 앞에 �
   const r = F.fill(wb, a, [cert('김영희', '', '')], { dept: '총무과' });
   assert.deepStrictEqual([ws.getCell('C3').value, ws.getCell('B3').value, ws.getCell('C4').value, ws.getCell('A1').value], ['o', '2026.09.01', 'o', '부서명 : 총무과']); assert.deepStrictEqual([r.missing, r.earlier], [[], ['홍길동']]);
 });
+t('안 낸 사람은 제출여부 열이 없어도 이수일로 알아본다, X 라고 적힌 사람은 안 낸 것', async () => {
+  const { wb } = sheet([['연번', '성명', '이수일', '제출여부'], [1, '홍길동', '2026.09.01', null], [2, '김영희', null, null], [3, '박하나', '2026.09.01', '미제출'], [4, '최두리', null, 'O']]);
+  assert.deepStrictEqual(F.analyze(wb).people.map(p => p.done), [true, false, false, true]);
+  const two = sheet([['연번', '성명', '이수일'], [1, '홍길동', '2026.09.01'], [2, '김영희', null]]);
+  const r = F.fill(two.wb, F.analyze(two.wb), [], { addSubmit: false }); assert.deepStrictEqual([r.missing, r.earlier], [['김영희'], ['홍길동']]); assert.strictEqual(two.ws.getCell('D1').value, null);
+});
+t('비고는 표에 적은 말만 빈칸에, 이미 적힌 비고는 그대로', async () => {
+  const { wb, ws } = sheet([['연번', '성명', '과정명', '비고'], [1, '홍길동', null, null], [2, '김영희', null, '휴직']]);
+  F.fill(wb, F.analyze(wb), [cert('홍길동', '', '', '', '', { 비고: '재교육' }), cert('김영희', '', '', '', '', { 비고: '무시' })], {});
+  assert.deepStrictEqual([ws.getCell('D2').value, ws.getCell('D3').value], ['재교육', '휴직']);
+});
+t('긴 과정명: 조금 길면 글자를 줄이고, 많이 길면 줄을 바꾸고 줄을 높인다', async () => {
+  const { wb, ws } = sheet([['연번', '성명', '과정명'], [1, '홍길동', null], [2, '김영희', null], [3, '박하나', null]]); ws.getColumn(3).width = 24;
+  F.fill(wb, F.analyze(wb), [cert('홍길동', '', '', '청렴교육'), cert('김영희', '', '', '장애인식개선교육 심화과정'), cert('박하나', '', '', '2026년 고용노동부와 보건복지부가 함께하는 직장 내 장애인 인식개선교육(법정의무교육)')], { addSubmit: false });
+  const al = c => ws.getCell(c).alignment || {}; assert.deepStrictEqual([al('C2').shrinkToFit, al('C2').wrapText], [undefined, undefined]); assert.strictEqual(al('C3').shrinkToFit, true); assert.deepStrictEqual([al('C4').shrinkToFit, al('C4').wrapText], [undefined, true]);
+  assert.ok(ws.getRow(4).height >= 60, '줄 높이 ' + ws.getRow(4).height); assert.ok(!ws.getRow(2).height); assert.strictEqual(ws.rowCount, 4);
+});
+t('덧붙인 제출여부 열: 두 줄 제목은 합치고, 빈 줄과 합계 줄까지 테두리를 잇는다', async () => {
+  const { wb, ws } = sheet([['연번', '성명', '직급'], [null, null, null], [1, '홍길동', '9급'], [2, null, null], ['합계', null, null]]); ['A1:A2', 'B1:B2', 'C1:C2', 'A5:B5'].forEach(m => ws.mergeCells(m));
+  const a = F.analyze(wb); assert.strictEqual(a.headerRow, 2); F.fill(wb, a, [cert('홍길동', '행정9급', '')], {}); const w = (await reload(wb)).worksheets[0];
+  assert.strictEqual(w.getCell('D1').value, '제출여부'); assert.strictEqual(w.getCell('D2').master.address, 'D1'); ['D3', 'D4', 'D5'].forEach(c => assert.ok((w.getCell(c).border || {}).right, c)); assert.strictEqual(w.getCell('D3').value, 'o');
+});
 (async () => { let bad = 0; for (const [n, f] of T) try { await f(); console.log('  ok  ' + n); } catch (e) { bad++; console.log('  NG  ' + n + '\n' + e.stack.split('\n').slice(0, 14).join('\n')); } console.log(bad ? 'certform FAIL ' + bad : 'certform OK'); process.exit(bad ? 1 : 0); })();

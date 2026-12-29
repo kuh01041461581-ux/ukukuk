@@ -3,7 +3,7 @@
    원칙
      1) 양식에 이미 적힌 글자·수식·모르는 열은 지우지 않는다. 빈칸만 채운다.
      2) 열 제목은 띄어쓰기·줄바꿈·괄호·번호를 무시하고 뜻으로 알아본다("성  명", "이름(한글)", "직 급(직위)").
-     3) 명단에 있는 사람은 그 줄에, 없는 사람은 빈 줄 → 표 끝 순서로 넣는다. 합계·서명란은 아래로 밀어 지킨다.
+     3) 명단에 있는 사람은 그 줄에, 없는 사람은 빈 줄, 표 끝 순서로 넣는다. 합계·서명란은 아래로 밀어 지킨다.
      4) 값의 모양(9급/행정9급/지방행정서기보, 2026.01.02/날짜칸)은 양식에 적힌 예를 따른다.
    Node(시험)와 브라우저에서 같이 쓴다.
    ============================================================ */
@@ -116,7 +116,8 @@ var CERTFORM = (function () {
     }
     return { row: r, bottom: row, list: list, score: score };
   }
-  var FOOT = /^(합계|총계|소계|계|총인원|총원|누계|이상|위와같이|상기|작성자|확인자|담당자|※|붙임|끝$|주\)|비고[:：]|참고[:：]|\*)/;
+  var FOOT = /^(계|이상|총원|끝)([\(（].*)?[.:：]?$|^(합계|총계|소계|총인원|누계|위와같이|상기|작성자|확인자|담당자|※|붙임|주\)|비고[:：]|참고[:：]|\*)/;
+  var EXAMPLE = /^[\(（\[<]?(예|예시|작성예|작성예시|보기|견본)[\)）\]>]?$/;
 
   function analyzeSheet(ws) {
     var nCols = colsOf(ws), nRows = ws.rowCount || 1, best = null;
@@ -239,25 +240,32 @@ var CERTFORM = (function () {
         if (isSlave(nc) && nc.master.row !== r) return; /* 한 사람이 두 줄을 쓰는 양식의 둘째 줄 */
         var t = cellText(nc), kind = 'free';
         if (foot) kind = 'foot';
-        else if (t) { if (/^(성명|이름)$/.test(squash(t))) kind = 'foot'; else kind = 'person'; }
+        else if (t) { if (/^(성명|이름)$/.test(squash(t))) kind = 'foot'; else kind = rowTexts(ws, r, a).slice(0, 2).some(function (x) { return EXAMPLE.test(squash(x.t)); }) ? 'used' : 'person'; }
         else if (!hasBorder(nc)) kind = 'blank';
         else { /* 이름은 비었는데 직급·날짜가 적힌 줄은 남의 자리로 보고 쓰지 않는다 */
           var used = b.some(function (c) { return ['직급', '직렬', '이수일', '교육기간'].indexOf(c.field) >= 0 && !c.course && cellText(ws.getCell(r, c.col)) && !isFormula(ws.getCell(r, c.col)); });
           if (used) kind = 'used';
         }
-        out.push({ row: r, block: bi, kind: kind });
+        var bot = r; while (nc.isMerged && bot < end && isSlave(nameCell(ws, bot + 1, b)) && nameCell(ws, bot + 1, b).master.address === nc.address) bot++;
+        out.push({ row: r, block: bi, kind: kind, end: bot });
       });
     }
     /* 표 끝: 마지막 사람·빈칸 줄. 그 아래 서명란 칸(테두리 있음)이 빈 줄로 오해되지 않게 첫 합계·안내 줄 뒤의 빈 줄은 뺀다 */
-    var lastPerson = 0, firstFoot = 0;
+    var lastPerson = 0, firstFoot = 0, firstNum = 0;
+    a.blocks.forEach(function (b, bi) { var nc = fieldCol(b, '연번'); if (nc) out.forEach(function (x) { if (x.block === bi && x.kind === 'free' && /^\d+$/.test(cellText(ws.getCell(x.row, nc.col))) && (!firstNum || x.row < firstNum)) firstNum = x.row; }); });
     out.forEach(function (x) { if (x.kind === 'person') lastPerson = Math.max(lastPerson, x.row); });
-    out.forEach(function (x) { if (x.kind === 'foot' && x.row > lastPerson && (!firstFoot || x.row < firstFoot)) firstFoot = x.row; });
+    out.forEach(function (x) { if (x.kind === 'foot' && x.row > lastPerson && !(x.row < firstNum && !out.some(function (y) { return y.row < x.row && y.kind !== 'foot'; })) && (!firstFoot || x.row < firstFoot)) firstFoot = x.row; });
     var firstBlank = 0;
     out.forEach(function (x) { if (x.kind === 'blank' && x.row > lastPerson && x.row > a.headerRow && (!firstBlank || x.row < firstBlank)) firstBlank = x.row; });
     var stop = Math.min(firstFoot || 1e9, firstBlank || 1e9);
     var slots = out.filter(function (x) { return (x.kind === 'person' || x.kind === 'free' || x.kind === 'used') && x.row < stop; });
-    slots.forEach(function (x) { last = Math.max(last, x.row); });
+    slots.forEach(function (x) { last = Math.max(last, x.end); });
     return { slots: slots, last: last, hasBelow: out.some(function (x) { return x.row > last && rowTexts(ws, x.row, a).length > 0; }) };
+  }
+  /* 지난번에 이미 낸 사람인가: 제출여부가 O 이거나, 이수일이 적혀 있고 X 가 아니다(과정별 표는 과정마다 달라 날짜를 보지 않는다) */
+  function already(ws, a, b, row) {
+    var s = fieldCol(b, '제출여부'), d = fieldCol(b, '이수일'), now = s ? cellText(ws.getCell(row, s.col)) : '';
+    return YES.test(now) || !!(d && !a.blocks.some(function (x) { return x.some(function (c) { return c.course; }); }) && /\d/.test(cellText(ws.getCell(row, d.col))) && !NO.test(now));
   }
   function readPeople(ws, a) {
     if (!a.blocks.some(function (b) { return fieldCol(b, '성명') || fieldCol(b, '직급+성명'); })) return [];
@@ -266,7 +274,7 @@ var CERTFORM = (function () {
       var b = a.blocks[x.block], sp = splitName(cellText(nameCell(ws, x.row, b))), g = fieldCol(b, '직급'), s = fieldCol(b, '직렬'), d = fieldCol(b, '부서명');
       if (!sp.name || !/[가-힣A-Za-z]/.test(sp.name)) return;
       var gt = g ? cellText(ws.getCell(x.row, g.col)) : '', st = s ? cellText(ws.getCell(x.row, s.col)) : '';
-      res.push({ row: x.row, block: x.block, name: sp.name, key: nameKey(sp.name), grade: (st && /^\d급$/.test(squash(gt)) ? st + gt : gt) || sp.grade, gradeInName: !gt && !!sp.grade, dept: d ? cellText(ws.getCell(x.row, d.col)) : '' });
+      res.push({ row: x.row, block: x.block, name: sp.name, key: nameKey(sp.name), grade: (st && /^\d급$/.test(squash(gt)) ? st + gt : gt) || sp.grade, gradeInName: !gt && !!sp.grade, dept: d ? cellText(ws.getCell(x.row, d.col)) : '', done: already(ws, a, b, x.row) });
     });
     return res;
   }
@@ -359,17 +367,32 @@ var CERTFORM = (function () {
     ws.eachRow({ includeEmpty: false }, function (row) { row.eachCell({ includeEmpty: false }, function (cell) {
       if (!isSlave(cell) && isFormula(cell) && cell.formula) { var nf = shiftFormula(cell.formula, last, n); if (nf !== cell.formula) cell.value = { formula: nf, result: cell.result }; }
     }); });
+    var esc = ws.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), refRe = new RegExp("((?:'" + esc.replace(/'/g, "''") + "'|" + esc + ")!)(\\$?[A-Z]{1,3}\\$?\\d+(?::\\$?[A-Z]{1,3}\\$?\\d+)?)", 'g');
+    if (ws.workbook) ws.workbook.eachSheet(function (o) { if (o === ws) return; o.eachRow({ includeEmpty: false }, function (row) { row.eachCell({ includeEmpty: false }, function (cell) {
+      if (isSlave(cell) || !isFormula(cell) || !cell.formula || cell.formula.indexOf(ws.name) < 0) return;
+      var nf = cell.formula.replace(refRe, function (m, sh, ref) { return sh + shiftFormula(ref, last, n); }); if (nf !== cell.formula) cell.value = { formula: nf, result: cell.result };
+    }); }); });
     if (ws.pageSetup && ws.pageSetup.printArea) ws.pageSetup.printArea = ws.pageSetup.printArea.replace(/([A-Z]+\$?)(\d+)$/, function (m, a, b) { return a + (+b >= last ? +b + n : b); });
   }
 
+  /* 줄을 n개 더 넣은 만큼 조건부 서식·자동 필터·엑셀 표의 범위를 늘리고, 표 아래 그림은 내린다 */
+  function growParts(ws, last, n) {
+    var sh = function (x) { return typeof x === 'string' ? shiftFormula(x, last, n) : x; };
+    (ws.conditionalFormattings || []).forEach(function (cf) { cf.ref = sh(cf.ref); (cf.rules || []).forEach(function (r) { if (r.formulae) r.formulae = r.formulae.map(sh); }); });
+    ws.autoFilter = sh(ws.autoFilter);
+    Object.keys(ws.tables || {}).forEach(function (k) { var t = ws.tables[k].table; if (t && t.tableRef) { t.tableRef = sh(t.tableRef); t.autoFilterRef = sh(t.autoFilterRef); } });
+    ws.getImages().forEach(function (im) { var g = im.range; if (!g || !g.tl || g.tl.nativeRow < last) return; g.tl.nativeRow += n; if (g.br) g.br.nativeRow += n; });
+  }
+
   /* ---------- 채우기 ----------
-     rows: [{성명,직급,부서명,과정명,이수일,교육기간,교육시간,usedOcr}]
+     rows: [{성명,직급,부서명,과정명,이수일,교육기간,교육시간,비고,usedOcr}]
      opt : {org(header,row)→글자, dept, addSubmit:true|false|undefined, overwriteDate}
      돌려줌: {matched, guessed[], added[], missing[], noCourse[], cells} */
   function fill(wb, a, rows, opt) {
     opt = opt || {};
+    wb.eachSheet(function (o) { Object.keys(o.tables || {}).forEach(function (k) { var t = o.tables[k].table; if (t && !t.style) t.style = {}; }); }); /* 스타일 정보가 없는 표는 exceljs 가 저장하지 못한다 */
     var ws = wb.getWorksheet(a.sheet), people = readPeople(ws, a), M = match(people, rows), L = layout(ws, a);
-    var rep = { matched: 0, guessed: [], added: [], missing: [], earlier: [], noCourse: [], people: people.length };
+    var rep = { matched: 0, guessed: [], added: [], missing: [], earlier: [], noCourse: [], kept: [], people: people.length };
     var courseCols = a.blocks.some(function (b) { return b.some(function (c) { return c.course; }); });
     /* 줄마다 들어갈 수료증 모으기 */
     var jobs = [], byPerson = new Map(), extra = [];
@@ -383,18 +406,22 @@ var CERTFORM = (function () {
       }
     });
     rep.matched = byPerson.size;
-    people.forEach(function (p) { if (!byPerson.has(p)) { rep.missing.push(p.name); jobs.push({ row: p.row, block: p.block, person: p, certs: [] }); } });
+    var miss = [];
+    people.forEach(function (p) { if (!byPerson.has(p)) { miss.push(p); jobs.push({ row: p.row, block: p.block, person: p, certs: [] }); } });
+    miss = miss.filter(function (p) { if (p.done) rep.earlier.push(p.name); return !p.done; });
     var nameless = !a.blocks.some(function (b) { return fieldCol(b, '성명') || fieldCol(b, '직급+성명'); });
     var free = L.slots.filter(function (s) { return s.kind === 'free'; }).sort(function (x, y) { return x.block - y.block || x.row - y.row; });
-    var refRow = L.slots.length ? L.slots[Math.min(1, L.slots.length - 1)].row : a.headerRow + 1;
+    var refSlot = L.slots[Math.min(1, L.slots.length - 1)], refRow = refSlot ? refSlot.row : a.headerRow + 1, span = refSlot ? refSlot.end - refSlot.row + 1 : 1;
     var short = nameless ? extra.length : Math.max(0, extra.length - free.length), addRows = Math.ceil(short / a.blocks.length);
     if (addRows > 0) {
-      if (ws.rowCount > L.last && (L.hasBelow || rowsHaveMerge(ws, L.last))) openRows(ws, L.last, addRows);
-      for (var k = 1; k <= addRows; k++) {
-        var nr = ws.getRow(L.last + k), rr = ws.getRow(refRow); if (rr.height) nr.height = rr.height;
+      if (ws.rowCount > L.last && (L.hasBelow || rowsHaveMerge(ws, L.last))) openRows(ws, L.last, addRows * span);
+      growParts(ws, L.last, addRows * span);
+      for (var k = 1; k <= addRows * span; k++) {
+        var nr = ws.getRow(L.last + k), rr = ws.getRow(refRow + (k - 1) % span); if (rr.height) nr.height = rr.height;
         for (var c = 1; c <= a.nCols; c++) { copyStyle(rr.getCell(c), nr.getCell(c)); var dv = rr.getCell(c).dataValidation; if (dv) nr.getCell(c).dataValidation = dv; }
       }
-      for (var bi = 0; bi < a.blocks.length; bi++) for (k = 1; k <= addRows; k++) free.push({ row: L.last + k, block: bi, kind: 'free', isNew: true });
+      if (span > 1) (ws.model.merges || []).slice().forEach(function (m) { var q = m.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/); if (!q || +q[2] < refRow || +q[4] >= refRow + span) return; for (var g = 0; g < addRows; g++) { var off = L.last + 1 + g * span - refRow; ws.mergeCells(q[1] + (+q[2] + off) + ':' + q[3] + (+q[4] + off)); } });
+      for (var bi = 0; bi < a.blocks.length; bi++) for (k = 0; k < addRows; k++) free.push({ row: L.last + 1 + k * span, block: bi, kind: 'free', isNew: true });
     }
     extra.forEach(function (e, i) { var s = free[i]; e.row = s.row; e.block = s.block; e.isNew = s.isNew; jobs.push(e); rep.added.push(e.certs[0].성명 || '(이름 없음)'); });
 
@@ -405,8 +432,11 @@ var CERTFORM = (function () {
     if (!hasSubmit && wantSubmit && a.blocks.length === 1) {
       var lastCol = Math.max.apply(null, a.blocks[0].map(function (c) { var w = c.col, cell = ws.getCell(a.headerRow, c.col); while (w < a.nCols && ws.getCell(a.headerRow, w + 1).isMerged && cell.isMerged && ws.getCell(a.headerRow, w + 1).master.address === cell.master.address) w++; return w; }));
       added = { col: lastCol + 1, text: '제출여부', field: '제출여부', course: '', isNew: true };
-      var hc = ws.getCell(a.headerRow, added.col), hs = ws.getCell(a.headerRow, a.blocks[0][a.blocks[0].length - 1].col);
-      copyStyle(hs, hc); hc.value = '제출여부'; ws.getColumn(added.col).width = 10;
+      var hs = ws.getCell(a.headerRow, lastCol), top = hs.isMerged ? hs.master.row : a.headerRow, hc;
+      for (var hy = top; hy <= a.headerRow; hy++) copyStyle(hs, ws.getCell(hy, added.col));
+      if (top < a.headerRow) ws.mergeCells(top, added.col, a.headerRow, added.col); /* 두 줄 제목이면 새 제목도 두 줄을 합친다 */
+      hc = ws.getCell(top, added.col); hc.value = '제출여부'; ws.getColumn(added.col).width = 10;
+      for (var by = a.headerRow + 1, bEnd = ws.rowCount; by <= bEnd; by++) { var bs = ws.getCell(by, lastCol), bd = ws.getCell(by, added.col); if (!hasBorder(bs)) { if (by > L.last) break; continue; } if (!hasBorder(bd)) bd.border = JSON.parse(JSON.stringify(bs.border)); } /* 빈 줄과 합계 줄에도 테두리를 잇는다 */
       if (ws.pageSetup && ws.pageSetup.printArea) ws.pageSetup.printArea = ws.pageSetup.printArea.replace(/:\$?([A-Z]+)/, function (m, L0) { return ':' + (colNum(L0) < added.col ? colName(added.col) : L0); });
     }
     var tools = a.blocks.map(function (b) {
@@ -423,8 +453,7 @@ var CERTFORM = (function () {
       if (cellText(cell) && !force) return;
       cell.value = v;
       if (v instanceof Date && !/yy/i.test(cell.numFmt || '')) cell.numFmt = 'yyyy.mm.dd';
-      if (typeof v === 'string' && v.indexOf('\n') >= 0) cell.alignment = Object.assign({}, cell.alignment, { wrapText: true });
-      else if (typeof v === 'string' && !(cell.alignment && cell.alignment.wrapText)) cell.alignment = Object.assign({}, cell.alignment, { shrinkToFit: true });
+      if (typeof v === 'string') fit(ws, cell, v);
     }
     /* 연번: 비어 있는 칸만, 앞 번호에 이어서 */
     jobs.sort(function (x, y) { return x.block - y.block || x.row - y.row; });
@@ -432,10 +461,13 @@ var CERTFORM = (function () {
     jobs.forEach(function (j) {
       var person = j.person, certs = j.certs, one = certs[0];
       if (!certs.length && !person) return;
-      var usedCourse = [];
+      var usedCourse = [], cc = fieldCol(a.blocks[j.block], '과정명'), oldCourse = cc && person ? cellText(ws.getCell(j.row, cc.col)) : '';
+      var other = !!(oldCourse && certs.length && !certs.some(function (r) { return courseScore(oldCourse, r.과정명) > 0.49; }));
+      if (other) rep.kept.push(person.name + ': ' + certs.map(function (r) { return r.과정명; }).join(', ') + ' (이미 ' + oldCourse.replace(/\s+/g, ' ') + ')');
       tools[j.block].forEach(function (t) {
         var c = t.c, cell = ws.getCell(j.row, c.col), v = '';
-        if (!c.field || c.field === '비고') return;
+        if (!c.field) return;
+        if (c.field === '비고') { put(cell, uniq(certs.map(function (r) { return r.비고; })).join(', ')); return; } /* 표에 적은 말만, 빈칸에만 */
         if (c.field === '연번') { var cur = parseInt(cellText(cell), 10); if (cur) seq = cur; else { seq++; put(cell, seq); } return; }
         if (c.course) {
           var hit = certs.filter(function (r) { return bestCourse(tools[j.block], r) === c.course; });
@@ -448,9 +480,10 @@ var CERTFORM = (function () {
           put(cell, v, true); return;
         }
         if (c.field === '제출여부') {
-          if (!certs.length && YES.test(cellText(cell))) { rep.missing = rep.missing.filter(function (n) { return n !== person.name; }); rep.earlier.push(person.name); return; } /* 지난번에 이미 낸 사람 */
-          put(cell, certs.length ? t.mark.yes : (person ? t.mark.no : ''), true);
-          if (c.isNew) { copyStyle(ws.getCell(j.row, a.blocks[0][a.blocks[0].length - 1].col), cell); var ok = certs.length > 0;
+          var now = cellText(cell), had = !certs.length && !!person && person.done; if (had && now) return; /* 지난번에 이미 낸 사람 */
+          if (now && !YES.test(now) && !NO.test(now)) { if (certs.length) rep.kept.push(person.name + ': 제출여부 칸에 ' + now); return; } /* '휴직', '제출(3월)' 처럼 손으로 적은 말은 둔다 */
+          put(cell, certs.length || had ? t.mark.yes : (person ? t.mark.no : ''), true);
+          if (c.isNew) { copyStyle(ws.getCell(j.row, a.blocks[0][a.blocks[0].length - 1].col), cell); var ok = certs.length > 0 || had;
             cell.alignment = { horizontal: 'center', vertical: 'middle' }; cell.numFmt = 'General';
             cell.font = Object.assign({}, cell.font, { bold: true, color: { argb: ok ? 'FF16794F' : 'FFB0271E' } });
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ok ? 'FFE7F7EE' : 'FFFDEDED' } }; }
@@ -469,10 +502,11 @@ var CERTFORM = (function () {
           case '교육기간': v = uniq(certs.map(function (r) { return r.교육기간 || r.이수일; })).join('\n'); break;
           case '교육시간': v = uniq(certs.map(function (r) { return r.교육시간; })).join('\n'); break;
         }
-        put(cell, snap(cell, v), c.field === '이수일' || c.field === '교육기간');
+        put(cell, snap(cell, v), !other && (c.field === '이수일' || c.field === '교육기간'));
       });
       if (courseCols && !fieldCol(a.blocks[j.block], '과정명')) certs.forEach(function (r) { if (usedCourse.indexOf(r) < 0) rep.noCourse.push((r.성명 || '?') + ': ' + (r.과정명 || '과정명 없음')); });
     });
+    rep.missing = miss.map(function (p) { return p.name; });
     /* 표 위의 "부서명 :" 빈칸 */
     if (opt.dept) for (var hr = 1; hr < a.headerRow; hr++) for (c = 1; c <= a.nCols; c++) {
       var lc = ws.getCell(hr, c); if (isSlave(lc)) continue;
@@ -480,6 +514,18 @@ var CERTFORM = (function () {
       if (/^[○□◦▪\-]?(제출)?(부서|소속)(명)?[:：]$/.test(lt)) lc.value = cellText(lc).replace(/\s+$/, '') + ' ' + opt.dept;
     }
     return rep;
+  }
+  /* 칸보다 긴 글: 조금 길면 글자를 줄이고, 많이 길면(4분의 3 아래로 줄어들면 읽기 어렵다) 줄을 바꾸고 줄 높이를 키운다 */
+  function fit(ws, cell, v) {
+    var size = (cell.font && cell.font.size || 11) / 11, w = 0, h = 0, c, r, al = cell.alignment || {}, one = function (x) { return ws.getColumn(x).width || ws.properties.defaultColWidth || 8.43; }, high = function (x) { return ws.getRow(x).height || ws.properties.defaultRowHeight || 16.5; };
+    var mine = function (y, x) { var q = ws.getCell(y, x); return q === cell || (isSlave(q) && q.master.address === cell.address); };
+    w = one(cell.col); h = high(cell.row); /* 합치지 않은 칸 옆은 건드리지 않는다(보기만 해도 빈 줄이 생긴다) */
+    if (cell.isMerged) { for (c = cell.col + 1; c < cell.col + 80 && mine(cell.row, c); c++) w += one(c); for (r = cell.row + 1; r < cell.row + 20 && mine(r, cell.col); r++) h += high(r); }
+    w = Math.max(2, w - 1); var len = function (s) { var n = 0; for (var i = 0; i < s.length; i++) n += s.charCodeAt(i) > 255 ? 2 : 1; return n * size; }, parts = v.split('\n');
+    if (parts.length < 2 && !al.wrapText && len(v) * 0.75 <= w) { if (len(v) > w * 0.9) cell.alignment = Object.assign({}, al, { shrinkToFit: true }); return; }
+    var lines = parts.reduce(function (n, s) { return n + Math.max(1, Math.ceil(len(s) / w)); }, 0), need = lines * size * 15 + 4;
+    al = Object.assign({}, al, { wrapText: true }); delete al.shrinkToFit; cell.alignment = al;
+    if (lines > 1 && h < need) ws.getRow(cell.row).height = Math.min(400, high(cell.row) + need - h);
   }
   function bestCourse(ts, r) {
     var best = '', s = 0.49; ts.forEach(function (t) { if (!t.c.course) return; var x = courseScore(t.c.course, r.과정명); if (x > s) { s = x; best = t.c.course; } }); return best;

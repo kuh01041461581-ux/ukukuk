@@ -15,6 +15,6 @@ rows.sort()
 for a, b in zip(rows, rows[1:]):
     assert a[1] == b[0], ("구간 끊김", a[:2], b[:2])
 print(len(rows), "구간", rows[0][:2], "~", rows[-1][:2])
-js = "/* 근로소득 간이세액표 — 소득세법 시행령 [별표 2] (2023.2.28. 개정), 단위 원, 월급여액 천원 구간 [이상, 미만, 가족1명..11명]\n   자동 생성: seomu/tests/make_taxtable.py (원문 PDF: law.go.kr) */\nvar SEOMU_TAXTABLE = {ver:'소득세법 시행령 별표 2 (2023.2.28. 개정)', rows:" + json.dumps(rows, separators=(",", ":")) + "};\n"
+js = "/* 근로소득 간이세액표 — 소득세법 시행령 [별표 2] (2026.2.27. 개정), 단위 원, 월급여액 천원 구간 [이상, 미만, 가족1명..11명]\n   자동 생성: seomu/tests/make_taxtable.py (원문 PDF: law.go.kr) */\nvar SEOMU_TAXTABLE = {ver:'소득세법 시행령 별표 2 (2026.2.27. 개정)', rows:" + json.dumps(rows, separators=(",", ":")) + "};\n"
 out = pathlib.Path(__file__).resolve().parent.parent / "shared" / "taxtable.js"
 out.write_text(js, encoding="utf-8"); print(out, out.stat().st_size)

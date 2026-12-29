@@ -3,736 +3,264 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>관내여비 지급명세서 생성기</title>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<title>관내여비</title>
 <style>
-:root{
-  --bg:#F8FAFC;
-  --card:#FFFFFF;
-  --primary:#2563EB;
-  --primary-tint:#EFF4FE;
-  --primary-tint-strong:#E1EAFD;
-  --text:#111827;
-  --text-2:#6B7280;
-  --text-3:#9CA3AF;
-  --border:#E5E7EB;
-  --hover:#F3F4F6;
-  --ok:#22C55E;
-  --ok-tint:#EAFBF2;
-  --warn:#EF4444;
-  --warn-tint:#FDEEEE;
-  --amber:#F59E0B;
-  --amber-tint:#FDF1DE;
-  --radius-card:16px;
-  --radius-btn:10px;
-  --radius-input:12px;
-  --radius-modal:20px;
-  --shadow-card:0 1px 2px rgba(17,24,39,0.04), 0 1px 1px rgba(17,24,39,0.03);
-}
-*{box-sizing:border-box;}
-body{
-  margin:0;
-  background:var(--bg);
-  color:var(--text);
-  font-family:var(--u-font);
-  line-height:1.55;
-  padding:0 0 80px;
-  -webkit-font-smoothing:antialiased;
-}
-.wrap{
-  max-width:900px;margin:0 auto;padding:24px 28px 0;
-}
-
-/* ---------- Header ---------- */
-header.top{
-  /* 이 도구가 셸(AppShell)의 탭 안에 들어갈 때는 탑바에 이미 같은 제목이 떠 있으므로,
-     중복되는 자체 헤더 카드는 숨겨서 급식비 탭과 톤을 맞추고 세로 길이를 줄인다.
-     (JS/기능에는 영향 없음 — 표시 여부만 CSS로 제어) */
-  display:none;
-}
-.top-inner{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;}
-.title-block .eyebrow{display:none;}
-h1{
-  font-weight:700;
-  font-size:18px;
-  margin:0 0 6px;
-  letter-spacing:-0.01em;
-  color:var(--text);
-}
-.title-block p{margin:0;color:var(--text-2);font-size:13.5px;line-height:1.65;max-width:640px;}
-.seal{
-  width:40px;height:40px;border-radius:11px;
-  display:flex;align-items:center;justify-content:center;
-  color:var(--primary);
-  background:var(--primary-tint);
-  flex-shrink:0;
-}
-.seal svg{width:20px;height:20px;}
-.seal b,.seal span{display:none;}
-
-/* ---------- Sections ---------- */
-section{margin-top:32px;}
-.section-head{display:flex;align-items:center;gap:11px;margin-bottom:14px;}
-.step-no{
-  width:24px;height:24px;border-radius:7px;flex-shrink:0;
-  font-family:var(--u-font);
-  font-size:12px;color:var(--primary);background:var(--primary-tint);
-  display:flex;align-items:center;justify-content:center;
-  font-weight:700;font-variant-numeric:tabular-nums;
-}
-.section-head h2{font-size:18px;font-weight:700;margin:0;color:var(--text);}
-.section-sub{color:var(--text-2);font-size:13px;margin:0 0 14px;}
-
-.card{
-  background:var(--card);
-  border:1px solid var(--border);
-  border-radius:var(--radius-card);
-  box-shadow:var(--shadow-card);
-  padding:24px;
-}
-
-/* ---------- Upload ---------- */
-.dropzone{
-  border:1.5px dashed var(--border);
-  border-radius:var(--radius-input);
-  padding:32px 24px;
-  text-align:center;
-  cursor:pointer;
-  transition:all .15s ease;
-  background:var(--hover);
-}
-.dropzone.drag{border-color:var(--primary);background:var(--primary-tint);}
-.dropzone:hover{border-color:var(--primary);}
-.dropzone b{display:block;font-size:14.5px;color:var(--text);margin-bottom:4px;font-weight:600;}
-.dropzone span{font-size:12.5px;color:var(--text-3);}
-input[type=file]{display:none;}
-.file-chip{
-  display:inline-flex;align-items:center;gap:8px;
-  background:var(--primary-tint);border:1px solid var(--primary-tint-strong);border-radius:20px;
-  padding:6px 14px;font-size:13px;color:var(--primary);margin-top:12px;font-weight:500;
-}
-.file-chip button{
-  border:none;background:none;color:var(--warn);cursor:pointer;font-size:13px;font-weight:600;
-}
-
-/* ---------- Rules panel ---------- */
-details.rules{margin-top:18px;border-top:1px solid var(--border);padding-top:14px;}
-summary{cursor:pointer;font-size:13.5px;color:var(--text);font-weight:600;}
-summary::marker{color:var(--primary);}
-.rules-grid{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
-  gap:14px;margin-top:14px;
-}
-.rule-field label{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px;font-weight:500;}
-.rule-field input{
-  width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-input);
-  font-family:var(--u-font);font-size:13px;background:var(--card);
-  transition:border-color .15s ease, box-shadow .15s ease;
-}
-.rule-field input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);}
-.rules-note{
-  margin-top:14px;font-size:12px;color:var(--text-2);background:var(--hover);
-  border:1px solid var(--border);border-radius:var(--radius-input);padding:12px 14px;line-height:1.7;
-}
-
-/* ---------- Optional items (compact, de-emphasized) ---------- */
-.opt-group{margin-top:18px;}
-.opt-group-label{
-  font-size:11px;color:var(--text-3);letter-spacing:.06em;text-transform:uppercase;
-  margin:0 0 8px 2px;font-weight:700;
-}
-details.opt{
-  border:1px solid var(--border);border-radius:var(--radius-input);background:var(--hover);
-  padding:9px 14px;margin-top:7px;transition:background .15s ease;
-}
-details.opt[open]{background:var(--card);}
-details.opt summary{
-  font-size:12.5px;color:var(--text-2);font-weight:600;list-style:none;cursor:pointer;
-  display:flex;align-items:center;gap:8px;
-}
-details.opt summary::-webkit-details-marker{display:none;}
-details.opt summary::before{
-  content:'\25B6';color:var(--primary);font-size:9px;display:inline-block;
-  transition:transform .15s ease;width:9px;
-}
-details.opt[open] summary::before{transform:rotate(90deg);}
-details.opt .opt-badge{
-  font-size:10px;color:var(--text-3);background:var(--card);border:1px solid var(--border);border-radius:8px;
-  padding:1px 7px;font-weight:600;margin-left:auto;letter-spacing:.02em;
-}
-details.opt .opt-desc{font-size:11.5px;color:var(--text-3);margin:9px 0 10px;line-height:1.6;}
-details.opt .opt-dropzone{
-  border:1.5px dashed var(--border);border-radius:var(--radius-input);padding:13px 12px;
-  text-align:center;cursor:pointer;background:var(--card);transition:all .15s ease;
-}
-details.opt[open]{padding-bottom:12px;}
-details.opt .opt-dropzone:hover,details.opt .opt-dropzone.drag{border-color:var(--primary);background:var(--primary-tint);}
-details.opt .opt-dropzone b{display:block;font-size:12px;color:var(--text);margin-bottom:2px;font-weight:600;}
-details.opt .opt-dropzone span{font-size:10.5px;color:var(--text-3);}
-details.opt .file-chip{margin-top:10px;padding:5px 12px;font-size:12px;}
-
-/* ---------- Stat cards ---------- */
-.stats{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:12px;margin-top:18px;}
-@media (max-width:1280px){.stats{grid-template-columns:repeat(2,1fr);}}
-.stat{
-  background:var(--hover);border:1px solid var(--border);border-radius:var(--radius-input);
-  padding:14px 16px;
-}
-.stat .num{font-size:20px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;}
-.stat .lbl{font-size:12px;color:var(--text-3);margin-top:2px;}
-.stat.warn .num{color:var(--warn);}
-.stat.ok .num{color:var(--ok);}
-
-/* ---------- Employee table ---------- */
-.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;}
-.toolbar .left{display:flex;align-items:center;gap:10px;}
-.toolbar input[type=search]{
-  padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-input);font-size:13px;width:220px;
-  background:var(--card);transition:border-color .15s ease, box-shadow .15s ease;
-}
-.toolbar input[type=search]:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);}
-.btn{
-  font-family:var(--u-font);
-  border:1px solid var(--primary);background:var(--primary);color:#fff;
-  height:40px;padding:0 16px;border-radius:var(--radius-btn);font-size:13.5px;font-weight:600;cursor:pointer;
-  transition:background .15s ease, border-color .15s ease, opacity .15s ease;
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-}
-.btn:hover{background:#1d4ed8;border-color:#1d4ed8;}
-.btn.ghost{background:var(--card);color:var(--text);border-color:var(--border);}
-.btn.ghost:hover{background:var(--hover);border-color:var(--text-3);}
-.btn.gold{background:var(--primary);border-color:var(--primary);}
-.btn.gold:hover{background:#1d4ed8;border-color:#1d4ed8;}
-.btn:disabled{opacity:.45;cursor:not-allowed;}
-
-table.datagrid{width:100%;border-collapse:collapse;font-size:13px;}
-table.datagrid th{
-  background:var(--hover);color:var(--text-2);text-align:left;
-  padding:10px 10px;font-weight:600;font-size:12px;letter-spacing:.01em;
-  position:sticky;top:0;border-bottom:1px solid var(--border);
-}
-table.datagrid td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
-table.datagrid tbody tr:hover{background:var(--hover);}
-table.datagrid tbody tr.excluded{opacity:.4;}
-table.datagrid input[type=text]{
-  width:100%;min-width:64px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;
-  font-family:var(--u-font);background:var(--card);box-sizing:border-box;
-  transition:border-color .15s ease, box-shadow .15s ease;
-}
-table.datagrid input[type=text]:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);}
-table.datagrid td.name-cell{
-  min-width:64px;white-space:normal;word-break:keep-all;overflow-wrap:break-word;
-}
-.num-cell{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.table-scroll{max-height:520px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius-input);}
-.badge{
-  display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;
-  background:var(--primary-tint);color:var(--primary);font-weight:600;
-}
-.badge.zero{background:var(--warn-tint);color:var(--warn);}
-.badge.cap{background:var(--amber-tint);color:var(--amber);}
-
-/* ---------- Preview (ledger look) ---------- */
-.ledger-meta{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
-.ledger-meta .field label{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px;font-weight:500;}
-.ledger-meta .field input{
-  width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-input);font-size:13px;
-  background:var(--card);transition:border-color .15s ease, box-shadow .15s ease;
-}
-.ledger-meta .field input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-tint);}
-.ledger{
-  border:1px solid var(--border);border-radius:var(--radius-input);overflow:hidden;
-}
-.ledger-table-scroll{overflow-x:auto;}
-.ledger-table-scroll table.ledger-table{min-width:760px;}
-.ledger-title{
-  text-align:center;font-weight:700;font-size:19px;
-  padding:18px 10px 6px;color:var(--text);
-}
-.ledger-sub{
-  display:flex;justify-content:space-between;align-items:center;
-  padding:6px 22px 18px;font-size:13.5px;color:var(--text);
-}
-.ledger-sub .approver{font-family:var(--u-font);font-size:12.5px;color:var(--text-2);text-align:right;}
-.ledger-sub .approver b{color:var(--text);}
-table.ledger-table{width:100%;border-collapse:collapse;font-size:12.5px;}
-table.ledger-table th{
-  background:var(--hover);border:1px solid var(--border);padding:9px 6px;font-weight:700;color:var(--text-2);
-}
-table.ledger-table td{border:1px solid var(--border);padding:8px 6px;text-align:center;word-break:keep-all;overflow-wrap:break-word;}
-table.ledger-table td.name{font-weight:600;white-space:normal;}
-table.ledger-table td.amt{text-align:right;padding-right:12px;font-variant-numeric:tabular-nums;}
-table.ledger-table tr.total-row td{background:var(--primary-tint);font-weight:700;color:var(--primary);}
-table.ledger-table td.purpose,table.ledger-table td.days{text-align:left;font-size:11.5px;color:var(--text-2);}
-
-.empty-state{
-  text-align:center;color:var(--text-3);padding:50px 10px;font-size:13.5px;
-}
-.hidden{display:none !important;}
-
-footer.note{
-  max-width:1480px;margin:44px auto 0;padding:0 28px 40px;color:var(--text-3);font-size:12px;
-}
-footer.note ul{margin:6px 0 0;padding-left:18px;}
-
-</style>
-<style id="seomu-tool">
-:root{--bg:var(--u-bg);--card:var(--u-card);--primary:var(--u-primary);--primary-tint:var(--u-tint);--primary-tint-strong:var(--u-tint2);--text:var(--u-text);--text-2:var(--u-text2);--text-3:var(--u-text3);--border:var(--u-border);--hover:var(--u-hover);--ok:var(--u-ok);--ok-tint:var(--u-ok-tint);--warn:var(--u-danger);--warn-tint:var(--u-danger-tint);--amber:var(--u-warn);--amber-tint:var(--u-warn-tint);}
-.wrap{max-width:1100px !important;padding:0 0 40px !important;}
-body{padding:0 !important;}
-header.top{background:none !important;border:0 !important;padding:0 !important;box-shadow:none !important;}
-header.top .top-inner{padding:0 0 4px !important;}
-/* ===== 같은 틀: 폭·여백은 셸이 정하고, 도구 안의 중복 제목은 숨김 ===== */
-.wrap{max-width:none !important;margin:0 !important;padding:0 0 40px !important;}
-header.top{margin:0 0 16px !important;}
-header.top .eyebrow,header.top h1,header.top .seal{display:none !important;}
-header.top .title-block{margin:0;}
-html body .wrap > section{margin:0 !important;padding:0 !important;}
-html body .stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr)) !important;margin-top:0 !important;}
-html body details.note-fold{margin-top:0;}
-.opt{background:var(--u-sub) !important;border-radius:var(--u-r-card) !important;border-color:var(--u-border) !important;}
-</style>
-<style id="seomu-common">
 /*@include common.css*/
-
+/* ---- 관내여비에만 있는 것 ---- */
+.say-rule{margin:0;font-size:14px;line-height:1.75;}
+.say-rule b{font-variant-numeric:tabular-nums;} .say-rule + .fold{margin-top:4px;}
+#checks:not(:empty){margin-bottom:10px;}
+.who b{display:block;line-height:1.45;} .who small{display:block;font-size:12.5px;line-height:1.45;color:var(--u-text2);}
+#empTable{min-width:960px;}
+#empTable td{padding-top:5px;padding-bottom:5px;}
+#empTable tr.off > td:not(:first-child),#empTable tr.off .who :is(b,small){color:var(--u-text3);} #empTable tr.off .who b{font-weight:400;} #empTable tr.off td.n{text-decoration:line-through;} /* 체크를 끈 사람: 읽을 수는 있게 흐리고, 금액에는 줄을 긋는다 */
+#empTable .tag{margin-left:8px;}
+/* 내려받을 엑셀과 같은 모양 (종이라서 어두운 화면에서도 희다) */
+.paper{max-width:900px;margin:0 auto;padding:26px 30px 32px;background:#fff;color:#111;border:1px solid var(--u-border2);box-shadow:0 1px 2px rgba(0,0,0,.05),0 12px 32px -18px rgba(0,0,0,.25);overflow-x:auto;}
+.paper table{width:100%;min-width:700px;border-collapse:collapse;border:2px solid #111;font-size:12.5px;}
+.paper td,.paper th{border:1px solid #555;padding:7px 8px;text-align:center;font-weight:400;line-height:1.5;}
+.paper .ttl{padding:18px 8px;border-bottom:1px solid #555;font-size:21px;font-weight:700;letter-spacing:0;}
+.paper .hd > *{background:#cff;font-weight:700;} .paper .l{text-align:left;} .paper .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 </style>
 <script>
 /*@include common.js*/
-
-</script></head>
+/*@include ihojo.js*/
+</script>
+</head>
 <body>
 
-<header class="top">
-  <div class="wrap top-inner">
-    <div class="title-block">
-      <div class="eyebrow">국내(관내) 여비 · 자동 산정</div>
-      <h1>관내여비 지급명세서 생성기</h1>
-      <p>출장 원본 집계표(엑셀)를 올리면 인원별 산정 규칙에 따라 지급액을 자동 계산하고, 지급명세서 양식으로 바로 내려받을 수 있습니다.</p>
-    </div>
-    <div class="seal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></div>
+<section class="sec">
+  <div class="sec-h"><h2><span class="no">1</span>출장 집계 파일</h2><p>새올에서 받은 그대로 넣으세요.</p></div>
+  <div class="sec-b pick">
+    <div class="files" id="fileChipWrap"></div>
+    <div class="drop" id="dropzone"><div class="t"><b data-again="다른 파일로 바꾸기">출장 월별집계 엑셀을 끌어다 놓거나 눌러서 고르세요</b><small>.xlsx, .xls</small></div><input type="file" id="fileInput" accept=".xlsx,.xls"></div>
   </div>
-</header>
+</section>
 
-<div class="wrap">
+<section class="sec">
+  <div class="sec-h"><h2><span class="no">2</span>함께 넣을 파일<span class="opt">선택</span></h2><p>없어도 계산됩니다.</p></div>
+  <div class="sec-b drops trio">
+    <div><div class="files" id="orderFileChipWrap"></div>
+      <div class="drop" id="orderDropzone"><div class="t"><b>지급대상자 목록</b><small>은행과 계좌번호 채우기</small></div><input type="file" id="orderFileInput" accept=".xlsx,.xls"></div></div>
+    <div><div class="files" id="vehicleFileChipWrap"></div>
+      <div class="drop" id="vehicleDropzone"><div class="t"><b>차량 배차 현황</b><small>공용차를 탄 날 감액</small></div><input type="file" id="vehicleFileInput" accept=".csv,.xlsx,.xls"></div></div>
+    <div><div class="files" id="ehojoFileChipWrap"></div>
+      <div class="drop" id="ehojoDropzone"><div class="t"><b>다른 이호조 양식</b><small>양식이 바뀌었을 때만</small></div><input type="file" id="ehojoFileInput" accept=".xlsx"></div></div>
+  </div>
+</section>
 
-  <!-- STEP 1: 업로드 -->
-  <section>
-    <div class="card">
-      <div class="section-head"><span class="step-no">1</span><h2>출장 월별집계 엑셀 넣기</h2></div>
-      <p class="section-sub">새올에서 받은 "출장 월별집계" 엑셀을 넣으면 사람별 출장 기록을 읽어 지급액을 계산합니다.</p>
-      <div class="dropzone" id="dropzone">
-        <b>출장 월별집계 엑셀을 끌어다 놓거나 눌러서 고르세요</b>
-        <span>.xlsx · .xls</span>
-        <input type="file" id="fileInput" accept=".xlsx,.xls">
+<section class="sec">
+  <div class="sec-h"><h2><span class="no">3</span>계산 기준</h2><p>보통은 그대로 두면 됩니다.</p></div>
+  <div class="sec-b">
+    <p class="say-rule" id="ruleSay"></p>
+    <details class="fold" id="ruleFold"><summary>기준 고치기</summary>
+      <div class="fields">
+        <div class="field"><label for="ruleMonthlyCap">한 사람 한 달 최대 (원)</label><input type="number" id="ruleMonthlyCap" value="140000" step="10000" min="10000" max="300000"></div>
+        <div class="field"><label for="ruleDailyCap">하루 최대 (원)</label><input type="number" id="ruleDailyCap" value="20000" step="1000" min="1000"></div>
+        <div class="field"><label for="ruleFullHours">전액을 주는 출장 시간 (시간)</label><input type="number" id="ruleFullHours" value="4" step="0.5" min="0.5"></div>
+        <div class="field"><label for="ruleSplitHours">절반을 주는 출장 시간 (시간)</label><input type="number" id="ruleSplitHours" value="1" step="0.5" min="0"></div>
+        <div class="field" style="--w:232px"><label for="ruleVehicleDeduction">공용차량을 탄 날 빼는 금액 (원)</label><input type="number" id="ruleVehicleDeduction" value="10000" step="1000" min="0"></div>
+        <div class="field" style="--w:232px"><label for="ruleOutsideKeywords">관외로 볼 목적지 글자 (쉼표로 구분)</label><input type="text" id="ruleOutsideKeywords" value="관외"></div>
       </div>
-      <div id="fileChipWrap"></div>
+      <ul class="note">
+        <li>같은 날 출장은 2건까지 인정합니다. 건마다 시간으로 따로 계산해 더하되, 둘로 나뉘어 있어도 하루 최대 금액까지만 줍니다.</li>
+        <li>한 달 최대를 넘으면 금액이 큰 날부터 채웁니다. 한 달 최대는 300,000원을 넘길 수 없습니다.</li>
+        <li>차량 배차 현황을 넣었을 때만 공용차량 금액을 뺍니다. 목적지가 관외인 배차는 빼지 않습니다.</li>
+        <li>명세서의 '출장기간(일)'에는 돈이 나가지 않는 날까지 출장 날짜를 모두 적습니다.</li>
+      </ul>
+      <p class="note">고친 기준은 이 컴퓨터에 남아 다음 달에도 쓰입니다. <button type="button" class="link" id="ruleReset">처음 값으로 되돌리기</button></p>
+    </details>
+  </div>
+</section>
 
-      <details class="rules">
-        <summary>지급 산정 규칙 설정 (보통은 그대로 두면 됩니다)</summary>
-        <div class="rules-grid">
-          <div class="rule-field"><label>1인 월 최대 지급액 (원, 300,000원 초과 불가)</label><input type="number" id="ruleMonthlyCap" value="140000" step="10000" max="300000" min="0"></div>
-          <div class="rule-field"><label>1일 최대 지급액 (원)</label><input type="number" id="ruleDailyCap" value="20000" step="10000"></div>
-          <div class="rule-field"><label>단일(통) 출장 인정 최소시간 (시간)</label><input type="number" id="ruleFullHours" value="4" step="0.5"></div>
-          <div class="rule-field"><label>분할 출장 1건당 인정 최소시간 (시간)</label><input type="number" id="ruleSplitHours" value="1" step="0.5"></div>
-          <div class="rule-field"><label>차량 운행일 1일 감액액 (원)</label><input type="number" id="ruleVehicleDeduction" value="10000" step="1000"></div>
-          <div class="rule-field"><label>관외(타지역) 판정 키워드 (쉼표로 구분)</label><input type="text" id="ruleOutsideKeywords" value="관외"></div>
-        </div>
-        <div class="rules-note">
-          계산 로직 &nbsp;·&nbsp;
-          같은 날 출장기록이 <b>1건</b>이고 시간이 단일인정기준(기본 4시간) 이상이면 → 1일 최대액(기본 2만원) 전액. 분할인정기준(기본 1시간) 이상이면 → 1일 최대액의 절반(기본 1만원). 그 미만이면 → 0원.
-          같은 날 출장기록이 <b>2건 이상</b>이면: 각 건별로 시간이 분할인정기준(기본 1시간) 이상인 건만 건당 1일 최대액의 절반(기본 1만원)씩 지급하며, 합산액은 1일 최대액(기본 2만원)을 넘지 않도록 상한을 둡니다.
-          <b>차량 감액</b>: 출장기록의 "공무용차량 사용" 표시 여부와 무관하게, <b>차량배차 현황 파일에 실제 배차(운행) 기록이 있는 날짜만</b> 해당 일자 산정액에서 차량 감액액(기본 1만원)을 차감합니다. 단, <b>차량배차 현황의 목적지가 관외(타지역)로 표시된 건은 감액하지 않습니다</b> — 관내 출장에 한해서만 차량 사용이 여비에 영향을 줍니다. 목적지 정보가 없거나 위 키워드에 해당하지 않으면 관내로 간주해 감액합니다. 배차 파일을 올리지 않으면 이 감액은 적용되지 않습니다.
-          <b>월 한도 적용</b>: 날짜 오름차순으로 채우다 중간에 끊지 않고, 금액이 큰 날부터 우선 채운 뒤 남는 한도를 반액짜리 날로 메워 월 최대 지급액을 최대한 꽉 채웁니다.
-        </div>
-      </details>
-    </div>
+<section class="sec hidden" id="step3">
+  <div class="sec-h"><h2><span class="no">4</span>명세서에 적을 것</h2><p>대조자는 다음 달에도 남습니다.</p></div>
+  <div class="sec-b fields">
+    <div class="field" style="--w:150px"><label for="metaTitleYM">제목의 연월</label><input type="text" id="metaTitleYM"></div>
+    <div class="field" style="--w:180px"><label for="metaApproverRank">출장명령부 대조자 직급</label><input type="text" id="metaApproverRank"></div>
+    <div class="field" style="--w:150px"><label for="metaApproverName">대조자 성명</label><input type="text" id="metaApproverName"></div>
+  </div>
+</section>
 
-    <div class="opt-group">
-      <div class="opt-group-label">더 넣으면 좋은 파일 (없어도 됩니다)</div>
+<section class="sec wide hidden" id="step2">
+  <div class="sec-h"><h2><span class="no">5</span>대상자와 금액</h2><dl class="stats" id="statsRow"></dl>
+    <div class="row push"><div class="search" id="searchWrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="searchBox" placeholder="이름 찾기" aria-label="이름 찾기"></div>
+      <div class="seg" id="viewSeg"><button type="button" class="on" data-v="edit">고치기</button><button type="button" data-v="paper">명세서 모양으로 보기</button></div></div></div>
+  <div class="sec-b">
+    <div id="checks"></div>
+    <div class="tbl" id="empWrap"><table id="empTable">
+      <colgroup><col style="width:36px"><col style="width:46px"><col style="width:148px"><col style="width:148px"><col style="width:92px"><col style="width:104px"><col style="width:164px"><col style="width:88px"><col></colgroup>
+      <thead><tr><th><input type="checkbox" id="toggleAll" checked aria-label="보이는 사람 모두 고르기" title="보이는 사람 모두 고르기"></th><th>연번</th><th>성명</th><th>지급일</th><th class="n">금액(원)</th><th>은행</th><th>계좌번호</th><th>예금주</th><th>출장목적</th></tr></thead>
+      <tbody id="empTableBody"></tbody></table></div>
+    <p class="note" id="empNote">체크한 사람만 명세서에 들어갑니다. 은행, 계좌번호, 출장목적은 칸을 눌러 바로 고칠 수 있고, 엑셀에서 여러 칸을 복사해 붙여넣어도 됩니다.</p>
+    <div class="paper hidden" id="paper"></div>
+  </div>
+</section>
 
-      <details class="opt" id="orderDetails">
-        <summary>지급대상자 목록<span class="opt-badge">선택</span></summary>
-        <p class="opt-desc">성명·은행명·계좌번호가 있는 지급대상자 목록 엑셀(연번 순서 포함)을 올리면 그 순서대로 정렬되고, 목록에 있는 사람만 자동 선택되며 은행명·계좌번호도 채워집니다. 올리지 않으면 원본 집계표에 처음 등장하는 순서를 사용합니다.</p>
-        <div class="opt-dropzone" id="orderDropzone">
-          <b>지급대상자 목록을 끌어다 놓거나 눌러서 고르세요</b>
-          <span>.xlsx/.xls · 연번/성명/은행명/계좌번호 열이 있는 형식</span>
-          <input type="file" id="orderFileInput" accept=".xlsx,.xls">
-        </div>
-        <div id="orderFileChipWrap"></div>
-      </details>
-
-      <details class="opt" id="vehicleDetails">
-        <summary>차량배차 현황<span class="opt-badge">선택</span></summary>
-        <p class="opt-desc">공무용차량 배차대장을 올리면, 실제로 배차·운행된 날짜 중 <b>목적지가 관내인 건</b>에 한해 해당 일자 여비에서 차량 감액액을 자동으로 차감합니다(관외 출장은 영향 없음). .csv(CP949/EUC-KR)와 .xlsx/.xls를 모두 지원합니다.</p>
-        <div class="opt-dropzone" id="vehicleDropzone">
-          <b>배차대장을 끌어다 놓거나 눌러서 고르세요</b>
-          <span>.csv/.xlsx/.xls · 배차대장(사용일시/사용자/목적지 등)</span>
-          <input type="file" id="vehicleFileInput" accept=".csv,.xlsx,.xls">
-        </div>
-        <div id="vehicleFileChipWrap"></div>
-      </details>
-
-      <details class="opt" id="ehojoDetails">
-        <summary>e호조 지출폼 원본 양식<span class="opt-badge">선택</span></summary>
-        <p class="opt-desc">기존에 쓰시던 e호조 관내여비 지출폼 원본을 올리면, 다른 시트(은행 코드표 등)와 데이터 유효성 검사(드롭다운)는 그대로 두고 "거래처입력" 시트 값만 채워서 내려받습니다. 올리지 않으면 서식을 새로 만들어 내려받습니다.</p>
-        <div class="opt-dropzone" id="ehojoDropzone">
-          <b>e호조 지출폼 원본을 끌어다 놓거나 눌러서 고르세요</b>
-          <span>.xlsx · e호조 관내여비 지출폼 원본</span>
-          <input type="file" id="ehojoFileInput" accept=".xlsx">
-        </div>
-        <div id="ehojoFileChipWrap"></div>
-      </details>
-    </div>
-  </section>
-
-  <!-- STEP 2: 대상자 -->
-  <section id="step2" class="hidden">
-    <div class="card">
-      <div class="section-head"><span class="step-no">2</span><h2>대상자 확인</h2></div>
-      <p class="section-sub">인식된 인원 목록입니다. 지급명세서에 포함할 사람만 체크하고, 필요한 항목(은행/계좌/출장목적)을 직접 채워주세요.</p>
-      <div class="stats" id="statsRow"></div>
-
-      <div class="toolbar" style="margin-top:20px;">
-        <div class="left">
-          <label style="font-size:13px;display:flex;align-items:center;gap:6px;">
-            <input type="checkbox" id="toggleAll" checked> 전체 선택
-          </label>
-          <input type="search" id="searchBox" placeholder="이름으로 검색">
-        </div>
-        <div>
-          <button class="btn ghost" id="btnRecalc">다시 계산</button>
-        </div>
-      </div>
-
-      <div class="table-scroll">
-        <table class="datagrid">
-          <thead>
-            <tr>
-              <th style="width:34px;"></th>
-              <th style="width:34px;">No</th>
-              <th style="width:76px;">성명</th>
-              <th>소속/직급</th>
-              <th style="width:70px;">전체건수</th>
-              <th style="width:90px;">지급일수</th>
-              <th style="width:100px;">산정금액</th>
-              <th>은행명</th>
-              <th>계좌번호</th>
-              <th>예금주명</th>
-              <th>출장목적</th>
-            </tr>
-          </thead>
-          <tbody id="empTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- STEP 3: 미리보기/출력 -->
-  <section id="step3" class="hidden">
-    <div class="card">
-      <div class="section-head"><span class="step-no">3</span><h2>지급명세서 받기</h2></div>
-      <p class="section-sub">아래 표 그대로 엑셀에 들어갑니다. 제목·부서·대조자를 확인하고 내려받으세요.</p>
-      <div class="ledger-meta">
-        <div class="field"><label>문서 제목 (연/월)</label><input type="text" id="metaTitleYM" value="2026년 7월"></div>
-        <div class="field"><label>부서명</label><input type="text" id="metaDept" value="익산시 00000과"></div>
-        <div class="field"><label>대조자 직급</label><input type="text" id="metaApproverRank" value=""></div>
-        <div class="field"><label>대조자 성명</label><input type="text" id="metaApproverName" value=""></div>
-      </div>
-
-      <div class="ledger">
-        <div class="ledger-title" id="ledgerTitle">2026년 7월 국내여비 지급 명세서</div>
-        <div class="ledger-sub">
-          <span>지 출 명 세 서</span>
-          <span class="approver">출장명령부 대조자 &nbsp;·&nbsp; 직급: <b id="apRankOut">-</b> &nbsp;·&nbsp; 성명: <b id="apNameOut">-</b> &nbsp;(인)</span>
-        </div>
-        <div class="ledger-table-scroll">
-        <table class="ledger-table">
-          <thead>
-            <tr>
-              <th style="width:40px;">연번</th>
-              <th style="width:88px;">성명</th>
-              <th style="width:90px;">금액(원)</th>
-              <th style="width:90px;">은행명</th>
-              <th style="width:130px;">계좌번호</th>
-              <th style="width:150px;">출장기간(일)</th>
-              <th>출장목적</th>
-            </tr>
-          </thead>
-          <tbody id="ledgerBody"></tbody>
-        </table>
-        </div>
-      </div>
-
-      <div class="toolbar" style="margin-top:18px;">
-        <div class="left" style="font-size:12.5px;color:#758392;" id="previewFootnote"></div>
-        <div style="display:flex;gap:10px;">
-          <button class="btn ghost" id="btnDownloadEhojo">e호조 지출폼 내려받기</button>
-          <button class="btn" id="btnDownload">지급명세서 엑셀 내려받기</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <div id="emptyState" class="empty-state">엑셀을 넣으면 대상자와 지급명세서가 여기에 나옵니다.</div>
-
+<div class="bar hidden" id="outBar">
+  <span class="say" id="previewFootnote"></span>
+  <button type="button" class="btn outline" id="btnDownloadEhojo">이호조 거래처입력 내려받기</button>
+  <button type="button" class="btn" id="btnDownload">지급명세서 내려받기</button>
 </div>
-
-<details class="note-fold"><summary>계산 기준 자세히 보기</summary>
-  <ul>
-    <li>올린 파일은 이 브라우저 안에서만 처리하며 밖으로 보내지 않습니다.</li>
-    <li>은행명/계좌번호/출장목적은 원본 파일에 없는 경우가 많아 자동 채움 값(추정)이며, 다운로드 전 반드시 직접 확인·수정해 주세요.</li>
-    <li>월 한도는 날짜 오름차순으로 채우다 중간에 끊지 않고, 금액이 큰 날부터 우선 채운 뒤 남는 한도를 반액짜리 날로 메워 월 최대 지급액을 최대한 꽉 채우는 방식으로 계산합니다. 실제 규정과 다르면 위 "지급 산정 규칙 설정"에서 값을 바꿔 다시 계산할 수 있습니다.</li>
-    <li>"지급대상자 목록"을 올리면 그 파일의 <b>가장 오른쪽(최신) 시트</b>를 기준으로, 그 시트에 있는 사람만 자동 선택되고(연번 순서로 정렬), 은행명·계좌번호도 그 시트 값으로 자동 채워집니다. 올리지 않으면 원본 집계표에 처음 등장하는 순서를 사용하고 은행/계좌는 직접 입력해야 합니다.</li>
-    <li>차량 감액은 <b>목적지가 관내인 배차 기록에만</b> 적용됩니다. 목적지가 관외(타지역)로 표시된 배차는 관내여비 계산에 영향을 주지 않습니다.</li>
-    <li>1인 월 최대 지급액은 산정 규칙에서 값을 바꾸더라도 <b>300,000원을 넘지 않도록</b> 항상 상한이 적용되며, 기본값은 140,000원입니다.</li>
-    <li>지급명세서의 "출장기간(일)" 칸에는 <b>금액이 반영되지 않은 날짜를 포함해</b> 원본 자료에 등장하는 모든 출장 일자가 표시됩니다. 실제 지급액 산정에 반영된 일수는 STEP 2 표의 "지급일수"에서 별도로 확인할 수 있습니다.</li>
-    <li>e호조 관내여비 지출폼 원본 양식을 올리면, 그 파일의 다른 시트(예: 3번째 시트 은행 코드표)와 데이터 유효성 검사(드롭다운 등)를 그대로 유지한 채 "거래처입력" 시트 값만 채워서 내려받습니다.</li>
-  </ul>
-</details>
 
 <script>
 (function(){
-  let allRows = [];
-  let employees = {};   // id -> {id,name,dept,purposeCounts:{},records:[{date,hours}], allCount}
-  let empOrder = [];    // ids in first-appearance order
-  let results = {};     // id -> {total, includedDates:[]}
-  let selection = {};   // id -> boolean
-  let overrides = {};   // id -> {bank,account,purpose}
-  let orderList = null; // 지급대상자 목록 참고 파일의 최신 시트에서 읽은 성명 배열 (없으면 null)
-  let refBankMap = {};  // 성명 -> {bank, account}  (참고 파일 최신 시트에서 추출)
-  let refNameSet = null; // 참고 파일에 있는 성명 집합 (있으면 이 사람만 선택)
-  let ehojoTemplateBuffer = null; // e호조 관내여비 지출폼 원본 양식(.xlsx) ArrayBuffer (있으면 이 양식의 다른 시트/유효성검사를 그대로 유지)
-  let vehicleUsageMap = new Map(); // "성명|YYYY-M-D" -> [목적지 텍스트, ...] 형태로, 실제 차량이 배차(운행)된 날짜와 그 목적지를 기록.
-  let vehicleFileLoaded = false;   // 차량배차 파일이 올라왔는지 여부(감액 적용 여부 판단용)
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const won = n => Number(n||0).toLocaleString('ko-KR');
+  const pad = n => String(n).padStart(2,'0');
 
-  const $ = (id)=>document.getElementById(id);
+  let employees = {};   // id -> {id,name,dept,purposeCounts,records:[{date,day,hours}],allCount}
+  let empOrder = [];    // 파일에 나온 순서
+  let results = {};     // id -> {total, includedDays, allDays, capped, …}
+  let selection = {};   // id -> 명세서에 넣을지
+  let overrides = {};   // id -> {bank,account,holder,purpose,typed}  (다음 달 파일을 넣어도 계좌는 남는다)
+  let info = null;      // 지금 파일에서 알아낸 것 {month, months, skipped, multi}
+  let ref = null;       // 지급대상자 목록 {names, bank:{성명:{bank,account}}}
+  let vehicles = null;  // 배차 현황 {map:'성명|날짜' -> [목적지], n}
+  let template = null;  // 이호조 양식 파일 (ArrayBuffer)
 
-  const ABSOLUTE_MONTHLY_CAP = 300000; // 1인 월 최대 지급액은 규칙 설정값과 무관하게 이 값을 넘을 수 없음
-
+  // ---------- 계산 기준 ----------
+  const RULES = ['ruleMonthlyCap','ruleDailyCap','ruleFullHours','ruleSplitHours','ruleVehicleDeduction','ruleOutsideKeywords'];
+  // 비웠거나 말이 안 되는 값은 처음 값으로, 최대를 넘으면 최대로 고쳐서 칸에도 그대로 보인다
+  function num(id){
+    const el = $(id), min = el.min===''?0:+el.min, v = el.value.trim()===''?NaN:+el.value;
+    return !(v>=min) ? +el.defaultValue : el.max!=='' && v>+el.max ? +el.max : v;
+  }
   function getRules(){
-    const rawMonthlyCap = Number($('ruleMonthlyCap').value) || ABSOLUTE_MONTHLY_CAP;
-    const outsideKeywords = ($('ruleOutsideKeywords').value||'')
-      .split(',').map(s=>s.trim()).filter(Boolean);
-    return {
-      monthlyCap: Math.min(rawMonthlyCap, ABSOLUTE_MONTHLY_CAP),
-      dailyCap: Number($('ruleDailyCap').value) || 20000,
-      fullHours: Number($('ruleFullHours').value) || 4,
-      splitHours: Number($('ruleSplitHours').value) || 1,
-      vehicleDeduction: Number($('ruleVehicleDeduction').value) || 0,
-      outsideKeywords: outsideKeywords.length ? outsideKeywords : ['관외']
-    };
+    const words = $('ruleOutsideKeywords').value.split(',').map(s=>s.trim()).filter(Boolean);
+    return { monthlyCap:num('ruleMonthlyCap'), dailyCap:num('ruleDailyCap'), fullHours:num('ruleFullHours'), splitHours:num('ruleSplitHours'),
+      vehicleDeduction:num('ruleVehicleDeduction'), outsideKeywords:words.length?words:['관외'] };
+  }
+  function sayRules(){
+    const r = getRules();
+    $('ruleSay').innerHTML = `한 번에 ${r.fullHours}시간 이상이면 <b>${won(r.dailyCap)}원</b>, ${r.splitHours?r.splitHours+'시간 이상이면':'그보다 짧으면'} <b>${won(r.dailyCap/2)}원</b>입니다. 같은 날은 2건까지 인정해 하루 <b>${won(r.dailyCap)}원</b>, 한 달 <b>${won(r.monthlyCap)}원</b>까지 줍니다.`;
+  }
+  function rulesChanged(save){
+    RULES.forEach(id=>{ if($(id).type==='number') $(id).value = num(id); else if(!$(id).value.trim()) $(id).value = $(id).defaultValue; });
+    if(save) try{ const o = {}; RULES.forEach(id=>o[id]=$(id).value); localStorage.setItem('travel_rules', JSON.stringify(o)); }catch(e){}
+    sayRules(); if(empOrder.length) refresh();
+  }
+  try{ const o = JSON.parse(localStorage.getItem('travel_rules')||'null'); if(o){ RULES.forEach(id=>{ if(o[id]!=null) $(id).value = o[id]; }); } }catch(e){}
+  RULES.forEach(id=>$(id).addEventListener('change', ()=>rulesChanged(true)));
+  $('ruleReset').addEventListener('click', ()=>{ RULES.forEach(id=>$(id).value=$(id).defaultValue); rulesChanged(true); });
+
+  // ---------- 파일 읽기 ----------
+  const openBook = seomuBook, rowsOf = ws => seomuRows(ws, null);
+  const cannotOpen = (file, err) => { console.error(err); alert(`"${file.name}" 파일을 열지 못했습니다.\n${/부품/.test(err.message)?err.message:'암호가 걸려 있거나 손상된 파일일 수 있습니다. 엑셀에서 열어 다시 저장한 뒤 넣어 주세요.'}`); };
+
+  async function handleFile(file){
+    let wb; try{ wb = await openBook(file); }catch(err){ return cannotOpen(file, err); }
+    let rows, cols = null;
+    for(const n of wb.SheetNames){ rows = rowsOf(wb.Sheets[n]); cols = detectColumns(rows); if(cols) break; }
+    if(!cols) return alert(`"${file.name}"에서 '성명'과 '출장기간' 열을 찾지 못했습니다.\n새올에서 받은 출장 월별집계 엑셀이 맞는지 확인해 주세요.`);
+    const got = parseTrips(rows, cols);
+    if(!got.order.length) return alert(`"${file.name}"에서 읽을 수 있는 출장 기록이 없습니다.\n'출장기간' 칸이 "2026-09-01 09:00 ~ 2026-09-01 13:00"처럼 시작과 끝으로 적혀 있어야 합니다.`);
+
+    const sameMonth = info && info.month===got.month, before = overrides, was = selection; // 같은 달 파일을 다시 넣은 것이면 고쳐 둔 것을 살린다
+    employees = got.employees; empOrder = got.order; info = got; overrides = Object.assign({}, before); selection = {};
+    empOrder.forEach(id=>{
+      const o = before[id] || {}, keep = sameMonth && o.typed;
+      overrides[id] = {bank:o.bank||'', account:o.account||'', holder:o.holder||employees[id].name, purpose:keep?o.purpose:mostCommonPurpose(employees[id]), typed:keep};
+      selection[id] = sameMonth && id in was ? was[id] : true;
+    });
+    if(ref && !sameMonth) applyRef(); else if(ref) applyRef(true);
+    const [y,m] = got.month.split('-'), t = $('metaTitleYM').value.match(/(\d{4})\D+(\d{1,2})/);
+    if(!t || +t[1]!==+y || +t[2]!==+m) $('metaTitleYM').value = `${y}년 ${+m}월`;
+    $('searchBox').value = '';
+    seomuChip($('fileChipWrap'), file.name, `${empOrder.length}명, 출장 ${won(got.count)}건`, ()=>{ employees={}; empOrder=[]; results={}; selection={}; info=null; seomuChip($('fileChipWrap'),''); show(false); });
+    show(true); refresh();
   }
 
-  // ---------- File handling ----------
-  const dropzone = $('dropzone');
-  const fileInput = $('fileInput');
-  dropzone.addEventListener('click', ()=>fileInput.click());
-  dropzone.addEventListener('dragover', e=>{e.preventDefault(); dropzone.classList.add('drag');});
-  dropzone.addEventListener('dragleave', ()=>dropzone.classList.remove('drag'));
-  dropzone.addEventListener('drop', e=>{
-    e.preventDefault(); dropzone.classList.remove('drag');
-    if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-  });
-  fileInput.addEventListener('change', e=>{
-    if(e.target.files.length) handleFile(e.target.files[0]);
-  });
-
-  const orderDropzone = $('orderDropzone');
-  const orderFileInput = $('orderFileInput');
-  orderDropzone.addEventListener('click', ()=>orderFileInput.click());
-  orderDropzone.addEventListener('dragover', e=>{e.preventDefault(); orderDropzone.classList.add('drag');});
-  orderDropzone.addEventListener('dragleave', ()=>orderDropzone.classList.remove('drag'));
-  orderDropzone.addEventListener('drop', e=>{
-    e.preventDefault(); orderDropzone.classList.remove('drag');
-    if(e.dataTransfer.files.length) handleOrderFile(e.dataTransfer.files[0]);
-  });
-  orderFileInput.addEventListener('change', e=>{
-    if(e.target.files.length) handleOrderFile(e.target.files[0]);
-  });
-
-  const vehicleDropzone = $('vehicleDropzone');
-  const vehicleFileInput = $('vehicleFileInput');
-  vehicleDropzone.addEventListener('click', ()=>vehicleFileInput.click());
-  vehicleDropzone.addEventListener('dragover', e=>{e.preventDefault(); vehicleDropzone.classList.add('drag');});
-  vehicleDropzone.addEventListener('dragleave', ()=>vehicleDropzone.classList.remove('drag'));
-  vehicleDropzone.addEventListener('drop', e=>{
-    e.preventDefault(); vehicleDropzone.classList.remove('drag');
-    if(e.dataTransfer.files.length) handleVehicleFile(e.dataTransfer.files[0]);
-  });
-  vehicleFileInput.addEventListener('change', e=>{
-    if(e.target.files.length) handleVehicleFile(e.target.files[0]);
-  });
-
-  const ehojoDropzone = $('ehojoDropzone');
-  const ehojoFileInput = $('ehojoFileInput');
-  ehojoDropzone.addEventListener('click', ()=>ehojoFileInput.click());
-  ehojoDropzone.addEventListener('dragover', e=>{e.preventDefault(); ehojoDropzone.classList.add('drag');});
-  ehojoDropzone.addEventListener('dragleave', ()=>ehojoDropzone.classList.remove('drag'));
-  ehojoDropzone.addEventListener('drop', e=>{
-    e.preventDefault(); ehojoDropzone.classList.remove('drag');
-    if(e.dataTransfer.files.length) handleEhojoTemplateFile(e.dataTransfer.files[0]);
-  });
-  ehojoFileInput.addEventListener('change', e=>{
-    if(e.target.files.length) handleEhojoTemplateFile(e.target.files[0]);
-  });
-
-  function handleEhojoTemplateFile(file){
-    $('ehojoFileChipWrap').innerHTML =
-      '<div class="file-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;vertical-align:-2px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg> '+escapeHtml(file.name)+' &nbsp;<button id="clearEhojoFileBtn">제거</button></div>';
-    $('clearEhojoFileBtn').onclick = ()=>{
-      ehojoTemplateBuffer = null;
-      $('ehojoFileChipWrap').innerHTML = '';
-    };
-
-    const reader = new FileReader();
-    reader.onload = function(e){
-      ehojoTemplateBuffer = e.target.result; // ArrayBuffer 그대로 보관 (다운로드 시마다 새로 로드해서 원본을 훼손하지 않음)
-    };
-    reader.onerror = function(){
-      alert('e호조 양식 파일을 읽는 중 오류가 발생했습니다.');
-      ehojoTemplateBuffer = null;
-    };
-    reader.readAsArrayBuffer(file);
+  async function handleOrderFile(file){
+    let wb; try{ wb = await openBook(file); }catch(err){ return cannotOpen(file, err); }
+    let got = null, name = ''; // 달마다 시트가 늘어나는 파일이라 맨 오른쪽(가장 최근) 시트부터 본다
+    for(const n of wb.SheetNames.slice().reverse()){ got = parseOrderFile(rowsOf(wb.Sheets[n])); if(got){ name = n; break; } }
+    if(!got) return alert(`"${file.name}"에서 '연번'과 '성명' 열을 찾지 못했습니다.\n지급대상자 목록 엑셀이 맞는지 확인해 주세요.`);
+    if(ref) dropRefBank();
+    ref = got;
+    seomuChip($('orderFileChipWrap'), file.name, `${new Set(got.names).size}명`, ()=>{ dropRefBank(); ref = null; empOrder.forEach(id=>selection[id]=true); seomuChip($('orderFileChipWrap'),''); if(empOrder.length) refresh(); });
+    if(empOrder.length){ applyRef(); refresh(); }
   }
 
-  function handleOrderFile(file){
-    $('orderFileChipWrap').innerHTML =
-      '<div class="file-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;vertical-align:-2px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg> '+escapeHtml(file.name)+' &nbsp;<button id="clearOrderFileBtn">제거</button></div>';
-    $('clearOrderFileBtn').onclick = ()=>{
-      orderList = null;
-      refBankMap = {};
-      refNameSet = null;
-      empOrder.forEach(id=>{ selection[id] = true; }); // 필터 해제 시 전체 선택으로 복원
-      $('orderFileChipWrap').innerHTML = '';
-      if(empOrder.length) renderAll();
-    };
-
-    const reader = new FileReader();
-    reader.onload = function(e){
-      try{
-        const data = new Uint8Array(e.target.result);
-        const wb = XLSX.read(data, {type:'array'});
-        // 지급대상자 목록 파일은 월별 시트로 구성되어 있을 수 있으므로,
-        // 가장 오른쪽(=시트 목록의 마지막, 가장 최신 달)의 시트를 참고한다.
-        const lastSheetName = wb.SheetNames[wb.SheetNames.length - 1];
-        const sheet = wb.Sheets[lastSheetName];
-        const rows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:null, raw:false});
-        const parsed = parseOrderFile(rows);
-        if(!parsed){
-          alert('이 파일(가장 최신 시트: "'+lastSheetName+'")에서 "연번"/"성명" 열을 찾지 못했습니다. 지급대상자 목록 형식의 파일인지 확인해주세요.');
-          orderList = null; refBankMap = {}; refNameSet = null;
-          return;
-        }
-        orderList = parsed.names;
-        refBankMap = parsed.bankMap;
-        refNameSet = new Set(parsed.names);
-        if(empOrder.length){ applyReferenceFile(); renderStats(); renderEmpTable(); renderPreview(); }
-      }catch(err){
-        alert('참고 파일을 읽는 중 오류가 발생했습니다: '+err.message);
-        console.error(err);
-      }
-    };
-    reader.readAsArrayBuffer(file);
+  async function handleVehicleFile(file){
+    let wb; try{ wb = await openBook(file); }catch(err){ return cannotOpen(file, err); }
+    let map = null;
+    for(const n of wb.SheetNames.slice().reverse()){ map = parseVehicleFile(rowsOf(wb.Sheets[n])); if(map && map.size) break; }
+    if(!map || !map.size) return alert(`"${file.name}"에서 배차 기록을 찾지 못했습니다.\n'사용일시'와 '사용자' 열이 있는 차량 배차 현황인지 확인해 주세요.`);
+    vehicles = {map};
+    seomuChip($('vehicleFileChipWrap'), file.name, '', ()=>{ vehicles = null; seomuChip($('vehicleFileChipWrap'),''); if(empOrder.length) refresh(); });
+    if(empOrder.length) refresh();
   }
 
-  // 지급대상자 목록 최신 시트에서 '연번'/'성명' 헤더를 찾아
-  // 그 아래 성명들을 등장 순서대로, 그리고 같은 행의 은행명·계좌번호를 함께 추출
+  async function handleEhojoTemplateFile(file){
+    try{
+      await seomuNeed('exceljs');
+      const buf = await file.arrayBuffer(), wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf.slice(0));
+      if(!seomuIhojoSheet(wb)) return alert(`"${file.name}"에 '거래처입력' 시트가 없습니다. 이호조 거래처입력 양식을 넣어 주세요.`);
+      template = buf;
+      seomuChip($('ehojoFileChipWrap'), file.name, '', ()=>{ template = null; seomuChip($('ehojoFileChipWrap'),''); });
+    }catch(err){ cannotOpen(file, err); }
+  }
+  seomuDrop($('dropzone'), $('fileInput'), f=>handleFile(f[0]));
+  seomuDrop($('orderDropzone'), $('orderFileInput'), f=>handleOrderFile(f[0]));
+  seomuDrop($('vehicleDropzone'), $('vehicleFileInput'), f=>handleVehicleFile(f[0]));
+  seomuDrop($('ehojoDropzone'), $('ehojoFileInput'), f=>handleEhojoTemplateFile(f[0]));
+
+  // ---------- 지급대상자 목록 ----------
   // 열 제목 비교용: 띄어쓰기·줄바꿈("성  명")을 무시하고, 같은 뜻의 다른 말도 알아본다
   const HEAD_ALIAS = {'이름':'성명','순번':'연번','번호':'연번','No':'연번','No.':'연번','NO':'연번','은행':'은행명','입금은행':'은행명','계좌':'계좌번호','입금계좌':'계좌번호','입금계좌번호':'계좌번호','출장일시':'출장기간','기간':'출장기간','목적':'출장목적','소속직급':'소속/직급','소속(직급)':'소속/직급'};
   function headLabel(v){ const t = v==null ? '' : String(v).replace(/_x000D_/g,'').replace(/\s+/g,''); return HEAD_ALIAS[t] || t; }
   function normPerson(v){ const s = String(v==null?'':v).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim(); return /^([가-힣]\s){1,3}[가-힣]$/.test(s) ? s.replace(/\s/g,'') : s; }
+  // 성명 순서와 은행·계좌를 읽는다. 같은 이름이 두 번 나오면 누구 계좌인지 알 수 없으므로 계좌는 비워 둔다
   function parseOrderFile(rows){
-    const cleanLabel = headLabel;
-    let headerRow = -1, nameIdx = -1, bankIdx = -1, accIdx = -1;
-    for(let r=0; r<rows.length; r++){
-      const row = rows[r];
-      if(!row) continue;
-      const nIdx = row.findIndex(v=>cleanLabel(v)==='성명');
-      if(nIdx === -1) continue;
-      const noIdx = row.findIndex(v=>cleanLabel(v)==='연번');
-      if(noIdx === -1 && !row.some(v=>/^(은행명|계좌번호)$/.test(cleanLabel(v)))) continue;
-      headerRow = r; nameIdx = nIdx;
-      bankIdx = row.findIndex(v=>cleanLabel(v)==='은행명');
-      accIdx = row.findIndex(v=>cleanLabel(v)==='계좌번호');
-      break;
+    let h = -1, at = {};
+    for(let r=0; r<rows.length && h<0; r++){
+      const lab = (rows[r]||[]).map(headLabel), i = lab.indexOf('성명');
+      if(i<0 || !lab.some(v=>/^(연번|은행명|계좌번호)$/.test(v))) continue;
+      h = r; at = {name:i, bank:lab.indexOf('은행명'), acc:lab.indexOf('계좌번호')};
     }
-    if(headerRow === -1) return null;
-    const names = [];
-    const bankMap = {};
-    for(let r=headerRow+1; r<rows.length; r++){
-      const row = rows[r];
-      if(!row) continue;
-      const cell = row[nameIdx];
-      if(cell == null) continue;
-      const withId = parseName(cell);
-      const name = withId ? withId.name : normPerson(cell);
-      if(!name || /^(계|합계|소계|총계|성명)$/.test(name.replace(/\s/g,''))) continue;
-      names.push(name);
-      const bank = (bankIdx>=0 && row[bankIdx]!=null) ? String(row[bankIdx]).trim() : '';
-      const account = (accIdx>=0 && row[accIdx]!=null) ? String(row[accIdx]).trim() : '';
-      if(bank || account){
-        bankMap[name] = {bank, account};
-      }
-    }
-    return names.length ? {names, bankMap} : null;
+    if(h<0) return null;
+    const names = [], bank = {}, twice = new Set(), text = (row,i)=>i>=0 && row[i]!=null ? String(row[i]).trim() : '';
+    rows.slice(h+1).forEach(row=>{
+      if(!row || row[at.name]==null) return;
+      const id = parseName(row[at.name]), name = id ? id.name : normPerson(row[at.name]);
+      if(!name || /^(계|합계|소계|총계|성명)$/.test(name.replace(/\s/g,''))) return;
+      if(names.includes(name)) twice.add(name);
+      names.push(name); bank[name] = {bank:text(row,at.bank), account:text(row,at.acc)};
+    });
+    twice.forEach(n=>{ delete bank[n]; });
+    return names.length ? {names, bank, twice} : null;
+  }
+  // 출장 파일에 이름이 같은 사람이 둘 이상인가
+  function sameNames(){ const n = {}; empOrder.forEach(id=>{ const k = employees[id].name; n[k] = (n[k]||0)+1; }); return Object.keys(n).filter(k=>n[k]>1); }
+  // 목록을 대상자 표에 옮긴다. bankOnly: 체크는 그대로 두고 빈 계좌만 채운다
+  function applyRef(bankOnly){
+    const listed = new Set(ref.names), dup = new Set(sameNames());
+    empOrder.forEach(id=>{
+      const n = employees[id].name, r = ref.bank[n], o = overrides[id];
+      if(!bankOnly) selection[id] = listed.has(n);
+      if(!r || dup.has(n)) return;
+      if(r.bank && !(bankOnly && o.bank)) o.bank = r.bank;
+      if(r.account && !(bankOnly && o.account)) o.account = r.account;
+    });
+  }
+  // 목록을 빼거나 바꿀 때: 목록에서 온 은행·계좌만 지운다 (직접 적은 것은 남긴다)
+  function dropRefBank(){
+    Object.keys(overrides).forEach(id=>{
+      const o = overrides[id], r = employees[id] && ref.bank[employees[id].name]; if(!r) return;
+      if(o.bank===r.bank) o.bank = ''; if(o.account===r.account) o.account = '';
+    });
+  }
+  // 목록이 있으면 그 순서로, 목록에 없는 사람은 뒤에 파일 순서로
+  function getDisplayOrder(){
+    if(!ref) return empOrder;
+    const rank = {}; ref.names.forEach((n,i)=>{ if(!(n in rank)) rank[n] = i; });
+    const at = id => { const r = rank[employees[id].name]; return r==null ? 1e9 : r; };
+    return empOrder.map((id,i)=>[id,i]).sort((a,b)=>at(a[0])-at(b[0]) || a[1]-b[1]).map(x=>x[0]);
   }
 
-  function handleVehicleFile(file){
-    $('vehicleFileChipWrap').innerHTML =
-      '<div class="file-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;vertical-align:-2px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg> '+escapeHtml(file.name)+' &nbsp;<button id="clearVehicleFileBtn">제거</button></div>';
-    $('clearVehicleFileBtn').onclick = ()=>{
-      vehicleUsageMap = new Map();
-      vehicleFileLoaded = false;
-      $('vehicleFileChipWrap').innerHTML = '';
-      if(empOrder.length){ computeAll(); renderStats(); renderEmpTable(); renderPreview(); }
-    };
-
-    const isCsv = /\.csv$/i.test(file.name);
-    const reader = new FileReader();
-    reader.onload = function(e){
-      try{
-        let rows;
-        if(isCsv){
-          // 배차대장 CSV는 보통 CP949/EUC-KR(윈도우 엑셀 "CSV" 내보내기)로 인코딩되어 있어
-          // UTF-8로 그대로 읽으면 한글이 깨진다. EUC-KR로 우선 시도하고, 깨짐이 심하면 UTF-8로 재시도.
-          const buf = e.target.result;
-          let text;
-          try{
-            text = new TextDecoder('euc-kr').decode(buf);
-          }catch(_e){
-            text = new TextDecoder('utf-8').decode(buf);
-          }
-          if((text.match(/\uFFFD/g)||[]).length > 3){ // 대체문자(�)가 많으면 잘못된 인코딩으로 판단, UTF-8로 재시도
-            text = new TextDecoder('utf-8').decode(buf);
-          }
-          const wbCsv = XLSX.read(text, {type:'string'});
-          rows = XLSX.utils.sheet_to_json(wbCsv.Sheets[wbCsv.SheetNames[0]], {header:1, defval:null, raw:false});
-        } else {
-          const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, {type:'array'});
-          // 월별 시트로 구성되어 있을 수 있으므로, 가장 오른쪽(=최신) 시트를 우선 사용.
-          const lastSheetName = wb.SheetNames[wb.SheetNames.length - 1];
-          rows = XLSX.utils.sheet_to_json(wb.Sheets[lastSheetName], {header:1, defval:null, raw:false});
-        }
-        const parsed = parseVehicleFile(rows);
-        if(!parsed || !parsed.size){
-          alert('이 파일에서 사용일시/사용자 등 배차대장 열을 찾지 못했거나 유효한 배차 기록이 없습니다. 차량배차 현황 파일 형식을 확인해주세요.');
-          vehicleUsageMap = new Map(); vehicleFileLoaded = false;
-          return;
-        }
-        vehicleUsageMap = parsed;
-        vehicleFileLoaded = true;
-        if(empOrder.length){ computeAll(); renderStats(); renderEmpTable(); renderPreview(); }
-      }catch(err){
-        alert('차량배차 파일을 읽는 중 오류가 발생했습니다: '+err.message);
-        console.error(err);
-      }
-    };
-    if(isCsv) reader.readAsArrayBuffer(file);
-    else reader.readAsArrayBuffer(file);
-  }
-
+  // ---------- 차량 배차 ----------
   // 배차대장(예: 새올 차량배차 현황) 형식을 우선 지원:
   // 순번,신청일자,사용일시,차량등록번호,차명,차량사용부서,차량관리부서,사용자,운전자,신청자,
   // 배차여부,운행상황,반납시간,운행일지,목적지,용무,동승자 수,동승자,배차신청결재,배차승인결재,비고
@@ -803,7 +331,7 @@ html body details.note-fold{margin-top:0;}
   // 해당 성명·날짜에 "관내" 배차(운행) 기록이 하나라도 있는지 확인.
   // 목적지 정보가 아예 없는 배차 기록(destText === '')은 관내로 간주한다(기존 동작 유지).
   function hasInJurisdictionVehicleUsage(name, dateKey, rules){
-    const dests = vehicleUsageMap.get(name+'|'+dateKey);
+    const dests = (vehicles && vehicles.map.get(name+'|'+dateKey));
     if(!dests) return false;
     return dests.some(destText => !isOutsideDestination(destText, rules.outsideKeywords));
   }
@@ -819,23 +347,18 @@ html body details.note-fold{margin-top:0;}
     return true;
   }
 
-  // "홍길동-김철수", "이영희- 김철수" 처럼 한 칸에 여러 명이 하이픈 등으로 이어져 있는 경우를
-  // 개별 이름으로 분리한다. 값이 없거나 "없음" 등 자리표시 텍스트면 빈 배열 반환.
+  // 한 칸에 여러 사람: "홍길동-김철수", "홍길동, 김철수", 줄바꿈, "홍길동 외 2명", "홍길동 주무관"
+  const TITLES = /^(주무관|팀장|과장|계장|국장|주사보|주사|서기보|서기|공무직|기간제|없음|해당없음)$/;
   function splitPeopleNames(cell){
     if(cell == null) return [];
-    const raw = String(cell).replace(/[\r\n]/g,' ').trim();
-    if(!raw) return [];
-    const PLACEHOLDER = ['없음','해당없음','-','.',''];
-    return raw.split(/[-,·\/、;]+/)
-      .map(s=>{
-        const t = s.trim();
-        const withId = parseName(t);
-        if(withId) return withId.name;
-        // "홍길동 외 2명", "홍길동 주무관" → 이름만
-        const p = normPerson(t.replace(/외\s*\d+\s*(명|인)?\s*$/,''));
-        return p.replace(/\s*(주무관|팀장|과장|계장|국장|주사보|주사|서기보|서기|공무직|기간제)$/,'') || p;
-      })
-      .filter(n=>n && !PLACEHOLDER.includes(n));
+    const out = [];
+    String(cell).replace(/_x000D_/g,'\n').split(/[\r\n,·\/、;]+|-/).forEach(s=>{
+      const t = s.trim(), withId = parseName(t);
+      if(withId) return out.push(withId.name);
+      const p = normPerson(t.replace(/외\s*\d+\s*(명|인)?\s*$/,'')); // 한 글자씩 띄어 쓴 이름은 붙는다
+      p.split(' ').forEach(w=>{ if(w && w!=='.' && !TITLES.test(w)) out.push(w); });
+    });
+    return out;
   }
 
   // 사용일시 칸이 단일 날짜("2026-07-01"), 기간("2026-07-01 09:00 ~ 2026-07-01 18:00" 등
@@ -871,62 +394,7 @@ html body details.note-fold{margin-top:0;}
     return keys;
   }
 
-  // 참고 파일(orderList/refBankMap/refNameSet)을 employees/selection/overrides에 반영
-  function applyReferenceFile(){
-    if(!refNameSet && !Object.keys(refBankMap).length) return;
-    empOrder.forEach(id=>{
-      const emp = employees[id];
-      if(refNameSet){
-        selection[id] = refNameSet.has(emp.name); // 참고 파일에 있는 사람만 선택(체크)
-      }
-      const ref = refBankMap[emp.name];
-      if(ref){
-        if(!overrides[id]) overrides[id] = {bank:'', account:'', holder:emp.name, purpose:mostCommonPurpose(emp)};
-        if(ref.bank) overrides[id].bank = ref.bank;
-        if(ref.account) overrides[id].account = ref.account;
-      }
-    });
-  }
-
-  // 참고 파일이 있으면 그 순서를, 없으면 원본 등장 순서를 반환
-  function getDisplayOrder(){
-    if(!orderList || !orderList.length) return empOrder;
-    const rank = {};
-    orderList.forEach((n, i)=>{ if(!(n in rank)) rank[n] = i; });
-    return [...empOrder].sort((a,b)=>{
-      const ra = (employees[a].name in rank) ? rank[employees[a].name] : Infinity;
-      const rb = (employees[b].name in rank) ? rank[employees[b].name] : Infinity;
-      if(ra !== rb) return ra - rb;
-      return empOrder.indexOf(a) - empOrder.indexOf(b);
-    });
-  }
-
-  function handleFile(file){
-    $('fileChipWrap').innerHTML =
-      '<div class="file-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;vertical-align:-2px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg> '+escapeHtml(file.name)+' &nbsp;<button id="clearFileBtn">제거</button></div>';
-    $('clearFileBtn').onclick = ()=>{ location.reload(); };
-
-    const reader = new FileReader();
-    reader.onload = function(e){
-      try{
-        const data = new Uint8Array(e.target.result);
-        const wb = XLSX.read(data, {type:'array'});
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        allRows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:null, raw:false});
-        parseEmployees();
-        syncTitleMonth();
-        computeAll();
-        if(!empOrder.length && detectColumns(allRows)) alert('제목 줄은 찾았지만 읽을 수 있는 출장 기록이 없습니다. "출장기간" 칸이 "2026-07-01 09:00 ~ 2026-07-01 13:00" 처럼 시작 ~ 끝으로 적혀 있는지 확인해 주세요.');
-        renderAll();
-      }catch(err){
-        alert('파일을 읽는 중 오류가 발생했습니다: '+err.message);
-        console.error(err);
-      }
-    };
-    reader.readAsArrayBuffer(file);
-  }
-
-  // ---------- Parsing ----------
+  // ---------- 출장 집계 ----------
   function parseName(cell){
     if(!cell) return null;
     const m = String(cell).trim().match(/^(.+?)\(([^)]+)\)\s*$/);
@@ -934,22 +402,20 @@ html body details.note-fold{margin-top:0;}
     return {name:normPerson(m[1]), id:m[2].trim()};
   }
 
-  function parsePeriod(cell){
-    if(!cell) return null;
-    const clean = String(cell).replace(/\r/g,' ').replace(/\n/g,' ').trim();
-    if(clean.indexOf('~') === -1) return null;
-    const parts = clean.split('~');
-    if(parts.length !== 2) return null;
-    const sd = parseDT(parts[0].trim());
-    const ed = parseDT(parts[1].trim());
-    if(!sd || !ed) return null;
-    return {start:sd, end:ed};
+  // "2026-09-01 09:00", "2026. 9. 1. 9:00", "2026-09-01(화) 09:00", "2026년 9월 1일 9시 30분". 끝에는 날짜가 없어도 된다
+  function parseDT(s, day){
+    const d = s.match(/(\d{4})\s*[-.\/년]\s*(\d{1,2})\s*[-.\/월]\s*(\d{1,2})/);
+    const t = (d ? s.slice(d.index+d[0].length) : s).match(/(오전|오후)?\s*(\d{1,2})\s*[:시]\s*(\d{1,2})?/);
+    if(!t || (!d && !day)) return null;
+    let h = +t[2]; if(t[1]==='오후' && h<12) h += 12; if(t[1]==='오전' && h===12) h = 0;
+    const p = d ? [+d[1], +d[2]-1, +d[3]] : [day.getFullYear(), day.getMonth(), day.getDate()];
+    return new Date(p[0], p[1], p[2], h, +(t[3]||0));
   }
-
-  function parseDT(s){
-    const m = s.match(/(\d{4})\s*[-.\/]\s*(\d{1,2})\s*[-.\/]\s*(\d{1,2})\.?\s+(\d{1,2}):(\d{2})/);
-    if(!m) return null;
-    return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]);
+  function parsePeriod(cell){
+    const parts = String(cell).replace(/_x000D_/g,' ').replace(/\s+/g,' ').split(/[~∼～]/);
+    if(parts.length!==2) return null;
+    const start = parseDT(parts[0]), end = start && parseDT(parts[1], start);
+    return end && end>=start ? {start, end} : null;
   }
 
   // 헤더 행을 찾아 '성명','출장기간','소속/직급','출장목적' 컬럼의 실제 위치를 동적으로 감지.
@@ -975,58 +441,26 @@ html body details.note-fold{margin-top:0;}
     return null;
   }
 
-  function parseEmployees(){
-    employees = {}; empOrder = [];
-    const cols = detectColumns(allRows);
-    if(!cols){
-      alert('엑셀에서 "성명"/"출장기간" 헤더를 찾을 수 없습니다. 파일 형식을 확인해주세요.');
-      return;
-    }
-    for(const row of allRows){
-      if(!row) continue;
-      const nameCell = row[cols.name];
-      const periodCell = row[cols.period];
-      const deptCell = cols.dept >= 0 ? row[cols.dept] : null;
-      const purposeCell = cols.purpose >= 0 ? row[cols.purpose] : null;
-      // 이름 뒤에 (식별번호)가 없는 파일도 읽는다 — 이때는 이름을 구분값으로 쓴다
-      const bare = normPerson(nameCell);
-      const parsedName = parseName(nameCell) || (/^[가-힣]{2,5}$/.test(bare) && !/^(성명|합계|소계|총계)$/.test(bare) ? {name:bare, id:bare} : null);
-      if(!parsedName) continue;
-      const period = parsePeriod(periodCell);
-      if(!period) continue;
-
-      const dur = (period.end - period.start) / 3600000; // hours
-      if(!(dur >= 0)) continue;
-
-      const y = period.start.getFullYear(), mo = period.start.getMonth()+1, d = period.start.getDate();
-      const dateKey = y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-
-      if(!employees[parsedName.id]){
-        employees[parsedName.id] = {
-          id: parsedName.id, name: parsedName.name,
-          dept: (deptCell? String(deptCell).replace(/_x000D_/g,' ').replace(/[\r\n]+/g,' ').trim() : ''),
-          purposeCounts: {}, records: [], allCount: 0
-        };
-        empOrder.push(parsedName.id);
-      }
-      const emp = employees[parsedName.id];
-      emp.allCount++;
-      emp.records.push({date:dateKey, day:d, hours:dur});
-      if(purposeCell){
-        const p = String(purposeCell).replace(/_x000D_/g,' ').replace(/[\r\n]+/g,' ').trim();
-        if(p){ emp.purposeCounts[p] = (emp.purposeCounts[p]||0)+1; }
-      }
-    }
-  }
-
-  // 문서 제목의 연·월을 올린 파일의 출장 날짜에 맞춘다(직접 고쳤으면 그대로 둔다)
-  function syncTitleMonth(){
-    const el = $('metaTitleYM');
-    if(el.dataset.touched) return;
-    const n = {};
-    empOrder.forEach(id=>employees[id].records.forEach(r=>{ const k = r.date.slice(0,7); n[k] = (n[k]||0)+1; }));
-    const top = Object.keys(n).sort((a,b)=>n[b]-n[a])[0];
-    if(top) el.value = top.slice(0,4)+'년 '+(+top.slice(5))+'월';
+  function parseTrips(rows, cols){
+    const people = {}, order = [], skipped = [], multi = [], months = {}; let count = 0;
+    const text = v => v==null ? '' : String(v).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim();
+    rows.slice(cols.headerRow+1).forEach(row=>{
+      if(!row) return;
+      // 이름 뒤에 (식별번호)가 없는 파일은 이름을 구분값으로 쓴다
+      const bare = normPerson(row[cols.name]);
+      const who = parseName(row[cols.name]) || (/^[가-힣]{2,5}$/.test(bare) && !/^(성명|합계|소계|총계)$/.test(bare) ? {name:bare, id:bare} : null);
+      if(!who) return;
+      const cell = text(row[cols.period]), p = cell && parsePeriod(cell);
+      if(!p){ if(cell) skipped.push(`${who.name} (${cell})`); return; }
+      const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), date = ymd(p.start);
+      if(ymd(p.end)!==date) multi.push(`${who.name} (${cell})`);
+      if(!people[who.id]){ people[who.id] = {id:who.id, name:who.name, dept:cols.dept>=0?text(row[cols.dept]):'', purposeCounts:{}, records:[], allCount:0}; order.push(who.id); }
+      const e = people[who.id], why = cols.purpose>=0 ? text(row[cols.purpose]) : '';
+      e.allCount++; count++; months[date.slice(0,7)] = (months[date.slice(0,7)]||0)+1;
+      e.records.push({date, day:p.start.getDate(), hours:(p.end-p.start)/3600000});
+      if(why) e.purposeCounts[why] = (e.purposeCounts[why]||0)+1;
+    });
+    return {employees:people, order, count, skipped, multi, months, month:Object.keys(months).sort((a,b)=>months[b]-months[a])[0]};
   }
   function mostCommonPurpose(emp){
     let best=null, bestN=-1;
@@ -1036,281 +470,121 @@ html body details.note-fold{margin-top:0;}
     return best || '';
   }
 
-  // ---------- Fee computation ----------
+
+  // ---------- 여비 계산 ----------
+  // 하루치: 같은 날 출장은 2건까지 인정한다. 건마다 시간으로 따로 계산해 더하고 하루 최대(2만원)에서 자른다
+  const TRIPS_A_DAY = 2;
+  function feeOfDay(recs, rules){
+    const one = r => r.hours>=rules.fullHours ? rules.dailyCap : r.hours>=rules.splitHours ? rules.dailyCap/2 : 0;
+    return Math.min(rules.dailyCap, recs.map(one).sort((a,b)=>b-a).slice(0,TRIPS_A_DAY).reduce((a,b)=>a+b, 0));
+  }
   function computeForEmployee(emp, rules){
-    const byDate = {};
-    emp.records.forEach(r=>{
-      (byDate[r.date] = byDate[r.date] || []).push(r);
-    });
+    const byDate = {}; emp.records.forEach(r=>(byDate[r.date] = byDate[r.date]||[]).push(r));
     const dates = Object.keys(byDate).sort();
-
-    // 1) 날짜별 산정액 계산
-    //    같은 날 기록이 2건 이상이어도, 그 중 한 건이라도 단독으로
-    //    "단일 출장 인정 기준(fullHours)"을 넘으면 그날은 무조건 1일 최대액 전액을 인정한다.
-    //    (예: 하루 중 한 건이 4시간 이상이면 다른 짧은 건이 섞여 있어도 절반으로 깎지 않음)
-    const dayFeesAll = dates.map(d=>{
-      const dayRecs = byDate[d];
-      let fee = 0;
-      if(dayRecs.length === 1){
-        // 하루에 출장이 1건뿐인 경우: 4시간(단일인정기준) 이상이면 전액, 1시간(분할인정기준) 이상이면 절반
-        const h = dayRecs[0].hours;
-        if(h >= rules.fullHours) fee = rules.dailyCap;
-        else if(h >= rules.splitHours) fee = rules.dailyCap/2;
-        else fee = 0;
-      } else {
-        // 하루에 출장이 2건 이상인 경우: 각 건이 1시간(분할인정기준)을 넘으면 건당 절반씩,
-        // 합산액은 1일 최대액을 넘지 않도록 상한
-        dayRecs.forEach(r=>{
-          if(r.hours >= rules.splitHours) fee += rules.dailyCap/2;
-        });
-        fee = Math.min(fee, rules.dailyCap);
-      }
-      // 차량 감액: 출장기록의 "공무용차량 사용" 표시와 무관하게, 차량배차 현황 파일에
-      // 실제 배차(운행) 기록이 있고 그 목적지가 관내인 날짜만 감액한다
-      // (목적지가 관외로 표시된 배차는 관내여비 계산에 영향을 주지 않음. 파일을 올리지 않았으면 적용 안 함).
-      let vehicleDeducted = false, vehicleDeductAmount = 0;
-      if(vehicleFileLoaded && rules.vehicleDeduction > 0 && fee > 0 && hasInJurisdictionVehicleUsage(emp.name, d, rules)){
-        const before = fee;
-        fee = Math.max(0, fee - rules.vehicleDeduction);
-        vehicleDeducted = true;
-        vehicleDeductAmount = before - fee;
-      }
-      return {date:d, day:dayRecs[0].day, fee, vehicleDeducted, vehicleDeductAmount};
+    const days = dates.map(d=>{
+      const full = feeOfDay(byDate[d], rules);
+      // 배차 현황에 관내로 나간 기록이 있는 날만 줄인다. 출장 기록의 '공무용차량' 표시는 보지 않는다
+      const cut = vehicles && full>0 && hasInJurisdictionVehicleUsage(emp.name, d, rules) ? Math.min(full, rules.vehicleDeduction) : 0;
+      return {date:d, day:byDate[d][0].day, fee:full-cut, cut};
     });
-    // 계산(월한도 배분)에는 실제 지급액이 0원보다 큰 날짜만 사용
-    const dayFees = dayFeesAll.filter(x=>x.fee > 0);
-
-    // 2) 월 한도 내에서 합계가 최대한(가능하면 한도까지 꽉) 채워지도록 선택.
-    //    날짜 오름차순으로 채우다 중간에 끊는 방식이 아니라,
-    //    금액이 큰 날(전액)부터 먼저 채우고 남는 한도를 반액짜리로 메워
-    //    월 한도를 최대한 소진시킨다. (날짜 순서는 최종 합계 산정에 영향 없음)
-    const sortedByFeeDesc = [...dayFees].sort((a,b)=> b.fee - a.fee || (a.date < b.date ? -1 : 1));
-    let total = 0;
-    const includedSet = new Set();
-    let anySkipped = false;
-    sortedByFeeDesc.forEach(item=>{
-      if(total + item.fee <= rules.monthlyCap){
-        total += item.fee;
-        includedSet.add(item.date);
-      } else {
-        anySkipped = true;
-      }
-    });
-
-    // 표시는 다시 날짜 오름차순으로 정렬
-    const includedDays = dayFees
-      .filter(x=>includedSet.has(x.date))
-      .map(x=>x.day);
-
-    // 금액이 반영되지 않은 날짜(0원 처리되었거나 월 한도 초과로 제외된 날짜)까지 포함해서,
-    // 원본 자료에 등장하는 모든 출장 일자를 오름차순으로 뽑는다. (지급명세서 "출장기간(일)"란에 사용)
-    const allDays = dates.map(d=>byDate[d][0].day);
-
-    // 차량 운행으로 감액이 적용된 날짜들(검증용 표시). 감액으로 0원이 되어 월 집계에서
-    // 제외된 날짜도 "감액되었다"는 사실 자체는 사용자가 확인할 수 있도록 모두 포함한다.
-    const deductedItems = dayFeesAll.filter(x=>x.vehicleDeducted);
-    const vehicleDeductedDays = deductedItems.map(x=>x.day);
-    const vehicleDeductionTotal = deductedItems.reduce((s,x)=>s+x.vehicleDeductAmount, 0);
-
-    return {total, includedDays, allDays, capped: anySkipped, vehicleDeductedDays, vehicleDeductionTotal};
+    // 한 달 최대까지: 금액이 큰 날부터 채우고 남는 자리를 작은 날로 메운다
+    let total = 0, capped = false; const paid = new Set();
+    days.filter(x=>x.fee>0).sort((a,b)=>b.fee-a.fee || (a.date<b.date?-1:1)).forEach(x=>{ if(total+x.fee<=rules.monthlyCap){ total += x.fee; paid.add(x.date); } else capped = true; });
+    const cuts = days.filter(x=>x.cut>0);
+    return { total, capped, includedDays:days.filter(x=>paid.has(x.date)).map(x=>x.day), allDays:days.map(x=>x.day),
+      vehicleDays:cuts.map(x=>x.day), vehicleCut:cuts.reduce((s,x)=>s+x.cut,0) };
   }
 
-  function computeAll(){
-    const rules = getRules();
-    results = {};
-    empOrder.forEach(id=>{
-      results[id] = computeForEmployee(employees[id], rules);
-      if(!(id in selection)) selection[id] = true;
-      if(!overrides[id]){
-        overrides[id] = {
-          bank: '', account: '', holder: employees[id].name,
-          purpose: mostCommonPurpose(employees[id])
-        };
-      }
-    });
-    applyReferenceFile(); // 지급대상자 목록 참고 파일이 먼저 올라와 있으면 선택/은행/계좌에 반영
+  // ---------- 화면 ----------
+  function show(on){ ['step2','step3','outBar'].forEach(id=>$(id).classList.toggle('hidden', !on)); }
+  function refresh(){
+    const rules = getRules(); results = {};
+    empOrder.forEach(id=>{ results[id] = computeForEmployee(employees[id], rules); });
+    renderChecks(); renderEmpTable(); renderSum();
   }
+  const chosen = () => getDisplayOrder().filter(id=>selection[id]);
+  const list = (a, n) => a.slice(0,n).map(esc).join(', ') + (a.length>n ? ` 외 ${a.length-n}건` : '');
 
-  // ---------- Rendering ----------
-  function renderAll(){
-    $('emptyState').classList.add('hidden');
-    $('step2').classList.remove('hidden');
-    $('step3').classList.remove('hidden');
-    renderStats();
-    renderEmpTable();
-    renderPreview();
+  // 사람이 봐야 할 것만 한 상자에 모은다
+  function renderChecks(){
+    const warn = [], tell = [], months = Object.keys(info.months).sort();
+    if(info.skipped.length) warn.push(`<b>출장기간을 읽지 못해 뺀 기록 ${info.skipped.length}건</b> ${list(info.skipped,4)}`);
+    if(info.multi.length) warn.push(`<b>여러 날에 걸친 출장 ${info.multi.length}건은 첫날 하루로 계산했습니다</b> ${list(info.multi,4)}`);
+    if(months.length>1) warn.push(`<b>여러 달 기록이 섞여 있습니다</b> ${months.map(m=>`${+m.slice(5)}월 ${info.months[m]}건`).join(', ')}. 한 달 최대 금액은 합쳐서 한 번만 적용됩니다.`);
+    const same = sameNames().concat(ref ? [...ref.twice] : []);
+    if(same.length) warn.push(`<b>같은 이름이 둘 이상입니다: ${[...new Set(same)].map(esc).join(', ')}</b> 누구의 계좌인지 알 수 없어 비워 두었습니다. 직접 넣어 주세요.`);
+    if(ref){
+      const here = new Set(empOrder.map(id=>employees[id].name)), listed = new Set(ref.names);
+      const gone = [...listed].filter(n=>!here.has(n)), extra = [...here].filter(n=>!listed.has(n));
+      if(extra.length) tell.push(`목록에 없어 체크를 푼 사람 ${extra.length}명: ${list(extra,8)}`);
+      if(gone.length) tell.push(`목록에는 있지만 출장 기록이 없는 사람 ${gone.length}명: ${list(gone,8)}`);
+    }
+    if(vehicles && !empOrder.some(id=>results[id].vehicleDays.length)) tell.push('배차 현황에서 이름과 날짜가 맞는 관내 출장을 찾지 못해 금액을 줄이지 않았습니다.');
+    const box = (a, cls) => a.length ? `<div class="callout ${cls}" style="margin:0 0 14px">${a.length>1?`<ul style="margin:0">${a.map(x=>`<li>${x}</li>`).join('')}</ul>`:a[0]}</div>` : '';
+    $('checks').innerHTML = box(warn,'warn') + box(tell,'');
   }
-
-  function renderStats(){
-    const totalRecords = empOrder.reduce((s,id)=>s+employees[id].allCount,0);
-    const selectedIds = getDisplayOrder().filter(id=>selection[id]);
-    const totalAmount = selectedIds.reduce((s,id)=>s+results[id].total,0);
-    const cappedCount = selectedIds.filter(id=>results[id].capped).length;
-    const vehicleDeductionTotal = selectedIds.reduce((s,id)=>s+(results[id].vehicleDeductionTotal||0),0);
-    const vehicleStatHtml = vehicleFileLoaded
-      ? `<div class="stat"><div class="num">${vehicleDeductionTotal.toLocaleString()}원</div><div class="lbl">차량 운행 감액 총액</div></div>`
-      : '';
-    $('statsRow').innerHTML = `
-      <div class="stat"><div class="num">${totalRecords.toLocaleString()}건</div><div class="lbl">인식된 전체 출장 기록</div></div>
-      <div class="stat"><div class="num">${empOrder.length}명</div><div class="lbl">인식된 인원 수</div></div>
-      <div class="stat ok"><div class="num">${selectedIds.length}명</div><div class="lbl">선택된 지급 대상자</div></div>
-      <div class="stat warn"><div class="num">${totalAmount.toLocaleString()}원</div><div class="lbl">선택 대상 합계 지급액 · 한도도달 ${cappedCount}명</div></div>
-      ${vehicleStatHtml}
-    `;
+  function renderSum(){
+    const ids = chosen(), sum = ids.reduce((s,id)=>s+results[id].total,0), capped = ids.filter(id=>results[id].capped).length, cut = ids.reduce((s,id)=>s+results[id].vehicleCut,0);
+    const cell = (k,v,c) => `<div${c?` class="${c}"`:''}><dt>${k}</dt><dd>${v}</dd></div>`;
+    $('statsRow').innerHTML = cell('합계', won(sum)+'원','main') + cell('대상자', `${ids.length}명${ids.length<empOrder.length?` / ${empOrder.length}명`:''}`) + cell('한 달 최대에 걸린 사람', capped+'명') + (vehicles ? cell('공용차량으로 뺀 금액', won(cut)+'원') : '');
+    $('previewFootnote').textContent = ids.length ? `${ids.length}명, 합계 ${won(sum)}원` : '명세서에 넣을 사람을 한 명 이상 체크해 주세요.';
+    ['btnDownload','btnDownloadEhojo'].forEach(id=>$(id).disabled = !ids.length);
+    const seen = [...document.querySelectorAll('#empTableBody .chkSel')], on = seen.filter(x=>x.checked).length, all = $('toggleAll');
+    all.checked = seen.length>0 && on===seen.length; all.indeterminate = on>0 && on<seen.length;
+    renderPaper(ids, sum);
   }
-
   function renderEmpTable(){
-    const q = ($('searchBox').value||'').trim();
-    const tbody = $('empTableBody');
-    tbody.innerHTML = '';
-    getDisplayOrder().forEach((id, idx)=>{
-      const emp = employees[id];
-      if(q && emp.name.indexOf(q) === -1) return;
-      const res = results[id];
-      const ov = overrides[id];
-      const tr = document.createElement('tr');
-      if(!selection[id]) tr.classList.add('excluded');
-
-      const dayBadge = res.total <= 0
-        ? '<span class="badge zero">0일</span>'
-        : `<span class="badge ${res.capped?'cap':''}">${res.includedDays.length}일${res.capped?' (한도)':''}</span>`;
-
-      const vehicleBadge = (res.vehicleDeductedDays && res.vehicleDeductedDays.length)
-        ? `<span class="badge" title="차량 운행으로 감액된 날짜: ${res.vehicleDeductedDays.join(',')}일 (건당 ${getRules().vehicleDeduction.toLocaleString()}원 차감)" style="margin-left:4px;background:#eef2ff;color:#33417a;">차량 -${res.vehicleDeductedDays.length}</span>`
-        : '';
-
-      tr.innerHTML = `
-        <td><input type="checkbox" data-id="${id}" class="chkSel" ${selection[id]?'checked':''}></td>
-        <td>${idx+1}</td>
-        <td class="name-cell"><b>${escapeHtml(emp.name)}</b></td>
-        <td style="font-size:11.5px;color:#5a6672;">${escapeHtml(emp.dept)}</td>
-        <td class="num-cell">${emp.allCount}</td>
-        <td>${dayBadge}${vehicleBadge}</td>
-        <td class="num-cell">${res.total.toLocaleString()}</td>
-        <td><input type="text" class="fldBank" data-id="${id}" value="${escapeHtml(ov.bank)}" placeholder="은행명"></td>
-        <td><input type="text" class="fldAccount" data-id="${id}" value="${escapeHtml(ov.account)}" placeholder="계좌번호"></td>
-        <td><input type="text" class="fldHolder" data-id="${id}" value="${escapeHtml(ov.holder)}" placeholder="예금주명"></td>
-        <td><input type="text" class="fldPurpose" data-id="${id}" value="${escapeHtml(ov.purpose)}" placeholder="출장목적"></td>
-      `;
-      tbody.appendChild(tr);
+    const q = $('searchBox').value.replace(/\s/g,''), rows = [];
+    getDisplayOrder().forEach((id,i)=>{
+      const e = employees[id], r = results[id], o = overrides[id]; if(q && !e.name.includes(q)) return;
+      const inp = (k,label) => `<td><input type="text" data-k="${k}" class="fld${k[0].toUpperCase()+k.slice(1)}" value="${esc(o[k])}" aria-label="${esc(e.name)} ${label}"></td>`;
+      rows.push(`<tr data-id="${esc(id)}"${selection[id]?'':' class="off"'}><td><input type="checkbox" class="chkSel"${selection[id]?' checked':''} aria-label="${esc(e.name)} 넣기"></td><td>${i+1}</td><td class="who"><b>${esc(e.name)}</b><small>${esc(e.dept)}</small></td>`
+        + `<td class="who">${r.includedDays.length}일<small>출장 ${e.allCount}건${r.capped?'<span class="tag warn" title="한 달 최대 금액을 채워 남은 날은 빠졌습니다">한 달 최대</span>':''}${r.vehicleDays.length?`<span class="tag" title="${r.vehicleDays.join(', ')}일에 공용차량을 탔습니다">차량 ${r.vehicleDays.length}일</span>`:''}</small></td><td class="n" data-amt>${won(r.total)}</td>`
+        + inp('bank','은행')+inp('account','계좌번호')+inp('holder','예금주')+inp('purpose','출장목적')+'</tr>');
     });
-
-    tbody.querySelectorAll('.chkSel').forEach(el=>{
-      el.addEventListener('change', e=>{
-        selection[e.target.dataset.id] = e.target.checked;
-        renderStats(); renderEmpTable(); renderPreview();
-      });
-    });
-    tbody.querySelectorAll('.fldBank').forEach(el=>{
-      el.addEventListener('input', e=>{ overrides[e.target.dataset.id].bank = e.target.value; renderPreview(); });
-    });
-    tbody.querySelectorAll('.fldAccount').forEach(el=>{
-      el.addEventListener('input', e=>{ overrides[e.target.dataset.id].account = e.target.value; renderPreview(); });
-    });
-    tbody.querySelectorAll('.fldHolder').forEach(el=>{
-      el.addEventListener('input', e=>{ overrides[e.target.dataset.id].holder = e.target.value; renderPreview(); });
-    });
-    tbody.querySelectorAll('.fldPurpose').forEach(el=>{
-      el.addEventListener('input', e=>{ overrides[e.target.dataset.id].purpose = e.target.value; renderPreview(); });
-    });
+    $('empTableBody').innerHTML = rows.join('') || `<tr><td colspan="9" class="empty">이름에 "${esc(q)}"${seomuJosa(q,'이/가')} 들어간 사람이 없습니다.</td></tr>`;
+  }
+  function renderPaper(ids, sum){
+    const day = r => r.allDays.join(',');
+    $('paper').innerHTML = `<table><tr><td class="ttl" colspan="7">${esc(title())}</td></tr><tr class="hd"><td colspan="5" rowspan="2" style="font-size:15px">지 출 명 세 서</td><td rowspan="2">출장명령부<br>대조자</td><td class="l">직급 : ${esc($('metaApproverRank').value)}</td></tr><tr class="hd"><td class="l">성명 : ${esc($('metaApproverName').value)}<span style="float:right">(인)</span></td></tr>`
+      + `<tr class="hd">${['연번','성명','금액(원)','은행명','계좌번호','출장기간(일)','출장목적'].map(h=>`<th>${h}</th>`).join('')}</tr><tr><td></td><td><b>계</b></td><td class="r"><b>${won(sum)}</b></td><td></td><td></td><td></td><td></td></tr>`
+      + ids.map((id,i)=>{ const o = overrides[id], r = results[id]; return `<tr><td>${i+1}</td><td style="white-space:nowrap">${esc(employees[id].name)}</td><td class="r">${won(r.total)}</td><td>${esc(o.bank)}</td><td>${esc(o.account)}</td><td>${day(r)}</td><td>${esc(o.purpose)}</td></tr>`; }).join('') + '</table>';
   }
 
-  function renderPreview(){
-    const ym = $('metaTitleYM').value || '';
-    $('ledgerTitle').textContent = (ym+' 국내여비 지급 명세서').trim();
-    $('apRankOut').textContent = $('metaApproverRank').value || '-';
-    $('apNameOut').textContent = $('metaApproverName').value || '-';
-
-    const selectedIds = getDisplayOrder().filter(id=>selection[id]);
-    const body = $('ledgerBody');
-    body.innerHTML = '';
-
-    const totalRow = document.createElement('tr');
-    totalRow.className = 'total-row';
-    const grandTotal = selectedIds.reduce((s,id)=>s+results[id].total,0);
-    totalRow.innerHTML = `<td colspan="2">계</td><td class="amt">${grandTotal.toLocaleString()}</td><td colspan="4"></td>`;
-    body.appendChild(totalRow);
-
-    selectedIds.forEach((id, idx)=>{
-      const emp = employees[id];
-      const res = results[id];
-      const ov = overrides[id];
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>${idx+1}</td>
-        <td class="name">${escapeHtml(emp.name)}</td>
-        <td class="amt">${res.total.toLocaleString()}</td>
-        <td>${escapeHtml(ov.bank)}</td>
-        <td>${escapeHtml(ov.account)}</td>
-        <td class="days">${res.allDays.join(',')}</td>
-        <td class="purpose">${escapeHtml(ov.purpose)}</td>
-      `;
-      body.appendChild(tr);
-    });
-
-    $('previewFootnote').textContent =
-      `대상 ${selectedIds.length}명 · 합계 ${grandTotal.toLocaleString()}원 · 생성 규칙: 월한도 ${getRules().monthlyCap.toLocaleString()}원 / 일한도 ${getRules().dailyCap.toLocaleString()}원`;
-  }
-
-  function escapeHtml(s){
-    return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-
-  // ---------- Controls ----------
-  $('toggleAll').addEventListener('change', e=>{
-    empOrder.forEach(id=>selection[id]=e.target.checked);
-    renderStats(); renderEmpTable(); renderPreview();
+  $('empTableBody').addEventListener('change', e=>{
+    const tr = e.target.closest('tr'); if(!e.target.matches('.chkSel')) return;
+    selection[tr.dataset.id] = e.target.checked; tr.classList.toggle('off', !e.target.checked); renderSum();
   });
-  $('searchBox').addEventListener('input', renderEmpTable);
-  $('btnRecalc').addEventListener('click', ()=>{
-    computeAll(); renderStats(); renderEmpTable(); renderPreview();
+  $('empTableBody').addEventListener('input', e=>{
+    const k = e.target.dataset.k; if(!k) return; const o = overrides[e.target.closest('tr').dataset.id];
+    o[k] = e.target.value; if(k==='purpose') o.typed = true; renderSum();
   });
-  { // 처음엔 이번 달, 파일을 올리면 그 파일의 달로 바뀐다
-    const now = new Date(); $('metaTitleYM').value = now.getFullYear()+'년 '+(now.getMonth()+1)+'월'; $('ledgerTitle').textContent = $('metaTitleYM').value+' 국내여비 지급 명세서';
-    $('metaTitleYM').addEventListener('input', ()=>{ $('metaTitleYM').dataset.touched = '1'; });
-  }
-  ['metaDept','metaApproverRank','metaApproverName'].forEach(id=>{ // 부서·결재자는 매달 같으므로 기억한다
-    try{ const v = localStorage.getItem('travel_'+id); if(v) $(id).value = v; }catch(e){}
+  $('toggleAll').addEventListener('change', e=>{ // 이름을 찾은 상태면 보이는 사람만
+    document.querySelectorAll('#empTableBody tr[data-id]').forEach(tr=>{ selection[tr.dataset.id] = e.target.checked; });
+    renderEmpTable(); renderSum();
+  });
+  $('searchBox').addEventListener('input', ()=>{ renderEmpTable(); renderSum(); });
+  $('viewSeg').addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return; const paper = b.dataset.v==='paper';
+    [...$('viewSeg').children].forEach(x=>x.classList.toggle('on', x===b));
+    $('paper').classList.toggle('hidden', !paper); $('empWrap').classList.toggle('hidden', paper); $('searchWrap').classList.toggle('hidden', paper);
+  });
+  ['metaApproverRank','metaApproverName'].forEach(id=>{ // 대조자는 달마다 같으므로 기억한다
+    try{ $(id).value = localStorage.getItem('travel_'+id) || ''; }catch(e){}
     $(id).addEventListener('input', ()=>{ try{ localStorage.setItem('travel_'+id, $(id).value); }catch(e){} });
   });
-  ['metaTitleYM','metaDept','metaApproverRank','metaApproverName'].forEach(id=>{
-    $(id).addEventListener('input', renderPreview);
-  });
-  ['ruleMonthlyCap','ruleDailyCap','ruleFullHours','ruleSplitHours','ruleVehicleDeduction','ruleOutsideKeywords'].forEach(id=>{
-    $(id).addEventListener('change', ()=>{
-      if(empOrder.length){ computeAll(); renderStats(); renderEmpTable(); renderPreview(); }
-    });
-  });
+  ['metaTitleYM','metaApproverRank','metaApproverName'].forEach(id=>$(id).addEventListener('input', ()=>{ if(empOrder.length) renderSum(); }));
 
-  // ---------- 은행코드 매핑 (e호조 관내여비지출폼 기준) ----------
-  const BANK_CODES = [
-    '001:한국은행','002:산업은행','003:기업은행','004:국민은행','007:수협은행','008:수출입은행',
-    '011:농협은행','012:지역 농축협','020:우리은행','023:SC제일은행','027:한국씨티은행','031:대구은행',
-    '032:부산은행','034:광주은행','035:제주은행','037:전북은행','039:경남은행','045:새마을금고중앙회',
-    '048:신협','050:상호저축은행','071:우체국','081:KEB하나은행','088:신한은행','089:케이뱅크',
-    '090:카카오뱅크','092:토스뱅크','093:한국주택금융공사','094:서울보증보험'
-  ];
-  function bankToCode(freeText){
-    const t = String(freeText||'').trim();
-    if(!t) return '';
-    // 이미 "코드:은행명" 형식이면 그대로 사용
-    if(/^\d{3}:/.test(t)) return t;
-    const norm = s=>s.replace(/은행|중앙회|\s/g,'');
-    const target = norm(t);
-    if(!target) return '';
-    let best = null;
-    for(const entry of BANK_CODES){
-      const name = norm(entry.split(':')[1]);
-      if(name === target){ best = entry; break; }
-      if(!best && (name.indexOf(target)!==-1 || target.indexOf(name)!==-1)) best = entry;
-    }
-    return best || t; // 매칭 실패 시 사용자가 입력한 원문을 그대로 기재(수기 확인 필요)
+  // ---------- 지급명세서 엑셀 (총괄 서식) ----------
+  const title = () => ($('metaTitleYM').value+' 국내여비 지급 명세서').trim();
+  const fileYm = () => $('metaTitleYM').value.replace(/[^0-9a-zA-Z가-힣]/g,'') || '결과';
+  async function making(btn, fn){
+    btn.disabled = true;
+    try{ await fn(); }catch(err){ console.error(err); alert('엑셀을 만들지 못했습니다.\n'+seomuWhy(err)); }
+    btn.disabled = false;
   }
-
-  // ---------- 스타일 헬퍼 (ExcelJS) ----------
   const THIN = {style:'thin'};
   const MEDIUM = {style:'medium'};
-  function borderAll(style){ return {top:style, bottom:style, left:style, right:style}; }
   function applyOuterBorder(ws, r1, c1, r2, c2){
     for(let r=r1; r<=r2; r++){
       for(let c=c1; c<=c2; c++){
@@ -1325,16 +599,12 @@ html body details.note-fold{margin-top:0;}
     }
   }
 
-  // ---------- STEP3 버튼1: 지급명세서(총괄 서식) 다운로드 ----------
-  $('btnDownload').addEventListener('click', async ()=>{
-    const selectedIds = getDisplayOrder().filter(id=>selection[id]);
-    if(selectedIds.length === 0){ alert('선택된 대상자가 없습니다.'); return; }
 
-    const ym = $('metaTitleYM').value || '';
-    const title = (ym+' 국내여비 지급 명세서').trim();
-    const apRank = $('metaApproverRank').value || '';
-    const apName = $('metaApproverName').value || '';
-    const grandTotal = selectedIds.reduce((s,id)=>s+results[id].total,0);
+  async function buildLedger(){
+    await seomuNeed('exceljs');
+    const ids = chosen(), title_ = title();
+    const apRank = $('metaApproverRank').value, apName = $('metaApproverName').value;
+    const grandTotal = ids.reduce((s,id)=>s+results[id].total,0);
 
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('지급명세서', {views:[{showGridLines:false, view:'pageBreakPreview'}]});
@@ -1348,15 +618,14 @@ html body details.note-fold{margin-top:0;}
     const merges = [];
     const mergeTrack = (r1,c1,r2,c2)=>{ ws.mergeCells(r1,c1,r2,c2); merges.push({r1,c1,r2,c2}); };
 
-    const lastRow = 5 + selectedIds.length; // 5=header row, data starts row 6... (계 row is row6)
     const dataStartRow = 7;
-    const dataEndRow = 6 + selectedIds.length;
+    const dataEndRow = 6 + ids.length;
 
     // 행1: 제목
     mergeTrack(1,1,1,8);
     ws.getRow(1).height = 55.5;
     const c1 = ws.getCell(1,1);
-    c1.value = title;
+    c1.value = title_;
     c1.font = {name:'굴림체', size:22, bold:true};
     c1.alignment = {horizontal:'center', vertical:'middle'};
 
@@ -1399,7 +668,7 @@ html body details.note-fold{margin-top:0;}
     const c6 = ws.getCell(6,3); c6.value = grandTotal; c6.font={name:'굴림체', size:11, bold:true}; c6.alignment={horizontal:'center', vertical:'middle'}; c6.numFmt = '_-* #,##0_-;-* #,##0_-;_-* "-"_-;_-@_-';
 
     // 데이터 행
-    selectedIds.forEach((id, idx)=>{
+    ids.forEach((id, idx)=>{
       const r = dataStartRow + idx;
       const emp = employees[id]; const res = results[id]; const ov = overrides[id];
       ws.getRow(r).height = 39;
@@ -1416,7 +685,7 @@ html body details.note-fold{margin-top:0;}
 
     // 금액(원) 컬럼(C열) 자동 너비 조정 - 값이 길어 ### 로 표시되는 것 방지
     {
-      const amountValues = [grandTotal, ...selectedIds.map(id=>results[id].total)];
+      const amountValues = [grandTotal, ...ids.map(id=>results[id].total)];
       const maxAmountLen = Math.max(...amountValues.map(v=>Number(v||0).toLocaleString('ko-KR').length));
       const neededWidth = maxAmountLen + 4; // 천단위 콤마/여백 버퍼
       if(neededWidth > ws.getColumn(3).width) ws.getColumn(3).width = neededWidth;
@@ -1442,164 +711,36 @@ html body details.note-fold{margin-top:0;}
     }
     applyOuterBorder(ws, 1, 1, dataEndRow, 8);
 
-    ws.pageSetup = {orientation:'portrait', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:1};
+    // 한 쪽에 맞추되, 사람이 많아 글자가 너무 작아지면 여러 쪽으로 나누고 머리줄을 쪽마다 되풀이한다
+    const many = ids.length > 28;
+    ws.pageSetup = {orientation:'portrait', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:many?0:1};
+    if(many) ws.pageSetup.printTitlesRow = '1:5';
 
-    const buf = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buf], {type:'application/octet-stream'});
-    const safeYm = ym.replace(/[^0-9a-zA-Z가-힣]/g,'');
-    downloadBlob(blob, `출장여비_지급명세서_${safeYm||'결과'}.xlsx`);
-  });
+    seomuSave(await wb.xlsx.writeBuffer(), `출장여비_지급명세서_${fileYm()}.xlsx`);
+  }
+  $('btnDownload').addEventListener('click', ()=>making($('btnDownload'), buildLedger));
 
-  // ---------- STEP3 버튼2: e호조 관내여비 지출폼 다운로드 ----------
-  const EHOJO_HEADERS = [
-    '거래처명\n(100자리이하)\n(필수입력)','거래처구분\n(필수입력)','사업자등록번호\n(10자리)','생년월일\n(8자리)',
-    '입금유형\n(선택)','은행\n(선택)','예금주명\n(100자리이하)','계좌번호\n(30자리이하)',
-    '공급가액\n(17자리이하)\n(필수입력)','부가세액\n(17자리이하)','공제액\n(금액 0원으로 고정)','지출액\n(17자리이하)',
-    '지로번호\n(19자리이하)','CMS번호\n(20자리이하)','대표채주\n(Y/N)','대표자명\n(100자리)','우편번호\n(5자리)',
-    '기본주소\n(75자이하)','상세주소\n(75자이하)','전화번호\n(30자리이하)','휴대폰번호\n(20자리이하)','입금명세(100자리)'
-  ];
-  const EHOJO_WIDTHS = [22.625,21.25,22.75,21.625,16.25,22.625,20.625,26.5,17.75,17.75,23.75,19.25,21.625,8.43,15.25,16.125,15.75,25.625,20.625,20.625,8.43,25.625];
-
-  $('btnDownloadEhojo').addEventListener('click', async ()=>{
-    const selectedIds = getDisplayOrder().filter(id=>selection[id]);
-    if(selectedIds.length === 0){ alert('선택된 대상자가 없습니다.'); return; }
-
-    const missingAccount = selectedIds.filter(id=>!overrides[id].account);
-    if(missingAccount.length){
-      const names = missingAccount.map(id=>employees[id].name).join(', ');
-      if(!confirm(`계좌번호가 비어있는 대상자가 있습니다: ${names}\n그대로 진행할까요?`)) return;
-    }
-
-    let wb = null, ws = null, usingTemplate = false;
-
-    // 원본 e호조 양식(.xlsx)이 업로드되어 있으면, 그 파일을 그대로 불러와서
-    // "거래처입력" 시트의 값만 채우고 나머지 시트(예: 3번째 시트 은행 코드표)와
-    // 데이터 유효성 검사(드롭다운 등)는 원본 그대로 보존한다.
-    if(ehojoTemplateBuffer){
-      try{
-        const tmpWb = new ExcelJS.Workbook();
-        await tmpWb.xlsx.load(ehojoTemplateBuffer.slice(0));
-        const targetWs = tmpWb.worksheets.find(s=>/거래처/.test(s.name)) || tmpWb.worksheets[0];
-        if(!targetWs) throw new Error('입력할 시트를 찾을 수 없습니다.');
-        // 기존에 남아있던 데이터 행의 값만 비운다 (서식·데이터 유효성은 그대로 유지)
-        const lastRow = Math.max(targetWs.actualRowCount||0, targetWs.rowCount||0, 1);
-        for(let r=2; r<=lastRow; r++){
-          for(let c=1; c<=22; c++){
-            targetWs.getRow(r).getCell(c).value = null;
-          }
-        }
-        wb = tmpWb;
-        ws = targetWs;
-        usingTemplate = true;
-        ws.views = [Object.assign({}, (ws.views&&ws.views[0])||{}, {view:'pageBreakPreview'})];
-      }catch(err){
-        alert('업로드한 e호조 양식 파일을 열지 못했습니다: '+err.message+'\n기본 서식으로 새로 생성합니다.');
-        wb = null;
-      }
-    }
-
-    if(!wb){
-      wb = new ExcelJS.Workbook();
-      ws = wb.addWorksheet('거래처입력', {views:[{showGridLines:false, view:'pageBreakPreview'}]});
-      ws.columns = EHOJO_WIDTHS.map(w=>({width:w}));
-      ws.getRow(1).height = 45.75;
-
-      const headerFill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFD9D9D9'}};
-      EHOJO_HEADERS.forEach((h,i)=>{
-        const cell = ws.getCell(1, i+1);
-        cell.value = h;
-        cell.font = {name:'돋움', size:12};
-        cell.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
-        cell.fill = headerFill;
-        cell.border = borderAll(THIN);
-      });
-    }
-
-    selectedIds.forEach((id, idx)=>{
-      const r = idx+2;
-      const emp = employees[id]; const res = results[id]; const ov = overrides[id];
-      if(!usingTemplate) ws.getRow(r).height = 16.5;
-
-      const setCell = (col, val, opt)=>{
-        const cell = ws.getCell(r, col);
-        cell.value = val;
-        if(!usingTemplate){
-          // 새로 만드는 경우에만 서식을 직접 지정한다. 원본 양식을 쓸 때는
-          // 그 시트에 이미 있는 서식/데이터 유효성을 건드리지 않고 값만 채운다.
-          cell.font = Object.assign({name:'맑은 고딕', size:11}, opt&&opt.font);
-          cell.alignment = Object.assign({horizontal:'center', vertical:'middle'}, opt&&opt.alignment);
-          cell.border = borderAll(THIN);
-        }
-        if(opt&&opt.numFmt) cell.numFmt = opt.numFmt;
-        return cell;
-      };
-      setCell(1, emp.name);                                   // A 거래처명
-      setCell(2, '30:개인');                                   // B 거래처구분
-      setCell(5, '10:계좌이체');                                // E 입금유형
-      setCell(6, bankToCode(ov.bank));                         // F 은행
-      setCell(7, ov.holder || emp.name);                       // G 예금주명
-      setCell(8, ov.account, {font:{name:'돋움', size:10}});    // H 계좌번호
-      setCell(9, res.total, {alignment:{horizontal:'right'}, numFmt:'_-* #,##0_-;-* #,##0_-;_-* "-"_-;_-@_-'}); // I 공급가액
-      setCell(11, 0, {alignment:{horizontal:'right'}, numFmt:'_-* #,##0_-;-* #,##0_-;_-* "-"_-;_-@_-'});        // K 공제액(0원 고정)
-      // 새로 만드는 경우에만: 나머지 컬럼(C,D,J,L~V)은 빈 셀이지만 테두리는 맞춰준다
-      if(!usingTemplate){
-        for(let c=1; c<=22; c++){
-          if(![1,2,5,6,7,8,9,11].includes(c)){
-            const cell = ws.getCell(r,c);
-            cell.border = borderAll(THIN);
-          }
-        }
-      }
+  // ---------- 이호조 거래처입력 ----------
+  $('btnDownloadEhojo').addEventListener('click', ()=>making($('btnDownloadEhojo'), async ()=>{
+    const all = chosen(), ids = all.filter(id=>results[id].total>0), zero = all.filter(id=>!(results[id].total>0)).map(id=>employees[id].name);
+    if(!ids.length) return alert('지급액이 있는 사람이 없습니다.');
+    const noAcc = [], noCode = [], names = a => a.slice(0,8).join(', ')+(a.length>8?` 외 ${a.length-8}명`:'');
+    const rows = ids.map(id=>{
+      const o = overrides[id], n = employees[id].name, code = seomuBankCode(o.bank);
+      if(!o.account.trim() || !o.bank.trim()) noAcc.push(n); else if(!code) noCode.push(`${n}(${o.bank})`);
+      return [n, '30:개인', '', '', '10:계좌이체', code||o.bank, o.holder||n, o.account, results[id].total, 0, 0, results[id].total];
     });
+    const ask = [];
+    if(noAcc.length) ask.push('은행이나 계좌번호가 비어 있습니다: '+names(noAcc));
+    if(noCode.length) ask.push('은행 코드를 찾지 못해 적힌 그대로 넣습니다: '+names(noCode));
+    if(ask.length && !(await seomuConfirm(ask.join('\n')+'\n\n이대로 내려받을까요?', {title:'확인할 것이 있습니다', ok:'그대로 내려받기'}))) return;
+    seomuSave(await seomuIhojoBook(rows, template), `이호조_관내여비_${fileYm()}.xlsx`);
+    if(zero.length) seomuToast(`지급액이 0원인 ${zero.length}명은 뺐습니다: ${names(zero)}`);
+  }));
 
-    if(!usingTemplate){
-      ws.pageSetup = {orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0};
-
-      // 공급가액(I열) 자동 너비 조정 - 값이 길어 ### 로 표시되는 것 방지
-      const supplyValues = selectedIds.map(id=>results[id].total);
-      if(supplyValues.length){
-        const maxLen = Math.max(...supplyValues.map(v=>Number(v||0).toLocaleString('ko-KR').length));
-        const neededWidth = maxLen + 4;
-        if(neededWidth > ws.getColumn(9).width) ws.getColumn(9).width = neededWidth;
-      }
-    }
-
-    const buf = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buf], {type:'application/octet-stream'});
-    const ym = $('metaTitleYM').value || '';
-    const safeYm = ym.replace(/[^0-9a-zA-Z가-힣]/g,'');
-    downloadBlob(blob, `e호조_관내여비지출폼_${safeYm||'결과'}.xlsx`);
-  });
-
-  function downloadBlob(blob, filename){
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(()=>URL.revokeObjectURL(url), 2000);
-  }
-
-})();
-</script>
-
-<script>
-(function(){
-  function post(){
-    try{
-      var h = (function(){var b=document.body,cs=getComputedStyle(b);return Math.ceil(b.getBoundingClientRect().height+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0));})();
-      window.parent.postMessage({__tabHeight:h, __tabId:'travel'}, '*');
-    }catch(e){}
-  }
-  window.addEventListener('load', post);
-  window.addEventListener('resize', post);
-  document.addEventListener('input', post, true);
-  document.addEventListener('click', function(){ setTimeout(post, 60); }, true);
-  if(window.MutationObserver){
-    new MutationObserver(post).observe(document.body, {childList:true, subtree:true, attributes:true});
-  }
-  setInterval(post, 400);
+  sayRules();
+  window.addEventListener('load', ()=>{ seomuLoad('xlsx'); seomuLoad('exceljs'); }); // 첫 파일을 바로 읽을 수 있게 미리 받아 둔다
 })();
 </script>
 </body>
-
 </html>

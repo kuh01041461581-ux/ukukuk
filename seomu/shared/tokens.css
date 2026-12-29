@@ -1,0 +1,28 @@
+/* 서무 종합프로그램 색·치수 (화면 틀과 모든 도구가 이 한 벌만 쓴다)
+   책상(chrome) 위에 종이(bg)를 올리고, 종이 안에서는 선(border)으로만 나눈다.
+   색은 뜻이 있을 때만: 쪽빛=누를 곳·지금 위치, 초록=끝남, 노랑=확인할 일, 빨강=지움·오류. 인주색(seal)은 로고에만. */
+:root{
+  --u-chrome:#F0F0ED;--u-bg:#FFFFFF;--u-card:#FFFFFF;--u-sub:#F8F8F6;--u-hover:#F1F1EE;--u-press:#E8E8E4;
+  --u-text:#1F1E1B;--u-text2:#5D5B54;--u-text3:#6B6961;
+  --u-border:#E9E8E4;--u-border2:#D8D6D0;
+  --u-primary:#4153C4;--u-primary-hover:#3444AB;--u-on:#FFFFFF;--u-tint:#EFF1FC;--u-tint2:#D6DCF7;
+  --u-ok:#1B7A57;--u-ok-tint:#EAF5F0;--u-warn:#96600A;--u-warn-tint:#FBF4E2;--u-danger:#C13A32;--u-danger-tint:#FCEFED;
+  --u-seal:#C53A2B;
+  --u-r-ctl:7px;--u-r-card:10px;--u-r-pop:14px;--u-r-btn:7px;--u-r-input:7px;
+  --u-shadow:0 1px 2px rgba(31,30,27,.05);
+  --u-pop:0 0 0 1px rgba(31,30,27,.07),0 4px 10px rgba(31,30,27,.05),0 18px 44px rgba(31,30,27,.16);
+  --u-ring:0 0 0 3px rgba(65,83,196,.18);
+  --u-font:'Pretendard Variable',Pretendard,'Segoe UI Variable Text','Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+}
+:root.seomu-dark,html.dark{
+  --u-chrome:#0D0E10;--u-bg:#17181B;--u-card:#17181B;--u-sub:#1D1F22;--u-hover:#25272B;--u-press:#2E3035;
+  --u-text:#ECEDEF;--u-text2:#A9ACB4;--u-text3:#878B93;
+  --u-border:#27292E;--u-border2:#3A3D43;
+  --u-primary:#9AA6F7;--u-primary-hover:#B0BAFA;--u-on:#12141D;--u-tint:#22263F;--u-tint2:#343B66;
+  --u-ok:#5CC49D;--u-ok-tint:#162A23;--u-warn:#E3B45A;--u-warn-tint:#2C2514;--u-danger:#F3857E;--u-danger-tint:#331C1B;
+  --u-seal:#D5503F;
+  --u-shadow:0 1px 2px rgba(0,0,0,.3);
+  --u-pop:0 0 0 1px rgba(255,255,255,.08),0 18px 44px rgba(0,0,0,.6);
+  --u-ring:0 0 0 3px rgba(154,166,247,.26);
+  color-scheme:dark;
+}

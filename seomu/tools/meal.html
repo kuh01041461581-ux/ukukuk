@@ -3,405 +3,117 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>급식비(매식비) 정산 엑셀 생성기</title>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<title>급식비 정산</title>
 <style>
-:root{
-  --bg:#F8FAFC;
-  --surface:#FFFFFF;
-  --surface-2:#F3F4F6;
-  --border:#E5E7EB;
-  --border-strong:#D1D5DB;
-  --text:#111827;
-  --text-2:#6B7280;
-  --text-3:#9CA3AF;
-  --accent:#2563EB;
-  --accent-hover:#1D4ED8;
-  --accent-tint:#EFF4FE;
-  --accent-tint-strong:#E1EAFD;
-  --ok:#22C55E;
-  --ok-tint:#EAFBF2;
-  --warn:#EF4444;
-  --warn-tint:#FDEEEE;
-  --sun:#EF4444;
-  --sat:#2563EB;
-  --radius-sm:8px;
-  --radius-input:12px;
-  --radius-md:10px;
-  --radius-lg:16px;
-  --shadow-sm:0 1px 2px rgba(17,24,39,.04), 0 1px 1px rgba(17,24,39,.03);
-  --shadow-md:0 1px 2px rgba(17,24,39,.04), 0 1px 1px rgba(17,24,39,.03);
-  --shadow-lg:0 1px 2px rgba(17,24,39,.04), 0 1px 1px rgba(17,24,39,.03);
-}
-*{box-sizing:border-box;}
-body{
-  margin:0;
-  font-family:var(--u-font);
-  background:var(--bg); color:var(--text); line-height:1.55; -webkit-font-smoothing:antialiased;
-}
-.wrap{
-  max-width:900px; margin:0 auto; padding:24px 28px 90px;
-}
-#summarySection{position:relative;}
-.result-placeholder{
-  background:var(--surface-2); border:1.5px dashed var(--border-strong); border-radius:var(--radius-lg);
-  padding:60px 24px; text-align:center; color:var(--text-3); font-size:13.5px;
-}
-#summarySection:not(.hidden) ~ .result-placeholder,
-#step4:not(.hidden) ~ .result-placeholder{display:none;}
-
-header.app-header{
-  /* 상위 셸(AppShell)의 topbar가 동일한 제목/설명 영역을 이미 표시하므로 중복을 없애기 위해 숨김 처리.
-     (JS는 이 요소를 참조하지 않으므로 순수 시각적 변경) */
-  display:none;
-}
-header.app-header .app-icon{
-  flex-shrink:0; width:40px; height:40px; border-radius:11px;
-  background:var(--accent-tint); color:var(--accent);
-  display:flex; align-items:center; justify-content:center;
-}
-header.app-header h1{margin:0 0 6px; font-size:18px; font-weight:700; letter-spacing:-0.01em; color:var(--text);}
-header.app-header p{margin:0; color:var(--text-2); font-size:13.5px; line-height:1.65;}
-header.app-header p b{color:var(--text); font-weight:600;}
-
-.step{
-  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg);
-  padding:24px 26px; margin-bottom:16px; box-shadow:var(--shadow-sm);
-  transition:border-color .15s;
-}
-.step-title{
-  display:flex; align-items:center; gap:11px; font-size:18px; font-weight:700;
-  color:var(--text); margin-bottom:6px; letter-spacing:-0.01em;
-}
-.step-badge{
-  width:24px; height:24px; border-radius:7px; background:var(--accent-tint); color:var(--accent);
-  display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0;
-  font-variant-numeric:tabular-nums;
-}
-.step-desc{color:var(--text-2); font-size:13px; margin-bottom:16px; line-height:1.65;}
-.step-desc b{color:var(--text); font-weight:600;}
-
-.drop-zone{
-  border:1.5px dashed var(--border-strong); border-radius:var(--radius-input); padding:24px; text-align:center;
-  background:var(--surface-2); cursor:pointer; transition:.15s ease;
-}
-.drop-zone:hover{background:var(--accent-tint); border-color:var(--accent);}
-.drop-zone.dragover{background:var(--accent-tint-strong); border-color:var(--accent);}
-.drop-zone input{display:none;}
-.drop-zone .dz-title{font-weight:600; color:var(--text); margin-bottom:4px; font-size:13.5px; display:flex; align-items:center; justify-content:center; gap:7px;}
-.drop-zone .dz-sub{font-size:12px; color:var(--text-3);}
-.file-chip{
-  display:inline-flex; align-items:center; gap:7px; background:var(--accent-tint);
-  color:var(--accent-hover); padding:6px 13px; border-radius:20px; font-size:12.5px; font-weight:600; margin-top:12px;
-}
-
-.summary-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:16px;}
-.summary-card{
-  background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius-input); padding:14px 16px; text-align:center;
-}
-.summary-card .num{font-size:18px; font-weight:700; color:var(--text); letter-spacing:-0.01em; font-variant-numeric:tabular-nums;}
-.summary-card .lbl{font-size:11px; color:var(--text-3); margin-top:3px;}
-.summary-card.highlight{background:var(--accent-tint); border-color:var(--accent-tint-strong);}
-.summary-card.highlight .num{color:var(--accent);}
-
-table.vendor-table{width:100%; min-width:460px; border-collapse:collapse; margin-top:14px; font-size:13px;}
-table.vendor-table th{
-  color:var(--text-3); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.02em;
-  padding:0 8px 8px; text-align:center; border-bottom:1px solid var(--border);
-}
-table.vendor-table td{padding:6px 6px; border-bottom:1px solid var(--border); text-align:center;}
-table.vendor-table tr:last-child td{border-bottom:none;}
-table.vendor-table input[type=text], table.vendor-table input[type=number]{
-  width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:var(--radius-input); font-size:13px;
-  text-align:center; font-family:inherit; background:var(--surface); transition:border-color .15s ease, box-shadow .15s ease;
-}
-table.vendor-table input[type=text]{text-align:left;}
-table.vendor-table input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-tint);}
-.row-actions button{
-  border:none; background:none; color:var(--text-3); cursor:pointer; font-size:15px; font-weight:600;
-  width:26px; height:26px; border-radius:7px; transition:.15s ease;
-  display:inline-flex; align-items:center; justify-content:center;
-}
-.row-actions button:hover{color:var(--warn); background:var(--warn-tint);}
-
-.btn{
-  border:1px solid transparent; border-radius:var(--radius-md); padding:0 16px; height:40px; font-size:13.5px; font-weight:600;
-  cursor:pointer; transition:.15s ease; font-family:inherit;
-  display:inline-flex; align-items:center; justify-content:center; gap:7px;
-}
-.btn-primary{background:var(--accent); color:#fff;}
-.btn-primary:hover{background:var(--accent-hover);}
-.btn-primary:disabled{background:var(--text-3); cursor:not-allowed; box-shadow:none;}
-.btn-outline{background:var(--surface); border-color:var(--border-strong); color:var(--text);}
-.btn-outline:hover{background:var(--surface-2); border-color:var(--text-3);}
-.btn-ghost{background:none; color:var(--text-2); border-color:var(--border);}
-.btn-lg{width:100%; padding:13px; font-size:14.5px; border-radius:var(--radius-md);}
-.toolbar{display:flex; justify-content:space-between; align-items:center; margin-top:14px; gap:10px;}
-
-.total-bar{
-  display:flex; justify-content:space-between; align-items:center; margin-top:14px; flex-wrap:wrap; gap:6px;
-  padding:12px 16px; border-radius:var(--radius-sm); background:var(--surface-2); font-size:13px; font-weight:500;
-  border:1px solid var(--border); color:var(--text-2);
-}
-.total-bar b{color:var(--text); font-weight:700;}
-.total-bar.over{background:var(--warn-tint); border-color:#f6cfcf; color:var(--warn);}
-.total-bar.over b{color:var(--warn);}
-.total-bar.ok{background:var(--ok-tint); border-color:#c9ecd9; color:var(--ok);}
-.total-bar.ok b{color:var(--ok);}
-
-.field-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:10px;}
-.field{display:flex; flex-direction:column; gap:6px;}
-.field label{font-size:12px; color:var(--text-2); font-weight:600;}
-.field input{
-  padding:9px 12px; border:1px solid var(--border); border-radius:var(--radius-input); font-size:13.5px;
-  font-family:inherit; background:var(--surface); transition:border-color .15s ease, box-shadow .15s ease;
-}
-.field input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-tint);}
-
-.note{font-size:12px; color:var(--text-3); margin-top:10px; line-height:1.7;}
-.note b{color:var(--text-2);}
-.hidden{display:none !important;}
-
-.preview-toggle{
-  color:var(--accent); font-size:12.5px; font-weight:600; cursor:pointer; margin-top:14px; display:inline-block;
-  transition:color .15s ease;
-}
-.preview-toggle:hover{color:var(--accent-hover);}
-.preview-wrap{overflow-x:auto; margin-top:12px; border:1px solid var(--border); border-radius:var(--radius-md); max-height:420px;}
-table.preview-table{border-collapse:collapse; font-size:11px; white-space:nowrap; width:100%;}
-table.preview-table th, table.preview-table td{border-bottom:1px solid var(--border); border-right:1px solid var(--border); padding:5px 7px; text-align:center;}
-table.preview-table th{background:var(--surface-2); color:var(--text-2); position:sticky; top:0; font-weight:600;}
-table.preview-table td.o-mark{color:var(--accent); font-weight:700;}
-table.preview-table th.sun{color:var(--sun);}
-table.preview-table th.sat{color:var(--sat);}
-
-.status-msg{font-size:13px; padding:10px 14px; border-radius:var(--radius-sm); margin-top:12px; border:1px solid transparent; display:flex; align-items:center; gap:8px;}
-.status-msg.error{background:var(--warn-tint); color:var(--warn); border-color:#f6cfcf;}
-.status-msg.success{background:var(--ok-tint); color:var(--ok); border-color:#c9ecd9;}
-
-footer{text-align:center; color:var(--text-3); font-size:11.5px; margin-top:34px;}
-
-@media (max-width:640px){
-  .summary-grid{grid-template-columns:repeat(2,1fr);}
-  .field-grid{grid-template-columns:1fr;}
-  .step{padding:20px 18px;}
-}
-
-</style>
-<style id="seomu-tool">
-:root{--bg:var(--u-bg);--surface:var(--u-card);--surface-2:var(--u-hover);--border:var(--u-border);--border-strong:var(--u-border2);--text:var(--u-text);--text-2:var(--u-text2);--text-3:var(--u-text3);--accent:var(--u-primary);--accent-hover:var(--u-primary-hover);--accent-tint:var(--u-tint);--accent-tint-strong:var(--u-tint2);--ok:var(--u-ok);--ok-tint:var(--u-ok-tint);--warn:var(--u-danger);--warn-tint:var(--u-danger-tint);}
-.wrap{max-width:1100px !important;padding:0 0 40px !important;}
-.app-header{background:none !important;border:0 !important;padding:0 0 4px !important;box-shadow:none !important;}
-.wrap{max-width:none !important;margin:0 !important;padding:0 0 40px !important;}
-.app-header{margin:0 0 16px !important;}
-.app-header{display:none !important;}
-html body .total-bar{justify-content:flex-start !important;gap:6px;flex-wrap:wrap;}
-html body .summary-card{text-align:left !important;}
-</style>
-<style id="seomu-common">
 /*@include common.css*/
-
+/* ---- 급식비에만 있는 것 ---- */
+.vend{max-width:680px;}
+.under{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:12px;}
+.price{display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:13px;color:var(--u-text2);} .price input{width:92px;text-align:right;}
+.used{margin:16px 0 0;} .used p{margin:8px 0 0;font-size:13px;color:var(--u-text2);} .used.over p{color:var(--u-danger);}
+/* 누가 어느 날 먹었는지: 달력처럼 한 칸이 하루 */
+.matrix table{width:0;font-size:12.5px;}
+.matrix th,.matrix td{padding:5px 0;text-align:center;}
+.matrix th{font-variant-numeric:tabular-nums;} .matrix th.sun{color:var(--u-danger);} .matrix th.sat{color:var(--u-primary);}
+.matrix :is(th,td):nth-child(1){position:sticky;left:0;background:var(--u-bg);} .matrix :is(th,td):nth-child(2){position:sticky;left:34px;padding-left:4px;background:var(--u-bg);text-align:left;font-weight:500;color:var(--u-text);} .matrix :is(th,td):nth-child(3){position:sticky;left:112px;background:var(--u-bg);border-right:1px solid var(--u-border);font-weight:600;}
+.matrix th:nth-child(-n+3){z-index:3;} .matrix td.o{color:var(--u-primary);font-weight:700;} .matrix .out{appearance:none;width:18px;height:18px;margin-left:4px;border:0;border-radius:4px;vertical-align:-4px;background:var(--ico-x) center/12px no-repeat;opacity:.45;cursor:pointer;} .matrix .out:hover{opacity:1;background-color:var(--u-hover);} .seomu-dark .matrix .out{filter:invert(1);}
+.matrix td.q{color:var(--u-text2);font-weight:700;}
 </style>
 <script>
 /*@include common.js*/
-
-</script></head>
-
+/*@include holidays.js*/
+</script>
+</head>
 <body>
-<div class="wrap">
 
-  <header class="app-header">
-    <div class="app-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v7a3 3 0 0 0 3 3h0a3 3 0 0 0 3-3V2"></path><path d="M9 12v10"></path><path d="M17 2c-1.7 0-3 2-3 5s1.3 5 3 5v10"></path></svg></div>
-    <div>
-      <h1>급식비(매식비) 정산 엑셀 생성기</h1>
-      <p>인사랑 프로그램에서 내려받은 <b>초과근무 내역</b> 엑셀을 넣으면, 평일 19시 30분 이후 퇴근자와 휴일 1시간 이상 근무자를 자동으로 뽑아
-      <b>급식확인서 · 급식지급 상세내역 · 초과근무내역</b> 3개 시트가 담긴 정산 엑셀을 만들어 드립니다.
-      기존에 쓰던 정산 양식 파일을 함께 올리면 직원 명단과 순서를 그대로 이어받고, 급식처에 입력한 실제 급식인원 수에 맞춰 O표시를 날짜별로 적당히 나눠 배분합니다.</p>
-    </div>
-  </header>
-
-  <!-- STEP 2 : upload -->
-  <div class="step" id="stepUpload">
-    <div class="step-title"><span class="step-badge">1</span>초과근무 내역 엑셀 넣기</div>
-    <div class="step-desc">인사랑에서 다운로드한 "초과근무 내역" 엑셀 파일을 넣어 주세요. No, 근무일자, 부서, 직급, 성명, 휴일구분, 출근(실제), 퇴근(실제), 총초과(분), 근무내역 컬럼을 자동으로 찾아 분석합니다.</div>
-    <div class="drop-zone" id="dropZone">
-      <input type="file" id="fileInput" accept=".xls,.xlsx">
-      <div class="dz-title">초과근무 내역 엑셀을 끌어다 놓거나 눌러서 고르세요</div>
-      <div class="dz-sub">.xlsx · .xls</div>
-      <div id="fileChip"></div>
-    </div>
-    <div id="uploadStatus"></div>
+<section class="sec">
+  <div class="sec-h"><h2><span class="no">1</span>초과근무 내역</h2><p>인사랑에서 받은 그대로 넣으세요.</p></div>
+  <div class="sec-b pick">
+    <div class="files" id="fileChip"></div>
+    <div class="drop" id="dropZone"><div class="t"><b data-again="다른 파일로 바꾸기">초과근무 내역 엑셀을 끌어다 놓거나 눌러서 고르세요</b><small>.xlsx, .xls</small></div><input type="file" id="fileInput" accept=".xls,.xlsx"></div>
   </div>
+</section>
 
-  <!-- STEP 1 : template upload (optional) -->
-  <div class="step" id="stepTemplate">
-    <div class="step-title"><span class="step-badge">2</span>지난달 정산 엑셀 넣기 <span class="opt-badge">선택</span></div>
-    <div class="step-desc">이전 달에 쓰던 <b>급식비 지급내역</b> 정산 엑셀(.xls / .xlsx)을 올리면 "급식지급 상세내역" 시트의 <b>직원 명단과 순서</b>를 그대로 이어받습니다. 올리지 않으면 아래 초과근무 내역에서 발견되는 순서대로 직원 명단이 작성됩니다.</div>
-    <div class="drop-zone" id="dropZoneTemplate">
-      <input type="file" id="fileInputTemplate" accept=".xls,.xlsx">
-      <div class="dz-title">지난달 정산 엑셀을 끌어다 놓거나 눌러서 고르세요</div>
-      <div class="dz-sub">.xlsx · .xls</div>
-      <div id="fileChipTemplate"></div>
-    </div>
-    <div id="templateStatus"></div>
+<section class="sec">
+  <div class="sec-h"><h2><span class="no">2</span>지난달 지급내역 엑셀<span class="opt">선택</span></h2><p>직원 순서를 지난달과 맞춥니다.</p></div>
+  <div class="sec-b pick">
+    <div class="files" id="fileChipTemplate"></div>
+    <div class="drop" id="dropZoneTemplate"><div class="t"><b data-again="다른 파일로 바꾸기">지난달에 만든 급식비 지급내역 엑셀을 넣으세요</b><small>새로 온 사람은 명단 맨 뒤에 붙습니다. .xlsx, .xls</small></div><input type="file" id="fileInputTemplate" accept=".xls,.xlsx"></div>
   </div>
+</section>
 
-  <!-- 결과: 인식 요약 · 미리보기 (파일 업로드 후 표시) -->
-  <div id="summarySection" class="hidden step result-step">
-    <div class="step-title"><span class="step-badge">✓</span>인식 결과</div>
-    <div class="summary-grid">
-      <div class="summary-card"><div class="num" id="sumYm">-</div><div class="lbl">대상 연월</div></div>
-      <div class="summary-card"><div class="num" id="sumRecords">-</div><div class="lbl">총 초과근무 기록</div></div>
-      <div class="summary-card"><div class="num" id="sumEmployees">-</div><div class="lbl">전체 직원 수</div></div>
-      <div class="summary-card highlight"><div class="num" id="sumMax">-</div><div class="lbl">최대 급식 가능 인원(끼)</div></div>
-    </div>
-    <div class="note">최대 급식 가능 인원은 <b>평일 19:30 이후 퇴근</b>했거나 <b>휴일에 1시간 이상 근무</b>(시간대 무관)한 날의 (직원×일자) 조합 수입니다. 실제로 O표시가 들어가는 인원은 급식처별로 입력한 <b>급식인원 합계</b>만큼만, 날짜별로 적당히 나눠 배분됩니다.</div>
-    <span class="preview-toggle" id="togglePreview">▸ 급식지급 상세내역 미리보기 열기</span>
-    <div class="note" id="previewNote"></div>
-    <div class="preview-wrap hidden" id="previewWrap"></div>
+<section class="sec hidden" id="step2">
+  <div class="sec-h"><h2><span class="no">3</span>급식처와 인원</h2></div>
+  <div class="sec-b vend">
+    <div class="tbl entry vendors" data-add="#addVendorBtn"><table>
+      <colgroup><col style="width:44px"><col><col style="width:110px"><col style="width:130px"><col style="width:44px"></colgroup>
+      <thead><tr><th>연번</th><th>급식처</th><th class="n">인원(명)</th><th class="n">지급액(원)</th><th></th></tr></thead>
+      <tbody id="vendorBody"></tbody></table></div>
+    <div class="under"><button type="button" class="btn outline sm" id="addVendorBtn">급식처 추가</button><label class="price">한 끼 단가 <input type="number" id="unitPrice" value="9000" min="100" step="100"> 원</label></div>
+    <div class="used" id="used"><div class="prog"><i></i></div><p id="usedSay"></p></div>
+    <datalist id="vendorNames"></datalist>
   </div>
+</section>
 
-  <!-- STEP 3 : vendors -->
-  <div class="step hidden" id="step2">
-    <div class="step-title"><span class="step-badge">3</span>급식처 · 급식인원 입력</div>
-    <div class="step-desc">식사를 제공한 급식처(식당)와 인원을 나눠서 입력하세요. 지급액은 인원 × 9,000원으로 자동 계산됩니다. 여기에 입력한 <b>급식인원 합계</b>만큼만 급식지급 상세내역 시트에 O표시가 들어가며, 최대 가능 인원을 모두 채우지 않고 날짜별로 적당히 나눠서 배분됩니다.</div>
-    <div style="overflow-x:auto;">
-    <table class="vendor-table">
-      <thead><tr><th style="width:44px;">연번</th><th>급식처</th><th style="width:110px;">급식인원</th><th style="width:90px;">단가</th><th style="width:120px;">지급액</th><th style="width:50px;"></th></tr></thead>
-      <tbody id="vendorBody"></tbody>
-    </table>
-    </div>
-    <div class="toolbar">
-      <button class="btn btn-outline" id="addVendorBtn">+ 급식처 추가</button>
-      <div style="font-size:13px;color:var(--text-3);">단가: 9,000원 (고정)</div>
-    </div>
-    <div class="total-bar" id="totalBar"></div>
+<section class="sec hidden" id="step3">
+  <div class="sec-h"><h2><span class="no">4</span>확인자<span class="opt">선택</span></h2></div>
+  <div class="sec-b fields">
+    <div class="field" style="--w:180px"><label for="officerRank">일상경비출납원 직급</label><input type="text" id="officerRank" placeholder="예: 행정6급"></div>
+    <div class="field" style="--w:150px"><label for="officerName">성명</label><input type="text" id="officerName" placeholder="예: 홍길동"></div>
   </div>
+</section>
 
-  <!-- STEP 3 : signer -->
-  <div class="step hidden" id="step3">
-    <div class="step-title"><span class="step-badge">4</span>확인자 정보 <span class="opt-badge">선택</span></div>
-    <div class="step-desc">급식확인서 하단에 표시될 확인자 직급/성명입니다. 비워두면 공란으로 출력됩니다.</div>
-    <div class="field-grid">
-      <div class="field"><label>확인자 직급</label><input type="text" id="officerRank" placeholder="예) 행정6급"></div>
-      <div class="field"><label>확인자 성명</label><input type="text" id="officerName" placeholder="예) 홍 길 동"></div>
-    </div>
+<section class="sec wide hidden" id="summarySection">
+  <div class="sec-h"><h2><span class="no">5</span>급식지급 상세내역</h2><dl class="stats" id="statsRow"></dl></div>
+  <div class="sec-b">
+    <div id="notes"></div>
+    <div class="tbl matrix" id="previewWrap"></div>
+    <p class="note">적은 인원만큼 날짜와 사람에게 고르게 나눠 O를 넣습니다. 점(·)은 급식 대상이지만 지급하지 않는 날입니다.</p>
+    <details class="fold"><summary>급식 대상을 가려내는 기준</summary><ul>
+      <li>평일은 실제 퇴근이 19시 30분 이후인 날입니다. 자정을 넘겨 퇴근한 날도 들어갑니다.</li>
+      <li>휴일은 시간대와 관계없이 한 시간 이상 일한 날입니다. 휴일구분 칸이 비어 있으면 달력의 토·일요일과 공휴일로 봅니다.</li>
+      <li>한 사람은 하루에 한 끼만 셉니다.</li></ul></details>
   </div>
+</section>
 
-  <!-- STEP 4 : generate -->
-  <div class="step hidden result-step" id="step4">
-    <div class="step-title"><span class="step-badge">5</span>정산 엑셀 내려받기</div>
-    <div class="step-desc">아래 버튼을 누르면 <b>급식확인서 / 급식지급 상세내역 / 초과근무내역</b> 3개 시트가 포함된 엑셀 파일이 다운로드됩니다.</div>
-    <button class="btn btn-primary btn-lg" id="generateBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M7 10l5 5 5-5"></path><path d="M12 15V3"></path></svg> 정산 엑셀 내려받기</button>
-    <div id="generateStatus"></div>
-  </div>
-
-  <div class="result-placeholder">초과근무 내역을 넣으면 인식 결과와 내려받기 단추가 여기에 나옵니다.</div>
-
-</div>
+<div class="bar hidden" id="outBar"><span class="say" id="outSay"></span><button type="button" class="btn" id="generateBtn">지급내역 엑셀 내려받기</button></div>
 
 <script>
-/* ============================================================
-   상태
-============================================================ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = n => Number(n||0).toLocaleString('ko-KR');
+const pad = n => String(n).padStart(2,'0');
+
 const state = {
   records: [], allEmployees: [], mealQualify: {}, rawHolidaySet: new Set(),
-  year: null, month: null, daysInMonth: null, maxMealCount: 0,
-  vendors: [],
-  templateEmployees: null, // 기존양식 파일에서 읽어온 직원 명단(순서 포함), 없으면 null
-  masterEmployees: [],     // 시트2에 실제로 출력할 직원 명단(순서 포함)
+  year: null, month: null, daysInMonth: null, maxMealCount: 0, notes: [],
+  vendors: [{name:'', count:0}],
+  templateEmployees: null, // 지난달 엑셀에서 읽은 직원 명단(순서 포함)
+  left: new Set(),         // 그 명단에서 뺀 사람(전출 등)
+  masterEmployees: [],     // 상세내역 시트에 실제로 적을 명단
 };
 
-/* ============================================================
-   1) 업로드 & 파싱
-============================================================ */
-const dropZone = document.getElementById('dropZone');
-const fileInput = document.getElementById('fileInput');
+/* ---------- 파일 읽기 ---------- */
+const openBook = seomuBook;
+const cannotOpen = (file, err) => { console.error(err); alert(`"${file.name}" 파일을 열지 못했습니다.\n${/부품/.test(err.message)?err.message:'암호가 걸려 있거나 손상된 파일일 수 있습니다. 엑셀에서 열어 다시 저장한 뒤 넣어 주세요.'}`); };
 
-dropZone.addEventListener('click', () => fileInput.click());
-['dragover','dragleave','drop'].forEach(evt=>{
-  dropZone.addEventListener(evt, e=>{
-    e.preventDefault();
-    if(evt==='dragover') dropZone.classList.add('dragover');
-    else dropZone.classList.remove('dragover');
-  });
-});
-dropZone.addEventListener('drop', e=>{
-  if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-});
-fileInput.addEventListener('change', e=>{
-  if(e.target.files.length) handleFile(e.target.files[0]);
-});
-
-function showStatus(elId, msg, type){
-  const el = document.getElementById(elId);
-  el.innerHTML = `<div class="status-msg ${type}">${msg}</div>`;
+async function handleFile(file){
+  let wb; try{ wb = await openBook(file); }catch(err){ return cannotOpen(file, err); }
+  const why = parseOvertimeWorkbook(wb);
+  if (why) return alert(`"${file.name}"\n${why}`);
+  seomuChip($('fileChip'), file.name, `${state.month}월, ${won(state.records.length)}건`, ()=>{ Object.assign(state, {records:[], allEmployees:[], mealQualify:{}, year:null, month:null, maxMealCount:0}); updateMasterEmployees(); seomuChip($('fileChip'), ''); show(false); });
+  show(true); renderAll();
 }
-
-function handleFile(file){
-  document.getElementById('fileChip').innerHTML = `<span class="file-chip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg> ${file.name}</span>`;
-  document.getElementById('uploadStatus').innerHTML = '';
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try{
-      const data = new Uint8Array(e.target.result);
-      const wb = XLSX.read(data, {type:'array'});
-      parseOvertimeWorkbook(wb);
-    }catch(err){
-      console.error(err);
-      showStatus('uploadStatus', '파일을 읽는 중 오류가 발생했습니다: ' + err.message, 'error');
-    }
-  };
-  reader.readAsArrayBuffer(file);
+async function handleTemplateFile(file){
+  let wb; try{ wb = await openBook(file); }catch(err){ return cannotOpen(file, err); }
+  const names = parseTemplateWorkbook(wb);
+  if (!names || !names.length) return alert(`"${file.name}"에서 '급식지급 상세내역' 시트의 직원 명단을 찾지 못했습니다.\n지난달에 만든 급식비 지급내역 엑셀이 맞는지 확인해 주세요.`);
+  state.templateEmployees = names; state.left.clear(); suggest(templateVendors(wb));
+  seomuChip($('fileChipTemplate'), file.name, `직원 ${names.length}명`, ()=>{ state.templateEmployees = null; seomuChip($('fileChipTemplate'), ''); updateMasterEmployees(); if (state.year) renderAll(); });
+  updateMasterEmployees(); if (state.year) renderAll();
 }
-
-/* ------------------------------------------------------------
-   기존양식 파일 업로드 (선택) : 직원 명단/순서 추출
------------------------------------------------------------- */
-const dropZoneTemplate = document.getElementById('dropZoneTemplate');
-const fileInputTemplate = document.getElementById('fileInputTemplate');
-
-dropZoneTemplate.addEventListener('click', () => fileInputTemplate.click());
-['dragover','dragleave','drop'].forEach(evt=>{
-  dropZoneTemplate.addEventListener(evt, e=>{
-    e.preventDefault();
-    if(evt==='dragover') dropZoneTemplate.classList.add('dragover');
-    else dropZoneTemplate.classList.remove('dragover');
-  });
-});
-dropZoneTemplate.addEventListener('drop', e=>{
-  if(e.dataTransfer.files.length) handleTemplateFile(e.dataTransfer.files[0]);
-});
-fileInputTemplate.addEventListener('change', e=>{
-  if(e.target.files.length) handleTemplateFile(e.target.files[0]);
-});
-
-function handleTemplateFile(file){
-  document.getElementById('fileChipTemplate').innerHTML = `<span class="file-chip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg> ${file.name}</span>`;
-  document.getElementById('templateStatus').innerHTML = '';
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try{
-      const data = new Uint8Array(e.target.result);
-      const wb = XLSX.read(data, {type:'array'});
-      const names = parseTemplateWorkbook(wb);
-      if (!names || names.length === 0){
-        state.templateEmployees = null;
-        showStatus('templateStatus', '기존양식에서 "급식지급 상세내역" 시트의 직원 명단을 찾지 못했습니다. 초과근무 내역 기준 순서로 작성됩니다.', 'error');
-      } else {
-        state.templateEmployees = names;
-        showStatus('templateStatus', `기존양식에서 직원 ${names.length}명의 명단/순서를 불러왔습니다.`, 'success');
-      }
-      updateMasterEmployees();
-    }catch(err){
-      console.error(err);
-      state.templateEmployees = null;
-      showStatus('templateStatus', '기존양식 파일을 읽는 중 오류가 발생했습니다: ' + err.message, 'error');
-    }
-  };
-  reader.readAsArrayBuffer(file);
-}
+seomuDrop($('dropZone'), $('fileInput'), f=>handleFile(f[0]));
+seomuDrop($('dropZoneTemplate'), $('fileInputTemplate'), f=>handleTemplateFile(f[0]));
 
 function parseTemplateWorkbook(wb){
   const sheetName = wb.SheetNames.find(n => n.includes('급식지급')) ||
@@ -420,6 +132,8 @@ function parseTemplateWorkbook(wb){
   const nameCol = header.indexOf('성명');
   if (nameCol === -1) return null;
 
+  if (!/급식|상세내역/.test(sheetName) && !header.includes('연번')) return null; // 초과근무 내역 같은 다른 엑셀을 명단으로 읽지 않게
+
   const names = [];
   const seen = new Set();
   for (let i=headerRowIdx+1;i<rows.length;i++){
@@ -437,22 +151,19 @@ function parseTemplateWorkbook(wb){
   return names;
 }
 
-/* masterEmployees(시트2 출력용 직원 명단) 갱신 : 기존양식 명단을 우선하고,
-   초과근무 내역에만 있는 직원은 뒤에 이어붙인다 */
+/* 지난달 급식확인서의 급식처 이름 (이번 달에 적을 때 골라 쓰게) */
+function templateVendors(wb){
+  const n = wb.SheetNames.find(x => x.includes('확인서')); if (!n) return [];
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:''}), h = rows.findIndex(r => r.some(c => headText(c)==='급식처'));
+  if (h < 0) return [];
+  const col = rows[h].map(headText).indexOf('급식처');
+  return rows.slice(h+1).filter(r => !isNaN(parseFloat(r[0]))).map(r => String(r[col]||'').trim()).filter(Boolean);
+}
+
+/* 상세내역에 적을 명단: 지난달 순서를 먼저 쓰고, 이번 달에만 있는 사람은 뒤에 붙인다 */
 function updateMasterEmployees(){
-  if (!state.allEmployees || state.allEmployees.length === 0){
-    state.masterEmployees = state.templateEmployees ? state.templateEmployees.slice() : [];
-    return;
-  }
-  let master;
-  if (state.templateEmployees && state.templateEmployees.length){
-    master = state.templateEmployees.slice();
-    state.allEmployees.forEach(n => { if (!master.includes(n)) master.push(n); });
-  } else {
-    master = state.allEmployees.slice();
-  }
-  state.masterEmployees = master;
-  if (state.year){ renderSummary(); refreshPreviewLive(); }
+  const base = state.templateEmployees || [];
+  state.masterEmployees = base.filter(n => !state.left.has(n) || state.allEmployees.includes(n)).concat(state.allEmployees.filter(n => !base.includes(n)));
 }
 
 /* 엑셀 시간 칸(하루의 비율 숫자)을 "19:30" 글자로 */
@@ -462,176 +173,107 @@ const MEAL_ALIAS = {'이름':'성명','근무일':'근무일자','일자':'근�
 /* "홍 길 동" 과 "홍길동" 을 같은 사람으로 */
 function seomuNameText(v){ const s = String(v==null?'':v).replace(/\s+/g,' ').trim(); return /^([가-힣]\s){1,3}[가-힣]$/.test(s) ? s.replace(/\s/g,'') : s; }
 function headText(c){ const t = String(c==null?'':c).replace(/_x000D_/g,'').replace(/\s+/g,''); return MEAL_ALIAS[t] || t; }
-function parseOvertimeWorkbook(wb){
-  const sheetName = wb.SheetNames.find(n => n.includes('초과근무')) || wb.SheetNames[0];
-  const ws = wb.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:''});
+function parseDate(v){
+  // 날짜·시간 칸은 엑셀 일련번호 그대로 계산한다(시간대에 따라 하루·1분씩 밀리지 않게)
+  if (typeof v === 'number' && v > 20000101 && v < 20991232) v = String(v); // 20260902
+  if (typeof v === 'number'){ const p = v > 20000 ? XLSX.SSF.parse_date_code(v) : null; return p ? {y:p.y, m:p.m, d:p.d} : null; }
+  const s = String(v).trim();
+  let mm = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) || s.match(/^(20\d{2})(\d{2})(\d{2})(?!\d)/);
+  if (mm) return {y:+mm[1], m:+mm[2], d:+mm[3]};
+  mm = s.match(/^(\d{4})\s*[.\/년]\s*(\d{1,2})\s*[.\/월]\s*(\d{1,2})/);
+  if (mm) return {y:+mm[1], m:+mm[2], d:+mm[3]};
+  mm = s.match(/^'?(\d{2})\s*[-.\/]\s*(\d{1,2})\s*[-.\/]\s*(\d{1,2})(?!\d)/); // 26.9.2 처럼 두 자리 해
+  if (mm && +mm[2] >= 1 && +mm[2] <= 12 && +mm[3] <= 31) return {y:2000+ +mm[1], m:+mm[2], d:+mm[3]};
+  return null;
+}
+function parseTimeMinutes(v){
+  if (typeof v === 'number'){ const frac = v % 1; return Math.floor(frac*24*60 + 0.01); }
+  const s = String(v).trim();
+  const pm = /오후|PM/i.test(s), am = /오전|AM/i.test(s), hour = h => pm && h < 12 ? h+12 : am && h === 12 ? 0 : h; // 오후 6:30
+  const mm = s.match(/(?:^|[^\d])(\d{1,2}):(\d{2})/); // "2026-09-01 19:30" 도 읽는다
+  if (mm) return hour(+mm[1])*60 + (+mm[2]);
+  const k = s.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/) || s.match(/^([01]?\d|2[0-3])([0-5]\d)$/); // 19시 30분, 1930
+  return k ? hour(+k[1])*60 + (+k[2]||0) : null;
+}
 
-  let headerRowIdx = -1;
-  for (let i=0;i<Math.min(10,rows.length);i++){
-    if (rows[i].some(c => headText(c)==='근무일자') && rows[i].some(c => headText(c)==='성명')) { headerRowIdx = i; break; }
+
+/* 휴일인가: 휴일구분 칸을 먼저 보고, 비어 있거나 모르는 말이면 달력(토·일·공휴일)으로 본다 */
+function isHolidayRecord(rec){
+  const t = String(rec.holiday||'').replace(/\s/g,'');
+  if (/평일/.test(t)) return false;
+  if (/휴|토|일요|주말/.test(t)) return true;
+  const wd = weekday(rec.y, rec.m, rec.d);
+  return wd===0 || wd===6 || !!SEOMU_HOLIDAYS[rec.dateStr];
+}
+
+/* 초과근무 내역을 읽어 state 에 담는다. 못 읽으면 까닭을 돌려준다 */
+function parseOvertimeWorkbook(wb){
+  let rows, headerRowIdx = -1;
+  const sheets = wb.SheetNames.slice().sort((a,b)=>b.includes('초과근무')-a.includes('초과근무'));
+  for (const n of sheets){
+    rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:''});
+    headerRowIdx = rows.slice(0,15).findIndex(r => r.some(c => headText(c)==='근무일자') && r.some(c => headText(c)==='성명'));
+    if (headerRowIdx >= 0) break;
   }
-  if (headerRowIdx === -1){
-    showStatus('uploadStatus', '"근무일자" 컬럼을 찾을 수 없습니다. 인사랑에서 내려받은 초과근무 내역 엑셀이 맞는지 확인해주세요.', 'error');
-    return;
-  }
-  const header = rows[headerRowIdx].map(headText);
-  const findCol = (name) => header.indexOf(name);
+  if (headerRowIdx < 0) return "'근무일자'와 '성명' 열을 찾지 못했습니다. 인사랑에서 내려받은 초과근무 내역 엑셀이 맞는지 확인해 주세요.";
+  const header = rows[headerRowIdx].map(headText), plain = rows[headerRowIdx].map(c => String(c==null?'':c).replace(/\s+/g,''));
+  const findCol = name => plain.includes(name) ? plain.indexOf(name) : header.indexOf(name); // 똑같은 제목이 있으면 그것부터
   const col = {
     no: findCol('No.'), date: findCol('근무일자'), dept: findCol('부서'), rank: findCol('직급'),
     name: findCol('성명'), holiday: findCol('휴일구분'), checkin: findCol('출근(실제)'),
     checkout: findCol('퇴근(실제)'), otmin: findCol('총초과(분)'), detail: findCol('근무내역'),
   };
-  const required = ['date','name','holiday','checkout'];
-  const missing = required.filter(k => col[k] === -1);
-  if (missing.length){
-    showStatus('uploadStatus', '엑셀에서 다음 열을 찾지 못했습니다: ' + missing.map(k=>({date:'근무일자',name:'성명',holiday:'휴일구분',checkout:'퇴근(실제)'})[k]).join(', '), 'error');
-    return;
-  }
+  if (col.checkout < 0) return "'퇴근(실제)' 열을 찾지 못했습니다. 실제 퇴근 시각이 있어야 급식 대상을 가려낼 수 있습니다.";
 
-  function parseDate(v){
-    // 날짜·시간 칸은 엑셀 일련번호 그대로 계산한다(시간대에 따라 하루·1분씩 밀리지 않게)
-    if (typeof v === 'number'){ const p = v > 20000 ? XLSX.SSF.parse_date_code(v) : null; return p ? {y:p.y, m:p.m, d:p.d} : null; }
-    const s = String(v).trim();
-    let mm = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (mm) return {y:+mm[1], m:+mm[2], d:+mm[3]};
-    mm = s.match(/^(\d{4})\s*[.\/년]\s*(\d{1,2})\s*[.\/월]\s*(\d{1,2})/);
-    if (mm) return {y:+mm[1], m:+mm[2], d:+mm[3]};
-    return null;
-  }
-  function parseTimeMinutes(v){
-    if (typeof v === 'number'){ const frac = v % 1; return Math.floor(frac*24*60 + 0.01); }
-    const s = String(v).trim();
-    const mm = s.match(/(?:^|\s)(\d{1,2}):(\d{2})/); // "2026-09-01 19:30" 도 읽는다
-    if (mm) return (+mm[1])*60 + (+mm[2]);
-    return null;
-  }
-
-  const records = [];
-  for (let i=headerRowIdx+1;i<rows.length;i++){
-    const r = rows[i];
-    if (!r || r.length===0) continue;
-    const nameV = r[col.name], dateV = r[col.date];
-    if (!nameV || !dateV) continue;
-    const d = parseDate(dateV);
-    if (!d) continue;
-    records.push({
-      no: r[col.no], y:d.y, m:d.m, d:d.d,
-      dateStr: `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`,
-      dept: col.dept>-1 ? r[col.dept] : '', rank: col.rank>-1 ? r[col.rank] : '',
-      name: seomuNameText(nameV), holiday: String(r[col.holiday]).trim(),
-      checkin: col.checkin>-1 ? r[col.checkin] : '', checkout: r[col.checkout],
-      checkoutMin: parseTimeMinutes(r[col.checkout]),
-      otmin: col.otmin>-1 ? r[col.otmin] : '', detail: col.detail>-1 ? r[col.detail] : '',
-    });
-  }
-  if (records.length === 0){
-    showStatus('uploadStatus', '유효한 데이터 행을 찾지 못했습니다.', 'error');
-    return;
-  }
-
-  // 연/월 감지 (가장 많이 등장하는 연-월)
-  const freq = {};
-  records.forEach(rec=>{ const k = `${rec.y}-${rec.m}`; freq[k]=(freq[k]||0)+1; });
-  const [ym] = Object.entries(freq).sort((a,b)=>b[1]-a[1]);
-  const [year, month] = ym[0].split('-').map(Number);
-  const daysInMonth = new Date(year, month, 0).getDate();
-
-  // 급식 대상 판정
-  //  - 평일: 퇴근(실제) 19:30 이후
-  //  - 휴일: 시간대와 관계없이 1시간(60분) 이상 근무
-  const WEEKDAY_MEAL_MIN = 19*60 + 30;
-  const HOLIDAY_MEAL_MIN_WORK = 60;
-  function workMinutes(rec){
-    const ci = parseTimeMinutes(rec.checkin), co = rec.checkoutMin;
-    if (ci !== null && co !== null){
-      let diff = co - ci;
-      if (diff < 0) diff += 24*60; // 자정을 넘긴 경우
-      return diff;
-    }
-    const ot = parseFloat(rec.otmin);
-    return isNaN(ot) ? null : ot;
-  }
-  const mealQualify = {};
-  records.forEach(rec=>{
-    const isWeekday = rec.holiday === '평일';
-    const isHoliday = !isWeekday && String(rec.holiday).includes('휴일');
-    let ok = false;
-    if (isWeekday){
-      // 자정을 넘겨 퇴근(00:30 등)한 날은 출근보다 이른 시각으로 찍히므로 하루를 더해 비교
-      const ci = parseTimeMinutes(rec.checkin), co = rec.checkoutMin;
-      ok = co !== null && (co >= WEEKDAY_MEAL_MIN || (ci !== null && co < ci));
-    } else if (isHoliday){
-      const w = workMinutes(rec);
-      ok = w !== null && w >= HOLIDAY_MEAL_MIN_WORK;
-    }
-    if (ok){
-      if (!mealQualify[rec.name]) mealQualify[rec.name] = new Set();
-      mealQualify[rec.name].add(rec.dateStr);
-    }
+  const at = (r, i) => i > -1 ? r[i] : '', all = []; let noDate = 0;
+  rows.slice(headerRowIdx+1).forEach(r => {
+    const name = seomuNameText(at(r, col.name)), d = name && parseDate(at(r, col.date));
+    if (!d){ if (name && String(at(r, col.date)).trim()) noDate++; return; }
+    all.push({ no: at(r, col.no), y:d.y, m:d.m, d:d.d, dateStr: `${d.y}-${pad(d.m)}-${pad(d.d)}`,
+      dept: at(r, col.dept), rank: at(r, col.rank), name, holiday: String(at(r, col.holiday)).trim(),
+      checkin: at(r, col.checkin), checkout: at(r, col.checkout), checkoutMin: parseTimeMinutes(at(r, col.checkout)),
+      otmin: at(r, col.otmin), detail: at(r, col.detail) });
   });
+  if (!all.length) return '근무일자와 성명이 적힌 줄이 없습니다.';
 
-  const allEmployees = [];
-  const seen = new Set();
-  records.forEach(rec=>{ if(!seen.has(rec.name)){ seen.add(rec.name); allEmployees.push(rec.name); } });
+  // 가장 많이 나오는 달이 정산할 달. 다른 달 기록은 섞지 않는다
+  const freq = {}; all.forEach(r => { const k = `${r.y}-${r.m}`; freq[k] = (freq[k]||0)+1; });
+  const months = Object.keys(freq).sort((a,b)=>freq[b]-freq[a]), [year, month] = months[0].split('-').map(Number);
+  const records = all.filter(r => r.y===year && r.m===month);
+  const notes = months.slice(1).map(k => `${+k.split('-')[1]}월 기록 ${freq[k]}건은 ${month}월 정산에서 뺐습니다.`);
 
-  const rawHolidaySet = new Set();
-  records.forEach(rec=>{ if (rec.holiday === '휴일') rawHolidaySet.add(rec.dateStr); });
+  const WEEKDAY_MEAL_MIN = 19*60 + 30, HOLIDAY_MEAL_MIN_WORK = 60, mealQualify = {}, rawHolidaySet = new Set();
+  let noOut = 0;
+  records.forEach(rec => {
+    const ci = parseTimeMinutes(rec.checkin), co = rec.checkoutMin, off = isHolidayRecord(rec);
+    let ok;
+    if (off){ // 휴일: 한 시간 이상 근무 (자정을 넘기면 하루를 더한다)
+      rawHolidaySet.add(rec.dateStr);
+      const w = ci!==null && co!==null ? (co<ci ? co-ci+1440 : co-ci) : parseFloat(rec.otmin);
+      ok = w >= HOLIDAY_MEAL_MIN_WORK;
+    } else { // 평일: 19:30 이후 퇴근. 00:30 처럼 출근보다 이른 시각은 자정을 넘긴 것
+      ok = co!==null && (co >= WEEKDAY_MEAL_MIN || (ci!==null && co < ci));
+    }
+    if (co===null) noOut++;
+    if (ok) (mealQualify[rec.name] = mealQualify[rec.name] || new Set()).add(rec.dateStr);
+  });
+  if (noDate) notes.push(`날짜를 읽지 못해 뺀 기록이 ${noDate}건 있습니다. 근무일자를 2026-09-01처럼 적어 주세요.`);
+  const rankOf = {}; records.forEach(r => { const k = String(r.rank||'').trim(); if (k) (rankOf[r.name] = rankOf[r.name] || new Set()).add(k); });
+  const twins = Object.keys(rankOf).filter(n => rankOf[n].size > 1);
+  if (twins.length) notes.push(`이름은 같은데 직급이 다른 기록이 있습니다: ${twins.map(n => `${n}(${[...rankOf[n]].join(', ')})`).join(', ')}. 같은 이름은 한 사람으로 계산합니다.`);
+  if (noOut) notes.push(`퇴근 시각이 없는 기록이 ${noOut}건 있습니다. 평일이면 급식 대상에서 빠집니다.`);
 
-  let maxMealCount = 0;
-  Object.values(mealQualify).forEach(s=> maxMealCount += s.size);
-
-  // 상태 저장
-  state.records = records;
-  state.allEmployees = allEmployees;
-  state.mealQualify = mealQualify;
-  state.rawHolidaySet = rawHolidaySet;
-  state.year = year; state.month = month; state.daysInMonth = daysInMonth;
-  state.maxMealCount = maxMealCount;
-  state.vendors = [{name:'', count:0}];
+  Object.assign(state, { records, mealQualify, rawHolidaySet, year, month, notes, daysInMonth: new Date(year, month, 0).getDate(),
+    allEmployees: [...new Set(records.map(r => r.name))], maxMealCount: Object.values(mealQualify).reduce((a,s)=>a+s.size, 0) });
   updateMasterEmployees();
-
-  renderSummary();
-  renderPreview();
-  renderVendors();
-  document.getElementById('summarySection').classList.remove('hidden');
-  document.getElementById('step2').classList.remove('hidden');
-  document.getElementById('step3').classList.remove('hidden');
-  document.getElementById('step4').classList.remove('hidden');
-  showStatus('uploadStatus', `분석 완료: ${records.length}건 중 ${maxMealCount}건이 급식 지급 대상입니다.`, 'success');
+  return '';
 }
 
-function renderSummary(){
-  document.getElementById('sumYm').textContent = `${state.year}.${state.month}`;
-  document.getElementById('sumRecords').textContent = state.records.length + '건';
-  document.getElementById('sumEmployees').textContent = (state.masterEmployees.length || state.allEmployees.length) + '명';
-  document.getElementById('sumMax').textContent = state.maxMealCount + '끼';
-}
-
-/* ============================================================
-   미리보기 (상세내역 매트릭스)
-============================================================ */
+/* ---------- 달력 ---------- */
 function weekday(y,m,d){ return new Date(Date.UTC(y,m-1,d)).getUTCDay(); }
-function isRedDay(day){
-  const wd = weekday(state.year, state.month, day);
-  const dateStr = `${state.year}-${String(state.month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-  return wd===0 || (wd!==6 && state.rawHolidaySet.has(dateStr));
-}
-function isBlueDay(day){
-  return weekday(state.year, state.month, day) === 6;
-}
-
-['officerRank','officerName'].forEach(id=>{ // 확인자는 매달 같으므로 기억한다
-  const el = document.getElementById(id);
-  try{ el.value = localStorage.getItem('meal_'+id) || el.value; }catch(e){}
-  el.addEventListener('input', ()=>{ try{ localStorage.setItem('meal_'+id, el.value); }catch(e){} });
-});
-document.getElementById('togglePreview').addEventListener('click', ()=>{
-  const wrap = document.getElementById('previewWrap');
-  const toggle = document.getElementById('togglePreview');
-  wrap.classList.toggle('hidden');
-  toggle.textContent = wrap.classList.contains('hidden') ? '▸ 급식지급 상세내역 미리보기 열기' : '▾ 미리보기 닫기';
-});
+const dateOf = day => `${state.year}-${pad(state.month)}-${pad(day)}`;
+function isBlueDay(day){ return weekday(state.year, state.month, day) === 6; }
+function isRedDay(day){ return weekday(state.year, state.month, day)===0 || (!isBlueDay(day) && (state.rawHolidaySet.has(dateOf(day)) || !!SEOMU_HOLIDAYS[dateOf(day)])); }
 
 /* ============================================================
    급식인원 날짜별 배분
@@ -694,149 +336,98 @@ function allocateMealSlots(target){
   return selected;
 }
 
-function currentVendorTotal(){
-  return state.vendors.reduce((a,v)=>a+(v.count||0), 0);
-}
 
-function refreshPreviewLive(){
-  if (!state.year) return;
-  renderPreview();
-}
+/* ---------- 화면 ---------- */
+function show(on){ ['step2','step3','summarySection','outBar'].forEach(id=>$(id).classList.toggle('hidden', !on)); }
+function renderAll(){ renderVendors(); renderPreview(); }
+const currentVendorTotal = () => state.vendors.reduce((a,v)=>a+(v.count||0), 0);
+const unitPrice = () => +$('unitPrice').value > 0 ? Math.round(+$('unitPrice').value) : 9000;
 
 function renderPreview(){
-  const days = state.daysInMonth;
-  const target = currentVendorTotal();
-  const finalQualify = allocateMealSlots(target);
-  const employees = state.masterEmployees && state.masterEmployees.length ? state.masterEmployees : state.allEmployees;
-
-  let html = '<table class="preview-table"><thead><tr><th>연번</th><th>성명</th><th>계</th>';
-  for(let d=1; d<=days; d++){
-    const cls = isRedDay(d) ? 'sun' : (isBlueDay(d) ? 'sat' : '');
-    html += `<th class="${cls}">${d}</th>`;
-  }
+  const picked = allocateMealSlots(currentVendorTotal()), cell = (k,v,c) => `<div${c?` class="${c}"`:''}><dt>${k}</dt><dd>${v}</dd></div>`;
+  $('statsRow').innerHTML = cell('정산할 달', `${state.year}년 ${state.month}월`) + cell('급식 대상', won(state.maxMealCount)+'끼','main') + cell('직원', state.masterEmployees.length+'명') + cell('초과근무 기록', won(state.records.length)+'건');
+  $('notes').innerHTML = state.notes.length ? `<div class="callout warn" style="margin:0 0 14px">${state.notes.map(esc).join('<br>')}</div>` : '';
+  let html = `<table style="width:${146+state.daysInMonth*26}px"><colgroup><col style="width:34px"><col style="width:78px"><col style="width:34px">${'<col style="width:26px">'.repeat(state.daysInMonth)}</colgroup><thead><tr><th>연번</th><th>성명</th><th>계</th>`;
+  for (let d=1; d<=state.daysInMonth; d++) html += `<th class="${isRedDay(d)?'sun':isBlueDay(d)?'sat':''}">${d}</th>`;
   html += '</tr></thead><tbody>';
-  employees.forEach((emp, idx)=>{
-    const qualSet = finalQualify[emp] || new Set();
-    html += `<tr><td>${idx+1}</td><td>${emp}</td><td>${qualSet.size}</td>`;
-    for(let d=1; d<=days; d++){
-      const dateStr = `${state.year}-${String(state.month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-      html += qualSet.has(dateStr) ? '<td class="o-mark">O</td>' : '<td></td>';
-    }
+  state.masterEmployees.forEach((emp, i) => {
+    const got = picked[emp] || new Set(), can = state.mealQualify[emp] || new Set();
+    const gone = state.templateEmployees && !state.allEmployees.includes(emp);
+    html += `<tr><td>${i+1}</td><td>${esc(emp)}${gone?`<button type="button" class="out" data-out="${esc(emp)}" title="이번 달 기록이 없는 사람입니다. 명단에서 빼기" aria-label="${esc(emp)} 명단에서 빼기"></button>`:''}</td><td>${got.size||''}</td>`;
+    for (let d=1; d<=state.daysInMonth; d++){ const k = dateOf(d); html += got.has(k) ? '<td class="o">O</td>' : can.has(k) ? '<td class="q">·</td>' : '<td></td>'; }
     html += '</tr>';
   });
-  html += '</tbody></table>';
-  document.getElementById('previewWrap').innerHTML = html;
-
-  const noteTarget = target > 0 ? `현재 입력된 급식인원 합계 <b>${target}명</b> 기준으로 배분된 미리보기입니다.` : `급식처 단계에서 급식인원을 입력하면 그 인원수만큼 날짜별로 배분된 O표시를 미리 볼 수 있습니다.`;
-  const prevNote = document.getElementById('previewNote');
-  if (prevNote) prevNote.innerHTML = noteTarget;
+  $('previewWrap').innerHTML = html + '</tbody></table>';
 }
 
-/* ============================================================
-   2) 급식처 입력
-============================================================ */
+$('previewWrap').addEventListener('click', e=>{ const b = e.target.closest('[data-out]'); if (!b) return; state.left.add(b.dataset.out); updateMasterEmployees(); renderPreview(); seomuToast(`${b.dataset.out} 님을 명단에서 뺐습니다. 지난달 엑셀을 다시 넣으면 돌아옵니다.`); });
+
+/* ---------- 급식처 ---------- */
 function renderVendors(){
-  const body = document.getElementById('vendorBody');
-  body.innerHTML = '';
-  state.vendors.forEach((v, idx)=>{
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${idx+1}</td>
-      <td><input type="text" data-idx="${idx}" class="vendor-name" placeholder="예) 00식당" value="${v.name||''}"></td>
-      <td><input type="number" min="0" data-idx="${idx}" class="vendor-count" value="${v.count||''}"></td>
-      <td>9,000원</td>
-      <td class="vendor-amount">${((v.count||0)*9000).toLocaleString()}원</td>
-      <td class="row-actions">${state.vendors.length>1 ? `<button data-idx="${idx}" class="removeVendor"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>` : ''}</td>
-    `;
-    body.appendChild(tr);
-  });
-  body.querySelectorAll('.vendor-name').forEach(inp=>{
-    inp.addEventListener('input', e=>{ state.vendors[+e.target.dataset.idx].name = e.target.value; updateTotalBar(); });
-  });
-  body.querySelectorAll('.vendor-count').forEach(inp=>{
-    inp.addEventListener('input', e=>{
-      const idx = +e.target.dataset.idx;
-      state.vendors[idx].count = Math.max(0, parseInt(e.target.value)||0);
-      const tr = body.children[idx];
-      if (tr){
-        const amountCell = tr.querySelector('.vendor-amount');
-        if (amountCell) amountCell.textContent = (state.vendors[idx].count*9000).toLocaleString()+'원';
-      }
-      updateTotalBar();
-    });
-  });
-  body.querySelectorAll('.removeVendor').forEach(btn=>{
-    btn.addEventListener('click', e=>{
-      state.vendors.splice(+e.target.dataset.idx, 1);
-      renderVendors();
-    });
-  });
+  $('vendorBody').innerHTML = state.vendors.map((v,i)=>`<tr data-i="${i}"><td class="c">${i+1}</td><td><input type="text" class="vendor-name" list="vendorNames" placeholder="예: 왕궁식당" value="${esc(v.name)}" aria-label="${i+1}번 급식처"></td><td class="n"><input type="number" min="0" class="vendor-count" value="${v.count||''}" aria-label="${i+1}번 인원"></td><td class="n vendor-amount"></td><td>${state.vendors.length>1?`<button type="button" class="icon-btn danger removeVendor" aria-label="${i+1}번 급식처 지우기" title="이 줄 지우기"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>`:''}</td></tr>`).join('');
   updateTotalBar();
 }
-
-document.getElementById('addVendorBtn').addEventListener('click', ()=>{
-  state.vendors.push({name:'', count:0});
-  renderVendors();
+$('vendorBody').addEventListener('input', e=>{
+  const v = state.vendors[+e.target.closest('tr').dataset.i];
+  if (e.target.matches('.vendor-name')) v.name = e.target.value; else v.count = Math.max(0, parseInt(e.target.value)||0);
+  updateTotalBar(); schedulePreviewRefresh();
 });
-
+$('vendorBody').addEventListener('change', e=>{ if (e.target.matches('.vendor-count')) e.target.value = state.vendors[+e.target.closest('tr').dataset.i].count || ''; });
+$('vendorBody').addEventListener('click', e=>{
+  const x = e.target.closest('.removeVendor'); if (!x) return;
+  state.vendors.splice(+x.closest('tr').dataset.i, 1); renderAll();
+});
+$('addVendorBtn').addEventListener('click', ()=>{ state.vendors.push({name:'', count:0}); renderVendors(); $('vendorBody').lastElementChild.querySelector('input').focus(); });
 function updateTotalBar(){
-  const totalCount = state.vendors.reduce((a,v)=>a+(v.count||0),0);
-  const totalAmount = totalCount*9000;
-  const bar = document.getElementById('totalBar');
-  const diff = state.maxMealCount - totalCount;
-  let msg = `입력한 급식인원 합계: <b>${totalCount}명</b> · 지급액 합계: <b>${totalAmount.toLocaleString()}원</b> · 최대 가능: ${state.maxMealCount}명`;
-  if (diff < 0){
-    bar.className = 'total-bar over';
-    msg += ` &nbsp;최대치보다 <b>${-diff}명</b> 초과했습니다.`;
-  } else {
-    bar.className = 'total-bar ok';
-    msg += ` &nbsp;(남음 ${diff}명)`;
-  }
-  bar.innerHTML = msg;
-  schedulePreviewRefresh();
+  const n = currentVendorTotal(), p = unitPrice(), left = state.maxMealCount - n;
+  $('vendorBody').querySelectorAll('.vendor-amount').forEach((td,i)=>{ td.textContent = won((state.vendors[i].count||0)*p); });
+  $('used').classList.toggle('over', left<0); $('used').querySelector('.prog').classList.toggle('bad', left<0);
+  $('used').querySelector('i').style.width = state.maxMealCount ? Math.min(100, n/state.maxMealCount*100)+'%' : '0';
+  $('usedSay').textContent = left<0 ? `급식 대상은 ${won(state.maxMealCount)}끼인데 ${won(n)}명을 적었습니다. ${won(-left)}명을 줄여 주세요.` : `급식 대상 ${won(state.maxMealCount)}끼 가운데 ${won(n)}끼를 적었습니다. ${won(left)}끼가 남습니다.`;
+  $('outSay').textContent = n ? `${state.vendors.filter(v=>v.count>0).length}곳, ${won(n)}명, ${won(n*p)}원` : '급식처와 인원을 적으면 내려받을 수 있습니다.';
+  $('generateBtn').disabled = !n;
 }
-
-let previewDebounceTimer = null;
-function schedulePreviewRefresh(){
-  if (previewDebounceTimer) clearTimeout(previewDebounceTimer);
-  previewDebounceTimer = setTimeout(refreshPreviewLive, 250);
+let previewTimer = null;
+function schedulePreviewRefresh(){ clearTimeout(previewTimer); previewTimer = setTimeout(()=>{ if (state.year) renderPreview(); }, 200); }
+$('unitPrice').addEventListener('input', updateTotalBar);
+$('unitPrice').addEventListener('change', ()=>{ $('unitPrice').value = unitPrice(); updateTotalBar(); });
+[['officerRank'],['officerName'],['unitPrice','9000']].forEach(([id,dft])=>{ // 확인자와 단가는 다음 달에도 같으므로 기억한다
+  const el = $(id); try{ el.value = localStorage.getItem('meal_'+id) || dft || ''; }catch(e){}
+  el.addEventListener('change', ()=>{ try{ localStorage.setItem('meal_'+id, el.value); }catch(e){} });
+});
+/* 전에 적은 급식처 이름을 골라 쓰게 한다 */
+function suggest(more){
+  let a = []; try{ a = JSON.parse(localStorage.getItem('meal_vendors')||'[]'); }catch(e){}
+  a = [...new Set((more||[]).concat(a))].slice(0,30); try{ localStorage.setItem('meal_vendors', JSON.stringify(a)); }catch(e){}
+  $('vendorNames').innerHTML = a.map(n=>`<option value="${esc(n)}">`).join('');
 }
+suggest();
 
-/* ============================================================
-   4) 엑셀 생성
-============================================================ */
+/* ---------- 엑셀 ---------- */
 function colLetter(n){
   let s=''; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s;
 }
 
-document.getElementById('generateBtn').addEventListener('click', async ()=>{
-  const btn = document.getElementById('generateBtn');
-  const vendors = state.vendors.filter(v => v.name && v.count > 0);
-  if (vendors.length === 0){
-    showStatus('generateStatus', '급식처와 인원을 최소 1건 이상 입력해주세요.', 'error');
-    return;
-  }
-  btn.disabled = true; btn.textContent = '생성 중...';
+$('generateBtn').addEventListener('click', async ()=>{
+  const btn = $('generateBtn'), vs = state.vendors.map(v=>({name:v.name.trim(), count:v.count||0})), n = currentVendorTotal();
+  const noName = vs.findIndex(v=>v.count>0 && !v.name), noCount = vs.filter(v=>v.name && !v.count).map(v=>v.name);
+  if (noName >= 0){ alert(`${noName+1}번째 줄(${vs[noName].count}명)에 급식처 이름이 없습니다. 이름을 적거나 줄을 지워 주세요.`); $('vendorBody').children[noName].querySelector('input').focus(); return; }
+  const ask = [];
+  if (n > state.maxMealCount) ask.push(`급식 대상은 ${state.maxMealCount}끼인데 ${n}명을 적었습니다. 확인서의 인원과 상세내역의 O 개수가 서로 다르게 나옵니다.`);
+  if (noCount.length) ask.push(`인원이 없는 급식처는 빠집니다: ${noCount.join(', ')}`);
+  if (ask.length && !(await seomuConfirm(ask.join('\n')+'\n\n이대로 내려받을까요?', {title:'확인할 것이 있습니다', ok:'그대로 내려받기'}))) return;
+  btn.disabled = true;
   try{
-    const buf = await buildWorkbook(vendors);
-    const blob = new Blob([buf], {type:'application/octet-stream'});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${state.year}. ${state.month}월 급식비 지급내역.xlsx`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showStatus('generateStatus', '엑셀 파일이 다운로드되었습니다.', 'success');
-  }catch(err){
-    console.error(err);
-    showStatus('generateStatus', '엑셀 생성 중 오류: ' + err.message, 'error');
-  }finally{
-    btn.disabled = false; btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M7 10l5 5 5-5"></path><path d="M12 15V3"></path></svg> 정산 엑셀 다운로드';
-  }
+    await seomuNeed('exceljs');
+    const vendors = vs.filter(v=>v.count>0);
+    seomuSave(await buildWorkbook(vendors), `${state.year}. ${state.month}월 급식비 지급내역.xlsx`);
+    suggest(vendors.map(v=>v.name));
+  }catch(err){ console.error(err); alert('엑셀을 만들지 못했습니다.\n'+seomuWhy(err)); }
+  btn.disabled = false;
 });
 
 async function buildWorkbook(vendors){
-  const { year, month, daysInMonth, records } = state;
+  const { year, month, daysInMonth, records } = state, price = unitPrice();
   const vendorTotal = vendors.reduce((a,v)=>a+(v.count||0), 0);
   const mealQualify = allocateMealSlots(vendorTotal); // 실제 지급 인원수만큼 날짜별로 배분된 O표시
   const allEmployees = state.masterEmployees && state.masterEmployees.length ? state.masterEmployees : state.allEmployees;
@@ -852,12 +443,12 @@ async function buildWorkbook(vendors){
   const t1 = ws1.getCell('A2');
   t1.value = `${year}년 ${month}월 급식확인서`;
   t1.font = {name:'맑은 고딕', size:20, bold:true};
-  t1.alignment = {horizontal:'center', vertical:'center'};
+  t1.alignment = {horizontal:'center', vertical:'middle'};
   ws1.getRow(2).height = 28.5;
 
   ws1.getCell('G3').value = '(단위 : 명/원)';
   ws1.getCell('G3').font = {name:'맑은 고딕', size:12};
-  ws1.getCell('G3').alignment = {horizontal:'right', vertical:'center'};
+  ws1.getCell('G3').alignment = {horizontal:'right', vertical:'middle'};
   ws1.getRow(3).height = 27;
 
   const headers1 = ['연번','기간','급식처','급식인원','단가','지급액','비고'];
@@ -866,7 +457,7 @@ async function buildWorkbook(vendors){
     const c = hRow.getCell(i+1);
     c.value = h;
     c.font = {name:'맑은 고딕', size:12, bold:true};
-    c.alignment = {horizontal:'center', vertical:'center'};
+    c.alignment = {horizontal:'center', vertical:'middle'};
     c.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFFFFF99'}};
     c.border = {top:{style:'medium'}, bottom:{style:'double'}, left:{style:i===0?'medium':'thin'}, right:{style:i===6?'medium':'thin'}};
   });
@@ -875,12 +466,12 @@ async function buildWorkbook(vendors){
   const vendorCount = vendors.length;
   const lastDataRow = 5 + vendorCount;
   const tRow = ws1.getRow(5);
-  const totalsVals = ['','계',{f:`COUNTA(C6:C${lastDataRow})`},{f:`SUM(D6:D${lastDataRow})`},'',{f:`SUM(F6:F${lastDataRow})`},''];
+  const totalsVals = ['','계',{f:`COUNTA(C6:C${lastDataRow})`,r:vendorCount},{f:`SUM(D6:D${lastDataRow})`,r:vendorTotal},'',{f:`SUM(F6:F${lastDataRow})`,r:vendorTotal*price},''];
   totalsVals.forEach((v,i)=>{
     const c = tRow.getCell(i+1);
-    c.value = (v && v.f) ? {formula:v.f} : v;
+    c.value = (v && v.f) ? {formula:v.f, result:v.r} : v; if (i>1) c.numFmt = '#,##0';
     c.font = {name:'맑은 고딕', size:12, bold:true};
-    c.alignment = {horizontal: i===5?'right':'center', vertical:'center'};
+    c.alignment = {horizontal: i===5?'right':'center', vertical:'middle'};
     c.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFCCFFFF'}};
     c.border = {top:{style:'double'}, bottom:{style:'medium'}, left:{style:i===0?'medium':'thin'}, right:{style:i===6?'medium':'thin'}};
   });
@@ -889,12 +480,12 @@ async function buildWorkbook(vendors){
   vendors.forEach((v, idx)=>{
     const r = 6+idx;
     const row = ws1.getRow(r);
-    const vals = [idx+1, `${year}.${month}.`, v.name, v.count, 9000, {f:`D${r}*9000`}, ''];
+    const vals = [idx+1, `${year}.${month}.`, v.name, v.count, price, {f:`D${r}*E${r}`,r:v.count*price}, ''];
     vals.forEach((val,i)=>{
       const c = row.getCell(i+1);
-      c.value = (val && val.f) ? {formula:val.f} : val;
+      c.value = (val && val.f) ? {formula:val.f, result:val.r} : val; if (i>2) c.numFmt = '#,##0';
       c.font = {name:'맑은 고딕', size:12};
-      c.alignment = {horizontal: i===5?'right':'center', vertical:'center'};
+      c.alignment = {horizontal: i===5?'right':'center', vertical:'middle'};
       const isLast = idx === vendorCount-1;
       c.border = {top:{style:'thin'}, bottom:{style: isLast?'medium':'thin'}, left:{style:i===0?'medium':'thin'}, right:{style:i===6?'medium':'thin'}};
     });
@@ -907,21 +498,21 @@ async function buildWorkbook(vendors){
   const noteCell = ws1.getCell(`A${noteRow}`);
   noteCell.value = '상기와 같이 식사를 제공하였음을 확인함.';
   noteCell.font = {name:'맑은 고딕', size:14};
-  noteCell.alignment = {horizontal:'right', vertical:'center'};
+  noteCell.alignment = {horizontal:'right', vertical:'middle'};
   ws1.getRow(noteRow).height = 24.75;
 
   const dateRow = noteRow+2;
   ws1.mergeCells(`B${dateRow}:G${dateRow}`);
   ws1.getCell(`B${dateRow}`).value = `${year}.  ${month}.     .`;
   ws1.getCell(`B${dateRow}`).font = {name:'맑은 고딕', size:14};
-  ws1.getCell(`B${dateRow}`).alignment = {horizontal:'center', vertical:'center'};
+  ws1.getCell(`B${dateRow}`).alignment = {horizontal:'center', vertical:'middle'};
   ws1.getRow(dateRow).height = 24.75;
 
   const confirmerRow = dateRow+1;
   ws1.mergeCells(`B${confirmerRow}:G${confirmerRow}`);
   ws1.getCell(`B${confirmerRow}`).value = '확인자 : 일상경비출납원';
   ws1.getCell(`B${confirmerRow}`).font = {name:'맑은 고딕', size:14};
-  ws1.getCell(`B${confirmerRow}`).alignment = {horizontal:'right', vertical:'center'};
+  ws1.getCell(`B${confirmerRow}`).alignment = {horizontal:'right', vertical:'middle'};
   ws1.getRow(confirmerRow).height = 29.25;
 
   const officerRank = document.getElementById('officerRank').value.trim();
@@ -930,8 +521,10 @@ async function buildWorkbook(vendors){
   ws1.mergeCells(`B${signRow}:G${signRow}`);
   ws1.getCell(`B${signRow}`).value = ` ${officerRank} ${officerName} (인)`;
   ws1.getCell(`B${signRow}`).font = {name:'맑은 고딕', size:14};
-  ws1.getCell(`B${signRow}`).alignment = {horizontal:'right', vertical:'center'};
+  ws1.getCell(`B${signRow}`).alignment = {horizontal:'right', vertical:'middle'};
   ws1.getRow(signRow).height = 31.5;
+
+  ws1.pageSetup = {orientation:'portrait', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, horizontalCentered:true};
 
   /* ---------- Sheet2 : 급식지급 상세내역 ---------- */
   const ws2 = wb.addWorksheet('급식지급 상세내역', {views:[{showGridLines:false, view:'pageBreakPreview'}]});
@@ -949,7 +542,7 @@ async function buildWorkbook(vendors){
   const t2 = ws2.getCell(1,1);
   t2.value = `${year}년 ${month}월 급식지급 상세내역`;
   t2.font = {name:'맑은 고딕', size:16, bold:true};
-  t2.alignment = {horizontal:'center', vertical:'center'};
+  t2.alignment = {horizontal:'center', vertical:'middle'};
   ws2.getRow(1).height = 26.25;
   ws2.getRow(2).height = 14.25;
 
@@ -970,7 +563,7 @@ async function buildWorkbook(vendors){
     const cell = row3.getCell(c);
     if (!cell.font) cell.font = {name:'맑은 고딕', size:9, bold:true};
     cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFCCFFFF'}};
-    cell.alignment = {horizontal:'center', vertical:'center', wrapText: c===3};
+    cell.alignment = {horizontal:'center', vertical:'middle', wrapText: c===3};
     cell.border = {top:{style:'medium'}, bottom:{style:'double'}, left:{style:c===1?'medium':'thin'}, right:{style:'thin'}};
   }
 
@@ -979,40 +572,42 @@ async function buildWorkbook(vendors){
   const row4 = ws2.getRow(4);
   row4.height = 27.75;
   row4.getCell(1).value = '';
-  row4.getCell(2).value = {formula:`COUNTA(B5:B${lastEmployeeRow})&"명"`};
-  row4.getCell(3).value = {formula:`SUM(C5:C${lastEmployeeRow})`};
+  const marks = day => employees.filter(n => (mealQualify[n]||new Set()).has(dateOf(day))).length, allMarks = employees.reduce((a,n)=>a+(mealQualify[n]||new Set()).size, 0);
+  row4.getCell(2).value = {formula:`COUNTA(B5:B${lastEmployeeRow})&"명"`, result:employees.length+'명'};
+  row4.getCell(3).value = {formula:`SUM(C5:C${lastEmployeeRow})`, result:allMarks};
   for (let day=1; day<=daysInMonth; day++){
     const c = firstDayCol+day-1;
     const L = colLetter(c);
-    row4.getCell(c).value = {formula:`COUNTIF(${L}5:${L}${lastEmployeeRow},"O")`};
+    row4.getCell(c).value = {formula:`COUNTIF(${L}5:${L}${lastEmployeeRow},"O")`, result:marks(day)};
   }
   for (let c=1; c<=lastDayCol; c++){
     const cell = row4.getCell(c);
     cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFFFFF99'}};
     cell.font = {name:'맑은 고딕', size:9, bold:true};
-    cell.alignment = {horizontal:'center', vertical:'center'};
+    cell.alignment = {horizontal:'center', vertical:'middle'};
     cell.border = {top:{style:'double'}, bottom:{style:'medium'}, left:{style:c===1?'medium':'thin'}, right:{style:'thin'}};
   }
   const lastDayColLetter = colLetter(lastDayCol);
   const totalColLetter = colLetter(totalCol);
-  row4.getCell(totalCol).value = {formula:`SUM(D4:${lastDayColLetter}4)`};
-  row4.getCell(checkCol).value = {formula:`IF(${totalColLetter}4=C4,"Ok","안맞아요")`};
+  row4.getCell(totalCol).value = {formula:`SUM(D4:${lastDayColLetter}4)`, result:allMarks};
+  row4.getCell(checkCol).value = {formula:`IF(${totalColLetter}4=C4,"Ok","안맞아요")`, result:'Ok'};
   row4.getCell(checkCol).font = {name:'맑은 고딕', size:9, bold:true, color:{argb:'FF0000FF'}};
-  row4.getCell(checkCol).alignment = {horizontal:'center', vertical:'center'};
+  row4.getCell(checkCol).alignment = {horizontal:'center', vertical:'middle'};
 
   employees.forEach((emp, idx)=>{
     const rr = 5+idx;
     const row = ws2.getRow(rr);
     row.height = 20;
     row.getCell(1).value = idx+1;
-    row.getCell(1).alignment = {horizontal:'center', vertical:'center'};
+    [1,2,3].forEach(i=>{ row.getCell(i).font = {name:'맑은 고딕', size:9}; });
+    row.getCell(1).alignment = {horizontal:'center', vertical:'middle'};
     row.getCell(1).border = {top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'medium'}, right:{style:'thin'}};
     row.getCell(2).value = emp;
-    row.getCell(2).alignment = {horizontal:'center', vertical:'center'};
+    row.getCell(2).alignment = {horizontal:'center', vertical:'middle'};
     row.getCell(2).border = {top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'thin'}, right:{style:'thin'}};
-    row.getCell(3).value = {formula:`COUNTIF(D${rr}:${lastDayColLetter}${rr},"O")`};
+    row.getCell(3).value = {formula:`COUNTIF(D${rr}:${lastDayColLetter}${rr},"O")`, result:(mealQualify[emp]||new Set()).size};
     row.getCell(3).fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFCCFFFF'}};
-    row.getCell(3).alignment = {horizontal:'center', vertical:'center'};
+    row.getCell(3).alignment = {horizontal:'center', vertical:'middle'};
     row.getCell(3).border = {top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'thin'}, right:{style:'thin'}};
     const qualSet = mealQualify[emp] || new Set();
     for (let day=1; day<=daysInMonth; day++){
@@ -1022,10 +617,13 @@ async function buildWorkbook(vendors){
       cell.value = qualSet.has(dateStr) ? 'O' : '';
       cell.font = {name:'맑은 고딕', size:9, bold:true, color:{argb:'FF2F6FED'}};
       cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFFFFFFF'}};
-      cell.alignment = {horizontal:'center', vertical:'center'};
+      cell.alignment = {horizontal:'center', vertical:'middle'};
       cell.border = {top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'thin'}, right:{style: c===lastDayCol?'medium':'thin'}};
     }
   });
+
+  // 한 달이 가로 한 쪽에 들어가게. 맨 오른쪽 '맞는지 보는 칸'은 인쇄하지 않는다
+  ws2.pageSetup = {orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'1:4', printArea:`A1:${lastDayColLetter}${lastEmployeeRow}`};
 
   /* ---------- Sheet3 : 초과근무내역 ---------- */
   const ws3 = wb.addWorksheet('초과근무내역', {views:[{showGridLines:false, view:'pageBreakPreview'}]});
@@ -1037,7 +635,7 @@ async function buildWorkbook(vendors){
   const t3 = ws3.getCell('A1');
   t3.value = `초과근무 내역(${year}. ${month}.)`;
   t3.font = {name:'맑은 고딕', size:18, bold:true};
-  t3.alignment = {horizontal:'center', vertical:'center'};
+  t3.alignment = {horizontal:'center', vertical:'middle'};
   ws3.getRow(1).height = 44.25;
 
   const headers3 = ['No.','근무일자','부서','직급','성명','휴일구분','출근(실제)','퇴근(실제)','총초과(분)','근무내역'];
@@ -1046,7 +644,7 @@ async function buildWorkbook(vendors){
     const c = hRow3.getCell(i+1);
     c.value = h;
     c.font = {name:'맑은 고딕', size:11, bold:true};
-    c.alignment = {horizontal:'center', vertical:'center'};
+    c.alignment = {horizontal:'center', vertical:'middle'};
     c.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFFFFFCC'}};
     c.border = {top:{style:'thin'}, bottom:{style:'thin'}, left:{style:'thin'}, right:{style:'thin'}};
   });
@@ -1067,33 +665,16 @@ async function buildWorkbook(vendors){
       const c = row.getCell(i+1);
       c.value = val;
       c.font = {name:'맑은 고딕', size:10};
-      c.alignment = {horizontal:aligns[i], vertical:'center'};
+      c.alignment = {horizontal:aligns[i], vertical:'middle'};
       c.border = {bottom:{style:'thin'}, left:{style:'thin'}, right:{style:'thin'}};
     });
   });
 
+  ws3.pageSetup = {orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'1:2'};
   return await wb.xlsx.writeBuffer();
 }
-</script>
 
-<script>
-(function(){
-  function post(){
-    try{
-      var h = (function(){var b=document.body,cs=getComputedStyle(b);return Math.ceil(b.getBoundingClientRect().height+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0));})();
-      window.parent.postMessage({__tabHeight:h, __tabId:'meal'}, '*');
-    }catch(e){}
-  }
-  window.addEventListener('load', post);
-  window.addEventListener('resize', post);
-  document.addEventListener('input', post, true);
-  document.addEventListener('click', function(){ setTimeout(post, 60); }, true);
-  if(window.MutationObserver){
-    new MutationObserver(post).observe(document.body, {childList:true, subtree:true, attributes:true});
-  }
-  setInterval(post, 400);
-})();
+window.addEventListener('load', ()=>{ seomuLoad('xlsx'); seomuLoad('exceljs'); }); // 첫 파일을 바로 읽을 수 있게 미리 받아 둔다
 </script>
 </body>
-
 </html>

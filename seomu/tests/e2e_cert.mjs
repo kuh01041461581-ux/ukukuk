@@ -18,17 +18,18 @@ const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('제출양식'), B = { s
 ws.mergeCells('A1:H1'); const form = path.join(tmp, 'form.xlsx'); await wb.xlsx.writeFile(form);
 
 const pg = await b.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }); let errs = [];
-pg.on('dialog', d => { console.log('DIALOG', d.message()); d.accept(); }); pg.on('pageerror', e => errs.push(e.message));
+pg.on('pageerror', e => errs.push(e.message));
 await pg.goto('file://' + dist + '#cert');
 const fr = await (await pg.locator('#frame-cert').elementHandle()).contentFrame();
-await fr.waitForSelector('#fileInput', { state: 'attached', timeout: 60000 }); await fr.waitForFunction(() => window.ExcelJS && window.pdfjsLib, null, { timeout: 60000 }); await pg.waitForTimeout(800);
-await fr.setInputFiles('#fileInput', pdfs.map((f, i) => ({ name: ['총무과_수료증1.pdf', 'scan02.pdf', '붙임1. 묶음.pdf'][i], mimeType: 'application/pdf', buffer: fs.readFileSync(f) }))); await fr.setInputFiles('#tplFileInput', form); await fr.waitForSelector('#tplColsBtn:not([hidden])');
-console.log(await fr.textContent('#tplCustomInfo')); if (shots) await pg.screenshot({ path: shots + '/cert1.png' });
+await fr.waitForSelector('#fileInput', { state: 'attached', timeout: 60000 }); await pg.waitForTimeout(400);
+await fr.setInputFiles('#fileInput', pdfs.map((f, i) => ({ name: ['총무과_수료증1.pdf', 'scan02.pdf', '붙임1. 묶음.pdf'][i], mimeType: 'application/pdf', buffer: fs.readFileSync(f) }))); await fr.setInputFiles('#tplFileInput', form); await fr.waitForSelector('#tplColsBtn');
+console.log(await fr.textContent('#forms')); if (shots) await pg.screenshot({ path: shots + '/cert1.png' });
 await fr.click('#tplColsBtn'); if (shots) await pg.screenshot({ path: shots + '/cert2.png' });
 const picks = await fr.$$eval('#colsBody select', x => x.map(s => s.value)); await fr.click('#colsSaveBtn');
-await fr.click('#startBtn'); await fr.waitForFunction(() => document.querySelectorAll('#resultsTableBody tr').length === 4, null, { timeout: 30000 }).catch(async () => { console.log(errs, await fr.textContent('#logEl')); process.exit(1); }); await pg.waitForTimeout(1200);
-const cells = await fr.$$eval('#resultsTableBody tr', t => t.map(r => [...r.children].map(c => c.querySelector('input') ? c.querySelector('input').value : c.textContent.trim()).slice(1, 8))); console.log(cells);
-const [dl] = await Promise.all([pg.waitForEvent('download'), fr.click('#downloadBtn')]); const out = path.join(tmp, 'out.xlsx'); await dl.saveAs(out);
+// 넣으면 바로 읽기 시작한다. 세 파일에서 네 사람
+await fr.waitForFunction(() => rows.length === 4 && rows.every(r => r.read), null, { timeout: 40000 }).catch(async () => { console.log(errs, await fr.textContent('#say')); process.exit(1); }); await pg.waitForTimeout(300);
+const cells = await fr.$$eval('#resultsTableBody tr.a', t => t.map(r => [...r.querySelectorAll('[data-key]')].map(c => c.value))); console.log(cells);
+const down = pg.waitForEvent('download'); await fr.click('#downloadBtn'); await pg.waitForTimeout(300); if (await pg.locator('#msgOk').isVisible()) { console.log('확인 창:', await pg.textContent('#msgB')); await pg.click('#msgOk'); } const dl = await down; const out = path.join(tmp, 'out.xlsx'); await dl.saveAs(out);
 await pg.waitForTimeout(500); if (shots) { await pg.screenshot({ path: shots + '/cert3.png' }); fs.copyFileSync(out, shots + '/cert_out.xlsx'); }
 const rep = await fr.textContent('#exportReport'); console.log(rep);
 const w = new ExcelJS.Workbook(); await w.xlsx.readFile(out); const got = []; w.worksheets[0].eachRow(r => got.push(Array.from(r.values).slice(1).map(v => v === undefined ? null : v))); console.log(got);

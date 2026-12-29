@@ -2,186 +2,110 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>HWPX 이미지 압축 도구 v2</title>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>한글 문서 이미지 압축</title>
 <style>
-  body { font-family: "Malgun Gothic", sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; color: #222; }
-  h1 { font-size: 22px; }
-  .box { border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-bottom: 16px; }
-  label { display: block; margin: 12px 0 4px; font-weight: bold; font-size: 14px; }
-  label.chk { font-weight: normal; display: flex; align-items: flex-start; gap: 6px; margin: 8px 0; }
-  label.chk input { margin-top: 3px; }
-  input[type=file] { display: block; margin: 10px 0; }
-  input[type=range] { width: 100%; }
-  select { padding: 6px; font-size: 14px; }
-  button { background: #2f6fed; color: white; border: none; padding: 10px 18px; border-radius: 6px; font-size: 15px; cursor: pointer; }
-  button:disabled { background: #aaa; cursor: not-allowed; }
-  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
-  th, td { border-bottom: 1px solid #eee; padding: 6px 4px; text-align: right; }
-  th:first-child, td:first-child { text-align: left; word-break: break-all; }
-  .muted { color: #777; font-size: 13px; }
-  #summary { margin-top: 14px; font-weight: bold; }
-  #downloadBtn { display: none; margin-top: 14px; background: #16a34a; }
-</style>
-<style id="seomu-tool">
-button{min-height:32px;padding:0 12px;background:var(--u-primary);color:#fff;border:1px solid var(--u-primary);border-radius:var(--u-r-ctl);font-size:13px;font-weight:500;cursor:pointer;transition:background .12s ease;}
-button:hover:not(:disabled){background:var(--u-primary-hover);}
-button:disabled{opacity:.45;cursor:not-allowed;}
-body{max-width:none !important;margin:0 !important;padding:0 0 40px !important;}
-body > h1{display:none !important;}
-input[type=file]{width:100%;max-width:420px;}
-.box label{display:block;margin-top:14px;}
-.box label:first-child{margin-top:0;}
-html body .box > .step-title{margin-bottom:12px !important;}
-#runBtn{margin-top:14px;min-height:36px;padding:0 20px;}
-#preset{min-width:260px;}
-.box label.chk{display:flex;align-items:center;gap:8px;font-weight:400 !important;}
-th,td{border-bottom:1px solid var(--u-border);}
-</style>
-<style id="seomu-common">
 /*@include common.css*/
-
+/* ---- 이미지 압축에만 있는 것 ---- */
+#presetSay{margin:10px 0 0;font-size:13px;color:var(--u-text2);}
+.fine{display:grid;gap:14px;max-width:560px;}
+.fine .r{display:grid;grid-template-columns:150px minmax(0,1fr) 72px;gap:12px;align-items:center;font-size:13.5px;} .fine output{text-align:right;font-variant-numeric:tabular-nums;color:var(--u-text2);}
+/* 원래 크기와 줄인 크기를 같은 자로 견준다 */
+.scale{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:center;max-width:760px;margin:0;font-size:13.5px;}
+.scale dt{color:var(--u-text2);} .scale dd{display:flex;align-items:center;gap:12px;margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.scale dd::before{content:"";width:calc((100% - 230px) * var(--v));min-width:4px;height:14px;border-radius:3px;background:var(--u-press);} .scale .new dd::before,.scale dd.new::before{background:var(--u-primary);}
+.scale dd small{font-size:13px;font-weight:500;color:var(--u-ok);}
+#resultTable{margin-top:14px;max-width:900px;} #resultTable table{min-width:680px;}
+@media (max-width:560px){.fine .r{grid-template-columns:1fr auto;}.fine .r input{grid-column:1/-1;grid-row:2;}}
 </style>
 <script>
 /*@include common.js*/
-
-</script></head>
+/*@include hwpxedit.js*/
+</script>
+</head>
 <body>
-<h1>HWPX 이미지 압축 도구 v2</h1>
 
-<div class="box">
-  <div class="step-title"><span class="step-badge">1</span>HWPX 파일 넣기</div>
-  <div class="dropzone" id="dropZone"><b id="dropName">HWPX 파일을 끌어다 놓거나 눌러서 고르세요</b><div class="muted" style="margin-top:4px;">.hwpx · 원본은 그대로 두고 새 파일로 받습니다</div></div>
-  <input type="file" id="fileInput" accept=".hwpx" hidden style="display:none">
+<section class="sec">
+  <div class="sec-h"><h2><span class="no">1</span>한글 문서</h2><p>원본은 그대로 두고 새로 만듭니다.</p></div>
+  <div class="sec-b pick">
+    <div class="files" id="fileChip"></div>
+    <div class="drop" id="dropZone"><div class="t"><b data-again="다른 파일로 바꾸기">HWPX 파일을 끌어다 놓거나 눌러서 고르세요</b><small>옛 형식(.hwp)은 한글에서 [다른 이름으로 저장]으로 HWPX로 바꾼 뒤 넣어 주세요.</small></div><input type="file" id="fileInput" accept=".hwpx"></div>
+  </div>
+</section>
 
-</div>
-<div class="box">
-  <div class="step-title"><span class="step-badge">2</span>압축 강도 고르기</div>
-  <select id="preset">
-    <option value="balanced">균형 (150dpi, JPEG 75%)</option>
-    <option value="strong">강력 (110dpi, JPEG 60%)</option>
-    <option value="max">최대 (96dpi, JPEG 50%)</option>
-    <option value="custom">직접 설정</option>
-  </select>
+<section class="sec">
+  <div class="sec-h"><h2><span class="no">2</span>줄이는 정도</h2></div>
+  <div class="sec-b">
+    <div class="seg" id="preset" role="radiogroup" aria-label="줄이는 정도">
+      <label><input type="radio" name="preset" value="balanced" checked><span>보통</span></label>
+      <label><input type="radio" name="preset" value="strong"><span>강하게</span></label>
+      <label><input type="radio" name="preset" value="max"><span>최대한</span></label>
+      <label><input type="radio" name="preset" value="custom"><span>직접 설정</span></label>
+    </div>
+    <p id="presetSay"></p>
+    <details class="fold" id="fine"><summary>자세한 설정</summary><div class="fine">
+      <label class="r"><span>해상도</span><input type="range" id="dpiRange" min="72" max="300" step="2" value="150"><output id="dpiVal"></output></label>
+      <label class="r"><span>긴 쪽 최대 길이</span><input type="range" id="dimRange" min="400" max="3000" step="8" value="1600"><output id="dimVal"></output></label>
+      <label class="r"><span>사진 품질</span><input type="range" id="qRange" min="30" max="95" step="5" value="75"><output id="qVal"></output></label>
+      <label class="chk"><input type="checkbox" id="autoDpi" checked><span>문서에 놓인 크기에 맞춰 줄이기<small>보이는 크기보다 큰 사진만 줄입니다. 용량이 가장 많이 줄어드는 설정입니다.</small></span></label>
+      <label class="chk"><input type="checkbox" id="png2jpg" checked><span>사진으로 된 PNG, BMP를 JPEG로 바꾸기<small>용량이 40% 넘게 줄 때만 바꿉니다. 투명한 그림, 도표, 화면 캡처는 그대로 둡니다.</small></span></label>
+    </div></details>
+  </div>
+</section>
 
-  <details class="fold" id="fine"><summary>자세한 설정</summary>
-  <label class="chk"><input type="checkbox" id="autoDpi" checked>
-    <span>문서 내 표시 크기 기준으로 자동 축소 (실제 인쇄/화면 크기보다 큰 해상도 제거 — 압축률에 가장 큰 효과)</span></label>
+<section class="sec wide hidden" id="resultBox">
+  <div class="sec-h"><h2><span class="no done">3</span>결과</h2><p id="summary"></p></div>
+  <div class="sec-b">
+    <dl class="scale"><dt>원래</dt><dd id="sizeOld"></dd><dt>줄인 뒤</dt><dd id="sizeNew" class="new"></dd></dl>
+    <div class="tbl" id="resultTable"><table><colgroup><col><col style="width:236px"><col style="width:92px"><col style="width:92px"><col style="width:112px"></colgroup><thead><tr><th>사진</th><th>크기(px)</th><th class="n">원래</th><th class="n">줄인 뒤</th><th class="n">줄어든 비율</th></tr></thead><tbody></tbody></table></div>
+    <div class="note" id="extra"></div>
+  </div>
+</section>
 
-  <label>목표 DPI: <span id="dpiVal">150</span></label>
-  <input type="range" id="dpiRange" min="72" max="300" step="6" value="150">
-
-  <label>이미지 최대 가로/세로 크기(상한): <span id="dimVal">1600</span>px</label>
-  <input type="range" id="dimRange" min="400" max="3000" step="100" value="1600">
-
-  <label>JPEG 압축 품질: <span id="qVal">75</span>%</label>
-  <input type="range" id="qRange" min="30" max="95" step="5" value="75">
-
-  <label class="chk"><input type="checkbox" id="png2jpg" checked>
-    <span>사진형 PNG/BMP/TIFF를 JPEG로 자동 변환 (용량이 40% 이상 줄 때만 적용, 투명 이미지·도표·캡처 화면은 PNG 유지)</span></label>
-
-  </details>
-  <button id="runBtn" class="btn-lg" disabled>압축 시작</button>
-  <div id="status" class="muted"></div>
-</div>
-
-<div class="box" id="resultBox" style="display:none">
-  <div id="summary"></div>
-  <table id="resultTable">
-    <thead><tr><th>이미지</th><th>크기(px)</th><th>원본</th><th>압축 후</th><th>절감률</th></tr></thead>
-    <tbody></tbody>
-  </table>
-  <button id="downloadBtn">압축한 HWPX 내려받기</button>
-</div>
+<div class="bar"><span class="say" id="status">한글 문서를 넣으면 시작할 수 있습니다.</span><button type="button" class="btn" id="runBtn" disabled>압축하기</button><button type="button" class="btn hidden" id="downloadBtn">압축한 문서 내려받기</button></div>
 
 <script>
 const $ = id => document.getElementById(id);
-const fileInput = $('fileInput'), runBtn = $('runBtn');
-const dimRange = $('dimRange'), qRange = $('qRange'), dpiRange = $('dpiRange');
-const dimVal = $('dimVal'), qVal = $('qVal'), dpiVal = $('dpiVal');
-const preset = $('preset'), autoDpi = $('autoDpi'), png2jpg = $('png2jpg');
-const statusEl = $('status'), resultBox = $('resultBox');
-const resultTable = document.querySelector('#resultTable tbody');
-const summary = $('summary'), downloadBtn = $('downloadBtn');
-
-let selectedFile = null;
-let outputBlob = null;
-
 const PRESETS = {
-  balanced: { dpi: 150, dim: 1600, q: 75 },
-  strong:   { dpi: 110, dim: 1280, q: 60 },
-  max:      { dpi: 96,  dim: 1024, q: 50 }
+  balanced: { dpi: 150, dim: 1600, q: 75, say: '화면으로 보거나 A4로 인쇄해도 차이를 느끼기 어렵습니다.' },
+  strong:   { dpi: 110, dim: 1280, q: 60, say: '메일이나 온나라에 붙이기 좋은 크기입니다. 크게 확대하면 조금 흐립니다.' },
+  max:      { dpi: 96,  dim: 1024, q: 50, say: '화면으로만 볼 문서에 알맞습니다. 인쇄하면 흐릴 수 있습니다.' },
+  custom:   { say: '아래 자세한 설정에서 정한 대로 줄입니다.' }
 };
-function syncLabels() { dimVal.textContent = dimRange.value; qVal.textContent = qRange.value; dpiVal.textContent = dpiRange.value; }
-function applyPreset() {
-  const p = PRESETS[preset.value];
-  if (!p) return;
-  dpiRange.value = p.dpi; dimRange.value = p.dim; qRange.value = p.q;
-  syncLabels();
-}
-[dimRange, qRange, dpiRange].forEach(r => r.oninput = () => { preset.value = 'custom'; syncLabels(); });
-preset.onchange = () => { applyPreset(); if (preset.value === 'custom') $('fine').open = true; };
-autoDpi.onchange = () => { dpiRange.disabled = !autoDpi.checked; };
-applyPreset();
+let selectedFile = null, outputBlob = null, runNo = 0; // runNo: 처리하는 사이 파일을 바꾸면 앞의 일을 버린다
 
-const dropZone = $('dropZone');
-dropZone.onclick = () => fileInput.click();
-dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
-dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); pick(e.dataTransfer.files[0]); });
-fileInput.onchange = () => { pick(fileInput.files[0]); fileInput.value = ''; };
+/* ---------- 설정 ---------- */
+const presetNow = () => document.querySelector('[name=preset]:checked').value;
+function syncLabels() {
+  $('dimVal').textContent = Number($('dimRange').value).toLocaleString() + 'px'; $('qVal').textContent = $('qRange').value + '%'; $('dpiVal').textContent = $('dpiRange').value + 'dpi';
+  const p = PRESETS[presetNow()]; $('presetSay').textContent = p.say; $('dpiRange').disabled = !$('autoDpi').checked;
+}
+function changed() { syncLabels(); if (outputBlob) { stage('ready'); $('status').textContent = '설정을 바꿨습니다. 다시 압축해 주세요.'; } }
+document.querySelectorAll('[name=preset]').forEach(r => r.addEventListener('change', () => {
+  const p = PRESETS[presetNow()];
+  if (p.dpi) { $('dpiRange').value = p.dpi; $('dimRange').value = p.dim; $('qRange').value = p.q; } else $('fine').open = true;
+  changed();
+}));
+['dimRange', 'qRange', 'dpiRange'].forEach(id => $(id).addEventListener('input', () => { document.querySelector('[name=preset][value=custom]').checked = true; changed(); }));
+['autoDpi', 'png2jpg'].forEach(id => $(id).addEventListener('change', changed));
+syncLabels();
+
+/* ---------- 파일 넣기 ---------- */
+function stage(s) { // empty → ready → run → done
+  $('runBtn').disabled = s === 'empty' || s === 'run'; $('runBtn').classList.toggle('hidden', s === 'done');
+  $('downloadBtn').classList.toggle('hidden', s !== 'done'); $('resultBox').classList.toggle('hidden', s !== 'done');
+  if (s !== 'done') outputBlob = null;
+}
 function pick(f) {
-  if (!f) return;
-  if (!/\.hwpx$/i.test(f.name)) { alert(/\.hwp$/i.test(f.name) ? '옛 형식(.hwp)입니다. 한글에서 [다른 이름으로 저장 → HWPX]로 저장한 뒤 넣어 주세요.' : 'HWPX 파일만 넣을 수 있습니다.'); return; }
-  selectedFile = f;
-  $('dropName').textContent = f.name + ' (' + fmt(f.size) + ')';
-  runBtn.disabled = !selectedFile;
-  resultBox.style.display = 'none';
+  if (!/\.hwpx$/i.test(f.name)) { alert(/\.hwp$/i.test(f.name) ? '옛 형식(.hwp)입니다.\n한글에서 [다른 이름으로 저장]을 눌러 파일 형식을 HWPX로 바꿔 저장한 뒤 넣어 주세요.' : `"${f.name}"${seomuJosa(f.name, '은/는')} 넣을 수 없습니다. 한글 문서(.hwpx)만 넣어 주세요.`); return; }
+  runNo++; selectedFile = f; stage('ready');
+  seomuChip($('fileChip'), f.name, fmt(f.size), () => { runNo++; selectedFile = null; seomuChip($('fileChip'), ''); stage('empty'); $('status').textContent = '한글 문서를 넣으면 시작할 수 있습니다.'; });
+  $('status').textContent = '준비됐습니다.';
 }
+seomuDrop($('dropZone'), $('fileInput'), a => pick(a[0]));
 
-function fmt(bytes) {
-  if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';
-  return (bytes / 1024).toFixed(1) + ' KB';
-}
-const getExt = p => ((p.match(/\.([a-zA-Z0-9]+)$/) || [])[1] || '').toLowerCase();
-const SRC_MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', bmp: 'image/bmp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff' };
+function fmt(bytes) { return bytes >= 1024 * 1024 ? (bytes / 1048576).toFixed(bytes < 10485760 ? 2 : 1) + ' MB' : Math.max(1, Math.round(bytes / 1024)).toLocaleString() + ' KB'; }
 const kid = (n, name) => Array.from(n.children).find(c => c.localName === name);
-
-// ───────── 매니페스트(content.hpf) 읽기 ─────────
-async function readManifest(zip) {
-  const res = { hpfPath: null, text: null, pathToItem: {} };
-  for (const p of Object.keys(zip.files)) {
-    if (/(^|\/)content\.hpf$/i.test(p)) { res.hpfPath = p; break; }
-  }
-  if (!res.hpfPath) return res;
-  res.text = await zip.files[res.hpfPath].async('string');
-  let doc = null;
-  try {
-    doc = new DOMParser().parseFromString(res.text, 'application/xml');
-    if (doc.getElementsByTagName('parsererror').length) doc = null;
-  } catch (e) { doc = null; }
-  if (!doc) return res;
-  const lowerMap = {};
-  for (const p of Object.keys(zip.files)) lowerMap[p.toLowerCase()] = p;
-  for (const item of Array.from(doc.getElementsByTagName('*')).filter(el => el.localName === 'item')) {
-    const href = item.getAttribute('href') || '';
-    if (!/^bindata\//i.test(href)) continue;
-    const actual = lowerMap[href.toLowerCase()];
-    if (!actual) continue;
-    res.pathToItem[actual.toLowerCase()] = { id: item.getAttribute('id'), href, actualPath: actual };
-  }
-  return res;
-}
-
-// 원본 텍스트에서 해당 href의 item 태그의 href/media-type 값만 치환 (나머지는 바이트 그대로)
-function replaceManifestItemAttrs(text, oldHref, newHref, newMediaType) {
-  const esc = oldHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const m = text.match(new RegExp('<[^>]*\\shref="' + esc + '"[^>]*/?>'));
-  if (!m) return text;
-  let tag = m[0].replace(`href="${oldHref}"`, `href="${newHref}"`);
-  if (/\smedia-type="[^"]*"/.test(tag)) tag = tag.replace(/(\smedia-type=")[^"]*(")/, `$1${newMediaType}$2`);
-  return text.slice(0, m.index) + tag + text.slice(m.index + m[0].length);
-}
 
 // ───────── 문서 내 이미지 표시 크기 분석 ─────────
 // binaryItemIDRef 별로 "문서에서 가장 크게 표시되는 길이(inch)"를 구한다.
@@ -216,14 +140,16 @@ async function analyzeUsage(zip) {
         if (n.localName === 'container') { inContainer = true; break; }
       }
       if (inContainer) { mark(id, null); continue; }
-      const cur = kid(pic, 'curSz');
-      const curW = cur ? parseInt(cur.getAttribute('width'), 10) : 0;
-      const curH = cur ? parseInt(cur.getAttribute('height'), 10) : 0;
+      // 크기를 바꾼 적이 없는 그림은 curSz 가 0 으로 적힌다 → 놓인 자리(sz), 처음 크기(orgSz) 차례로 본다
+      const size = n => { const e = kid(pic, n); return [e ? parseInt(e.getAttribute('width'), 10) || 0 : 0, e ? parseInt(e.getAttribute('height'), 10) || 0 : 0]; };
+      const [curW, curH] = ['curSz', 'sz', 'orgSz'].map(size).find(v => v[0] > 0 && v[1] > 0) || [0, 0];
       if (!(curW > 0 && curH > 0)) { mark(id, null); continue; }
       let fraction = 1;
-      const clip = kid(pic, 'imgClip'), org = kid(pic, 'orgSz');
-      if (clip && org) {
-        const orgW = parseInt(org.getAttribute('width'), 10), orgH = parseInt(org.getAttribute('height'), 10);
+      // 잘라 쓴 사진: 잘린 네모(imgClip)는 사진 전체(imgDim)와 같은 자로 적힌다. imgDim 이 없으면 처음 크기와 견준다
+      const clip = kid(pic, 'imgClip'), dim = kid(pic, 'imgDim'), org = kid(pic, 'orgSz');
+      if (clip && (dim || org)) {
+        const n = (e, a) => e ? parseInt(e.getAttribute(a), 10) || 0 : 0;
+        const orgW = n(dim, 'dimwidth') || n(org, 'width'), orgH = n(dim, 'dimheight') || n(org, 'height');
         const cw = parseInt(clip.getAttribute('right'), 10) - parseInt(clip.getAttribute('left'), 10);
         const ch = parseInt(clip.getAttribute('bottom'), 10) - parseInt(clip.getAttribute('top'), 10);
         if (orgW > 0 && orgH > 0 && cw > 0 && ch > 0) {
@@ -238,17 +164,9 @@ async function analyzeUsage(zip) {
   return usage;
 }
 
-// ───────── 이미지 1장 처리 ─────────
-function isAnimatedGif(data) {
-  let n = 0;
-  for (let i = 0; i < data.length - 3; i++) {
-    if (data[i] === 0x21 && data[i + 1] === 0xF9 && data[i + 2] === 0x04) { if (++n > 1) return true; }
-  }
-  return false;
-}
-
 async function processImage(data, srcExt, o) {
-  const bitmap = await createImageBitmap(new Blob([data], SRC_MIME[srcExt] ? { type: SRC_MIME[srcExt] } : {}));
+  const srcJpeg = srcExt === 'jpg' || srcExt === 'jpeg', { turn, raw } = srcJpeg ? jpegTurn(data) : { turn: 1, raw: data };
+  const bitmap = await createImageBitmap(new Blob([raw], SRC_MIME[srcExt] ? { type: SRC_MIME[srcExt] } : {}));
   const ow = bitmap.width, oh = bitmap.height, longSide = Math.max(ow, oh);
   let target = Math.min(o.maxDim, o.limitPx || Infinity);
   target = Math.max(target, Math.min(longSide, 96)); // 너무 작아지는 것 방지
@@ -264,7 +182,6 @@ async function processImage(data, srcExt, o) {
   ctx.drawImage(bitmap, 0, 0, w, h);
   if (bitmap.close) bitmap.close();
 
-  const srcJpeg = srcExt === 'jpg' || srcExt === 'jpeg';
   let opaque = srcJpeg || srcExt === 'bmp';
   if (!opaque) {
     const px = ctx.getImageData(0, 0, w, h).data;
@@ -278,7 +195,7 @@ async function processImage(data, srcExt, o) {
 
   const cands = [];
   if (srcJpeg) {
-    cands.push({ ext: 'jpg', bytes: await toBytes('image/jpeg', o.quality) });
+    cands.push({ ext: 'jpg', bytes: withTurn(await toBytes('image/jpeg', o.quality), turn) });
   } else {
     const png = await toBytes('image/png');
     cands.push({ ext: 'png', bytes: png });
@@ -289,177 +206,88 @@ async function processImage(data, srcExt, o) {
   }
   cands.sort((a, b) => a.bytes.length - b.bytes.length);
   const best = cands[0];
-  if (best.bytes.length >= data.length) return { keep: true, ow, oh, w: ow, h: oh };
+  if (best.bytes.length >= data.length * 0.97) return { keep: true, ow, oh, w: ow, h: oh }; // 거의 안 줄면 화질만 나빠지므로 그대로 둔다
   return { keep: false, bytes: best.bytes, ext: best.ext, ow, oh, w, h };
 }
 
-// ───────── 메인 ─────────
-runBtn.onclick = async () => {
-  if (!selectedFile) return;
-  runBtn.disabled = true;
-  statusEl.textContent = '분석 중...';
-  resultBox.style.display = 'none';
-  resultTable.innerHTML = '';
-
+/* ---------- 압축 ---------- */
+$('runBtn').addEventListener('click', async () => {
+  const file = selectedFile, no = ++runNo, old = () => no !== runNo; if (!file) return;
+  stage('run'); $('status').innerHTML = '<span class="spin"></span> 사진을 살펴보는 중';
   try {
-    const opts = {
-      maxDim: parseInt(dimRange.value, 10),
-      quality: parseInt(qRange.value, 10) / 100,
-      dpi: parseInt(dpiRange.value, 10),
-      auto: autoDpi.checked,
-      png2jpg: png2jpg.checked
-    };
-
-    const zip = await JSZip.loadAsync(selectedFile);
-    const newZip = new JSZip();
-    const rows = [];
-    const manifest = await readManifest(zip);
-    const usage = opts.auto ? await analyzeUsage(zip) : {};
-    const used = new Set(Object.keys(zip.files).map(n => n.toLowerCase()));
-    const manifestChanges = [];
-    let formatChanged = 0, resizedCount = 0, keptCount = 0, failCount = 0;
-    let otherBinBefore = 0, otherBinCount = 0;
+    const opts = { maxDim: +$('dimRange').value, quality: +$('qRange').value / 100, dpi: +$('dpiRange').value, auto: $('autoDpi').checked, png2jpg: $('png2jpg').checked };
+    const zip = await openHwpx(file), newZip = new JSZip(), put = (path, data, c) => newZip.file(path, data, { compression: c || 'DEFLATE', createFolders: false });
+    const rows = [], manifest = await readManifest(zip), usage = opts.auto ? await analyzeUsage(zip) : {};
+    const used = new Set(Object.keys(zip.files).map(n => n.toLowerCase())), manifestChanges = [];
+    let failCount = 0, otherCount = 0;
 
     const paths = Object.keys(zip.files).filter(p => !zip.files[p].dir);
     let done = 0;
     for (const path of paths) {
+      if (old()) return;
       done++;
-      if (manifest.hpfPath && path === manifest.hpfPath) continue; // 마지막에 갱신본 기록
-      statusEl.textContent = `처리 중... (${done}/${paths.length})`;
-      const entry = zip.files[path];
-      const lower = path.toLowerCase();
-      const ext = getExt(lower);
-      const isMime = path === 'mimetype';
-      const isBin = /^bindata\//.test(lower);
-      const isPrv = /^preview\//.test(lower);
-      const isRaster = !!SRC_MIME[ext] && ext !== '';
-      const data = await entry.async('uint8array');
+      if (path === manifest.hpfPath) { put(path, ''); continue; } // 차례는 지키고, 내용은 마지막에 바꾼 것으로 채운다
+      $('status').innerHTML = `<span class="spin"></span> 줄이는 중 (${done}/${paths.length})`;
+      const lower = path.toLowerCase(), ext = getExt(lower), isBin = /^bindata\//.test(lower), isPrv = /^preview\//.test(lower);
+      const data = await zip.files[path].async('uint8array');
+      if (!((isBin || isPrv) && SRC_MIME[ext])) { put(path, data, path === 'mimetype' ? 'STORE' : ''); if (isBin) otherCount++; continue; }
 
-      if (!((isBin || isPrv) && isRaster)) {
-        newZip.file(path, data, { compression: isMime ? 'STORE' : 'DEFLATE' });
-        if (isBin) { otherBinBefore += data.length; otherBinCount++; }
-        continue;
-      }
+      const item = isBin ? manifest.pathToItem[lower] : null, canChange = !!(item && manifest.hpfPath && manifest.text !== null);
+      const needsChange = !/^(jpe?g|png)$/.test(ext), label = isPrv ? '미리보기 그림' : path.split('/').pop();
+      // 목록에 없는 BMP/GIF/TIFF, 움직이는 GIF 는 건드리지 않음
+      if ((needsChange && !canChange) || (ext === 'gif' && isAnimatedGif(data))) { put(path, data); otherCount++; continue; }
 
-      const item = isBin ? manifest.pathToItem[lower] : null;
-      const canChange = !!(item && manifest.hpfPath && manifest.text !== null);
-      const needsChange = !(ext === 'jpg' || ext === 'jpeg' || ext === 'png');
-      const label = (isPrv ? '[미리보기] ' : '') + path.split('/').pop();
-
-      // 매니페스트에 없는 BMP/GIF/TIFF, 움직이는 GIF 는 건드리지 않음
-      if ((needsChange && !canChange) || (ext === 'gif' && isAnimatedGif(data))) {
-        newZip.file(path, data, { compression: 'DEFLATE' });
-        otherBinBefore += data.length; otherBinCount++;
-        continue;
-      }
-
-      // 자동 축소 한계(px): 표시 크기(inch) × DPI
+      // 자동 축소 한계(px): 문서에 놓인 크기(inch) × DPI
       let limitPx = Infinity;
       if (isPrv) limitPx = 320;
-      else if (opts.auto && item && item.id && usage[item.id] && !usage[item.id].unrestricted && usage[item.id].inch > 0) {
-        limitPx = Math.ceil(usage[item.id].inch * opts.dpi);
-      }
+      else if (opts.auto && item && item.id && usage[item.id] && !usage[item.id].unrestricted && usage[item.id].inch > 0) limitPx = Math.ceil(usage[item.id].inch * opts.dpi);
 
       let r = null;
-      try {
-        r = await processImage(data, ext, {
-          maxDim: opts.maxDim, quality: opts.quality, limitPx,
-          png2jpg: opts.png2jpg, allowFormatChange: canChange
-        });
-      } catch (e) { r = null; }
-
-      if (!r) {
-        newZip.file(path, data, { compression: 'DEFLATE' });
-        failCount++;
-        continue;
-      }
-      if (r.keep) {
-        newZip.file(path, data, { compression: 'DEFLATE' });
-        keptCount++;
-        rows.push({ name: label + ' (원본 유지)', dim: `${r.ow}×${r.oh}`, before: data.length, after: data.length });
-        continue;
-      }
+      try { r = await processImage(data, ext, { maxDim: opts.maxDim, quality: opts.quality, limitPx, png2jpg: opts.png2jpg, allowFormatChange: canChange }); } catch (e) {}
+      if (!r) { put(path, data); failCount++; continue; }
+      const dim = (w, h) => `${w.toLocaleString()} × ${h.toLocaleString()}`;
+      if (r.keep) { put(path, data); rows.push({ name: label, bin: isBin, dim: dim(r.ow, r.oh), before: data.length, after: data.length }); continue; }
 
       const outExt = r.ext;
-      const sameFamily = (outExt === 'jpg' && (ext === 'jpg' || ext === 'jpeg')) || outExt === ext;
-      let outPath = path, outName = label;
-      if (!sameFamily) {
-        // 형식이 바뀌는 경우: 새 경로(충돌 회피) + 매니페스트 갱신
-        let base = path.replace(/\.[a-zA-Z0-9]+$/, ''), hbase = item.href.replace(/\.[a-zA-Z0-9]+$/, '');
+      let outPath = path, note = '';
+      if (outExt !== ext.replace('jpeg', 'jpg')) { // 형식이 바뀌면 새 이름을 주고(겹치지 않게) 목록도 고친다
+        const base = path.replace(/\.[a-zA-Z0-9]+$/, ''), hbase = item.href.replace(/\.[a-zA-Z0-9]+$/, '');
         let suffix = '';
         while (used.has((base + suffix + '.' + outExt).toLowerCase())) suffix += '_c';
-        outPath = base + suffix + '.' + outExt;
-        const newHref = hbase + suffix + '.' + outExt;
-        used.add(outPath.toLowerCase());
-        manifestChanges.push({ href: item.href, newHref, mime: outExt === 'jpg' ? 'image/jpg' : 'image/png' });
-        formatChanged++;
-        outName = `${label} → ${outPath.split('/').pop()}`;
+        outPath = base + suffix + '.' + outExt; used.add(outPath.toLowerCase());
+        manifestChanges.push({ href: item.href, newHref: hbase + suffix + '.' + outExt, mime: outExt === 'jpg' ? 'image/jpg' : 'image/png' });
+        note = outExt === 'jpg' ? 'JPEG로 바꿈' : 'PNG로 바꿈';
       }
-      if (r.w !== r.ow || r.h !== r.oh) resizedCount++;
-      newZip.file(outPath, r.bytes, { compression: 'DEFLATE' });
-      rows.push({
-        name: outName,
-        dim: (r.w !== r.ow || r.h !== r.oh) ? `${r.ow}×${r.oh} → ${r.w}×${r.h}` : `${r.ow}×${r.oh}`,
-        before: data.length, after: r.bytes.length
-      });
+      const small = r.w !== r.ow || r.h !== r.oh;
+      put(outPath, r.bytes);
+      rows.push({ name: label, bin: isBin, note, dim: small ? `${dim(r.ow, r.oh)} → ${dim(r.w, r.h)}` : dim(r.ow, r.oh), before: data.length, after: r.bytes.length });
     }
+    if (manifest.hpfPath) put(manifest.hpfPath, manifestChanges.reduce((t, c) => replaceManifestItemAttrs(t, c.href, c.newHref, c.mime), manifest.text));
+    $('status').innerHTML = '<span class="spin"></span> 새 문서로 묶는 중';
+    const blob = await newZip.generateAsync({ type: 'blob', mimeType: 'application/octet-stream', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+    if (old()) return;
 
-    if (manifest.hpfPath) {
-      let hpfOut = manifest.text;
-      for (const c of manifestChanges) hpfOut = replaceManifestItemAttrs(hpfOut, c.href, c.newHref, c.mime);
-      newZip.file(manifest.hpfPath, hpfOut, { compression: 'DEFLATE' });
-    }
-
-    statusEl.textContent = '압축 파일 생성 중...';
-    outputBlob = await newZip.generateAsync({
-      type: 'blob', mimeType: 'application/octet-stream',
-      compression: 'DEFLATE', compressionOptions: { level: 9 }
-    });
-
+    const before = file.size, after = blob.size, pics = rows.filter(r => r.bin).length, cut = rows.filter(r => r.bin && r.after < r.before).length, less = pics > 0 && after < before * 0.99;
+    if (!less) { stage('ready'); $('status').textContent = pics ? '더 줄일 것이 없습니다. 원본을 그대로 쓰시면 됩니다.' + (presetNow() === 'max' ? '' : ' 더 줄이려면 정도를 높여 보세요.') : '이 문서에는 줄일 사진이 없습니다.'; return; }
+    stage('done'); outputBlob = blob;
+    $('sizeOld').textContent = fmt(before); $('sizeOld').style.setProperty('--v', 1);
+    $('sizeNew').innerHTML = `${fmt(after)} <small>${Math.round((1 - after / before) * 100)}% 줄었습니다</small>`; $('sizeNew').style.setProperty('--v', after / before);
+    $('summary').textContent = cut === pics ? `사진 ${pics}개를 모두 줄였습니다` : `사진 ${pics}개 가운데 ${cut}개를 줄이고 ${pics - cut}개는 그대로 두었습니다`;
+    const body = $('resultTable').querySelector('tbody'); body.textContent = '';
     rows.forEach(r => {
-      const tr = document.createElement('tr');
-      const pct = r.before > 0 ? Math.round((1 - r.after / r.before) * 100) : 0;
-      [r.name, r.dim, fmt(r.before), fmt(r.after), pct + '%'].forEach(t => {
-        const td = document.createElement('td'); td.textContent = t; tr.appendChild(td);
-      });
-      resultTable.appendChild(tr);
+      const tr = document.createElement('tr'), pct = r.before > 0 ? Math.round((1 - r.after / r.before) * 100) : 0;
+      [r.name + (r.note ? ` (${r.note})` : ''), r.dim, fmt(r.before), fmt(r.after), r.after < r.before ? pct + '%' : '그대로'].forEach((t, i) => { const td = document.createElement('td'); td.textContent = t; if (i > 1) td.className = 'n'; tr.appendChild(td); });
+      body.appendChild(tr);
     });
-
-    const origTotal = selectedFile.size, newTotal = outputBlob.size;
-    let html = '';
-    if (newTotal >= origTotal) {
-      html = `전체 파일 크기: ${fmt(origTotal)} → ${fmt(newTotal)} (더 줄일 수 있는 이미지가 없습니다. 프리셋을 "강력"으로 바꿔 보세요)`;
-    } else {
-      const totalPct = Math.round((1 - newTotal / origTotal) * 100);
-      html = `전체 파일 크기: ${fmt(origTotal)} → ${fmt(newTotal)} (${totalPct}% 감소)`;
-    }
-    html += `<br><span class="muted">이미지 ${rows.length}개 처리: 해상도 축소 ${resizedCount}개, 형식 변환 ${formatChanged}개, 원본 유지 ${keptCount}개</span>`;
-    if (failCount > 0) html += `<br><span class="muted">${failCount}개는 브라우저가 디코딩하지 못해 원본 그대로 두었습니다.</span>`;
-    if (otherBinCount > 0) html += `<br><span class="muted">그 외 첨부 데이터(움직이는 GIF·폰트·OLE 등) ${otherBinCount}개(원본 ${fmt(otherBinBefore)})는 무손실 압축(레벨 9)만 적용했습니다.</span>`;
-    summary.innerHTML = html;
-
-    resultBox.style.display = 'block';
-    downloadBtn.style.display = 'inline-block';
-    statusEl.textContent = '완료';
+    $('extra').innerHTML = [failCount && `사진 ${failCount}개는 브라우저가 읽지 못하는 형식이라 그대로 두었습니다.`, otherCount && `움직이는 그림이나 글꼴 같은 첨부 ${otherCount}개는 손대지 않았습니다.`].filter(Boolean).join('<br>');
+    $('status').textContent = '한글에서 열어 사진이 괜찮은지 한 번 확인해 주세요.';
   } catch (e) {
-    statusEl.textContent = '오류: ' + e.message;
-    console.error(e);
-  } finally {
-    runBtn.disabled = false;
+    if (old()) return;
+    console.error(e); stage('ready'); $('status').textContent = '압축하지 못했습니다.'; alert(`"${file.name}" 파일을 압축하지 못했습니다.\n${seomuWhy(e)}`);
   }
-};
-
-downloadBtn.onclick = () => {
-  if (!outputBlob || !selectedFile) return;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(outputBlob);
-  a.download = selectedFile.name.replace(/\.hwpx$/i, '') + '_압축.hwpx';
-  a.click();
-};
+});
+$('downloadBtn').addEventListener('click', () => { if (outputBlob) seomuSave(outputBlob, selectedFile.name.replace(/\.hwpx$/i, '') + '_압축.hwpx'); });
+window.addEventListener('load', () => seomuLoad('jszip'));
 </script>
-<script>
-(function(){function p(){try{var h=(function(){var b=document.body,cs=getComputedStyle(b);return Math.ceil(b.getBoundingClientRect().height+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0));})();window.parent.postMessage({__tabHeight:h,__tabId:'imgzip'},'*');}catch(e){}}
-window.addEventListener('load',p);window.addEventListener('resize',p);document.addEventListener('input',p,true);document.addEventListener('click',function(){setTimeout(p,60)},true);
-if(window.MutationObserver)new MutationObserver(p).observe(document.body,{childList:true,subtree:true,attributes:true});setInterval(p,400);})();
-</script></body>
+</body>
 </html>

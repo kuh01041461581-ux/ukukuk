@@ -94,6 +94,8 @@ ok((await fr.$$eval('.previewbox .paper.daily', e => e.length)) === 3, '일일�
 const dailyHtml = await fr.evaluate(() => __wage.dailyHtml(__wage.state().workers[0]));
 ok(/평일근무일수/.test(dailyHtml) && /휴관/.test(dailyHtml) && /10\/1\(목\)/.test(dailyHtml) && /10\/31\(토\)/.test(dailyHtml), '일일점검부: 날짜·요일·휴관 표시');
 ok((dailyHtml.match(/class="work"/g) || []).length === 18, '일일점검부: 근무일 18칸에 도장 사선');
+const grid = await fr.$eval('.previewbox .paper.daily .dcal', t => [...t.rows].slice(0, 4).map(r => [...r.cells].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width)]; }).join('|')));
+ok(new Set(grid).size === 1, '일일점검부: 확인 칸이 날짜 칸 바로 아래에 같은 폭으로: ' + (new Set(grid).size === 1 ? '' : grid.slice(0, 2)));
 { const el = await fr.$('.previewbox .paper.daily'); if (el) await el.screenshot({ path: path.join(out, 'doc_daily.png') }); }
 await fr.click('#btnPvClaim'); await pg.waitForTimeout(300);
 { const el = await fr.$('.previewbox .paper.claim'); if (el) await el.screenshot({ path: path.join(out, 'doc_claim.png') }); }

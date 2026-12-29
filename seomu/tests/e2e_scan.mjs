@@ -13,10 +13,10 @@ await tab('prep'); await fr.fill('#ym', '2026-10'); await tab('files');
 // '파일 한꺼번에 넣기'에 명부·고지서·스캔을 한 번에 (순서 섞어서)
 await fr.setInputFiles('#fAll', [fx('scan_signed.pdf'), fx('insurance.xlsx'), fx('roster.xlsx')]);
 await fr.waitForFunction(() => document.querySelector('.wtabs .tabbtn.active').dataset.tab === 'fix', null, { timeout: 300000 });
-const log = await fr.$eval('#allOut', e => e.textContent);
-ok(/근로자 명부/.test(log) && /4대보험 고지서/.test(log) && /도장 받은 스캔/.test(log) && !/✗/.test(log), '한꺼번에 넣기: 세 파일 종류를 알아서 구분: ' + log.replace(/\s+/g, ' '));
 ok(true, '다 읽으면 급여 확정 탭으로 이동');
 await tab('files');
+const log = await fr.$$eval('#chip1,#chip2,#chip4,#allOut', a => a.map(e => e.textContent.replace(/\s+/g, ' ')).join(' | '));
+ok(/roster\.xlsx3명.*insurance\.xlsx10월분.*scan_signed\.pdf4쪽/.test(log) && !/✗/.test(log), '한꺼번에 넣기: 세 파일 종류를 알아서 구분: ' + log);
 const sc = await fr.evaluate(() => __wage.scans().map(x => ({ t: x.type, kind: x.kind || (x.claim && x.claim.kind), n: x.stamps && x.stamps.dates.length, miss: x.stamps && !x.stamps.dates.includes('2026-10-14'),
   name: x.type === 'daily' ? x.name : x.claim && x.claim.name, who: x.wid && __wage.state().workers.find(w => w.id === x.wid).name, gross: x.claim && x.claim.gross, acct: x.claim && x.claim.account, bank: x.claim && x.claim.bank })));
 console.log(JSON.stringify(sc));

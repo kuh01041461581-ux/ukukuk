@@ -2,274 +2,217 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>도장 추출기</title>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>도장 추출</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;padding:20px;font-family:var(--u-font);background:#fff;color:#111827;font-size:14px}
-h1{margin:0 0 4px;font-size:18px}
-.sub{color:#6B7280;font-size:13px;margin:0 0 16px}
-main{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
-.panel{background:#fff;border:1px solid #E5E7EB;border-radius:16px;padding:16px}
-.ctrl{width:310px;flex-shrink:0}
-.view{flex:1;min-width:340px}
-#drop{border:2px dashed #93A4C3;border-radius:12px;padding:18px 10px;text-align:center;color:#475569;cursor:pointer}
-#drop.on{background:#EFF4FE;border-color:#2563EB}
-#drop small{color:#94A3B8}
-#list{display:flex;flex-direction:column;gap:6px;margin:10px 0 0;max-height:190px;overflow:auto}
-.it{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid #E5E7EB;border-radius:10px;cursor:pointer;font-size:12.5px}
-.it.sel{border-color:#2563EB;background:#EFF4FE}
-.it img{width:34px;height:34px;object-fit:cover;border-radius:6px;background:#f1f5f9}
-.it span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.it b{color:#94A3B8;cursor:pointer;padding:0 4px;font-weight:400}
-.it b:hover{color:#EF4444}
-h3{font-size:12px;color:#64748B;margin:16px 0 2px;letter-spacing:.02em;border-top:1px solid #F1F5F9;padding-top:12px}
-label{display:block;font-size:13px;margin:10px 0 3px;font-weight:500}
-label span{float:right;color:var(--u-text2);font-weight:500}
-input[type=range]{width:100%}
-select,button,input{font:inherit}
-select{width:100%;padding:6px 8px;border-radius:8px;border:1px solid #CBD5E1;background:#fff}
-button{background:#2563EB;color:#fff;border:0;border-radius:10px;padding:9px 12px;cursor:pointer}
-button.g{background:#E2E8F0;color:#1F2937}
-button.on{background:#2563EB;color:#fff}
-button:disabled{opacity:.4;cursor:default}
-.full{width:100%;margin-top:8px}
-.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.bar button{padding:6px 10px;font-size:12.5px}
-.bar .sp{flex:1}
-.bar label{margin:0;display:flex;align-items:center;gap:6px;font-weight:400;font-size:12.5px}
-.bar input[type=range]{width:90px}
-.ck{display:flex;align-items:center;gap:6px;font-size:13px;margin:8px 0 0;font-weight:400}
-.row{display:flex;gap:12px;flex-wrap:wrap}
-.row>div{flex:1;min-width:240px}
-.row h4{margin:0 0 6px;font-size:13px;color:#64748B}
-.box{border:1px solid #E5E7EB;border-radius:10px;overflow:auto;max-height:560px;min-height:120px;text-align:center;background:#fff}
-.chk{background:conic-gradient(#E5E7EB 25%,#fff 0 50%,#E5E7EB 0 75%,#fff 0) 0 0/16px 16px}
-.white{background:#fff}.gray{background:#9CA3AF}
-canvas{max-width:100%;display:block;margin:auto;touch-action:none}
-#src{cursor:crosshair}
-.hint{font-size:12px;color:#64748B;margin-top:12px;line-height:1.6}
-#info{font-size:12.5px;color:#475569;margin:10px 0 0;min-height:18px}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.acts button{flex:1;min-width:130px}
-</style>
-<style id="seomu-tool">
-button{min-height:32px;padding:0 12px;background:var(--u-primary);color:#fff;border:1px solid var(--u-primary);border-radius:var(--u-r-ctl);font-size:13px;font-weight:500;cursor:pointer;transition:background .12s ease;}
-button:hover:not(:disabled){background:var(--u-primary-hover);}
-button:disabled{opacity:.45;cursor:not-allowed;}
-button.g{background:var(--u-card);color:var(--u-text);border-color:var(--u-border2);}
-button.g:hover:not(:disabled){background:var(--u-hover);}
-button.on{background:var(--u-primary);color:#fff;border-color:var(--u-primary);}
-.bar button{min-height:28px;padding:0 10px;font-size:12.5px;}
-body{padding:0 !important;}
-body > h1{display:none !important;}
-body > p.sub{margin:0 0 14px !important;}
-html body .panel{padding:16px !important;margin-bottom:0;}
-html body .panel h3{font-size:12px !important;font-weight:600 !important;color:var(--u-text2) !important;margin:16px 0 4px !important;padding-top:12px !important;border-top:1px solid var(--u-border) !important;}
-html body .panel.ctrl h3{margin:18px 0 10px !important;padding-top:16px !important;border-top:1px solid var(--u-border) !important;}
-html body .panel.ctrl h3:first-of-type{margin-bottom:12px !important;margin:0 0 12px !important;padding-top:0 !important;border-top:0 !important;}
-.panel .box{min-height:380px !important;}
-.panel h4{color:var(--u-text) !important;font-size:13px;font-weight:500;}
-#drop{padding:18px 10px;}
-.it{border-color:var(--u-border) !important;border-radius:var(--u-r-ctl);}
-.it.sel{background:var(--u-tint) !important;border-color:var(--u-primary) !important;}
-</style>
-<style id="seomu-common">
 /*@include common.css*/
-
+/* ---- 도장 추출에만 있는 것: 왼쪽에 조절판, 오른쪽에 견본 ---- */
+#list .it{display:inline-flex;align-items:center;gap:9px;height:40px;max-width:260px;padding:0 6px 0 5px;border:1px solid var(--u-border2);border-radius:var(--u-r-card);font-size:13.5px;cursor:pointer;}
+#list .it:hover{background:var(--u-sub);} #list .it.sel{border-color:var(--u-primary);box-shadow:inset 0 0 0 1px var(--u-primary);}
+#list .it img{width:30px;height:30px;border-radius:6px;object-fit:cover;background:#fff;} #list .it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}
+.files:has(.it) + .drop{width:auto;min-height:40px;padding:4px 14px;gap:9px;background:none;} .files:has(.it) + .drop::before,.files:has(.it) + .drop small{display:none;} .files:has(.it) + .drop::after{position:static;margin:0;width:15px;height:15px;order:-1;flex:none;}
+.files:has(.it) + .drop b{font-size:0;} .files:has(.it) + .drop b::after{content:attr(data-again);font-size:13px;font-weight:400;color:var(--u-text2);}
+.sec:has(.it) .no{font-size:0;border-color:var(--u-ok);background:var(--u-ok) var(--ico-check) center/13px no-repeat;}
+.work{display:grid;grid-template-columns:286px minmax(0,1fr);gap:0 36px;border-top:1px solid var(--u-border);margin-top:-1px;}
+.ctrl{padding:22px 36px 26px 0;border-right:1px solid var(--u-border);} .ctrl h2{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:15.5px;} .ctrl .part + .part{margin-top:26px;padding-top:22px;border-top:1px solid var(--u-border);}
+.ctrl .field,.ctrl .chk{margin-top:14px;} .ctrl .seg{display:flex;} .ctrl .seg > label{flex:1;} .ctrl .seg > label > span{padding:0 4px;gap:7px;}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);} .seomu-dark .dot{box-shadow:0 0 0 1px rgba(255,255,255,.35);}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;font-size:13px;color:var(--u-text2);} .sl + .sl{margin-top:12px;} .sl input{grid-column:1/-1;} .sl output{font-variant-numeric:tabular-nums;color:var(--u-text);} .sl small{grid-column:1/-1;font-size:12.5px;color:var(--u-text3);margin-top:-2px;}
+input[type=color]{width:100%;height:34px;padding:3px;border:1px solid var(--u-border2);border-radius:var(--u-r-ctl);background:var(--u-card);cursor:pointer;}
+.view{position:sticky;top:0;align-self:start;min-width:0;padding:20px 0 24px;}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px;} .tools .size{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--u-text2);} .tools .size input{width:110px;} .tools .btn.on{border-color:var(--u-primary);background:var(--u-tint);color:var(--u-primary);} .tools .seg > button{padding:0 11px;}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:20px;} .panes figure{margin:0;min-width:0;} .panes figcaption{margin-bottom:8px;font-size:13px;color:var(--u-text2);} .panes figcaption b{margin-right:8px;color:var(--u-text);}
+.mat{position:relative;display:flex;align-items:center;justify-content:center;height:clamp(260px,calc(100vh - 330px),620px);padding:10px;border-radius:var(--u-r-card);background:var(--u-sub);box-shadow:inset 0 0 0 1px var(--u-border);overflow:hidden;}
+.mat canvas{display:block;max-width:100%;max-height:100%;touch-action:none;} #src{cursor:crosshair;box-shadow:0 1px 6px rgba(0,0,0,.14);}
+.mat.chk{background:repeating-conic-gradient(#E4E4E0 0 25%,#fff 0 50%) 0 0/18px 18px;} .mat.white{background:#fff;} .mat.gray{background:#8A8A86;}
+#ring{position:absolute;display:none;border:1.5px solid #1F1E1B;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.85);transform:translate(-50%,-50%);pointer-events:none;} #obox.erase canvas{cursor:none;}
+@media (max-width:960px){.work{grid-template-columns:minmax(0,1fr);}.ctrl{display:flex;flex-wrap:wrap;gap:0 48px;padding-right:0;border-right:0;order:2;}.ctrl .part{width:250px;} .ctrl .part + .part{margin-top:0;padding-top:0;border-top:0;}.view{position:static;}}
+@media (max-width:620px){.panes{grid-template-columns:1fr;}}
 </style>
 <script>
 /*@include common.js*/
-
-</script></head>
+</script>
+</head>
 <body>
-<h1>도장 추출기</h1>
 
-<main>
- <section class="panel ctrl">
-  <h3><span class="step-badge">1</span>스캔 이미지 넣기</h3>
-  <div id="drop"><b>이미지를 끌어다 놓거나 눌러서 고르세요</b><small>여러 장 가능 · Ctrl+V 붙여넣기</small><input id="file" type="file" accept="image/*" multiple hidden></div>
-  <div id="list"></div>
-
-  <h3><span class="step-badge">2</span>도장 종류</h3>
-  <label>추출 대상</label>
-  <select id="target">
-   <option value="red">붉은 도장 (직인·인감)</option>
-   <option value="blue">파란 도장</option>
-   <option value="dark">검정·진한 도장</option>
-  </select>
-  <label>도장 상태</label>
-  <select id="preset">
-   <option value="">직접 설정</option>
-   <option value="normal">보통 도장</option>
-   <option value="faint">연하거나 번진 도장</option>
-   <option value="dark">진한 도장</option>
-   <option value="dirty">종이 얼룩·글씨가 많은 스캔</option>
-  </select>
-  <button class="g full" id="auto" disabled>이 이미지에 맞게 자동 추정</button>
-  <details class="fold"><summary>세밀하게 조절</summary>
-  <label>민감도 (낮을수록 연한 도장까지) <span id="vT">25</span></label>
-  <input id="t" type="range" min="2" max="120" value="25">
-  <label>경계 부드러움 <span id="vS">40</span></label>
-  <input id="s" type="range" min="1" max="120" value="40">
-  <label>옅은 점 제거 <span id="vN">20</span></label>
-  <input id="n" type="range" min="0" max="120" value="20">
-  <label>작은 잡티 덩어리 제거 (px) <span id="vK">30</span></label>
-  <input id="k" type="range" min="0" max="400" value="30">
-
-  </details>
-
-  <h3><span class="step-badge">3</span>저장 모양</h3>
-  <label>출력 색상</label>
-  <select id="mode">
-   <option value="ink">잉크색으로 통일 (획·빈틈 보존)</option>
-   <option value="orig">원본 색 그대로</option>
-  </select>
-  <label>잉크 색 <input id="ink" type="color" value="#c81212" style="width:100%;height:30px;padding:2px;border:1px solid #CBD5E1;border-radius:8px"></label>
-  <label>농도 (오른쪽일수록 진하게) <span id="vD">50</span></label>
-  <input id="d" type="range" min="0" max="100" value="50">
-  <label class="ck"><input id="crop" type="checkbox" checked> 도장 영역만 자동 자르기</label>
-  <label>자르기 여백 (px) <span id="vM">6</span></label>
-  <input id="mg" type="range" min="0" max="80" value="6">
-  <label class="ck"><input id="square" type="checkbox"> 정사각형 캔버스로 맞추기</label>
-  <label>저장 가로 크기</label>
-  <select id="maxw">
-   <option value="0">원본 크기 유지</option>
-   <option value="600">600px</option>
-   <option value="400">400px</option>
-   <option value="300">300px</option>
-   <option value="200">200px (문서 삽입용)</option>
-   <option value="150">150px</option>
-  </select>
-  <div class="hint">• 흰 종이·검정 글씨는 R≈G≈B라 붉은 도장 추출 시 자동으로 사라집니다.<br>• 원본 이미지의 도장 위치를 마우스로 드래그해 영역을 지정하면 그 안쪽만 추출합니다.<br>• 모든 처리는 이 PC 브라우저 안에서만 이루어집니다.</div>
- </section>
-
- <section class="panel view">
-  <div class="bar">
-   <button class="g" id="eraser" disabled>지우개</button>
-   <label>크기 <input id="brush" type="range" min="4" max="120" value="24"></label>
-   <button class="g" id="undo" disabled>되돌리기</button>
-   <button class="g" id="reset" disabled>영역·지우개 초기화</button>
-   <span class="sp"></span>
-   <button class="g bg on" data-bg="chk">체크무늬</button>
-   <button class="g bg" data-bg="white">흰색</button>
-   <button class="g bg" data-bg="gray">회색</button>
+<section class="sec">
+  <div class="sec-h"><h2><span class="no">1</span>스캔한 문서</h2><p>도장만 투명한 그림으로 뽑습니다.</p></div>
+  <div class="sec-b pick">
+    <div class="files" id="list"></div>
+    <div class="drop" id="drop"><div class="t"><b data-again="더 넣기 (Ctrl+V로 붙여넣기도 됩니다)">그림이나 PDF를 끌어다 놓거나 눌러서 고르세요</b><small>여러 장도 됩니다. 화면을 캡처했다면 Ctrl+V로 바로 붙여넣으세요.</small></div><input id="file" type="file" accept="image/*,.pdf" multiple></div>
   </div>
-  <div class="row">
-   <div><h4>원본 (드래그로 추출 영역 지정)</h4><div class="box"><canvas id="src"></canvas></div></div>
-   <div><h4>추출 결과 <span id="eh" style="font-weight:400"></span></h4><div class="box chk" id="obox"><canvas id="out"></canvas></div></div>
+</section>
+
+<div class="work hidden" id="work">
+  <div class="ctrl">
+    <div class="part">
+      <h2><span class="no">2</span>도장 고르기</h2>
+      <div class="seg" id="target" role="radiogroup" aria-label="도장 색"><label><input type="radio" name="target" value="red" checked><span><i class="dot" style="--c:#c81212"></i>빨강</span></label><label><input type="radio" name="target" value="blue"><span><i class="dot" style="--c:#1e40af"></i>파랑</span></label><label><input type="radio" name="target" value="dark"><span><i class="dot" style="--c:#111827"></i>검정</span></label></div>
+      <div class="field"><label for="preset">도장 상태</label><select id="preset"><option value="">직접 맞춤</option><option value="normal">보통</option><option value="faint">흐리거나 번짐</option><option value="dark">진함</option><option value="dirty">얼룩이나 글씨가 많은 종이</option></select></div>
+      <div class="field"><button type="button" class="btn outline" id="auto">이 그림에 맞춰 자동으로 조절</button></div>
+      <details class="fold"><summary>세밀하게 조절</summary><div>
+        <label class="sl"><span>뽑는 기준</span><output id="vT"></output><input id="t" type="range" min="2" max="120"><small>낮출수록 연한 부분까지 뽑습니다.</small></label>
+        <label class="sl"><span>가장자리 부드러움</span><output id="vS"></output><input id="s" type="range" min="1" max="120"></label>
+        <label class="sl"><span>옅은 점 지우기</span><output id="vN"></output><input id="n" type="range" min="0" max="120"></label>
+        <label class="sl"><span>작은 얼룩 지우기</span><output id="vK"></output><input id="k" type="range" min="0" max="400"></label>
+      </div></details>
+    </div>
+    <div class="part">
+      <h2><span class="no">3</span>저장할 모양</h2>
+      <div class="seg" id="mode" role="radiogroup" aria-label="색"><label><input type="radio" name="mode" value="ink" checked><span>한 색으로</span></label><label><input type="radio" name="mode" value="orig"><span>스캔한 색 그대로</span></label></div>
+      <div id="inkRow"><div class="field"><label for="ink">도장 색</label><input id="ink" type="color"></div><div class="field"><label class="sl"><span>진하기</span><output id="vD"></output><input id="d" type="range" min="0" max="100"></label></div></div>
+      <div class="field"><label for="maxw">가로 크기</label><select id="maxw"><option value="0">스캔한 크기 그대로</option><option value="600">600px</option><option value="400">400px</option><option value="300">300px</option><option value="200">200px (문서에 넣기 좋음)</option><option value="150">150px</option></select></div>
+      <label class="chk"><input id="crop" type="checkbox"><span>도장 둘레만 남기고 자르기</span></label>
+      <label class="sl" id="mgRow" style="margin-top:10px"><span>둘레 여백</span><output id="vM"></output><input id="mg" type="range" min="0" max="80"></label>
+      <label class="chk"><input id="square" type="checkbox"><span>정사각형으로 맞추기</span></label>
+      <p class="note hidden" id="sameRow">설정은 그림마다 따로 기억합니다. <button type="button" class="link" id="same">모든 그림에 이 설정 쓰기</button></p>
+    </div>
   </div>
-  <div id="info"></div>
-  <div class="acts">
-   <button id="dl" disabled>PNG 내려받기</button>
-   <button id="zip" class="g" disabled>전체 ZIP 내려받기</button>
-   <button id="cp" class="g" disabled>클립보드로 복사</button>
+  <div class="view">
+    <div class="tools">
+      <button type="button" class="btn outline sm" id="eraser" aria-pressed="false">지우개</button><label class="size">크기 <input id="brush" type="range" min="4" max="120" value="24"></label>
+      <button type="button" class="btn ghost sm" id="undo">되돌리기</button><button type="button" class="btn ghost sm" id="reset">처음으로</button>
+      <div class="seg push" id="bg" role="group" aria-label="바탕"><button type="button" class="on" data-bg="chk">투명</button><button type="button" data-bg="white">흰색</button><button type="button" data-bg="gray">회색</button></div>
+    </div>
+    <div class="panes">
+      <figure><figcaption><b>원본</b><span id="srcSay">끌어서 네모를 그리면 그 안쪽만 뽑습니다.</span></figcaption><div class="mat"><canvas id="src"></canvas></div></figure>
+      <figure><figcaption><b>결과</b><span id="eh"></span></figcaption><div class="mat chk" id="obox"><canvas id="out"></canvas><i id="ring"></i></div></figure>
+    </div>
   </div>
- </section>
-</main>
+</div>
+
+<div class="bar hidden" id="bar"><span class="say" id="info"></span><button type="button" id="cp" class="btn outline">복사하기</button><button type="button" id="zip" class="btn outline">전체 내려받기</button><button type="button" id="dl" class="btn">PNG 내려받기</button></div>
 
 <script>
 const $=id=>document.getElementById(id);
 const src=$('src'),out=$('out'),sx=src.getContext('2d'),ox=out.getContext('2d',{willReadFrequently:true});
-const items=[];let cur=-1,last=null,eraseMode=false,pad=0,raf=0;
-const MAXSIDE=3000;
-const PRESETS={normal:[25,40,20,30,50],faint:[8,30,10,20,70],dark:[40,50,30,60,45],dirty:[35,40,45,150,50]};
-const INKS={red:'#c81212',blue:'#1e40af',dark:'#111827'};
-const TIDX={red:0,blue:1,dark:2};
+const items=[];let pasteNo=0,cur=-1,last=null,view=null,eraseMode=false,raf=0;
+const MAXSIDE=3000,PDFMAX=20;
+/* 검정 도장은 종이 자체의 어두움까지 재므로 기준을 따로 높게 잡는다 */
+const PRESETS={normal:[25,40,20,30,50],faint:[8,30,10,20,70],dark:[40,50,30,60,45],dirty:[35,40,45,150,50]},BLACKS={normal:[70,50,20,30,50],faint:[48,42,10,20,70],dark:[95,50,30,60,45],dirty:[88,45,45,150,50]},SL=['t','s','n','k','d'];
+const INKS={red:'#c81212',blue:'#1e40af',dark:'#111827'},TIDX={red:0,blue:1,dark:2};
+const DEF={target:'red',preset:'normal',t:25,s:40,n:20,k:30,d:50,mode:'ink',ink:INKS.red,crop:true,mg:6,square:false,maxw:0};
+const radio=(n,v)=>v===undefined?document.querySelector('[name='+n+']:checked').value:(document.querySelector('[name='+n+'][value="'+v+'"]').checked=true);
 
-/* ---------- 파일 불러오기 ---------- */
-function readFile(f,no){
-  return new Promise(res=>{
-    const im=new Image(),url=URL.createObjectURL(f);
-    im.onload=()=>{
-      let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,MAXSIDE/Math.max(w,h));
-      w=Math.round(w*k);h=Math.round(h*k);
-      const c=document.createElement('canvas');c.width=w;c.height=h;
-      const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,w,h);
-      const t=document.createElement('canvas');t.width=t.height=68;
-      const tk=Math.max(68/w,68/h),tg=t.getContext('2d');tg.fillStyle='#fff';tg.fillRect(0,0,68,68);
-      tg.drawImage(im,(68-w*tk)/2,(68-h*tk)/2,w*tk,h*tk);
-      const nm=f.name&&f.name!=='image.png'?f.name:'붙여넣기_'+no+'.png';
-      URL.revokeObjectURL(url);
-      res({name:nm,w,h,canvas:c,data:g.getImageData(0,0,w,h),thumb:t.toDataURL('image/jpeg',.7),roi:null,strokes:[],mask:new Uint8Array(w*h)});
-    };
-    im.onerror=()=>{URL.revokeObjectURL(url);$('info').textContent='이미지를 읽지 못했습니다: '+f.name;res(null)};
-    im.src=url;
-  });
+/* ---------- 파일 넣기: 그림, PDF(쪽마다 한 장), 붙여넣기 ---------- */
+function addCanvas(c,name){
+  const w=c.width,h=c.height,t=document.createElement('canvas');t.width=t.height=60;
+  const k=Math.max(60/w,60/h),g=t.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,60,60);g.drawImage(c,(60-w*k)/2,(60-h*k)/2,w*k,h*k);
+  const it={name,w,h,canvas:c,thumb:t.toDataURL('image/jpeg',.75),roi:null,strokes:[],mask:new Uint8Array(w*h),set:Object.assign({},items[cur]?items[cur].set:DEF)};
+  items.push(it);guessTarget(it);return it;
+}
+async function readImage(f){
+  const url=URL.createObjectURL(f),im=new Image();
+  try{
+    await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('열 수 없는 형식'));im.src=url;});
+    let w=im.naturalWidth||800,h=im.naturalHeight||800;const k=Math.min(1,MAXSIDE/Math.max(w,h));w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h); // 배경이 투명한 그림은 흰 종이에 얹어 읽는다
+    addCanvas(c,f.name&&f.name!=='image.png'?f.name:'붙여넣기 '+(++pasteNo)+'.png').k=k;
+  }finally{URL.revokeObjectURL(url);}
+}
+async function readPdf(f){
+  await seomuNeed('pdf');
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,n=Math.min(pdf.numPages,PDFMAX);
+  for(let i=1;i<=n;i++){
+    $('info').textContent='PDF '+i+'/'+n+'쪽을 읽는 중입니다.';
+    const page=await pdf.getPage(i),b=page.getViewport({scale:1}),v=page.getViewport({scale:Math.min(4,2600/Math.max(b.width,b.height))});
+    const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);
+    await page.render({canvasContext:c.getContext('2d',{willReadFrequently:true}),viewport:v}).promise;
+    addCanvas(c,f.name.replace(/\.pdf$/i,'')+(pdf.numPages>1?' '+i+'쪽':'')+'.png');
+  }
+  if(pdf.numPages>n)alert('"'+f.name+'"은 '+pdf.numPages+'쪽이라 앞의 '+n+'쪽만 넣었습니다. 뒤쪽은 나눠서 넣어 주세요.');
 }
 async function addFiles(fs){
-  const list=[...fs].filter(f=>f&&f.type&&f.type.startsWith('image/')),wasEmpty=!items.length;let first=true;
-  for(const f of list){
-    const it=await readFile(f,items.length+1);if(!it)continue;
-    items.push(it);
-    if(first){first=false;if(wasEmpty)guessTarget(it);select(items.length-1)}else renderList();
+  const bad=[],before=items.length;
+  for(const f of [...fs]){
+    if(!f)continue;
+    try{if(/\.pdf$/i.test(f.name)||f.type==='application/pdf')await readPdf(f);else if((f.type||'').startsWith('image/')||/\.(png|jpe?g|bmp|gif|webp)$/i.test(f.name))await readImage(f);else throw new Error('그림이 아님');}
+    catch(e){console.warn(e);bad.push((f.name||'붙여넣은 것')+(/부품|password/i.test(e.message)?(/password/i.test(e.message)?' (암호가 걸려 있음)':' ('+e.message+')'):''));}
   }
+  if(items.length>before)select(before);
+  if(bad.length)alert('읽지 못한 파일이 있습니다. PNG, JPG 그림이나 PDF로 넣어 주세요.\n'+bad.join('\n'));
 }
+seomuDrop($('drop'),$('file'),addFiles);
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData?e.clipboardData.items:[])].filter(i=>i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(fs.length)addFiles(fs);});
+window.addEventListener('message',e=>{if(e.data&&e.data.__stampFiles)addFiles(e.data.__stampFiles);}); // 바깥 화면에서 붙여넣은 것
+
+/* ---------- 목록 ---------- */
 function renderList(){
-  const L=$('list');L.innerHTML='';
+  const L=$('list');L.textContent='';
   items.forEach((it,i)=>{
-    const d=document.createElement('div');d.className='it'+(i===cur?' sel':'');
-    d.innerHTML='<img src="'+it.thumb+'"><span></span><b title="목록에서 제거">✕</b>';
-    d.querySelector('span').textContent=it.name;
-    d.onclick=()=>select(i);
-    d.querySelector('b').onclick=e=>{e.stopPropagation();items.splice(i,1);if(cur>=i)cur=Math.min(cur,items.length-1);if(cur<0&&items.length)cur=0;select(cur)};
+    const d=document.createElement('div');d.className='it'+(i===cur?' sel':'');d.tabIndex=0;d.title=it.name;
+    d.innerHTML='<img alt=""><span></span><button type="button" class="icon-btn" aria-label="목록에서 빼기" title="목록에서 빼기"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>';
+    d.querySelector('img').src=it.thumb;d.querySelector('span').textContent=it.name;
+    d.onclick=e=>{if(!e.target.closest('button'))select(i);else{items.splice(i,1);select(i<cur?cur-1:cur);}};
+    d.onkeydown=e=>{if(e.target===d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(i);}};
     L.appendChild(d);
   });
 }
 function select(i){
   cur=items.length?Math.max(0,Math.min(i,items.length-1)):-1;
-  renderList();
-  if(cur<0){src.width=src.height=out.width=out.height=1;sx.clearRect(0,0,1,1);ox.clearRect(0,0,1,1);last=null;ui();$('info').textContent='';return}
-  const it=items[cur];src.width=it.w;src.height=it.h;drawSrc();schedule();
+  const on=cur>=0;['work','bar'].forEach(x=>$(x).classList.toggle('hidden',!on));$('sameRow').classList.toggle('hidden',items.length<2);$('zip').classList.toggle('hidden',items.length<2);
+  renderList();last=null;
+  if(!on){pix.it=null;return;}
+  const it=items[cur];src.width=it.w;src.height=it.h;showSet(it.set);drawSrc();schedule();
 }
 function drawSrc(){
   const it=items[cur];if(!it)return;
   sx.drawImage(it.canvas,0,0);
+  $('srcSay').textContent=it.roi?'네모 안쪽만 뽑고 있습니다. 한 번 누르면 풀립니다.':'끌어서 네모를 그리면 그 안쪽만 뽑습니다.';
   const r=it.roi;if(!r)return;
   const x=Math.min(r[0],r[2]),y=Math.min(r[1],r[3]),w=Math.abs(r[2]-r[0]),h=Math.abs(r[3]-r[1]);
-  sx.save();sx.fillStyle='rgba(15,23,42,.45)';
-  sx.beginPath();sx.rect(0,0,it.w,it.h);sx.rect(x,y,w,h);sx.fill('evenodd');
-  sx.strokeStyle='#2563EB';sx.lineWidth=Math.max(2,it.w/500);sx.setLineDash([8,6]);sx.strokeRect(x,y,w,h);sx.restore();
+  sx.save();sx.fillStyle='rgba(20,19,16,.42)';sx.beginPath();sx.rect(0,0,it.w,it.h);sx.rect(x,y,w,h);sx.fill('evenodd');
+  sx.strokeStyle='#4153C4';sx.lineWidth=Math.max(2,it.w/420);sx.strokeRect(x,y,w,h);sx.restore();
 }
 
+/* ---------- 설정: 그림마다 따로 (it.set) ---------- */
+function showSet(s){
+  radio('target',s.target);radio('mode',s.mode);SL.concat('mg','ink','maxw','preset').forEach(k=>$(k).value=s[k]);$('crop').checked=s.crop;$('square').checked=s.square;says(s);
+}
+function says(s){[['T','t'],['S','s'],['N','n'],['K','k'],['D','d'],['M','mg']].forEach(([a,b])=>$('v'+a).textContent=s[b]);$('inkRow').hidden=s.mode!=='ink';$('mgRow').hidden=!s.crop;}
+function edit(ch){const it=items[cur];if(!it)return;Object.assign(it.set,ch);showSet(it.set);schedule();}
+SL.forEach((id,i)=>$(id).addEventListener('input',()=>edit({[id]:+$(id).value,preset:''})));
+$('mg').addEventListener('input',()=>edit({mg:+$('mg').value}));$('ink').addEventListener('input',()=>edit({ink:$('ink').value}));$('maxw').addEventListener('change',()=>edit({maxw:+$('maxw').value}));
+['crop','square'].forEach(id=>$(id).addEventListener('change',()=>edit({[id]:$(id).checked})));
+$('mode').addEventListener('change',()=>edit({mode:radio('mode')}));$('target').addEventListener('change',()=>{const s=items[cur].set,own=s.ink.toLowerCase()!==INKS[s.target];edit(Object.assign(targetSet(radio('target')),own?{ink:s.ink}:{}));}); // 직접 고른 색은 남긴다
+$('preset').addEventListener('change',()=>{const v=$('preset').value,p=(items[cur]&&items[cur].set.target==='dark'?BLACKS:PRESETS)[v],ch={preset:v};if(p)SL.forEach((id,i)=>ch[id]=p[i]);edit(ch);});
+$('same').addEventListener('click',()=>{const s=items[cur].set;items.forEach(it=>{it.set=Object.assign({},s,{target:it.set.target,ink:it.set.target===s.target?s.ink:it.set.ink});});seomuToast('그림 '+items.length+'장에 같은 설정을 넣었습니다. 도장 색은 그림마다 그대로 둡니다.');});
+
 /* ---------- 추출 핵심 ---------- */
-function hex2rgb(h){const v=parseInt(h.slice(1),16);return[v>>16&255,v>>8&255,v&255]}
+const pix={it:null,d:null}; // 보고 있는 그림의 픽셀만 들고 있는다(여러 장이어도 메모리를 아끼게)
+function pixels(it){if(pix.it!==it){pix.it=it;pix.d=it.canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,it.w,it.h).data;}return pix.d;}
+function box(it){const r=it.roi;return r?[Math.max(0,Math.min(r[0],r[2])|0),Math.max(0,Math.min(r[1],r[3])|0),Math.min(it.w,Math.max(r[0],r[2])|0),Math.min(it.h,Math.max(r[1],r[3])|0)]:[0,0,it.w,it.h];}
+function hex2rgb(h){const v=parseInt(h.slice(1),16);return[v>>16&255,v>>8&255,v&255];}
 function compute(it){
-  const T=+$('t').value,S=+$('s').value,N=+$('n').value,K=+$('k').value,D=+$('d').value;
-  const mode=$('mode').value,tg=TIDX[$('target').value],ink=hex2rgb($('ink').value);
-  const w=it.w,h=it.h,d=it.data.data,res=new ImageData(w,h),o=res.data,n=w*h;
+  const {t:T,s:S,n:N,k:K,d:D,mode}=it.set,tg=TIDX[it.set.target],ink=hex2rgb(it.set.ink);
+  const w=it.w,h=it.h,d=pixels(it),res=new ImageData(w,h),o=res.data,n=w*h;
   const M=new Float32Array(n),Q=new Float32Array(n),hist=new Uint32Array(256);let cnt=0;
-  const rx0=it.roi?Math.max(0,Math.min(it.roi[0],it.roi[2])|0):0,ry0=it.roi?Math.max(0,Math.min(it.roi[1],it.roi[3])|0):0;
-  const rx1=it.roi?Math.min(w,Math.max(it.roi[0],it.roi[2])|0):w,ry1=it.roi?Math.min(h,Math.max(it.roi[1],it.roi[3])|0):h;
-  for(let y=0,p=0;y<h;y++){
-    const inY=y>=ry0&&y<ry1;
-    for(let x=0;x<w;x++,p++){
-      if(!inY||x<rx0||x>=rx1)continue;
-      const i=p*4,r=d[i],g=d[i+1],b=d[i+2];let v,q;
-      if(tg===0){v=r-(g>b?g:b);q=(255-(g+b)/2)/255}
-      else if(tg===1){v=b-(r>g?r:g);q=(255-(r+g)/2)/255}
-      else{v=255-(r+g+b)/3;q=v/255}
-      let m=(v-T)/S;m=m<0?0:m>1?1:m;m=m*m*(3-2*m);
-      M[p]=m;Q[p]=q;
-      if(m>.5){hist[Math.min(255,(q*255)|0)]++;cnt++}
-    }
+  const [rx0,ry0,rx1,ry1]=box(it);
+  for(let y=ry0;y<ry1;y++)for(let x=rx0,p=y*w+rx0;x<rx1;x++,p++){
+    const i=p*4,r=d[i],g=d[i+1],b=d[i+2];let v,q;
+    if(tg===0){v=r-(g>b?g:b);q=(255-(g+b)/2)/255}
+    else if(tg===1){v=b-(r>g?r:g);q=(255-(r+g)/2)/255}
+    else{v=255-(r+g+b)/3;q=v/255}
+    let m=(v-T)/S;if(m<=0)continue;m=m>1?1:m;m=m*m*(3-2*m);
+    M[p]=m;Q[p]=q;
+    if(m>.5){hist[Math.min(255,(q*255)|0)]++;cnt++}
   }
   let hi=.6;
   if(cnt>0){let acc=0;const th=cnt*.99;for(let k=0;k<256;k++){acc+=hist[k];if(acc>=th){hi=Math.max(.15,k/255);break}}}
   const lo=.04,gamma=Math.pow(2,(50-D)/25),mk=it.mask;
   for(let p=0;p<n;p++){
+    if(M[p]===0||mk[p])continue;
     const i=p*4;let a=M[p]*255;
-    if(a===0||mk[p]){o[i+3]=0;continue}
     if(mode==='ink'){
       let v=(Q[p]-lo)/(hi-lo);v=v<0?0:v>1?1:v;
       a=M[p]*Math.pow(v,gamma)*255;o[i]=ink[0];o[i+1]=ink[1];o[i+2]=ink[2];
-    }else{o[i]=d[i];o[i+1]=d[i+1];o[i+2]=d[i+2]}
+    }else{const m=M[p];for(let c=0;c<3;c++)o[i+c]=Math.max(0,255-(255-d[i+c])/m)} // 가장자리에 섞인 흰 종이 색을 뺀다(어두운 바탕에서 허옇게 뜨지 않게)
     o[i+3]=a<N?0:a;
   }
   if(K>0)despeckle(o,w,h,K);
   let x0=w,y0=h,x1=-1,y1=-1;
-  for(let p=0;p<n;p++){if(o[p*4+3]>30){const x=p%w,y=(p/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  for(let y=ry0;y<ry1;y++)for(let x=rx0,i=(y*w+rx0)*4+3;x<rx1;x++,i+=4)if(o[i]>30){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
   return{res,bbox:x1>=0?[x0,y0,x1,y1]:null};
 }
 /* 연결된 작은 덩어리(면적 < K px)를 지움 */
@@ -287,163 +230,125 @@ function despeckle(o,w,h,K){
     if(tl<K)for(let j=0;j<tl;j++)o[q[j]*4+3]=0;
   }
 }
-function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;run()})}
-function run(){
-  ['t','s','n','k','d','mg'].forEach(id=>{const e=$('v'+({t:'T',s:'S',n:'N',k:'K',d:'D',mg:'M'})[id]);if(e)e.textContent=$(id).value});
-  const it=items[cur];if(!it){ui();return}
-  last=compute(it);
-  out.width=it.w;out.height=it.h;ox.putImageData(last.res,0,0);
-  if(last.bbox){
-    const b=last.bbox,m=+$('mg').value;
-    ox.save();ox.strokeStyle='rgba(37,99,235,.8)';ox.lineWidth=Math.max(2,it.w/500);ox.setLineDash([8,6]);
-    if($('crop').checked)ox.strokeRect(Math.max(0,b[0]-m),Math.max(0,b[1]-m),Math.min(it.w,b[2]+1+m)-Math.max(0,b[0]-m),Math.min(it.h,b[3]+1+m)-Math.max(0,b[1]-m));
-    ox.restore();
-  }
-  ui();
-  const c=last.bbox?build(it,last):null;
-  $('info').textContent=c?'저장 크기: '+c.width+' × '+c.height+' px'+(it.roi?' · 지정 영역만 추출':''):'추출된 도장이 없습니다. 민감도를 낮추거나 추출 대상을 바꿔보세요.';
+/* 저장할 네모: 자르기를 켜면 도장 둘레만 */
+function frame(it,r){
+  if(!it.set.crop||!r.bbox)return[0,0,it.w,it.h];
+  const m=it.set.mg,b=r.bbox,x=Math.max(0,b[0]-m),y=Math.max(0,b[1]-m);return[x,y,Math.min(it.w,b[2]+1+m)-x,Math.min(it.h,b[3]+1+m)-y];
 }
-function ui(){
-  const has=!!(last&&last.bbox&&items[cur]);
-  $('dl').disabled=$('cp').disabled=!has;
-  $('zip').disabled=!items.length;
-  $('auto').disabled=$('eraser').disabled=!items.length;
-  const it=items[cur];
-  $('undo').disabled=!(it&&it.strokes.length);
-  $('reset').disabled=!(it&&(it.strokes.length||it.roi));
+function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;run()});}
+function run(){
+  const it=items[cur];if(!it)return;
+  last=compute(it);view=frame(it,last);
+  out.width=view[2];out.height=view[3];ox.putImageData(last.res,-view[0],-view[1]);
+  const c=last.bbox?build(it,last):null;
+  out.style.visibility=c?'':'hidden';
+  $('info').textContent=c?'가로 '+c.width+' × 세로 '+c.height+'px로 저장합니다.'+(it.k<1?' (스캔이 커서 '+Math.round(it.k*100)+'%로 줄여 다룹니다)':''):'도장을 찾지 못했습니다. 도장 색을 바꾸거나, 세밀하게 조절에서 뽑는 기준을 낮춰 보세요.';
+  $('dl').disabled=$('cp').disabled=!c;$('undo').disabled=!it.strokes.length;$('reset').disabled=!(it.strokes.length||it.roi);
 }
 /* 저장용 캔버스 (자르기·크기·정사각형 적용) */
 function build(it,r){
   r=r||compute(it);if(!r.bbox)return null;
-  const full=document.createElement('canvas');full.width=it.w;full.height=it.h;full.getContext('2d').putImageData(r.res,0,0);
-  let cx=0,cy=0,cw=it.w,ch=it.h;
-  if($('crop').checked){const m=+$('mg').value;cx=Math.max(0,r.bbox[0]-m);cy=Math.max(0,r.bbox[1]-m);cw=Math.min(it.w,r.bbox[2]+1+m)-cx;ch=Math.min(it.h,r.bbox[3]+1+m)-cy}
-  let tw=cw,th=ch;const mw=+$('maxw').value;
-  if(mw&&cw>mw){th=Math.max(1,Math.round(ch*mw/cw));tw=mw}
+  const [cx,cy,cw,ch]=frame(it,r),full=document.createElement('canvas');full.width=cw;full.height=ch;full.getContext('2d').putImageData(r.res,-cx,-cy);
+  const mw=+it.set.maxw,wide=it.set.square?Math.max(cw,ch):cw,z=mw&&wide>mw?mw/wide:1,tw=Math.max(1,Math.round(cw*z)),th=Math.max(1,Math.round(ch*z));
   let W=tw,H=th,px=0,py=0;
-  if($('square').checked){W=H=Math.max(tw,th);px=(W-tw)>>1;py=(H-th)>>1}
+  if(it.set.square){W=H=Math.max(tw,th);px=(W-tw)>>1;py=(H-th)>>1}
   const c=document.createElement('canvas');c.width=W;c.height=H;
-  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(full,cx,cy,cw,ch,px,py,tw,th);
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(full,0,0,cw,ch,px,py,tw,th);
   return c;
 }
 
-/* ---------- 자동 추정 (오츠 방식) ---------- */
-function scanHist(it){   // 대상별 히스토그램 + 뚜렷한 픽셀 수
-  const d=it.data.data,w=it.w,h=it.h,r0=it.roi;
-  const x0=r0?Math.max(0,Math.min(r0[0],r0[2])|0):0,y0=r0?Math.max(0,Math.min(r0[1],r0[3])|0):0,x1=r0?Math.min(w,Math.max(r0[0],r0[2])|0):w,y1=r0?Math.min(h,Math.max(r0[1],r0[3])|0):h;
-  const H=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)],tot=[0,0,0],strong=[0,0,0];
+/* ---------- 자동으로 맞추기 (오츠 방식) ---------- */
+function scanHist(it){ // 색마다 히스토그램과 뚜렷한 픽셀 수
+  const d=pixels(it),w=it.w,[x0,y0,x1,y1]=box(it),H=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)],tot=[0,0,0],strong=[0,0,0];
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-    const i=(y*w+x)*4,r=d[i],g=d[i+1],b=d[i+2];
-    const v=[r-(g>b?g:b),b-(r>g?r:g),255-(r+g+b)/3];
-    for(let k=0;k<3;k++){const q=v[k]|0;if(q>0){H[k][Math.min(255,q)]++;tot[k]++}if(v[k]>(k===2?110:45))strong[k]++}
+    const i=(y*w+x)*4,r=d[i],g=d[i+1],b=d[i+2],v0=r-(g>b?g:b),v1=b-(r>g?r:g),v2=255-(r+g+b)/3;
+    if(v0>0){H[0][v0]++;tot[0]++;if(v0>45)strong[0]++}
+    if(v1>0){H[1][v1]++;tot[1]++;if(v1>45)strong[1]++}
+    const q=v2|0;if(q>0){H[2][q]++;tot[2]++;if(v2>110)strong[2]++}
   }
   return{H,tot,strong};
 }
-function applyTarget(v){$('target').value=v;$('ink').value=INKS[v];if(v==='dark'){$('t').value=70;$('s').value=50}else{$('t').value=25;$('s').value=40}$('preset').value=''}
-function pickTarget(sc,cur){   // 현재 대상에서 도장이 안 보이면 붉은/파란 중 더 많은 쪽으로
-  const names=['red','blue','dark'];if(sc.strong[TIDX[cur]]>=50)return cur;
+function targetSet(v){const p=(v==='dark'?BLACKS:PRESETS).normal,o={target:v,ink:INKS[v],preset:'normal'};SL.forEach((id,i)=>o[id]=p[i]);return o;}
+function pickTarget(sc,now){ // 지금 고른 색의 도장이 안 보이면 빨강·파랑 가운데 많은 쪽으로
+  const names=['red','blue','dark'];if(sc.strong[TIDX[now]]>=50)return now;
   const best=sc.strong[0]>=sc.strong[1]?0:1;
-  if(sc.strong[best]>=50)return names[best];
-  return sc.strong[2]>=50?'dark':cur;
+  return sc.strong[best]>=50?names[best]:sc.strong[2]>=50?'dark':now;
 }
-function guessTarget(it){const v=pickTarget(scanHist(it),$('target').value);if(v!==$('target').value)applyTarget(v)}
-$('auto').onclick=()=>{
+function guessTarget(it){const now=it.set.target==='dark'?'red':it.set.target,v=pickTarget(scanHist(it),now);if(v!==it.set.target)Object.assign(it.set,targetSet(v));}
+$('auto').addEventListener('click',()=>{
   const it=items[cur];if(!it)return;
-  const sc=scanHist(it),v=pickTarget(sc,$('target').value);
-  if(v!==$('target').value)applyTarget(v);
-  const k=TIDX[v],hist=sc.H[k],tot=sc.tot[k];
-  if(tot<50){$('info').textContent='도장을 찾지 못했습니다. 영역을 지정하거나 추출 대상을 확인해 주세요.';return}
+  const sc=scanHist(it),v=pickTarget(sc,it.set.target),ch=v!==it.set.target?targetSet(v):{},hist=sc.H[TIDX[v]],tot=sc.tot[TIDX[v]];
+  if(tot<50){alert('이 그림에서 도장을 찾지 못했습니다. 원본 위를 끌어 도장이 있는 곳을 네모로 그린 뒤 다시 눌러 주세요.');return;}
   let sum=0;for(let i=1;i<256;i++)sum+=i*hist[i];
   let wB=0,sB=0,best=0,bt=20;
   for(let t=1;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=t*hist[t];
     const mB=sB/wB,mF=(sum-sB)/wF,vv=wB*wF*(mB-mF)*(mB-mF);if(vv>best){best=vv;bt=t}}
-  $('t').value=Math.max(2,Math.round(bt*.45));$('s').value=Math.max(10,Math.min(120,Math.round(bt*.8)));
-  $('preset').value='';schedule();
-};
+  edit(Object.assign(ch,{t:Math.max(2,Math.min(120,Math.round(bt*.45))),s:Math.max(10,Math.min(120,Math.round(bt*.8))),preset:''}));
+});
 
-/* ---------- 원본: 영역 지정 ---------- */
-function pos(cv,e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]}
+/* ---------- 원본: 네모 그리기 ---------- */
+function pos(cv,e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];}
 let roiDrag=false;
-src.addEventListener('pointerdown',e=>{const it=items[cur];if(!it)return;roiDrag=true;src.setPointerCapture(e.pointerId);const p=pos(src,e);it.roi=[p[0],p[1],p[0],p[1]];drawSrc()});
-src.addEventListener('pointermove',e=>{if(!roiDrag)return;const it=items[cur],p=pos(src,e);it.roi[2]=Math.max(0,Math.min(it.w,p[0]));it.roi[3]=Math.max(0,Math.min(it.h,p[1]));drawSrc()});
-src.addEventListener('pointerup',()=>{if(!roiDrag)return;roiDrag=false;const it=items[cur],r=it.roi;
-  if(Math.abs(r[2]-r[0])<8||Math.abs(r[3]-r[1])<8)it.roi=null;drawSrc();schedule()});
+src.addEventListener('pointerdown',e=>{const it=items[cur];if(!it||e.button)return;roiDrag=true;src.setPointerCapture(e.pointerId);const p=pos(src,e);it.roi=[p[0],p[1],p[0],p[1]];});
+src.addEventListener('pointermove',e=>{if(!roiDrag)return;const it=items[cur],p=pos(src,e);it.roi[2]=Math.max(0,Math.min(it.w,p[0]));it.roi[3]=Math.max(0,Math.min(it.h,p[1]));drawSrc();});
+['pointerup','pointercancel'].forEach(t=>src.addEventListener(t,()=>{if(!roiDrag)return;roiDrag=false;const it=items[cur],r=it.roi,k=it.w/src.getBoundingClientRect().width;
+  if(Math.abs(r[2]-r[0])<6*k||Math.abs(r[3]-r[1])<6*k)it.roi=null;drawSrc();schedule();}));
 
 /* ---------- 결과: 지우개 ---------- */
 function paint(mask,w,h,x,y,r){
   const r2=r*r;for(let yy=Math.max(0,(y-r)|0);yy<=Math.min(h-1,(y+r)|0);yy++)for(let xx=Math.max(0,(x-r)|0);xx<=Math.min(w-1,(x+r)|0);xx++){
     const dx=xx-x,dy=yy-y;if(dx*dx+dy*dy<=r2)mask[yy*w+xx]=1}
 }
-function eraseAt(it,x,y,r){
-  paint(it.mask,it.w,it.h,x,y,r);
-  if(!last)return;const o=last.res.data,w=it.w,h=it.h,r2=r*r;
-  const ax=Math.max(0,(x-r)|0),ay=Math.max(0,(y-r)|0),bx=Math.min(w-1,(x+r)|0),by=Math.min(h-1,(y+r)|0);
-  for(let yy=ay;yy<=by;yy++)for(let xx=ax;xx<=bx;xx++){const dx=xx-x,dy=yy-y;if(dx*dx+dy*dy<=r2)o[(yy*w+xx)*4+3]=0}
-  ox.putImageData(last.res,0,0,ax,ay,bx-ax+1,by-ay+1);
-}
-function rebuildMask(it){it.mask.fill(0);it.strokes.forEach(s=>s.pts.forEach(p=>paint(it.mask,it.w,it.h,p[0],p[1],s.r)))}
+function eraseAt(it,x,y,r){paint(it.mask,it.w,it.h,x,y,r);ox.save();ox.globalCompositeOperation='destination-out';ox.beginPath();ox.arc(x-view[0],y-view[1],r,0,7);ox.fill();ox.restore();}
+function rebuildMask(it){it.mask.fill(0);it.strokes.forEach(s=>s.pts.forEach(p=>paint(it.mask,it.w,it.h,p[0],p[1],s.r)));}
+/* 지우개 굵기는 화면에서 보이는 크기다(결과를 크게 볼수록 섬세하게 지워진다) */
+const brushR=()=>$('brush').value/2*out.width/out.getBoundingClientRect().width;
+const at=e=>{const p=pos(out,e);return[p[0]+view[0],p[1]+view[1]];};
 let drawing=null;
 out.addEventListener('pointerdown',e=>{
-  const it=items[cur];if(!eraseMode||!it)return;
-  out.setPointerCapture(e.pointerId);const p=pos(out,e),r=+$('brush').value;
-  drawing={pts:[p],r};it.strokes.push(drawing);eraseAt(it,p[0],p[1],r);
+  const it=items[cur];if(!eraseMode||!it||e.button)return;
+  out.setPointerCapture(e.pointerId);const p=at(e);
+  drawing={pts:[p],r:brushR()};it.strokes.push(drawing);eraseAt(it,p[0],p[1],drawing.r);
 });
 out.addEventListener('pointermove',e=>{
-  const it=items[cur];if(!drawing||!it)return;const p=pos(out,e),q=drawing.pts[drawing.pts.length-1];
+  const it=items[cur];if(!drawing||!it)return;const p=at(e),q=drawing.pts[drawing.pts.length-1];
   const dist=Math.hypot(p[0]-q[0],p[1]-q[1]),steps=Math.max(1,Math.ceil(dist/(drawing.r/2)));
   for(let s=1;s<=steps;s++){const x=q[0]+(p[0]-q[0])*s/steps,y=q[1]+(p[1]-q[1])*s/steps;drawing.pts.push([x,y]);eraseAt(it,x,y,drawing.r)}
 });
-out.addEventListener('pointerup',()=>{if(!drawing)return;drawing=null;schedule()});
-$('eraser').onclick=()=>{eraseMode=!eraseMode;$('eraser').classList.toggle('on',eraseMode);$('eraser').classList.toggle('g',!eraseMode);out.style.cursor=eraseMode?'crosshair':'';$('eh').textContent=eraseMode?'— 지울 곳을 드래그하세요':''};
-$('undo').onclick=()=>{const it=items[cur];if(!it||!it.strokes.length)return;it.strokes.pop();rebuildMask(it);schedule()};
-$('reset').onclick=()=>{const it=items[cur];if(!it)return;it.strokes=[];it.roi=null;it.mask.fill(0);drawSrc();schedule()};
-
-/* ---------- 설정 이벤트 ---------- */
-['t','s','n','k','d','mode','ink','crop','mg','square','maxw'].forEach(id=>$(id).addEventListener('input',()=>{if(['t','s','n','k','d'].includes(id))$('preset').value='';schedule()}));
-$('preset').onchange=()=>{const p=PRESETS[$('preset').value];if(!p)return;['t','s','n','k','d'].forEach((id,i)=>$(id).value=p[i]);schedule()};
-$('target').onchange=()=>{applyTarget($('target').value);schedule()};
-document.querySelectorAll('.bg').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.bg').forEach(x=>{x.classList.remove('on');x.classList.add('g')});b.classList.add('on');b.classList.remove('g');
-  $('obox').className='box '+b.dataset.bg});
-
-/* ---------- 입력 ---------- */
-const dz=$('drop');
-dz.onclick=()=>$('file').click();
-$('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
-dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};
-dz.ondragleave=()=>dz.classList.remove('on');
-dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');addFiles(e.dataTransfer.files)};
-document.addEventListener('paste',e=>{const fs=[];for(const it of e.clipboardData.items)if(it.type.startsWith('image/'))fs.push(it.getAsFile());if(fs.length)addFiles(fs)});
-window.addEventListener('message',e=>{if(e.data&&e.data.__stampFiles)addFiles(e.data.__stampFiles)});   // 종합프로그램에서 전달되는 붙여넣기
+['pointerup','pointercancel'].forEach(t=>out.addEventListener(t,()=>{if(!drawing)return;drawing=null;schedule();}));
+$('obox').addEventListener('pointermove',e=>{ // 지울 크기를 동그라미로 보여 준다
+  const r=$('obox').getBoundingClientRect(),g=$('ring').style,v=$('brush').value;if(!eraseMode)return;
+  g.display=e.target===out?'block':'none';g.width=g.height=v+'px';g.left=e.clientX-r.left+'px';g.top=e.clientY-r.top+'px';
+});
+$('obox').addEventListener('pointerleave',()=>{$('ring').style.display='none';});
+$('eraser').addEventListener('click',()=>{eraseMode=!eraseMode;$('eraser').classList.toggle('on',eraseMode);$('eraser').setAttribute('aria-pressed',eraseMode);$('obox').classList.toggle('erase',eraseMode);$('ring').style.display='none';$('eh').textContent=eraseMode?'지울 곳을 문지르세요.':'';});
+$('undo').addEventListener('click',()=>{const it=items[cur];if(!it||!it.strokes.length)return;it.strokes.pop();rebuildMask(it);schedule();});
+$('reset').addEventListener('click',()=>{const it=items[cur];if(!it)return;it.strokes=[];it.roi=null;it.mask.fill(0);drawSrc();schedule();});
+$('bg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$('bg').children].forEach(x=>x.classList.toggle('on',x===b));$('obox').className='mat '+b.dataset.bg+(eraseMode?' erase':'');});
 
 /* ---------- 저장 ---------- */
-function baseName(n){return n.replace(/\.[^.]+$/,'')+'_도장.png'}
-function saveBlob(b,name){const a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
-$('dl').onclick=()=>{const it=items[cur],c=it&&build(it,last);if(c)c.toBlob(b=>saveBlob(b,baseName(it.name)),'image/png')};
-$('cp').onclick=()=>{const it=items[cur],c=it&&build(it,last);if(!c)return;
-  c.toBlob(async b=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);$('cp').textContent='복사됨 ✓';setTimeout(()=>$('cp').textContent='클립보드로 복사',1500)}catch(e){alert('복사에 실패했습니다. 다운로드를 이용해 주세요.')}})};
-$('zip').onclick=async()=>{
-  const btn=$('zip'),old=btn.textContent;btn.disabled=true;
-  const files=[],used={};let skipped=0;
-  for(let i=0;i<items.length;i++){
-    btn.textContent='처리 중… '+(i+1)+'/'+items.length;await new Promise(r=>setTimeout(r,20));
-    const c=build(items[i]);if(!c){skipped++;continue}
-    let nm=baseName(items[i].name);if(used[nm]){used[nm]++;nm=nm.replace(/\.png$/,'_'+used[nm]+'.png')}else used[nm]=1;
-    files.push([nm,await new Promise(r=>c.toBlob(r,'image/png'))]);
-  }
-  if(files.length){
-    if(typeof JSZip!=='undefined'){const z=new JSZip();files.forEach(f=>z.file(f[0],f[1]));saveBlob(await z.generateAsync({type:'blob'}),'도장_추출.zip')}
-    else files.forEach((f,i)=>setTimeout(()=>saveBlob(f[1],f[0]),i*300));
-  }
+const baseName=n=>n.replace(/\.[^.]+$/,'')+'_도장.png',png=c=>new Promise(r=>c.toBlob(r,'image/png'));
+$('dl').addEventListener('click',async()=>{const it=items[cur],c=it&&build(it,last);if(c)seomuSave(await png(c),baseName(it.name));});
+$('cp').addEventListener('click',async()=>{
+  const it=items[cur],c=it&&build(it,last);if(!c)return;
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':png(c)})]);seomuToast('복사했습니다. 한글이나 워드에서 Ctrl+V로 붙여넣으세요.');}
+  catch(e){alert('이 브라우저에서는 복사가 되지 않습니다. PNG로 내려받아 넣어 주세요.');}
+});
+$('zip').addEventListener('click',async()=>{
+  const btn=$('zip'),old=btn.textContent,all=[...items],files=[],used={},none=[];btn.disabled=true;
+  try{
+    await seomuNeed('jszip');
+    for(let i=0;i<all.length;i++){
+      btn.textContent=(i+1)+'/'+all.length+' 만드는 중';await new Promise(r=>setTimeout(r,20));
+      const c=build(all[i]);if(!c){none.push(all[i].name);continue}
+      let nm=baseName(all[i].name);used[nm]=(used[nm]||0)+1;if(used[nm]>1)nm=nm.replace(/\.png$/,' ('+used[nm]+').png');
+      files.push([nm,await png(c)]);
+    }
+    if(files.length){const z=new JSZip();files.forEach(f=>z.file(f[0],f[1]));seomuSave(await z.generateAsync({type:'blob'}),'도장 '+files.length+'개.zip');}
+    if(none.length)alert('도장을 찾지 못해 빠진 그림이 있습니다.\n'+none.join('\n'));
+  }catch(e){alert('한꺼번에 내려받지 못했습니다.\n'+seomuWhy(e));}
   btn.textContent=old;btn.disabled=false;
-  $('info').textContent=files.length+'개 저장'+(skipped?' · 도장이 검출되지 않아 제외: '+skipped+'개':'');
-};
-ui();
-</script>
-<script>
-(function(){function p(){try{var h=(function(){var b=document.body,cs=getComputedStyle(b);return Math.ceil(b.getBoundingClientRect().height+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0));})();window.parent.postMessage({__tabHeight:h,__tabId:'stamp'},'*');}catch(e){}}
-window.addEventListener('load',p);window.addEventListener('resize',p);document.addEventListener('input',p,true);document.addEventListener('click',function(){setTimeout(p,60)},true);
-if(window.MutationObserver)new MutationObserver(p).observe(document.body,{childList:true,subtree:true,attributes:true});setInterval(p,400);})();
+});
 </script>
 </body>
 </html>

@@ -4,11 +4,15 @@
 """
 import base64, pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parent
-shell = (root / "shell.html").read_text(encoding="utf-8")
 
 def include(text):
-    """도구 안의 /*@include 파일.js*/ 를 shared/파일.js 내용으로 바꾼다."""
-    return re.sub(r"/\*@include ([\w.]+)\*/", lambda m: (root / "shared" / m.group(1)).read_text(encoding="utf-8"), text)
+    """/*@include 파일*/ 를 shared/파일 내용으로 바꾼다. 넣은 파일 안의 include 도 이어서 푼다."""
+    pat = re.compile(r"/\*@include ([\w.]+)\*/")
+    while pat.search(text):
+        text = pat.sub(lambda m: (root / "shared" / m.group(1)).read_text(encoding="utf-8"), text)
+    return text
+
+shell = include((root / "shell.html").read_text(encoding="utf-8"))
 
 def b64inc(text):
     """/*@b64 파일*/ 를 shared/파일 의 base64 로 바꾼다(양식 엑셀을 도구 안에 넣을 때)."""

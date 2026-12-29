@@ -3,443 +3,120 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>공과금 고지서 인식 → 거래처입력 양식 (전기요금 · 상하수도요금 · 통신요금)</title>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<title>공과금 고지서 인식</title>
 <style>
-  :root{
-    /* Windows 11 Fluent × Linear × Notion 톤을 섞은 라이트 팔레트 */
-    --bg:#F6F6F8; --surface:#FFFFFF; --surface-2:#FAFAFB; --surface-hover:#F1F1F4;
-    --border:#E4E4E9; --border-strong:#D6D6DE;
-    --text:#1B1B1F; --text-secondary:#6B6B76; --text-tertiary:#9C9CA6;
-    --accent:#5B5FEF; --accent-hover:#4B4FDE; --accent-soft:#EFEFFD; --accent-text:#4448C7;
-    --success:#12805C; --success-bg:#E4F5EE;
-    --warning:#9A6B0A; --warning-bg:#FBF0DC;
-    --danger:#C22E1F; --danger-bg:#FBEAE7;
-    --radius-sm:6px; --radius-md:10px; --radius-lg:16px;
-    --shadow-xs:0 1px 2px rgba(20,20,30,.05);
-    --shadow-sm:0 2px 10px rgba(20,20,30,.06);
-    --shadow-md:0 10px 30px rgba(20,20,30,.10);
-    --font-sans:'Segoe UI Variable Text','Segoe UI','Inter',-apple-system,BlinkMacSystemFont,'Malgun Gothic','Noto Sans KR',sans-serif;
-    --font-mono:'Cascadia Code','JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;
-  }
-  *{box-sizing:border-box;}
-  ::selection{background:var(--accent-soft);color:var(--accent-text);}
-  body{
-    margin:0; background:var(--bg); color:var(--text);
-    font-family:var(--font-sans); -webkit-font-smoothing:antialiased;
-  }
-  .page{max-width:1280px;margin:0 auto;padding:32px 24px 100px;}
-  @media (max-width:720px){ .page{padding:20px 14px 90px;} }
-
-  @keyframes scanmove{0%{transform:translateY(-100%);}100%{transform:translateY(220%);}}
-  @keyframes spin{to{transform:rotate(360deg);}}
-  @keyframes fadeUp{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
-  .spin{display:inline-block;animation:spin .9s linear infinite;}
-  @media (prefers-reduced-motion:reduce){
-    *{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;}
-  }
-
-  a{color:var(--accent-text);}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px;}
-
-  /* ---------- 상단 헤더 ---------- */
-  .topbar{
-    position:sticky;top:0;z-index:20;margin:-32px -24px 28px;padding:16px 24px;
-    background:rgba(246,246,248,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-    border-bottom:1px solid var(--border);
-    display:flex;align-items:center;justify-content:space-between;gap:16px;
-  }
-  @media (max-width:720px){ .topbar{margin:-20px -14px 22px;padding:14px;} }
-  .brand{display:flex;align-items:center;gap:10px;}
-  .brand-mark{
-    width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(155deg,var(--accent),#8B8EF5);box-shadow:var(--shadow-xs);
-  }
-  .brand-name{font-size:13.5px;font-weight:700;color:var(--text);line-height:1.2;}
-  .brand-sub{font-size:11.5px;color:var(--text-tertiary);}
-
-  header.hero{margin-bottom:22px;}
-  .eyebrow{font-size:12px;font-weight:600;color:var(--accent-text);margin-bottom:6px;display:flex;align-items:center;gap:6px;}
-  h1{font-size:26px;font-weight:800;margin:0 0 8px;letter-spacing:-.02em;color:var(--text);}
-  .sub{font-size:14px;color:var(--text-secondary);max-width:660px;line-height:1.65;margin:0;}
-
-  /* ---------- 카드/패널 ---------- */
-  .panel{
-    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);
-    padding:20px 22px;margin-bottom:16px;box-shadow:var(--shadow-xs);
-  }
-  .panel h2{font-size:12.5px;margin:0 0 14px;color:var(--text-secondary);letter-spacing:.02em;font-weight:700;text-transform:uppercase;}
-
-  /* ---------- 고지서 종류: segmented control ---------- */
-  .typetabs{display:flex;gap:6px;padding:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;flex-wrap:wrap;}
-  .typebtn{
-    flex:1 1 auto;min-width:150px;padding:10px 14px;border-radius:9px;border:none;background:transparent;
-    color:var(--text-secondary);font-weight:600;font-size:13.5px;cursor:pointer;display:flex;align-items:center;
-    justify-content:center;gap:8px;transition:background .15s ease,color .15s ease,box-shadow .15s ease;
-  }
-  .typebtn:hover{background:var(--surface-hover);color:var(--text);}
-  .typebtn svg{flex-shrink:0;opacity:.75;}
-  .typebtn .tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;background:var(--surface-hover);color:var(--text-tertiary);}
-  .typebtn.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm);}
-  .typebtn.active svg{opacity:1;color:var(--accent);}
-  .typebtn.active .tag{background:var(--accent-soft);color:var(--accent-text);}
-  .type-hint{font-size:12px;color:var(--text-tertiary);margin-top:10px;}
-
-  /* ---------- AI 설정 ---------- */
-  .field-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;}
-  .field{display:flex;flex-direction:column;gap:5px;}
-  .field label{font-size:12px;font-weight:600;color:var(--text-secondary);}
-  select, input[type=password], input[type=text], input[type=number]{
-    font:inherit;font-size:13.5px;padding:9px 11px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);
-    background:var(--surface);color:var(--text);transition:border-color .15s ease,box-shadow .15s ease;
-  }
-  select:hover, input:hover{border-color:#C7C7D1;}
-  select:focus, input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none;}
-  input[type=password]{min-width:260px;}
-  input[type=number]{width:76px;}
-
-  .checkline{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;user-select:none;}
-  .checkline input[type=checkbox]{
-    appearance:none;-webkit-appearance:none;width:18px;height:18px;border-radius:5px;border:1.5px solid var(--border-strong);
-    background:var(--surface);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
-    transition:background .15s ease,border-color .15s ease;position:relative;
-  }
-  .checkline input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent);}
-  .checkline input[type=checkbox]:checked::after{
-    content:"";position:absolute;left:5px;top:1.5px;width:4px;height:8px;
-    border:solid #fff;border-width:0 2px 2px 0;transform:rotate(40deg);
-  }
-  .caption{font-size:11.5px;color:var(--text-tertiary);line-height:1.5;margin-top:3px;}
-
-  details.advanced{margin-top:14px;border-top:1px solid var(--border);padding-top:12px;}
-  details.advanced summary{
-    cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-secondary);list-style:none;
-    display:flex;align-items:center;gap:6px;
-  }
-  details.advanced summary::before{content:"▶";font-size:9px;color:var(--text-tertiary);transition:transform .15s ease;}
-  details.advanced[open] summary::before{transform:rotate(90deg);}
-  details.advanced summary::-webkit-details-marker{display:none;}
-  .advanced-body{display:flex;flex-direction:column;gap:14px;margin-top:14px;}
-  .advanced-row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;}
-  .advanced-item{display:flex;flex-direction:column;gap:4px;min-width:220px;}
-
-  .callout{
-    display:flex;gap:10px;padding:12px 14px;background:var(--accent-soft);border:1px solid #DEDFFC;
-    border-radius:var(--radius-md);font-size:12.5px;color:var(--accent-text);line-height:1.55;margin-top:14px;
-  }
-  .callout svg{flex-shrink:0;margin-top:1px;}
-  .callout b{color:var(--accent-text);}
-
-  /* ---------- 드롭존 ---------- */
-  .dropzone{
-    position:relative;overflow:hidden;border:1.5px dashed var(--border-strong);border-radius:var(--radius-lg);
-    background:var(--surface);padding:38px 20px;text-align:center;cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;gap:8px;transition:border-color .15s,background .15s,box-shadow .15s;
-  }
-  .dropzone:hover{border-color:var(--accent);box-shadow:var(--shadow-sm);}
-  .dropzone.active{border-color:var(--accent);background:var(--accent-soft);}
-  .drop-icon{
-    width:52px;height:52px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border);
-    display:flex;align-items:center;justify-content:center;margin-bottom:4px;transition:transform .15s ease;
-  }
-  .dropzone:hover .drop-icon{transform:translateY(-2px);}
-  .scantrack{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
-  .scanline{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:scanmove 1.1s linear infinite;}
-  .droptext{font-size:14.5px;font-weight:600;color:var(--text);margin-top:2px;}
-  .dropsub{font-size:12.5px;color:var(--text-tertiary);}
-
-  /* ---------- 툴바 ---------- */
-  .toolbar{display:flex;justify-content:space-between;align-items:center;margin:18px 0 12px;flex-wrap:wrap;gap:12px;}
-  .stats{display:flex;gap:8px;font-size:12.5px;font-weight:600;flex-wrap:wrap;}
-  .badge{padding:5px 11px;background:var(--surface-hover);border-radius:20px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;}
-  .badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
-  .toolbtns{display:flex;gap:8px;flex-wrap:wrap;}
-
-  button{cursor:pointer;font:inherit;border:none;border-radius:var(--radius-sm);padding:9px 16px;font-size:13px;
-    font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:background .15s ease,box-shadow .15s ease,transform .05s ease;}
-  button:active{transform:translateY(1px);}
-  button:disabled{opacity:.45;cursor:not-allowed;transform:none;}
-  .btn-primary{background:var(--accent);color:#fff;box-shadow:var(--shadow-xs);}
-  .btn-primary:hover:not(:disabled){background:var(--accent-hover);}
-  .btn-export{background:var(--success);color:#fff;box-shadow:var(--shadow-xs);}
-  .btn-export:hover:not(:disabled){background:#0E6B4C;}
-  .btn-ghost{background:transparent;color:var(--text-secondary);border:1px solid var(--border-strong);}
-  .btn-ghost:hover:not(:disabled){background:var(--surface-hover);color:var(--text);}
-  .btn-icon{width:28px;height:28px;padding:0;justify-content:center;background:var(--surface-hover);color:var(--text-secondary);border-radius:var(--radius-sm);}
-  .btn-icon:hover{background:var(--border);color:var(--text);}
-
-  /* ---------- 표 ---------- */
-  .tablewrap{border:1px solid var(--border);border-radius:var(--radius-lg);overflow:auto;background:var(--surface);max-height:640px;box-shadow:var(--shadow-xs);}
-  table{border-collapse:collapse;width:max-content;min-width:100%;font-size:12.5px;}
-  th{
-    position:sticky;top:0;background:var(--surface-2);text-align:left;padding:11px 10px;border-bottom:1px solid var(--border);
-    font-weight:700;color:var(--text-secondary);font-size:10.5px;letter-spacing:.03em;white-space:nowrap;z-index:1;text-transform:uppercase;
-  }
-  td{padding:6px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
-  tbody tr{transition:background .1s ease;}
-  tbody tr:hover td{background:var(--surface-2);}
-  tr.row-err td{background:var(--danger-bg);}
-  .cellinput{border:1px solid transparent;background:transparent;font:inherit;color:inherit;outline:none;width:100%;min-width:90px;
-    padding:4px 6px;border-radius:5px;transition:background .1s ease,border-color .1s ease;}
-  .cellinput:hover{background:var(--surface-hover);}
-  .cellinput:focus{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
-  input.cellinput[data-key="account"],input.cellinput[data-key="bizno"],input.cellinput[data-key="tel"],
-  input.cellinput[data-key="mobile"],input.cellinput[data-key="giro"],input.cellinput[data-key="cms"],
-  input.cellinput[data-key="zip"],input.cellinput[data-key="birth"]{font-family:var(--font-mono);font-size:12px;letter-spacing:.01em;}
-  .thumb{width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);display:block;cursor:zoom-in;transition:transform .1s ease;}
-  .thumb:hover{transform:scale(1.08);}
-  .memo-col{max-width:220px;color:var(--text-tertiary);font-size:11.5px;}
-
-  .statusbadge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:20px;white-space:nowrap;}
-  .statusbadge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
-  .st-대기{color:var(--text-tertiary);background:var(--surface-hover);}
-  .st-인식중{color:var(--warning);background:var(--warning-bg);}
-  .st-완료{color:var(--success);background:var(--success-bg);}
-  .st-확인필요{color:var(--warning);background:var(--warning-bg);}
-  .st-오류{color:var(--danger);background:var(--danger-bg);}
-
-  .empty{margin-top:56px;display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--text-tertiary);font-size:13.5px;text-align:center;}
-  .empty .empty-icon{width:56px;height:56px;border-radius:16px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;}
-  #fatalError{white-space:pre-wrap;background:var(--danger-bg);color:var(--danger);border:1px solid #F3C7BE;border-radius:var(--radius-md);padding:12px 14px;margin-bottom:14px;font-size:13px;font-weight:600;position:sticky;top:0;z-index:50;}
-
-  .lightbox{position:fixed;inset:0;background:rgba(20,20,26,.7);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:100;padding:24px;cursor:zoom-out;}
-  .lightbox img{max-width:92vw;max-height:92vh;border-radius:var(--radius-md);box-shadow:var(--shadow-md);}
-</style>
-<style id="seomu-tool">
-:root{--bg:var(--u-bg);--surface:var(--u-card);--surface-2:var(--u-bg);--surface-hover:var(--u-hover);--border:var(--u-border);--border-strong:var(--u-border2);--text:var(--u-text);--text-secondary:var(--u-text2);--text-tertiary:var(--u-text3);--accent:var(--u-primary);--accent-hover:var(--u-primary-hover);--accent-soft:var(--u-tint);--accent-text:var(--u-primary);--success:#16a34a;--success-bg:var(--u-ok-tint);--warning:#b45309;--warning-bg:var(--u-warn-tint);--danger:var(--u-danger);--danger-bg:var(--u-danger-tint);--radius-lg:var(--u-r-card);--font-sans:var(--u-font);}
-.page{max-width:1100px !important;padding:0 0 60px !important;}
-.page > .topbar{display:none !important;}
-.hero h1{font-size:18px !important;letter-spacing:-0.01em;}
-.page{max-width:none !important;margin:0 !important;padding:0 0 60px !important;}
-.hero{margin:0 0 16px !important;}
-.hero .eyebrow,.hero h1{display:none !important;}
-.hero{display:none !important;}
-html body .checkline input[type=checkbox]{appearance:auto;-webkit-appearance:auto;width:15px;height:15px;}
-html body .checkline input[type=checkbox]::after{display:none !important;}
-</style>
-<style id="seomu-common">
 /*@include common.css*/
-
+/* ---- 고지서에만 있는 것: 두 줄이 한 장인 표, 원본과 맞춰 보는 창 ---- */
+.put{display:flex;flex-wrap:wrap;align-items:center;gap:12px;} .put > .drop{flex:1 1 380px;max-width:520px;}
+#fixed .fields + .fields{margin-top:12px;} #fixed .help{margin-top:8px;}
+#aiLine{min-height:34px;gap:8px 14px;} #aiForm .row{margin-top:10px;gap:6px 22px;} #aiForm a{white-space:nowrap;}
+.also{display:flex;flex-wrap:wrap;gap:12px 28px;} .also .chk{width:340px;max-width:100%;}
+#fileErr li{overflow-wrap:anywhere;}
+#todo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px;} #todo > span{flex:1 1 260px;}
+#tb tr.a > td{border-bottom:0;padding-top:9px;padding-bottom:0;} #tb tr.b > td{padding:1px 10px 9px;} #tb tr.a > td[rowspan]{padding-bottom:9px;border-bottom:1px solid var(--u-border);}
+#tb :is(tr.a:hover,tr.a:hover + tr.b,tr.a:has(+ tr.b:hover),tr.b:hover) > td{background:var(--u-sub);}
+#tb .no2{font-size:12.5px;color:var(--u-text3);font-variant-numeric:tabular-nums;} #tb td.shot{overflow:visible;padding-left:2px;} .shot > div{display:flex;align-items:center;gap:8px;} .shot .no2{flex:1;text-align:right;}
+.shot button{appearance:none;flex:none;display:block;width:42px;height:54px;padding:0;border:0;border-radius:3px;background:#fff;box-shadow:0 0 0 1px var(--u-border2);overflow:hidden;cursor:zoom-in;} .shot button:hover{box-shadow:0 0 0 2px var(--u-primary);} .shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0;}
+#tb .from{display:block;margin-top:1px;font-size:12.5px;line-height:1.5;color:var(--u-text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#tablewrap{container-type:inline-size;} #tb .says{font-size:12.5px;line-height:1.6;color:var(--u-text2);white-space:normal;overflow:visible;} .says > div{position:sticky;left:92px;width:fit-content;max-width:calc(100cqw - 252px);} /* 옆으로 넘겨도 까닭은 보이는 자리에 */ .says span + span{margin-left:14px;} .says .w{color:var(--u-warn);} .says .d{color:var(--u-danger);} .says .r{color:var(--u-primary);}
+#tb input.need,#look input.need{border-color:var(--u-warn) !important;background-color:var(--u-warn-tint) !important;} #tb td.act{padding-left:0;padding-right:0;text-align:center;white-space:nowrap;} #tb input[data-key=account],#look input[data-key=account]{font-variant-numeric:tabular-nums;}
+/* 원본과 맞춰 보는 창: 왼쪽 원본, 오른쪽 적힌 값 */
+#look{padding:20px;} #look .modal{width:1120px;height:100%;max-height:860px;} .look-h{display:flex;align-items:center;gap:12px;padding:14px 16px 12px 24px;border-bottom:1px solid var(--u-border);} .look-h h3{margin:0;font-size:16px;} .look-h span{min-width:0;font-size:13px;color:var(--u-text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.look-b{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 332px;} .look-pic{overflow:auto;padding:14px;background:var(--u-press);scrollbar-width:thin;} .look-pic img{display:block;width:100%;max-width:none;margin:0 auto;background:#fff;box-shadow:0 1px 8px rgba(0,0,0,.2);cursor:zoom-in;} .look-pic.near img{cursor:zoom-out;}
+.look-f{overflow:auto;padding:14px 20px 18px;border-left:1px solid var(--u-border);scrollbar-width:thin;} .look-f .field + .field{margin-top:10px;} .look-f .fold .field{margin-top:10px;} #lookSay{min-height:42px;margin:0 0 12px;font-size:13px;line-height:1.6;} #lookSay .tag{margin-bottom:2px;} #lookSay p{margin:0;color:var(--u-text2);} #look .modal-actions{align-items:center;justify-content:flex-start;padding:12px 20px;border-top:1px solid var(--u-border);}
+@media (max-width:760px){#look{padding:8px;} .look-b{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;} .look-f{max-height:46vh;border-left:0;border-top:1px solid var(--u-border);} #lookF{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;} #lookF > .field{margin:0 !important;} #lookF > .fold,#lookF > .field:has(textarea){grid-column:1/-1;} #lookF > .fold{margin-top:2px;}}
 </style>
 <script>
 /*@include common.js*/
-
-</script></head>
+/*@include ihojo.js*/
+</script>
+</head>
 <body>
-<div class="page">
 
-  <div class="topbar">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+<section class="sec">
+  <div class="sec-h"><h2><span class="no" id="no1">1</span>고지서</h2><p id="typeNote"></p></div>
+  <div class="sec-b">
+    <div class="put">
+      <div class="seg" id="types" role="radiogroup" aria-label="고지서 종류"><label><input type="radio" name="type" value="water" checked><span>상하수도</span></label><label><input type="radio" name="type" value="kepco"><span>전기</span></label><label><input type="radio" name="type" value="telecom"><span>통신</span></label></div>
+      <div class="drop" id="drop"><div class="t"><b>고지서를 끌어다 놓거나 눌러서 고르세요</b><small id="dropSay">사진(JPG, PNG)이나 PDF, 여러 장을 한꺼번에</small></div><input type="file" id="fileInput" accept="image/*,application/pdf,.pdf" multiple></div>
+    </div>
+    <div class="callout bad hidden" id="fileErr"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-h"><h2><span class="no" id="no2">2</span>AI 연결</h2><p>고지서 그림이 고른 회사로 보내집니다. 인터넷이 되는 PC에서만 됩니다.</p></div>
+  <div class="sec-b">
+    <div class="row hidden" id="aiLine"><span class="tag ok" id="aiName"></span><span class="muted" id="aiKey"></span><button type="button" class="btn outline sm" id="aiEdit">바꾸기</button></div>
+    <div id="aiForm">
+      <div class="fields">
+        <div class="field" style="--w:170px"><label for="provider">AI 회사</label><select id="provider"><option value="gemini">Google Gemini</option><option value="claude">Anthropic Claude</option></select></div>
+        <div class="field" style="--w:250px"><label for="model">모델</label><select id="model"></select></div>
+        <div class="field" style="--w:290px"><label for="apikey">API 키</label><input type="password" id="apikey" autocomplete="off" spellcheck="false" placeholder="발급받은 키를 붙여넣으세요"></div>
       </div>
-      <div>
-        <div class="brand-name">고지서 인식기</div>
-        <div class="brand-sub">AI OCR → 거래처입력 양식</div>
-      </div>
+      <div class="row"><label class="chk"><input type="checkbox" id="saveKey"><span>이 컴퓨터에 키 저장 <span class="opt">여럿이 쓰는 PC에서는 켜지 마세요</span></span></label><a id="keyLink" target="_blank" rel="noopener"></a></div>
     </div>
-  </div>
-
-  <header class="hero">
-    <div class="eyebrow" id="eyebrowText">익산시 상·하수도 요금 고지서 인식 · AI OCR → 거래처입력 양식</div>
-    <h1 id="titleText">상하수도요금 고지서 자동 인식기</h1>
-    <p class="sub" id="subText"></p>
-  </header>
-
-  <div class="panel">
-    <h2><span class="step-badge">1</span>고지서 종류 고르기</h2>
-    <div class="typetabs" id="typeTabs"></div>
-    <div class="type-hint">종류를 바꾸면 아래 인식 결과가 지워집니다. 종류부터 고르고 고지서를 넣어 주세요.</div>
-  </div>
-
-  <div class="panel">
-    <h2><span class="step-badge">2</span>AI 연결 <span class="opt-badge ok" id="keyState" hidden>키 저장됨</span></h2>
-    <div class="field-row">
-      <div class="field">
-        <label for="provider">AI 공급자</label>
-        <select id="provider">
-          <option value="gemini" selected>Google Gemini</option>
-          <option value="claude">Claude (Anthropic)</option>
-        </select>
-      </div>
-      <div class="field" id="geminiModelWrap">
-        <label for="geminiModel">Gemini 모델</label>
-        <select id="geminiModel">
-          <option value="gemini-3.6-flash" selected>gemini-3.6-flash (권장, 최신)</option>
-          <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (무료 한도 가장 넉넉함)</option>
-        </select>
-      </div>
-      <div class="field" style="flex:1 1 260px;">
-        <label for="apikey">API 키</label>
-        <input type="password" id="apikey" placeholder="여기에 API 키를 붙여넣으세요">
-      </div>
+    <details class="fold" id="advancedDetails"><summary>자세한 설정</summary><div class="fields">
+      <div class="field" style="--w:150px"><label for="pacing">요청 간격(초)</label><input type="number" id="pacing" min="0.3" max="60" step="0.5"></div>
+      <div class="field" style="--w:270px"><label for="picSize">보내는 그림 크기</label><select id="picSize"><option value="small">작게 (무료 한도를 아낌)</option><option value="big">크게 (작은 글자를 더 잘 읽음)</option></select></div>
     </div>
-    <label class="checkline" style="margin-top:8px;"><input type="checkbox" id="saveKey">이 컴퓨터에 API 키 기억하기 <span class="caption" style="margin:0">(여럿이 쓰는 PC에서는 켜지 마세요)</span></label>
-    <div class="caption">
-      체크하지 않으면 키는 이 탭이 열려 있는 동안만 유지됩니다. 체크를 풀면 저장해 둔 키를 바로 지웁니다.
-      <b>Gemini 키는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a></b>, <b>Claude 키는 <a href="https://platform.claude.com" target="_blank" rel="noopener">Claude 개발자 콘솔</a></b>에서 발급받을 수 있어요.
+    <div class="also">
+      <label class="chk"><input type="checkbox" id="useCrops"><span>계좌, 금액 자리를 확대해서 함께 보내기<small>숫자를 더 정확히 읽습니다. 사용량이 조금 늘어납니다.</small></span></label>
+      <label class="chk" id="verifyBox"><input type="checkbox" id="verifyAcct"><span>계좌번호를 한 번 더 읽어 비교하기<small>전기요금에서 한 장에 한 번씩 더 보냅니다.</small></span></label>
     </div>
-
-    <details class="advanced" id="advancedDetails">
-      <summary>고급 설정 — 요청 간격 · 토큰 절약 · 정밀 확대 인식</summary>
-      <div class="advanced-body">
-        <div class="advanced-row">
-          <div class="advanced-item">
-            <label for="pacing" style="font-size:12px;font-weight:600;color:var(--text-secondary);">요청 간격(초)</label>
-            <input type="number" id="pacing" min="0.5" step="0.5" value="7">
-            <div class="caption">요청이 <b>출발하는 간격</b>이에요. 응답을 기다리는 동안 다음 장이 함께 진행돼 장당 약 이 시간만 걸립니다. 무료 등급은 그대로 두고, <b>유료 키라면 1초</b>로 줄이면 훨씬 빨라요. 429가 나면 자동으로 간격을 늘려 다시 시도합니다.</div>
-          </div>
-          <div class="advanced-item">
-            <label class="checkline"><input type="checkbox" id="tokenSaver">토큰 절약 모드</label>
-            <div class="caption">전체 페이지 이미지 해상도를 낮추고 확대 크롭도 줄여서, Gemini 무료 등급 사용량을 아껴요.</div>
-          </div>
-          <div class="advanced-item">
-            <label class="checkline"><input type="checkbox" id="useCrops" checked>정밀 확대 인식 사용</label>
-            <div class="caption">계좌·금액 부분을 잘라 확대한 이미지를 함께 보내 숫자 인식 정확도를 높여요.</div>
-          </div>
-          <div class="advanced-item">
-            <label class="checkline"><input type="checkbox" id="verifyAcct">계좌번호 2단계 재확인 (전기요금 · 장당 API 호출 +1회)</label>
-            <div class="caption">기본은 꺼짐(호출 1회). 켜면 계좌 부분만 고해상도로 한 번 더 읽어 비교합니다.</div>
-          </div>
-        </div>
-      </div>
-    </details>
-
-    <div class="callout">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-      <span id="accountNotice"></span>
-    </div>
+    <p class="note">무료 키는 간격을 그대로 두고, 유료 키는 1초로 줄이면 훨씬 빠릅니다. 요청이 많다는 답이 오면 스스로 쉬었다가 다시 보냅니다.</p></details>
   </div>
+</section>
 
-  <div class="panel">
-  <h2><span class="step-badge">3</span>고지서 넣기</h2>
-  <div id="dropzone" class="dropzone">
-    <div class="scantrack" id="scantrack"></div>
-    <div class="drop-icon">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
-    </div>
-    <div class="droptext" id="dropText">상하수도요금 고지서 이미지 또는 PDF를 끌어다 놓거나 눌러서 고르세요</div>
-    <div class="dropsub" id="dropSub">여러 장 모은 PDF는 페이지별로 자동 분리됩니다 · JPG, PNG, PDF</div>
-    <input type="file" id="fileInput" accept="image/*,application/pdf" multiple style="display:none">
+<section class="sec">
+  <div class="sec-h"><h2><span class="no" id="no3">3</span>거래처</h2><p>고지서에 없는 값입니다. 고치면 모든 줄에 들어가고 다음에도 그대로 있습니다.</p></div>
+  <div class="sec-b" id="fixed"></div>
+</section>
+
+<section class="sec wide">
+  <div class="sec-h"><h2><span class="no" id="no4">4</span>읽은 결과</h2><dl class="stats" id="stats"></dl><div class="row push"><label class="chk"><input type="checkbox" id="allCols"><span>이호조 22칸 모두 보기</span></label><button type="button" class="btn ghost sm" id="clearBtn" disabled>모두 비우기</button></div></div>
+  <div class="sec-b">
+    <div class="callout warn hidden" id="todo"></div>
+    <div class="empty" id="emptyState">고지서를 넣으면 한 장에 한 줄씩 나옵니다. 값은 표에서 바로 고칠 수 있습니다.</div>
+    <div class="tbl hidden" id="tablewrap"><table id="tb"><colgroup></colgroup><thead><tr id="headRow"></tr></thead><tbody id="bodyRows"></tbody></table></div>
   </div>
-  <div class="caption" id="pdfStatus" style="display:none;margin-top:8px;"></div>
-  </div>
+</section>
 
-  <div class="toolbar" id="toolbar" style="display:none;">
-    <div class="stats" id="stats"></div>
-    <div class="toolbtns">
-      <button class="btn-ghost" id="clearBtn">전체 지우기</button>
-      <button class="btn-primary" id="processBtn">일괄 인식 시작</button>
-      <button class="btn-export" id="exportBtn">거래처입력 엑셀 내려받기</button>
-    </div>
-  </div>
+<div class="bar"><span class="say" id="say"></span><button type="button" class="btn outline hidden" id="stopBtn">멈추기</button><button type="button" class="btn" id="processBtn" data-key="run" disabled>읽기 시작</button><button type="button" class="btn outline" id="exportBtn" data-key="save" disabled>거래처입력 엑셀 내려받기</button></div>
 
-  <div class="tablewrap" id="tablewrap" style="display:none;">
-    <table>
-      <thead>
-        <tr id="headRow"></tr>
-      </thead>
-      <tbody id="bodyRows"></tbody>
-    </table>
-  </div>
-
-  <div class="empty" id="emptyState">
-    <div class="empty-icon">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--text-tertiary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
-    </div>
-    <p>고지서를 넣으면 인식 결과가 여기에 나옵니다.</p>
-  </div>
-
-</div>
-
-<div class="lightbox" id="lightbox"><img id="lightboxImg" src=""></div>
+<div class="modal-bg" id="look"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="lookT">
+  <div class="look-h"><h3 id="lookT">원본과 맞춰 보기</h3><span id="lookN"></span><button type="button" class="icon-btn push" data-close title="닫기 (Esc)" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+  <div class="look-b"><div class="look-pic" id="lookPic" title="누르면 커집니다"><img id="lookImg" alt="고지서 원본"></div><div class="look-f"><div id="lookSay"></div><div id="lookF"></div></div></div>
+  <div class="modal-actions"><button type="button" class="btn outline" id="lookPrev" data-key="prev" title="Alt+←">이전</button><button type="button" class="btn outline" id="lookNext" data-key="next" title="Alt+→">다음</button><button type="button" class="btn push" id="lookOk" data-key="run" title="Ctrl+Enter">원본과 같습니다</button></div>
+</div></div>
 
 <script>
-// ===================== 거래처입력 헤더 (원본 양식과 100% 동일, 시트 구조 유지) =====================
-// 예금주명 10자 제한 (e호조 등 회계 시스템 호환용) ------------------------------------
-// 상하수도·전기·통신요금 모두 공통으로 적용: 기호를 포함해 10자를 넘는 예금주명은
-// 그대로 두면 회계 시스템에 넘어갈 때 잘리거나 반려될 수 있으므로, 이 도구 안에서 미리 10자 이내로 맞춘다.
-const HOLDER_MAX_LEN = 10;
-function clampHolder(name){
-  const s = (name ?? "").toString();
-  return s.length > HOLDER_MAX_LEN ? s.slice(0, HOLDER_MAX_LEN) : s;
-}
-// "한전(기관명)" 형태는 기관명 길이가 들쭉날쭉해서 통째로 자르면 괄호가 깨질 수 있다.
-// 그래서 괄호는 항상 보존하고, 안쪽 기관명만 남는 자리만큼 줄인다.
-// e호조에 실제로 입력되는 예금주명은 "한전(익산시청  )"처럼 괄호 앞에서 항상 정확히 10자를 채운다.
-// (예: 익산시청=4자 → 뒤에 공백 2개, 익산시=3자 → 뒤에 공백 3개) 기관명이 짧으면 남는 자리를
-// 공백으로 채워서 항상 총 10자를 맞추고, 길면 지금처럼 자르기만 한다. 이 값을 그대로 엑셀에 쓰므로
-// 엑셀 출력에도 공백이 그대로 반영된다.
-function buildKepcoHolder(agency){
-  const prefix = "한전(", suffix = ")";
-  const trimmedAgencyBudget = HOLDER_MAX_LEN - prefix.length - suffix.length;
-  if (!agency) return clampHolder("한국전력공사");
-  const agencyStr = agency.toString();
-  const trimmedAgency = agencyStr.length > trimmedAgencyBudget
-    ? agencyStr.slice(0, trimmedAgencyBudget)
-    : agencyStr.padEnd(trimmedAgencyBudget, " "); // 짧으면 공백으로 채워 괄호 앞까지 항상 10자를 맞춘다
-  return `${prefix}${trimmedAgency}${suffix}`;
+/* ===================== 이호조 거래처입력 22칸 ===================== */
+const LABEL = { name: '거래처명', type: '거래처구분', bizno: '사업자등록번호', birth: '생년월일', paytype: '입금유형', bank: '은행', holder: '예금주명', account: '계좌번호', supply: '공급가액', vat: '부가세액', deduct: '공제액', payout: '지출액', giro: '지로번호', cms: 'CMS번호', repFlag: '대표채주', repName: '대표자명', zip: '우편번호', addr1: '기본주소', addr2: '상세주소', tel: '전화번호', mobile: '휴대폰번호', memo: '입금명세' };
+const KEYS = Object.keys(LABEL), MAIN = ['holder', 'account', 'supply', 'memo'], MONEY = ['supply', 'vat', 'deduct', 'payout'];
+const WIDE = { name: 150, type: 138, bizno: 126, birth: 96, paytype: 130, bank: 148, holder: 156, account: 166, supply: 104, vat: 96, deduct: 84, payout: 104, giro: 118, cms: 118, repFlag: 78, repName: 100, zip: 84, addr1: 180, addr2: 160, tel: 128, mobile: 128, memo: 320 };
+const LIST = { type: ['10:법인사업자', '20:개인사업자', '30:개인', '40:기타'], paytype: ['10:계좌이체', '20:대량이체', '30:원천징수', '40:고지서', '50:CMS', '60:수표', '99:현금'], bank: SEOMU_BANKS, repFlag: ['N', 'Y'] };
+/* 이호조는 예금주명을 기호와 빈칸까지 10자로 끊는다 → 넘는 이름은 여기서 미리 맞춘다 */
+const HOLDER = 10, MAX = { holder: HOLDER, name: 100, account: 30, memo: 100, addr1: 75, addr2: 75, tel: 30, mobile: 20, zip: 5, birth: 8 };
+/* '한전(익산시청  )' — 이호조에 실제로 들어가는 이름은 괄호 앞까지 늘 10자를 채운다. 짧으면 빈칸을 넣고 길면 기관 이름만 줄인다 */
+function kepcoHolder(agency) {
+  const room = HOLDER - 4, a = txt(agency);
+  return a ? '한전(' + (a.length > room ? a.slice(0, room) : a.padEnd(room, ' ')) + ')' : '한국전력공사';
 }
 
-const HEADERS = [
-  "거래처명\n(100자리이하)\n(필수입력)",
-  "거래처구분\n(필수입력)",
-  "사업자등록번호\n(10자리)",
-  "생년월일\n(8자리)",
-  "입금유형\n(선택)",
-  "은행\n(선택)",
-  "예금주명\n(100자리이하)",
-  "계좌번호\n(30자리이하)",
-  "공급가액\n(17자리이하)\n(필수입력)",
-  "부가세액\n(17자리이하)",
-  "공제액\n(금액 0원으로 고정)",
-  "지출액\n(17자리이하)",
-  "지로번호\n(19자리이하)",
-  "CMS번호\n(20자리이하)",
-  "대표채주\n(Y/N)",
-  "대표자명\n(100자리)",
-  "우편번호\n(5자리)",
-  "기본주소\n(75자이하)",
-  "상세주소\n(75자이하)",
-  "전화번호\n(30자리이하)",
-  "휴대폰번호\n(20자리이하)",
-  "입금명세(100자리)"
-];
-// 내부 필드 키 (HEADERS와 같은 순서)
-const FIELD_KEYS = ["name","type","bizno","birth","paytype","bank","holder","account","supply","vat","deduct","payout","giro","cms","repFlag","repName","zip","addr1","addr2","tel","mobile","memo"];
-const FIELD_WIDTH = { name:130, type:90, bizno:100, birth:80, paytype:90, bank:130, holder:110, account:150, supply:90, vat:80, deduct:70, payout:90, giro:90, cms:90, repFlag:60, repName:90, zip:70, addr1:130, addr2:130, tel:100, mobile:100, memo:150 };
+/* ===================== 글자·숫자 다루기 ===================== */
+const $ = s => document.querySelector(s), txt = v => (v == null ? '' : String(v)).trim(), digits = v => txt(v).replace(/\D/g, ''), hide = (e, on) => (typeof e === 'string' ? $(e) : e).classList.toggle('hidden', !!on);
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const comma = n => Math.round(n).toLocaleString('ko-KR'), eul = w => w + ((w.charCodeAt(w.length - 1) - 44032) % 28 > 0 ? '을' : '를');
+/* '12,340원 (납기후 12,700원)' → 12340, '₩12,340-' → 12340, 0 → 0, 숫자가 없으면 null */
+function money(v) {
+  if (typeof v === 'number') return isFinite(v) ? Math.round(v) : null;
+  const m = /(^|[^\d])(-?)(\d[\d,]*)(\.\d+)?/.exec(txt(v)); if (!m) return null;
+  return Math.round(+(m[2] + m[3].replace(/,/g, '') + (m[4] || '')));
+}
+const won = v => { const n = money(v); return n == null ? txt(v) : comma(n); };
 
-// ===================== 은행코드 참고자료 (원본 시트와 동일) =====================
-const BANK_CODES = [
-"001:한국은행","002:산업은행","003:기업은행","004:국민은행","007:수협은행","008:수출입은행",
-"011:농협은행","012:지역 농축협","020:우리은행","023:SC제일은행","027:한국씨티은행","031:대구은행",
-"032:부산은행","034:광주은행","035:제주은행","037:전북은행","039:경남은행","045:새마을금고중앙회",
-"048:신협","050:상호저축은행","051:기타 외국계은행(중국 교통은행 등)","052:모간스탠리은행","054:HSBC은행",
-"055:도이치은행","057:제이피모간체이스은행","058:미즈호은행","059:미쓰비시도쿄UFJ은행","060:BOA은행",
-"061:비엔피파리바은행","062:중국공상은행","063:중국은행","064:산림조합중앙회","065:대화은행","067:중국건설은행",
-"071:우체국","076:신용보증기금","077:기술보증기금","081:KEB하나은행","088:신한은행","089:케이뱅크",
-"090:카카오뱅크","092:토스뱅크","093:한국주택금융공사","094:서울보증보험","209:유안타증권","218:KB증권",
-"221:상상인증권","223:리딩투자증권","224:BNK투자증권","225:IBK투자증권","226:KB증권","227:KTB투자증권",
-"238:미래에셋증권","240:삼성증권","243:한국투자증권","247:NH투자증권","261:교보증권","262:하이투자증권",
-"263:현대차투자증권","264:키움증권","265:이베스트투자증권","266:SK증권","267:대신증권","268:메리츠종합금융증권",
-"269:한화투자증권","270:하나금융투자","271:토스증권","278:신한금융투자","279:DB금융투자","280:유진투자증권",
-"287:메리츠종합금융증권","288:카카오페이증권","289:NH투자증권","290:부국증권","291:신영증권","292:케이프투자증권",
-"294:한국포스증권"
-];
-
-// ===================== 거래처입력설명 시트 (원본과 동일) =====================
-const DESC_ROWS = [
-  [null, "거래처입력 엑셀 설명", null, null, null, null, null, "ver2.0"],
-  [null, "1. 입력폼을 기준으로 입력하십시요. (거래처입력 Sheet)\n2. 1줄이상의 자료를 입력시 2번째줄의 입력폼을 복사하셔야 합니다.\n3. 입금유형은 10:계좌이체 처럼 숫자:입금유형  으로 이루어지며 직접 입력하게 될 경우 숫자코드부분은 필히 입력이 되어야 합니다.\n4. 은행정보는 011:농협(중앙회) 처럼 숫자:은행명  으로 이루어지며 직접 입력하게 될 경우 숫자 세자리 코드부분은 필히 입력이 되어야 합니다.\n5. 사업자번호란에 주민등록번호를 입력할경우에 오류가 발생하며 주민등록번호자리수는 13자리를 초과할 수 없습니다.\n6. 금액입력란에 -이 입력될 경우에 오류가 발생하게 되므로 회계서식으로 셀서식 변경 하셨을 경우에  -으로 표시된 부분은 금액을 삭제하여야 합니다.\n7. 입금명세가 추가되었으며 거래처별로 입금명세를 입력하실 수 있으며 입력하지 않으셨을 경우에는 지출결의에 입력된 입금명세가 일괄적용됩니다.\n8. 우편번호 점검 자리수가 6자리에서 5자리로 변경되었습니다.(ver1.6 -> ver1.7)\n9. 거래처구분, 사업자등록번호, 생년월일 컬럼의 자리가 조정되었습니다.(ver1.7 -> ver1.8)\n10. 차세대 적용으로 버전이 변경되었습니다.(ver1.8->ver2.0)"],
-  [null, ...HEADERS]
-];
-
-// ===================== 고지서 종류별 설정 =====================
-// 각 고지서 종류는: 화면 문구, 회계상 고정값(거래처명/사업자번호/은행 등),
-// AI 인식 프롬프트, 그리고 AI 응답을 표의 열에 매핑하는 함수를 갖는다.
-// 세 시트(거래처입력 / 거래처입력설명 / 은행코드_참고자료)의 서식은 두 종류 모두 동일하다.
-
+/* ===================== 고지서 종류 ===================== */
 const WATER_PROMPT = `너는 전북 익산시가 발행하는 "상·하수도 요금 고지서"(상·하수도 사용료 및 음식물수수료 납입영수증 포함)를 읽고, 회계 프로그램 "거래처입력" 양식에 넣을 값을 정확히 추출하는 전문 OCR 보정 엔진이다.
 
 한 장의 고지서 안에는 같은 내용이 위쪽(고지서 본문)과 아래쪽(납부자보관용 영수증 / 수납은행보관용 영수증)에 중복 인쇄되어 있을 수 있다. 아래 정보를 찾아라.
@@ -556,1033 +233,497 @@ const TELECOM_PROMPT = `너는 SK텔레콤(SK Telecom) 또는 KT(케이티)가 �
 - "은행별계좌"에는 표에 보이는 모든 은행 줄(농협 포함, 기업은행 포함)을 은행명·계좌번호 쌍으로 빠짐없이 적어라. 프로그램이 이 목록에서 농협 줄만 골라 쓴다.
 - 출력은 반드시 위 키를 모두 포함한 JSON 객체 하나뿐이어야 한다.`;
 
-// 통신사(발행사)별 고정 회계 정보 — 청구서에서 SK/KT를 판별하면 이 값으로 거래처명/사업자번호/예금주명을 채운다.
-const TELECOM_ISSUER_INFO = {
-  SK: { name: "SK", bizno: "104-81-37225", holder: "SKT 익산시청" },
-  KT: { name: "KT", bizno: "102-81-42945", holder: "익산시청(KT)" }
-};
-
-const BILL_TYPES = {
+/* fixed: 고지서에 없는 값(화면 3번). spots: 계좌와 금액이 적힌 자리(쪽 크기를 1 로 본 비율, 실제 고지서로 잰 값) */
+const TYPES = {
   water: {
-    id: "water",
-    label: "상하수도요금",
-    tag: "익산시",
-    eyebrow: "익산시 상·하수도 요금 고지서 인식 · AI OCR → 거래처입력 양식",
-    title: "상하수도요금 고지서 자동 인식기",
-    subHtml: `익산시 상·하수도 요금 고지서 PDF/이미지를 올리면 각 장의 <b>농협 가상계좌번호</b>와 <b>총납부금액(합계)</b>을 읽어서
-      회계 프로그램 "거래처입력" 양식(은행코드 참고자료 포함 3개 시트 그대로)에 맞춰 표로 정리합니다.<br>
-      여러 장을 모은 PDF 하나를 올려도 페이지별로 자동 분리해서 각각 인식합니다. 표에서 값은 언제든 직접 수정할 수 있습니다.`,
-    accountNoticeHtml: `고지서마다 <b>전북은행</b>과 <b>농협</b> 가상계좌가 나란히 표시되는데, 이 도구는 그중 <b>농협 계좌번호만</b> 자동으로 골라 추출하도록 설계되어 있습니다.`,
-    dropText: "상하수도요금 고지서 이미지 또는 PDF를 끌어다 놓거나 눌러서 고르세요",
-    dropSub: "여러 장 모은 PDF는 페이지별로 자동 분리됩니다 · JPG, PNG, PDF",
-    prompt: WATER_PROMPT,
-    // 실제 고지서 샘플로 좌표를 측정해서 캘리브레이션한 확대 영역.
-    // "가상계좌[농협]" 셀과 "총납부금액" 셀 위치는 익산시 상하수도 고지서 양식에서 고정되어 있다.
-    focusRegions: [
-      { x: 0,    y: 0.63, w: 0.68, h: 0.05, label: "지로번호·가상계좌 표 (농협 계좌번호가 오른쪽 칸에 있음)" },
-      { x: 0.62, y: 0.78, w: 0.38, h: 0.07, label: "수납은행보관용 표의 총납부금액" }
-    ],
-    defaults: {
-      name: "익산시 00000과",
-      type: "10:법인사업자",
-      bizno: "403-83-00013",
-      paytype: "10:계좌이체",
-      bank: "011:농협은행",
-      holder: "익산시 00000과",
-      deduct: "0",
-      repFlag: "N"
-    },
-    mapResult(row, result){
-      // 예금주명은 고지서에서 인식한 수용가명(성명)을 그대로 쓰되, e호조 10자 제한에 맞춰 자른다.
-      // 수용가명을 못 찾은 경우에만 기본값("익산시 00000과")을 유지한다.
-      const holderName = (result.수용가명 || "").toString().trim();
-      row.data.holder = clampHolder(holderName || row.data.holder);
-      row.data.account = (result.농협계좌번호 || "").toString().trim();
-      row.data.supply = (result.총납부금액 || "").toString().replace(/[^0-9.-]/g, "");
-      row.data.memo = result.사용기간 ? `상하수도요금(${result.사용기간})` : "상하수도요금";
-      const memoBits = [];
-      if (result.수전번호) memoBits.push(`수전번호 ${result.수전번호}`);
-      if (result.수용가명) memoBits.push(result.수용가명);
-      if (result.비고) memoBits.push(result.비고);
-      row.aiMemo = memoBits.join(" · ");
+    word: '상하수도요금', prompt: WATER_PROMPT, note: '농협 계좌번호, 납기 안에 낼 금액, 수용가 이름을 읽습니다.',
+    fixed: [{ id: '', name: '익산시 00000과', bizno: '403-83-00013' }], help: '거래처명에 과 이름까지 적어 두면 다음부터 고칠 것이 없습니다. 예금주명은 고지서의 수용가 이름이 들어갑니다.',
+    spots: [
+      { x: 0, y: 0.63, w: 0.68, h: 0.05, label: '지로번호·가상계좌 표 (농협 계좌번호가 오른쪽 칸에 있음)' },
+      { x: 0.62, y: 0.78, w: 0.38, h: 0.07, label: '수납은행보관용 표의 총납부금액' }],
+    where: () => ({ account: TYPES.water.spots[0], supply: TYPES.water.spots[1] }),
+    read(a, fx) {
+      const who = txt(a.수용가명);
       return {
-        checks: [
-          { ok: !!row.data.account, msg: "농협 가상계좌번호를 찾지 못했습니다. 표를 직접 확인해 입력하거나 재인식하세요." },
-          { ok: !!row.data.supply, msg: "총납부금액을 찾지 못했습니다. 직접 입력하거나 재인식하세요." },
-          { ok: !!holderName, msg: "수용가명(예금주명)을 찾지 못해 기본값을 사용했습니다. 표를 직접 확인해 입력하세요." }
-        ]
+        data: { ...fx(''), holder: who || fx('').name, account: a.농협계좌번호, supply: a.총납부금액, memo: a.사용기간 ? `상하수도요금(${txt(a.사용기간)})` : '상하수도요금' },
+        flags: who ? [] : [['holder', '수용가 이름을 찾지 못해 거래처명을 넣었습니다.']], memo: a.수전번호 && '수전번호 ' + txt(a.수전번호)
       };
-    },
-    exportPrefix: "거래처입력_상하수도요금"
+    }
   },
   kepco: {
-    id: "kepco",
-    label: "전기요금",
-    tag: "한전",
-    eyebrow: "한국전력공사 전기요금 고지서 인식 · AI OCR → 거래처입력 양식",
-    title: "전기요금 고지서 자동 인식기",
-    subHtml: `한전 전기요금 청구서 PDF/이미지를 올리면 각 장의 <b>농협 가상계좌번호</b>와 <b>청구금액</b>을 읽어서
-      회계 프로그램 "거래처입력" 양식(은행코드 참고자료 포함 3개 시트 그대로)에 맞춰 표로 정리합니다.<br>
-      여러 장을 모은 PDF 하나를 올려도 페이지별로 자동 분리해서 각각 인식합니다. 표에서 값은 언제든 직접 수정할 수 있습니다.`,
-    accountNoticeHtml: `고지서마다 우리·신한·국민·농협·하나·기업·우체국·전북·광주은행 가상계좌가 나란히 표시되는데, 이 도구는 그중 <b>농협 계좌번호만</b> 자동으로 골라 추출하도록 설계되어 있습니다.`,
-    dropText: "전기요금 고지서 이미지 또는 PDF를 끌어다 놓거나 눌러서 고르세요",
-    dropSub: "여러 장 모은 PDF는 페이지별로 자동 분리됩니다 · JPG, PNG, PDF",
-    prompt: KEPCO_PROMPT,
-    verifyAccount: true, // 농협 계좌번호를 확대 크롭으로 한 번 더 읽어 교차 검증
-    defaults: {
-      name: "한국전력공사",
-      type: "10:법인사업자",
-      bizno: "4038202334",
-      paytype: "10:계좌이체",
-      bank: "011:농협은행",
-      deduct: "0",
-      repFlag: "N"
-    },
-    mapResult(row, result){
-      // e호조(회계 시스템)는 예금주명을 기호 포함 최대 10자까지만 인식하므로,
-      // "한전(기관명)" 형태를 조합할 때 괄호가 잘리지 않도록 기관명 쪽을 먼저 줄인다.
-      row.data.holder = buildKepcoHolder(result.수신기관);
-      row.data.account = (result.농협계좌번호 || "").toString().trim();
-      // 기업은행 줄을 농협으로 잘못 읽은 경우 방어: 같은 번호이거나 은행표기에 '농'이 없으면 비운다
-      const dgt = v => (v || "").toString().replace(/\D/g, "");
-      const ibkDigits = dgt(result.기업은행계좌번호);
-      const lbl = (result.농협_은행표기 || "").toString();
-      const mixedUp = !!row.data.account && (
-        (ibkDigits && dgt(row.data.account) === ibkDigits) ||
-        (lbl && !/농|NH/i.test(lbl)));
-      if (mixedUp) row.data.account = "";
-      row.data.supply = (result.청구금액 || "").toString().replace(/[^0-9.-]/g, "");
-      row.data.memo = result.사용기간 ? `전기요금(${result.사용기간})` : "전기요금";
-      const memoBits = [];
-      if (result.비고) memoBits.push(result.비고);
-      if (result.고객번호) memoBits.push(`고객번호 ${result.고객번호}`);
-      row.aiMemo = memoBits.join(" · ");
+    word: '전기요금', prompt: KEPCO_PROMPT, note: '한전 청구서의 농협 계좌번호, 청구금액, 받는 기관을 읽습니다.', twice: true, /* 계좌를 한 번 더 읽어 비교할 수 있음 */
+    fixed: [{ id: '', name: '한국전력공사', bizno: '403-82-02334' }], help: '예금주명은 청구서의 받는 기관으로 "한전(익산시청)"처럼 들어갑니다.',
+    where: a => ({ account: a && a.농협계좌_위치 && a.농협계좌_위치.w > 0 ? a.농협계좌_위치 : null }),
+    read(a, fx) {
+      /* 기업은행 줄을 농협으로 잘못 읽었으면(번호가 같거나 옆 은행 이름에 '농'이 없으면) 비운다 */
+      const n = digits(a.농협계좌번호), label = txt(a.농협_은행표기), mixed = !!n && (n === digits(a.기업은행계좌번호) || (!!label && !/농|NH/i.test(label)));
       return {
-        checks: [
-          { ok: !mixedUp, msg: "기업은행 줄을 농협으로 잘못 읽은 것 같아 계좌번호를 비웠습니다. 고지서의 농협 줄을 직접 확인해 입력하거나 재인식하세요." },
-          { ok: !!row.data.account, msg: "농협 가상계좌번호를 찾지 못했습니다. 표를 직접 확인해 입력하거나 재인식하세요." },
-          { ok: !!row.data.supply, msg: "청구금액을 찾지 못했습니다. 직접 입력하거나 재인식하세요." }
-        ]
+        data: { ...fx(''), holder: kepcoHolder(a.수신기관), account: mixed ? '' : a.농협계좌번호, supply: a.청구금액, memo: a.사용기간 ? `전기요금(${txt(a.사용기간)})` : '전기요금' },
+        flags: mixed ? [['account', '기업은행 줄을 농협으로 잘못 읽은 것 같아 비웠습니다. 원본의 농협 줄을 보고 적어 주세요.']] : [], memo: a.고객번호 && '고객번호 ' + txt(a.고객번호)
       };
-    },
-    exportPrefix: "거래처입력_전기요금"
+    }
   },
   telecom: {
-    id: "telecom",
-    label: "통신요금",
-    tag: "SK·KT",
-    eyebrow: "SK텔레콤 · KT 통신요금 고지서 인식 · AI OCR → 거래처입력 양식",
-    title: "통신요금 고지서 자동 인식기",
-    subHtml: `SK Telecom 요금안내서와 KT 명세서를 모두 올릴 수 있습니다. 각 장의 <b>발행사(SK/KT)</b>를 자동으로 구분해서
-      <b>농협 계좌번호</b>와 <b>이번 달 납부금액</b>을 읽어온 뒤, 회계 프로그램 "거래처입력" 양식(은행코드 참고자료 포함 3개 시트 그대로)에 맞춰 표로 정리합니다.<br>
-      여러 장을 모은 PDF 하나를 올려도 페이지별로 자동 분리해서 각각 인식합니다. 표에서 값은 언제든 직접 수정할 수 있습니다.`,
-    accountNoticeHtml: `고지서마다 케이뱅크·농협·신한·국민·카카오뱅크 등 여러 은행 계좌가 나란히 표시되는데, 이 도구는 그중 <b>농협(농협은행) 계좌번호만</b> 자동으로 골라 추출하도록 설계되어 있습니다. 같은 배치 안에 SK 요금안내서와 KT 명세서가 섞여 있어도 각 장마다 자동으로 구분해서 처리합니다.`,
-    dropText: "SK Telecom 요금안내서 또는 KT 명세서 이미지·PDF를 끌어다 놓거나 눌러서 고르세요",
-    dropSub: "여러 장 모은 PDF는 페이지별로 자동 분리됩니다 · JPG, PNG, PDF",
-    prompt: TELECOM_PROMPT,
-    // SK와 KT는 계좌 표 위치가 서로 다르므로 두 템플릿의 영역을 모두 잘라서 함께 제공한다.
-    // AI가 실제 어느 쪽 문서인지 먼저 판단한 뒤 해당하는 확대 영역만 참고하도록 프롬프트에 안내되어 있다.
-    focusRegions: [
-      { x: 0,    y: 0.72, w: 0.30, h: 0.16, label: "SK 요금안내서인 경우: 입금전용계좌 박스 (농협 줄 포함)" },
-      { x: 0,    y: 0.44, w: 0.60, h: 0.10, label: "SK 요금안내서인 경우: 이번 달 납부하실 금액 박스" },
-      { x: 0,    y: 0.34, w: 0.30, h: 0.16, label: "KT 명세서인 경우: 전용 입금계좌 박스 (농협은행 줄 포함)" },
-      { x: 0.25, y: 0.30, w: 0.75, h: 0.16, label: "KT 명세서인 경우: 이번 달 납부하실 금액 박스" }
-    ],
-    defaults: {
-      // 거래처명·사업자번호·예금주명은 SK/KT 판별 결과에 따라 mapResult에서 동적으로 채운다.
-      type: "10:법인사업자",
-      paytype: "10:계좌이체",
-      bank: "011:농협은행",
-      deduct: "0",
-      repFlag: "N"
-    },
-    mapResult(row, result){
-      const issuerRaw = (result.발행사 || "").toString().trim().toUpperCase();
-      const issuerKey = TELECOM_ISSUER_INFO[issuerRaw]
-        ? issuerRaw
-        : (issuerRaw.includes("SK") ? "SK" : (issuerRaw.includes("KT") ? "KT" : ""));
-      const info = TELECOM_ISSUER_INFO[issuerKey] || null;
-      if (info){
-        row.data.name = info.name;
-        row.data.bizno = info.bizno;
-        row.data.holder = info.holder;
-      }
-      row.data.account = (result.농협계좌번호 || "").toString().trim();
-      row.data.supply = (result.납부금액 || "").toString().replace(/[^0-9.-]/g, "");
-      const productBit = result.대표상품명 || "";
-      const periodBit = result.이용기간 || "";
-      row.data.memo = productBit || periodBit
-        ? `통신요금(${[productBit, periodBit].filter(Boolean).join(" · ")})`
-        : "통신요금";
-      const memoBits = [];
-      if (result.명세서번호) memoBits.push(`명세서번호 ${result.명세서번호}`);
-      if (result.비고) memoBits.push(result.비고);
-      row.aiMemo = memoBits.join(" · ");
-      return {
-        checks: [
-          { ok: !!info, msg: "발행사(SK/KT)를 판별하지 못했습니다. 거래처명·사업자번호·예금주명을 직접 확인해 입력하세요." },
-          { ok: !!row.data.account, msg: "농협 계좌번호를 찾지 못했습니다. 표를 직접 확인해 입력하거나 재인식하세요." },
-          { ok: !!row.data.supply, msg: "납부금액을 찾지 못했습니다. 직접 입력하거나 재인식하세요." }
-        ]
-      };
-    },
-    exportPrefix: "거래처입력_통신요금"
+    word: '통신요금', prompt: TELECOM_PROMPT, note: '농협 계좌번호와 낼 금액을 읽습니다. SK텔레콤과 KT를 섞어 넣어도 됩니다.',
+    fixed: [{ id: 'SK', name: 'SK', bizno: '104-81-37225', holder: 'SKT 익산시청' }, { id: 'KT', name: 'KT', bizno: '102-81-42945', holder: '익산시청(KT)' }],
+    spots: [ /* SK 와 KT 는 자리가 달라 둘 다 잘라 보내고, 지시문에서 맞는 쪽만 보게 한다 */
+      { x: 0, y: 0.72, w: 0.30, h: 0.16, label: 'SK 요금안내서인 경우: 입금전용계좌 박스 (농협 줄 포함)' },
+      { x: 0, y: 0.44, w: 0.60, h: 0.10, label: 'SK 요금안내서인 경우: 이번 달 납부하실 금액 박스' },
+      { x: 0, y: 0.34, w: 0.30, h: 0.16, label: 'KT 명세서인 경우: 전용 입금계좌 박스 (농협은행 줄 포함)' },
+      { x: 0.25, y: 0.30, w: 0.75, h: 0.16, label: 'KT 명세서인 경우: 이번 달 납부하실 금액 박스' }],
+    who: a => { const s = txt(a && a.발행사).toUpperCase(); return s.includes('SK') ? 'SK' : s.includes('KT') ? 'KT' : ''; },
+    where: a => { const w = a && TYPES.telecom.who(a), s = TYPES.telecom.spots; return w === 'SK' ? { account: s[0], supply: s[1] } : w === 'KT' ? { account: s[2], supply: s[3] } : {}; },
+    read(a, fx) {
+      const id = TYPES.telecom.who(a), what = [a.대표상품명, a.이용기간].map(txt).filter(Boolean).join(' · ');
+      return { data: { name: '', bizno: '', holder: '', ...(id ? fx(id) : {}), account: a.농협계좌번호, supply: a.납부금액, memo: what ? `통신요금(${what})` : '통신요금' }, issuer: id, flags: id ? [] : [['name', 'SK인지 KT인지 알아내지 못했습니다. 거래처명, 사업자등록번호, 예금주명을 적어 주세요.']], memo: a.명세서번호 && '명세서번호 ' + txt(a.명세서번호) };
+    }
   }
 };
-const TYPE_ORDER = ["water", "kepco", "telecom"];
 
-// ===================== 상태 =====================
-let rows = [];
-let idSeq = 0;
-let currentTypeId = "water";
-function currentType(){ return BILL_TYPES[currentTypeId]; }
+/* ===================== 이 브라우저에 기억하는 것 ===================== */
+const mem = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } }, json(k) { try { return JSON.parse(mem.get(k)) || {}; } catch (e) { return {}; } } };
+const opts = mem.json('bill_opts'), saved = mem.json('bill_fixed'), keepOpts = () => mem.set('bill_opts', JSON.stringify(opts));
 
-const $ = (sel) => document.querySelector(sel);
+let rows = [], seq = 0, kind = 'water';
+const type = () => TYPES[kind];
+/* 화면 3번에 적은 값. 통신은 회사(SK, KT)마다 따로 */
+function fixedOf(id) { const base = type().fixed.find(f => f.id === id) || type().fixed[0], mine = saved[kind + base.id] || {}, o = {}; for (const k in base) if (k !== 'id') o[k] = mine[k] != null ? mine[k] : base[k]; return o; }
+function blank() { const d = {}; KEYS.forEach(k => d[k] = ''); return Object.assign(d, { type: '10:법인사업자', paytype: '10:계좌이체', bank: '011:농협은행', deduct: '0', repFlag: 'N' }, kind === 'telecom' ? {} : fixedOf('')); }
 
-window.addEventListener("error", (e) => {
-  showFatalError(`스크립트 오류: ${e.message}`);
-});
-window.addEventListener("unhandledrejection", (e) => {
-  showFatalError(`처리 중 오류: ${e.reason && e.reason.message ? e.reason.message : e.reason}`);
-});
-function showFatalError(msg){
-  let el = document.getElementById("fatalError");
-  if (!el){
-    el = document.createElement("div");
-    el.id = "fatalError";
-    el.style.cssText = "position:sticky;top:0;z-index:50;background:#F5E2DB;color:#B5482F;border:1px solid #B5482F;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;font-weight:600;white-space:pre-wrap;";
-    document.querySelector(".page").prepend(el);
-  }
-  el.textContent = "⚠ " + msg;
+function drawFixed() {
+  const host = $('#fixed'), t = type(); host.textContent = '';
+  t.fixed.forEach(b => {
+    const line = make('div', 'fields'), v = fixedOf(b.id);
+    [['name', '거래처명', 210], ['bizno', '사업자등록번호', 160], ['holder', '예금주명', 180]].forEach(([k, label, w]) => {
+      if (!(k in b)) return; const f = make('div', 'field'), l = make('label', '', (b.id ? b.id + ' ' : '') + label), i = make('input');
+      f.style.setProperty('--w', w + 'px'); i.id = l.htmlFor = 'fx_' + b.id + k; i.dataset.fix = k; i.dataset.of = b.id; i.value = v[k]; i.maxLength = k === 'holder' ? HOLDER : 100; f.append(l, i); line.append(f);
+    }); host.append(line);
+  });
+  if (t.help) host.append(make('p', 'help note', t.help));
 }
-const dropzone = $("#dropzone");
-const fileInput = $("#fileInput");
-const scantrack = $("#scantrack");
-const toolbar = $("#toolbar");
-const tablewrap = $("#tablewrap");
-const emptyState = $("#emptyState");
-const headRow = $("#headRow");
-const bodyRows = $("#bodyRows");
-const statsEl = $("#stats");
-const providerSel = $("#provider");
-const geminiModelWrap = $("#geminiModelWrap");
-const geminiModelSelect = $("#geminiModel");
-const pacingInput = $("#pacing");
-const tokenSaverCheckbox = $("#tokenSaver");
-const useCropsCheckbox = $("#useCrops");
-let pacingTouchedByUser = false;
-let tokenSaverTouchedByUser = false;
-let cropsTouchedByUser = false;
-pacingInput.addEventListener("input", () => { pacingTouchedByUser = true; });
-tokenSaverCheckbox.addEventListener("change", () => {
-  tokenSaverTouchedByUser = true;
-  // 절약모드를 켜면 확대 크롭도 기본적으로 끄고(비용 최소화), 끄면 다시 켜서 정확도를 우선한다.
-  // 단, 사용자가 "정밀 확대 인식"을 직접 건드린 적이 있으면 그 선택을 존중한다.
-  if (!cropsTouchedByUser) useCropsCheckbox.checked = !tokenSaverCheckbox.checked;
-});
-useCropsCheckbox.addEventListener("change", () => { cropsTouchedByUser = true; });
-const lightbox = $("#lightbox");
-const lightboxImg = $("#lightboxImg");
-const typeTabs = $("#typeTabs");
-
-function syncProviderUI(){
-  geminiModelWrap.style.display = providerSel.value === "gemini" ? "inline-flex" : "none";
-  const isGemini = providerSel.value === "gemini";
-
-  // 공급자별로 무료/기본 등급에서 안전한 요청 간격을 추천값으로 채워준다.
-  // Gemini는 모델에 따라서도 무료 한도(RPM)가 달라서 모델까지 반영한다.
-  // 사용자가 직접 값을 건드린 적이 있으면 자동으로 덮어쓰지 않는다.
-  if (!pacingTouchedByUser){
-    if (isGemini){
-      pacingInput.value = geminiModelSelect.value.includes("flash-lite") ? "4.5" : "7";
-    } else {
-      pacingInput.value = "1";
-    }
-  }
-  // 토큰 절약 모드는 Gemini를 쓸 때만 의미가 있으므로 Gemini 선택 시 기본 ON, Claude는 기본 OFF.
-  if (!tokenSaverTouchedByUser){
-    tokenSaverCheckbox.checked = isGemini;
-    if (!cropsTouchedByUser) useCropsCheckbox.checked = !tokenSaverCheckbox.checked;
-  }
-}
-providerSel.addEventListener("change", syncProviderUI);
-geminiModelSelect.addEventListener("change", syncProviderUI);
-// API 키 기억하기(기본 꺼짐) — 이 브라우저에만, 제공사별로 따로 저장
-{
-  const keyEl = $("#apikey"), saveEl = $("#saveKey"), slot = () => "bill_apikey_" + providerSel.value;
-  const ls = fn => { try { return fn(); } catch (e) { return null; } };
-  const mark = () => { $("#keyState").hidden = !saveEl.checked || !keyEl.value.trim(); };
-  const load = () => { const v = ls(() => localStorage.getItem(slot())); saveEl.checked = !!v; keyEl.value = v || ""; mark(); };
-  const store = () => ls(() => saveEl.checked && keyEl.value.trim() ? localStorage.setItem(slot(), keyEl.value.trim()) : localStorage.removeItem(slot())) || mark();
-  saveEl.addEventListener("change", store);
-  keyEl.addEventListener("input", store);
-  providerSel.addEventListener("change", load);
-  load();
-}
-syncProviderUI();
-
-lightbox.addEventListener("click", () => { lightbox.style.display = "none"; });
-
-// ---- 고지서 종류 탭 ----
-// 종류별 세그먼트 컨트롤에 쓰는 간단한 모노라인 아이콘 (물방울 / 번개 / 신호 막대)
-const TYPE_ICONS = {
-  water: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c-4 4.6-7 8.4-7 12a7 7 0 0 0 14 0c0-3.6-3-7.4-7-12z"/></svg>`,
-  kepco: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 10-12h-7l1-8z"/></svg>`,
-  telecom: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h2M6 9v6M10 6v12M14 3v18M18 9v6M22 12h-2"/></svg>`
-};
-
-function buildTypeTabs(){
-  typeTabs.innerHTML = TYPE_ORDER.map(id => {
-    const t = BILL_TYPES[id];
-    return `<button type="button" class="typebtn${id===currentTypeId?" active":""}" data-type="${id}">
-      ${TYPE_ICONS[id] || ""}${t.label}<span class="tag">${t.tag}</span>
-    </button>`;
-  }).join("");
-}
-function applyTypeUI(){
-  const t = currentType();
-  $("#eyebrowText").textContent = t.eyebrow;
-  $("#titleText").textContent = t.title;
-  $("#subText").innerHTML = t.subHtml;
-  const zoomNote = (t.focusRegions && t.focusRegions.length)
-    ? ` 이 종류는 인식할 때 <b>계좌·금액 부분을 자동으로 잘라 확대한 이미지</b>를 함께 분석에 사용해서 작은 숫자도 더 정확히 읽도록 되어 있습니다.`
-    : "";
-  $("#accountNotice").innerHTML = t.accountNoticeHtml + zoomNote;
-  $("#dropText").textContent = t.dropText;
-  $("#dropSub").textContent = t.dropSub;
-  document.title = `${t.title} → 거래처입력 양식`;
-  buildTypeTabs();
-}
-typeTabs.addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-type]");
-  if (!btn) return;
-  const newType = btn.dataset.type;
-  if (newType === currentTypeId) return;
-  if (rows.length > 0){
-    const ok = window.confirm("문서 종류를 바꾸면 지금까지 인식한 표 내용이 모두 지워집니다. 계속할까요?");
-    if (!ok) return;
-  }
-  currentTypeId = newType;
-  rows = [];
-  applyTypeUI();
-  render();
+$('#fixed').addEventListener('input', e => {
+  const { fix: k, of: id } = e.target.dataset, base = type().fixed.find(f => f.id === id), slot = kind + id, m = saved[slot] || {};
+  if (e.target.value === base[k]) delete m[k]; else m[k] = e.target.value;
+  if (Object.keys(m).length) saved[slot] = m; else delete saved[slot];
+  mem.set('bill_fixed', JSON.stringify(saved));
+  rows.forEach(r => { if ((r.issuer || '') !== id || (kind === 'telecom' && !r.issuer)) return; const v = fixedOf(id); for (const q in v) if (!r.mine[q]) r.data[q] = v[q]; if (kind === 'water' && r.noName && !r.mine.holder) r.data.holder = v.name.slice(0, HOLDER); });
+  sync();
 });
 
-// ---- 헤더 렌더 ----
-function buildHeader(){
-  let html = `<th style="width:44px">미리보기</th><th style="width:64px">상태</th>`;
-  FIELD_KEYS.forEach((k,i)=>{
-    html += `<th style="width:${FIELD_WIDTH[k]}px">${HEADERS[i].split("\n")[0]}</th>`;
-  });
-  html += `<th style="width:190px">AI 비고 (검토용)</th><th style="width:56px"></th>`;
-  headRow.innerHTML = html;
+/* ===================== 고지서 넣기: 넣은 차례대로 한 장에 한 줄 ===================== */
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+const b64 = (c, q) => c.toDataURL('image/jpeg', q).split(',')[1];
+function copy(src, x, y, w, h, k) { const c = canvas(w * k, h * k), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(src, x, y, w, h, 0, 0, c.width, c.height); return c; }
+const shrink = (c, max) => { const k = max / Math.max(c.width, c.height); return k < 1 ? copy(c, 0, 0, c.width, c.height, k) : c; };
+/* 쪽의 한 자리(비율)만 잘라 크게 */
+function cut(c, s, max) { const w = Math.max(1, s.w * c.width), h = Math.max(1, s.h * c.height); return copy(c, s.x * c.width, s.y * c.height, w, h, Math.min(3, max / Math.max(w, h))); }
+function openPic(file) {
+  const u = URL.createObjectURL(file), im = new Image();
+  return new Promise((ok, no) => { im.onload = () => ok(im); im.onerror = () => no(new Error('사진을 열지 못했습니다. 깨졌거나 이 브라우저가 모르는 모양입니다. JPG나 PNG로 저장해 다시 넣어 주세요.')); im.src = u; }).finally(() => URL.revokeObjectURL(u));
 }
-buildHeader();
-applyTypeUI();
-
-// ---- 드롭존 ----
-["dragover"].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add("active"); scantrack.innerHTML = '<div class="scanline"></div>'; }));
-["dragleave","drop"].forEach(ev => dropzone.addEventListener(ev, () => { dropzone.classList.remove("active"); scantrack.innerHTML = ""; }));
-dropzone.addEventListener("drop", e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
-dropzone.addEventListener("click", () => fileInput.click());
-fileInput.addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
-
-const pdfStatusEl = $("#pdfStatus");
-
-function addFiles(fileList){
-  const files = Array.from(fileList);
-  const images = files.filter(f => f.type.startsWith("image/"));
-  const pdfs = files.filter(f => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
-
-  images.forEach(file => {
-    idSeq += 1;
-    rows.push({
-      id: idSeq,
-      fileName: file.name,
-      kind: "image",
-      file,
-      thumb: URL.createObjectURL(file),
-      status: "대기",
-      error: "",
-      data: defaultRowData(),
-      aiMemo: ""
-    });
-  });
-  if (images.length) render();
-
-  pdfs.forEach(file => addPdfFile(file));
+/* 원본을 긴 쪽 max 픽셀로 그린다. 큰 그림은 갖고 있지 않고 쓸 때마다 만든다(100장을 넣어도 가볍게) */
+async function paint(r, max) {
+  if (!r.src.pdf) { const im = await openPic(r.src.file), w = im.naturalWidth, h = im.naturalHeight; return copy(im, 0, 0, w, h, Math.min(1, max / Math.max(w, h))); }
+  const pg = await r.src.pdf.getPage(r.page), v1 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: max / Math.max(v1.width, v1.height) }), c = canvas(v.width, v.height), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: g, viewport: v }).promise; return c;
 }
 
-// 스캔본 화질을 조금 더 높여 계좌번호·금액 같은 작은 숫자의 인식률을 올린다.
-function canvasToResizedBase64(canvas, maxDim = 1600, quality = 0.90){
-  let { width, height } = canvas;
-  let src = canvas;
-  if (width > maxDim || height > maxDim){
-    const scale = maxDim / Math.max(width, height);
-    const w2 = Math.round(width * scale), h2 = Math.round(height * scale);
-    const c2 = document.createElement("canvas");
-    c2.width = w2; c2.height = h2;
-    c2.getContext("2d").drawImage(canvas, 0, 0, w2, h2);
-    src = c2;
-  }
-  return src.toDataURL("image/jpeg", quality).split(",")[1];
-}
-
-// 미리보기(표 썸네일·확대 보기)용 — data URL 대신 blob URL을 써서 표를 다시 그려도 가볍게 유지
-function canvasToBlobUrl(canvas, maxDim = 1400, quality = 0.8){
-  let src = canvas;
-  if (canvas.width > maxDim || canvas.height > maxDim){
-    const k = maxDim / Math.max(canvas.width, canvas.height);
-    src = document.createElement("canvas");
-    src.width = Math.round(canvas.width * k); src.height = Math.round(canvas.height * k);
-    src.getContext("2d").drawImage(canvas, 0, 0, src.width, src.height);
-  }
-  return new Promise(res => src.toBlob(b => res(b ? URL.createObjectURL(b) : ""), "image/jpeg", quality));
-}
-
-async function addPdfFile(file){
-  if (typeof pdfjsLib === "undefined"){
-    pdfStatusEl.style.display = "block";
-    pdfStatusEl.textContent = `PDF 처리 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침 후 다시 시도해주세요. (${file.name})`;
-    return;
-  }
-  if (!pdfjsLib.GlobalWorkerOptions.workerSrc){
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  }
-  pdfStatusEl.style.display = "block";
-  pdfStatusEl.textContent = `${file.name} 페이지 분리 중…`;
-  try {
-    const buf = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-    for (let p = 1; p <= pdf.numPages; p++){
-      pdfStatusEl.textContent = `${file.name} — ${p}/${pdf.numPages}쪽 변환 중…`;
-      const page = await pdf.getPage(p);
-      const viewport = page.getViewport({ scale: 2.5 });
-      const canvas = document.createElement("canvas");
-      canvas.width = viewport.width; canvas.height = viewport.height;
-      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-      const base64 = canvasToResizedBase64(canvas, 1600, 0.90);
-      const hiBase64 = canvasToResizedBase64(canvas, 3200, 0.92); // 계좌 재확인용 고해상도
-      idSeq += 1;
-      rows.push({
-        id: idSeq,
-        fileName: `${file.name} (${p}/${pdf.numPages}쪽)`,
-        kind: "pdfpage",
-        base64,
-        hiBase64,
-        thumb: await canvasToBlobUrl(canvas, 1400, 0.8),
-        status: "대기",
-        error: "",
-        data: defaultRowData(),
-        aiMemo: ""
-      });
-      render();
-    }
-  } catch (err){
-    pdfStatusEl.textContent = `${file.name} 처리 실패: ${err.message}`;
-    return;
-  }
-  pdfStatusEl.style.display = "none";
-}
-
-function defaultRowData(){
-  const d = {};
-  FIELD_KEYS.forEach(k => d[k] = "");
-  Object.assign(d, currentType().defaults);
-  if (d.holder) d.holder = clampHolder(d.holder);
-  return d;
-}
-
-// ---- 은행코드 매칭 (수동 수정 드롭다운에서 다른 은행으로 바꿀 때 참고용) ----
-function matchBankCode(raw){
-  if (!raw) return "";
-  const clean = raw.replace(/은행|주식회사|\(주\)|\s/g, "").trim();
-  if (clean.length < 2) return "";
-  for (const entry of BANK_CODES){
-    const nm = entry.split(":")[1].replace(/은행|\s/g, "");
-    if (nm.length >= 2 && (nm.includes(clean) || clean.includes(nm))) return entry;
-  }
-  return "";
-}
-
-// ---- 이미지 리사이즈 → base64 ----
-function fileToResizedBase64(file, maxDim = 1600, quality = 0.90){
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const reader = new FileReader();
-    reader.onload = e => {
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim){
-          const scale = maxDim / Math.max(width, height);
-          width = Math.round(width * scale);
-          height = Math.round(height * scale);
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width; canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#fff"; ctx.fillRect(0,0,width,height);
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", quality).split(",")[1]);
-      };
-      img.onerror = () => reject(new Error("이미지 디코딩 실패"));
-      img.src = e.target.result;
-    };
-    reader.onerror = () => reject(new Error("파일 읽기 실패"));
-    reader.readAsDataURL(file);
-  });
-}
-
-// ---- 영역 자동 확대 크롭 ----
-// 고지서 종류별로 미리 측정해둔 좌표(focusRegions, 0~1 비율)를 기준으로
-// 원본 이미지에서 "농협 계좌" · "금액" 부분만 잘라내 확대한 이미지를 만든다.
-// AI에게 전체 이미지와 함께 이 확대 이미지를 같이 보여주면 작은 숫자(계좌번호·금액)를
-// 훨씬 정확하게 읽어내므로, 별도의 "AI 보정" 단계 없이 한 번의 인식 호출로 정확도를 높일 수 있다.
-function loadImageFromBase64(base64){
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("영역 확대를 위한 이미지 로드 실패"));
-    img.src = "data:image/jpeg;base64," + base64;
-  });
-}
-
-async function cropFocusRegions(base64, regions, maxDim = 900, quality = 0.94){
-  if (!regions || !regions.length) return [];
-  let img;
-  try {
-    img = await loadImageFromBase64(base64);
-  } catch {
-    return []; // 크롭 실패해도 전체 이미지 인식은 계속 진행
-  }
-  const results = [];
-  for (const r of regions){
-    const sx = Math.round(r.x * img.naturalWidth);
-    const sy = Math.round(r.y * img.naturalHeight);
-    const sw = Math.max(1, Math.round(r.w * img.naturalWidth));
-    const sh = Math.max(1, Math.round(r.h * img.naturalHeight));
-    // 잘라낸 부분이 너무 작으면 숫자를 읽기 어려우니 어느 정도 확대는 하되,
-    // 토큰 사용량을 아끼기 위해 확대 배율과 최종 크기에 상한(maxDim)을 둔다.
-    const scale = Math.min(3, maxDim / Math.max(sw, sh));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(sw * scale));
-    canvas.height = Math.max(1, Math.round(sh * scale));
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-    results.push({ label: r.label || "확대 영역", base64: canvas.toDataURL("image/jpeg", quality).split(",")[1] });
-  }
-  return results;
-}
-
-// ---- API 전송 직전 추가 축소(토큰 절약 모드) ----
-// 화면 표시·재인식용 원본(최대 1600px)은 그대로 두고, 실제 AI에 보낼 "전체 페이지" 이미지만
-// 필요시 한 번 더 작게 줄인다. 계좌·금액처럼 정밀도가 중요한 부분은 어차피 원본에서 잘라낸
-// 확대 크롭 이미지가 따로 전달되므로, 전체 페이지 이미지는 해상도를 낮춰도 정확도 손해가 적다.
-async function shrinkForApi(base64, maxDim, quality){
-  let img;
-  try {
-    img = await loadImageFromBase64(base64);
-  } catch {
-    return base64; // 실패하면 원본 그대로 사용
-  }
-  if (Math.max(img.naturalWidth, img.naturalHeight) <= maxDim) return base64; // 이미 충분히 작으면 재인코딩하지 않음
-  const scale = maxDim / Math.max(img.naturalWidth, img.naturalHeight);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(img.naturalWidth * scale);
-  canvas.height = Math.round(img.naturalHeight * scale);
-  const ctx = canvas.getContext("2d");
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", quality).split(",")[1];
-}
-
-// 현재 선택된 공급자·모델·절약모드 설정에 맞는 이미지 예산(해상도)을 계산한다.
-function getImageBudget(){
-  const isGemini = providerSel.value === "gemini";
-  const saving = isGemini && tokenSaverCheckbox && tokenSaverCheckbox.checked;
-  return saving
-    ? { mainMaxDim: 1024, mainQuality: 0.85, cropMaxDim: 720, cropQuality: 0.90 }
-    : { mainMaxDim: 1600, mainQuality: 0.90, cropMaxDim: 900, cropQuality: 0.94 };
-}
-
-function extractJson(text){
-  const cleaned = text.replace(/```json|```/g, "").trim();
-  const match = cleaned.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error("응답에서 JSON을 찾을 수 없음: " + cleaned.slice(0, 200));
-  return JSON.parse(match[0]);
-}
-
-// 429(요청 한도 초과) 오류를 구분해서 자동 재시도할 수 있도록 별도 에러 타입을 둔다.
-class RateLimitError extends Error {
-  constructor(message, retryAfterMs){
-    super(message);
-    this.isRateLimit = true;
-    this.retryAfterMs = retryAfterMs || null;
-  }
-}
-
-function parseRetryAfterMs(res){
-  const header = res.headers && res.headers.get ? res.headers.get("retry-after") : null;
-  if (header){
-    const sec = Number(header);
-    if (Number.isFinite(sec)) return sec * 1000;
-  }
-  return null;
-}
-
-// Gemini는 종종 Retry-After 헤더 대신 에러 본문 안에 "retryDelay":"20s" 형태로 대기 시간을 알려준다.
-function extractRetryDelayFromMessage(msg){
-  if (!msg) return null;
-  const m = String(msg).match(/retryDelay"?\s*:\s*"?(\d+(?:\.\d+)?)s/i);
-  return m ? Math.ceil(parseFloat(m[1]) * 1000) : null;
-}
-
-async function readErrorBody(res){
-  try {
-    const j = await res.json();
-    return j?.error?.message || j?.error || JSON.stringify(j).slice(0, 300);
-  } catch {
-    try { return (await res.text()).slice(0, 300); } catch { return ""; }
-  }
-}
-
-async function callClaude(base64, apiKey, systemPrompt, crops = []){
-  const content = [
-    { type: "image", source: { type: "base64", media_type: "image/jpeg", data: base64 } }
-  ];
-  crops.forEach(c => {
-    content.push({ type: "text", text: `[확대 영역: ${c.label}]` });
-    content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: c.base64 } });
-  });
-  content.push({
-    type: "text",
-    text: crops.length
-      ? "이 고지서를 인식해서 JSON으로 출력해줘. 위에 제공된 확대 영역 이미지들도 함께 참고해서 계좌번호와 금액 숫자를 정확히 확인해라."
-      : "이 고지서를 인식해서 JSON으로 출력해줘."
-  });
-  let res;
-  try {
-    res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true"
-      },
-      body: JSON.stringify({
-        model: "claude-sonnet-5",
-        max_tokens: 1000,
-        system: systemPrompt,
-        messages: [{ role: "user", content }]
-      })
-    });
-  } catch (networkErr){
-    throw new Error(`Claude API 요청 실패(네트워크/CORS): ${networkErr.message}`);
-  }
-  if (!res.ok){
-    const msg = await readErrorBody(res);
-    if (res.status === 429){
-      throw new RateLimitError(`Claude API 요청 한도 초과 (429) ${msg}`, parseRetryAfterMs(res));
-    }
-    throw new Error(`Claude API 오류 (${res.status}) ${msg}`);
-  }
-  const data = await res.json();
-  const textBlock = (data.content || []).find(b => b.type === "text");
-  if (!textBlock) throw new Error("Claude 응답에 텍스트가 없습니다.");
-  return extractJson(textBlock.text);
-}
-
-const noThinkingModels = new Set();
-function geminiThinkingConfig(model){
-  if (noThinkingModels.has(model)) return null;
-  if (/2\.5/.test(model)) return /pro/.test(model) ? { thinkingBudget: 128 } : { thinkingBudget: 0 };
-  return { thinkingLevel: /flash/.test(model) ? "minimal" : "low" };
-}
-
-async function callGemini(base64, apiKey, systemPrompt, crops = []){
-  const model = $("#geminiModel").value || "gemini-3.6-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const introText = crops.length
-    ? systemPrompt + "\n\n아래에 전체 이미지에 이어서 계좌·금액 부분을 확대한 참고 이미지들도 함께 제공된다. 함께 참고해서 계좌번호와 금액 숫자를 정확히 확인한 뒤, 이 고지서를 인식해서 JSON으로 출력해줘."
-    : systemPrompt + "\n\n이 고지서를 인식해서 JSON으로 출력해줘.";
-  const parts = [
-    { text: introText },
-    { inline_data: { mime_type: "image/jpeg", data: base64 } }
-  ];
-  crops.forEach(c => {
-    parts.push({ text: `[확대 영역: ${c.label}]` });
-    parts.push({ inline_data: { mime_type: "image/jpeg", data: c.base64 } });
-  });
-  const thinking = geminiThinkingConfig(model);
-  const send = withThinking => fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: Object.assign({ responseMimeType: "application/json", temperature: 0.1 },
-        withThinking && thinking ? { thinkingConfig: thinking } : {})
-    })
-  });
-  let res;
-  try {
-    res = await send(true);
-    if (thinking && res.status === 400){
-      const peek = await res.clone().text().catch(() => "");
-      if (/thinking/i.test(peek)){ noThinkingModels.add(model); res = await send(false); }
-    }
-  } catch (networkErr){
-    throw new Error(`Gemini API 요청 실패(네트워크): ${networkErr.message}`);
-  }
-  if (!res.ok){
-    const msg = await readErrorBody(res);
-    if (res.status === 429){
-      throw new RateLimitError(`Gemini API 요청 한도 초과 (429) ${msg}`, parseRetryAfterMs(res) || extractRetryDelayFromMessage(msg));
-    }
-    throw new Error(`Gemini API 오류 (${res.status}) ${msg}`);
-  }
-  const data = await res.json();
-  const cand = data?.candidates?.[0];
-  if (cand?.finishReason && cand.finishReason !== "STOP"){
-    throw new Error(`Gemini 응답이 완료되지 않음 (${cand.finishReason})`);
-  }
-  const text = cand?.content?.parts?.map(p => p.text || "").join("") || "";
-  if (!text) throw new Error("Gemini 응답에 텍스트가 없습니다. (안전 필터에 걸렸을 수 있음)");
-  return extractJson(text);
-}
-
-async function recognizeBill(base64, systemPrompt, crops = []){
-  const provider = providerSel.value;
-  const apiKey = $("#apikey").value.trim();
-  if (!apiKey) throw new Error(`API 키를 먼저 입력하세요 (${provider === "gemini" ? "Google AI Studio" : "Anthropic Console"})`);
-  return provider === "gemini" ? callGemini(base64, apiKey, systemPrompt, crops) : callClaude(base64, apiKey, systemPrompt, crops);
-}
-
-function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
-
-// 모든 AI 호출(1차 인식·계좌 재확인)이 거치는 출발 간격 조절기.
-// 예전에는 한 장의 응답을 다 기다린 뒤 다시 N초를 쉬어서 장당 (응답시간 + N초)이 걸렸다.
-// 지금은 요청이 "출발"하는 간격만 N초로 지키고 응답은 겹쳐서 기다리므로 장당 약 N초로 줄어든다.
-// 429(한도 초과)를 한 번이라도 만나면 이번 작업 동안 간격을 1.5배로 늘려 다시 막히지 않게 한다.
-const rateGate = { nextAt: 0, intervalMs: 7000, pauseUntil: 0 };
-async function acquireSlot(){
-  while (true){
-    const now = Date.now();
-    const at = Math.max(rateGate.nextAt, rateGate.pauseUntil);
-    if (now >= at){ rateGate.nextAt = now + rateGate.intervalMs; return; }
-    await sleep(Math.min(at - now, 1000));
-  }
-}
-function noteRateLimited(waitMs){
-  rateGate.pauseUntil = Math.max(rateGate.pauseUntil, Date.now() + waitMs);
-  rateGate.intervalMs = Math.min(30000, Math.round(rateGate.intervalMs * 1.5));
-}
-
-// ---- 인식 처리 ----
-async function getRowBase64(row){
-  if (row.kind === "pdfpage") return row.base64;
-  if (!row.base64) row.base64 = await fileToResizedBase64(row.file);
-  return row.base64;
-}
-
-// 429(요청 한도 초과)를 만나면 곧바로 실패 처리하지 않고, 안내된 대기시간(또는 지수 백오프)만큼
-// 기다렸다가 같은 장을 다시 시도한다. 화면에는 "N초 후 재시도 중…"으로 진행 상황을 보여준다.
-async function recognizeWithRetry(row, base64, prompt, crops, maxRetries = 4){
-  let attempt = 0;
-  while (true){
+let adding = 0, turn = 0, line = Promise.resolve();
+function fresh(r) { return Object.assign(r, { data: blank(), mine: {}, flags: [], read: false, raw: null, note: '', ai: '', why: '', tell: '', issuer: '', noName: false, notBill: false, sure: false, busy: false, sent: false }); }
+function addFiles(files) { const t = turn; adding++; line = line.then(() => t === turn && take(files, t)).finally(() => { adding--; $('#dropSay').textContent = SAY; sync(); }); sync(); return line; }
+const SAY = $('#dropSay').textContent;
+async function take(files, t) {
+  const no = [], same = [];
+  for (const f of files) {
+    const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf', key = f.name + '|' + f.size;
+    if (rows.some(r => r.key === key)) { same.push(f.name); continue; }
+    if (!isPdf && !/^image\//.test(f.type) && !/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name)) { no.push([f.name, '사진(JPG, PNG)이나 PDF만 읽을 수 있습니다.' + (/\.(hwpx?|docx?|xlsx?)$/i.test(f.name) ? ' 그 프로그램에서 PDF로 저장해 넣어 주세요.' : '')]); continue; }
     try {
-      await acquireSlot();
-      return await recognizeBill(base64, prompt, crops);
-    } catch (err){
-      if (err.isRateLimit && attempt < maxRetries){
-        attempt += 1;
-        const waitMs = Math.min(60000, err.retryAfterMs || 4000 * Math.pow(2, attempt));
-        noteRateLimited(waitMs);
-        row.status = "인식중";
-        row.error = `요청 한도(429) 초과 — ${Math.ceil(waitMs / 1000)}초 후 자동 재시도 (${attempt}/${maxRetries})`;
-        render();
-        await sleep(waitMs);
-        continue;
+      const pdf = isPdf ? await seomuPdf(f) : null, n = pdf ? pdf.numPages : 1;
+      for (let p = 1; p <= n; p++) {
+        if (t !== turn) return; $('#dropSay').textContent = n > 1 ? `${f.name} ${p}/${n}쪽 여는 중` : `${f.name} 여는 중`;
+        const r = { id: ++seq, key, name: f.name, page: p, pages: n, src: pdf ? { pdf } : { file: f } }; r.thumb = b64(await paint(r, 200), .7); if (t !== turn) return;
+        rows.push(fresh(r)); $('#bodyRows').append(...lines(r)); sync();
       }
-      throw err;
-    }
+    } catch (e) { console.warn(e); no.push([f.name, /[가-힣]/.test(e.message) ? e.message.replace(/^"[^"]*"[을를] 열지 못했습니다\.\s*/, '') : '열지 못했습니다. 다른 프로그램에서 열리는지 확인해 주세요.']); }
   }
+  const box = $('#fileErr'); hide(box, !no.length); box.textContent = '';
+  if (no.length) { const ul = make('ul'); no.forEach(([n, why]) => { const li = make('li'); li.append(make('b', '', n), ' ' + why); ul.append(li); }); box.append(make('b', '', `넣지 못한 파일이 ${no.length}개 있습니다.`), ul); }
+  if (same.length) seomuToast(`이미 넣은 파일이라 다시 넣지 않았습니다: ${same.slice(0, 3).join(', ')}${same.length > 3 ? ` 등 ${same.length}개` : ''}`);
+}
+seomuDrop($('#drop'), $('#fileInput'), addFiles);
+
+/* ===================== AI 연결 ===================== */
+const AI = {
+  gemini: { name: 'Google Gemini', key: 'Google AI Studio에서 키 발급받기', url: 'https://aistudio.google.com/apikey', pic: 'small', pace: m => /flash-lite/.test(m) ? 4.5 : 7, models: [['gemini-3.6-flash', 'Gemini 3.6 Flash (권장)'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite (무료 한도 넉넉)']] },
+  claude: { name: 'Anthropic Claude', key: 'Claude 콘솔에서 키 발급받기', url: 'https://platform.claude.com', pic: 'big', pace: () => 1, models: [['claude-sonnet-5', 'Claude Sonnet 5']] }
+};
+const keys = {}, ai = () => AI[$('#provider').value], slotOf = p => 'bill_apikey_' + p;
+function syncAi() { // 회사나 모델을 바꾸면 그 회사에 맞는 값으로(손으로 정한 값이 있으면 그 값으로)
+  const p = $('#provider').value, a = AI[p], m = $('#model'), one = opts[p] = opts[p] || {};
+  if (m.dataset.of !== p) { m.textContent = ''; a.models.forEach(([v, t]) => m.append(new Option(t, v))); m.dataset.of = p; if (a.models.some(x => x[0] === one.model)) m.value = one.model; }
+  $('#keyLink').textContent = a.key; $('#keyLink').href = a.url;
+  $('#pacing').value = (one.pace || {})[m.value] || a.pace(m.value); $('#picSize').value = one.pic || a.pic; $('#useCrops').checked = one.crops != null ? one.crops : $('#picSize').value === 'big'; $('#verifyAcct').checked = !!opts.twice;
+}
+function loadKey() { const p = $('#provider').value, k = mem.get(slotOf(p)); if (keys[p] == null) keys[p] = k || ''; $('#apikey').value = keys[p]; $('#saveKey').checked = !!k; }
+function storeKey(ask) {
+  const p = $('#provider').value, v = $('#apikey').value.trim(); keys[p] = v;
+  if ($('#saveKey').checked && v) { if (!mem.set(slotOf(p), v)) { $('#saveKey').checked = false; seomuToast('이 브라우저에는 키를 저장할 수 없습니다. 화면을 닫을 때까지만 씁니다.'); } } else if (!$('#saveKey').checked) mem.set(slotOf(p), null);
+}
+function fold(on) { // 저장해 둔 키가 있으면 한 줄로 접어 둔다
+  hide('#aiLine', !on); hide('#aiForm', on); if (on) { const k = $('#apikey').value; $('#aiName').textContent = ai().name + ' 연결됨'; $('#aiKey').textContent = `저장해 둔 키를 씁니다 (끝자리 ${k.slice(-4)})`; }
+}
+if (AI[opts.provider]) $('#provider').value = opts.provider;
+syncAi(); loadKey(); fold(!!mem.get(slotOf($('#provider').value)));
+$('#aiEdit').addEventListener('click', () => { fold(false); $('#apikey').focus(); });
+$('#provider').addEventListener('change', () => { opts.provider = $('#provider').value; keepOpts(); syncAi(); loadKey(); sync(); });
+$('#model').addEventListener('change', () => { opts[$('#provider').value].model = $('#model').value; keepOpts(); syncAi(); sync(); });
+$('#apikey').addEventListener('input', () => { storeKey(); sync(); }); $('#saveKey').addEventListener('change', () => { storeKey(); sync(); });
+$('#advancedDetails').addEventListener('change', e => {
+  const one = opts[$('#provider').value], t = e.target;
+  if (t.id === 'pacing') { const v = Math.min(60, Math.max(.3, parseFloat(t.value) || ai().pace($('#model').value))); t.value = v; (one.pace = one.pace || {})[$('#model').value] = v; }
+  if (t.id === 'picSize') { one.pic = t.value; if (one.crops == null) $('#useCrops').checked = t.value === 'big'; }
+  if (t.id === 'useCrops') one.crops = t.checked;
+  if (t.id === 'verifyAcct') opts.twice = t.checked;
+  keepOpts(); sync();
+});
+
+/* ===================== AI 에게 묻기 ===================== */
+/* 잘못됐을 때: all 이면 모두 멈춤, wait 는 기다렸다 다시, soft 는 한 번만 다시, stop 은 사용자가 멈춘 것 */
+class Oops extends Error { constructor(say, o) { super(say); Object.assign(this, o); } }
+const STOP = new Oops('', { stop: true });
+let WAIT = 60000; /* 이만큼 답이 없으면 끊는다 */
+const nap = (ms, sig) => new Promise((ok, no) => { if (sig.aborted) return no(STOP); const off = () => { clearTimeout(t); no(STOP); }, t = setTimeout(() => { sig.removeEventListener('abort', off); ok(); }, ms); sig.addEventListener('abort', off, { once: true }); });
+
+/* 요청은 정한 간격마다 하나씩 '출발'시키고 답은 겹쳐서 기다린다(한 장에 간격만큼만 걸림). 많다는 답(429)이 오면 간격을 늘린다 */
+const gate = { next: 0, hold: 0, slow: 1, only: null, line: [] }, pace = () => Math.max(.3, parseFloat($('#pacing').value) || 7) * 1000 * gate.slow;
+async function slot(sig, r) { // 기다리는 고지서 가운데 앞 번호부터 하나씩
+  gate.line.push(r); gate.line.sort((a, b) => a.id - b.id);
+  try { for (;;) { if (sig.aborted) throw STOP; const now = Date.now(), mine = (gate.only || gate.line[0]) === r, t = Math.max(gate.next, gate.hold); if (mine && now >= t) { gate.next = now + pace(); return; } await nap(mine ? Math.min(t - now, 500) : 150, sig); } }
+  finally { gate.line.splice(gate.line.indexOf(r), 1); }
 }
 
-// 원본보다 훨씬 큰 해상도(최대 3200px)의 이미지. 계좌번호 정밀 재확인용 확대 크롭은 이 이미지에서 잘라낸다.
-// (기본 1600px 이미지를 3배 확대해봐야 새 디테일이 생기지 않아 5/6 구분이 개선되지 않는다.)
-async function getRowHiBase64(row){
-  if (row.kind === "pdfpage") return row.hiBase64 || row.base64;
-  if (!row.hiBase64) row.hiBase64 = await fileToResizedBase64(row.file, 3200, 0.92);
-  return row.hiBase64;
+async function post(url, headers, body, sig) {
+  const c = new AbortController(), off = () => c.abort(), t = setTimeout(off, WAIT); sig.addEventListener('abort', off, { once: true });
+  try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: c.signal }); return { status: r.status, after: r.headers.get('retry-after'), text: await r.text() }; }
+  catch (e) {
+    if (sig.aborted) throw STOP;
+    if (c.signal.aborted) throw new Oops(`${Math.round(WAIT / 1000)}초 동안 답이 없어 멈췄습니다. 다시 읽기를 눌러 주세요.`, { soft: true });
+    throw new Oops('인터넷에 연결되지 않았거나 이 PC에서 AI 주소가 막혀 있습니다. 인터넷이 되는지 확인하고 다시 해 주세요.', { net: true, all: true });
+  } finally { clearTimeout(t); sig.removeEventListener('abort', off); }
 }
-
-// 1차 결과의 농협 계좌 위치를 고해상도 원본에서 잘라 확대한 뒤, 그 부분만 다시 읽어 교차 검증한다.
-// 반환: { account, note, mismatch } 또는 null(재확인 불가 → 1차 결과 유지)
-async function verifyAccountByCrop(row, result, prompt){
-  const b = result && result.농협계좌_위치;
-  const first = (result.농협계좌번호 || "").toString().trim();
-  if (!first || !b || !(b.w > 0) || !(b.h > 0)) return null;
-  const hi = await getRowHiBase64(row);
-  let img;
-  try { img = await loadImageFromBase64(hi); } catch { return null; }
-  // 위치 추정 오차와 은행명 줄 포함을 위해 좌우·상하를 넉넉히 확장
-  const clamp = v => Math.min(1, Math.max(0, v));
-  const x0 = clamp(b.x - 0.22), x1 = clamp(b.x + b.w + 0.08);
-  const y0 = clamp(b.y - b.h * 0.7), y1 = clamp(b.y + b.h * 1.7); // 이웃 은행 줄(기업은행 등)이 덜 섞이도록 상하 범위 축소
-  const sx = Math.round(x0 * img.naturalWidth), sy = Math.round(y0 * img.naturalHeight);
-  const sw = Math.max(1, Math.round((x1 - x0) * img.naturalWidth));
-  const sh = Math.max(1, Math.round((y1 - y0) * img.naturalHeight));
-  const scale = Math.min(3, 1400 / Math.max(sw, sh));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.max(1, Math.round(sh * scale));
-  const ctx = c.getContext("2d");
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  const cropB64 = c.toDataURL("image/jpeg", 0.95).split(",")[1];
-  const r2 = await recognizeWithRetry(row, cropB64, ACCOUNT_VERIFY_PROMPT, []);
-  const second = (r2.계좌번호 || "").toString().trim();
-  const label = (r2.은행표기 || "").toString();
-  const dg = v => (v || "").toString().replace(/\D/g, "");
-  const d1 = dg(first), d2 = dg(second);
-  const ibk = dg(r2.기업은행계좌번호) || dg(result.기업은행계좌번호);
-  // 재확인 값이 기업은행 번호이거나, 옆 은행명에 "농"이 없으면 채택하지 않는다
-  const secondBad = !second || (ibk && d2 === ibk) || (label && !/농|NH/i.test(label));
-  const firstBad = ibk && d1 === ibk;
-  if (secondBad){
-    if (firstBad) return { account: "", mismatch: true,
-      note: "농협 줄로 읽은 번호가 기업은행 번호와 같아 비웠습니다. 고지서에서 농협 줄을 직접 확인해 입력하세요." };
-    return null; // 1차 결과 유지
+const J = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+/* 회사가 돌려준 오류를 무엇을 하면 되는지로 바꾼다 */
+function trouble({ status, text, after }) {
+  if (status === 429) {
+    if (/PerDay/i.test(text)) return new Oops('오늘 쓸 수 있는 횟수를 다 썼습니다. 내일 다시 하거나 "AI 연결"에서 다른 모델을 골라 주세요.', { all: true });
+    const m = /retryDelay"?\s*:\s*"?(\d+(?:\.\d+)?)s/i.exec(text); return new Oops('요청이 많아 받지 않습니다. 잠시 뒤에 다시 읽거나 "자세한 설정"에서 요청 간격을 늘려 주세요.', { wait: (+after || (m ? +m[1] : 0)) * 1000 });
   }
-  if (d1 === d2) return { account: first, note: "", mismatch: false };
-  return { account: second, mismatch: true,
-           note: `계좌번호 재확인 불일치: 1차 ${first} → 확대 재판독 ${second} (5/6/8 등 숫자 직접 확인 권장)` };
+  if (status === 401 || (status === 400 && /api[ _]?key/i.test(text))) return new Oops('API 키가 맞지 않습니다. "AI 연결"에서 키를 다시 확인해 주세요.', { all: true, key: true });
+  if (status === 402 || (status === 400 && /credit balance|billing/i.test(text))) return new Oops('충전해 둔 금액이 모자랍니다. 키를 발급받은 곳에서 충전한 뒤 다시 해 주세요.', { all: true });
+  if (status === 403) return new Oops('이 키로는 쓸 수 없습니다(권한 없음). 키를 발급받은 곳에서 사용 설정을 확인해 주세요.', { all: true, key: true });
+  if (status === 404) return new Oops('고른 모델을 찾을 수 없습니다. "AI 연결"에서 다른 모델을 골라 주세요.', { all: true, key: true });
+  if (status === 413) return new Oops('그림이 너무 커서 보내지 못했습니다. "자세한 설정"에서 그림 크기를 작게 바꿔 주세요.');
+  if (status >= 500) return new Oops(`AI 서비스가 잠시 답하지 못하고 있습니다(${status}). 조금 뒤에 다시 읽어 주세요.`, { soft: true });
+  return new Oops(`AI가 이 요청을 받지 않았습니다(${status}). 다시 읽기를 눌러 보고, 그래도 안 되면 직접 적어 주세요.`);
+}
+function parse(text) {
+  const s = String(text || '').replace(/```(?:json)?/gi, '').trim(), m = /\{[\s\S]*\}/.exec(s) || [''];
+  /* 끝에 붙은 쉼표, 따옴표 없는 12,340 같은 숫자는 고쳐서 읽는다 */
+  for (const x of [s, m[0], m[0].replace(/,\s*([}\]])/g, '$1').replace(/(:\s*)(\d{1,3}(?:,\d{3})+)(?=\s*[,}\]])/g, '$1"$2"')]) {
+    let o = J(x); if (Array.isArray(o)) { const n = o.length; o = o[0]; if (o && n > 1) o.비고 = `한 쪽에 고지서가 ${n}장 있는 것 같습니다. 첫 장만 읽었으니 나머지는 따로 넣어 주세요. ${txt(o.비고)}`.trim(); }
+    if (o && typeof o === 'object') return o;
+  }
+  throw new Oops('AI가 보낸 답을 알아볼 수 없습니다. 다시 읽기를 눌러 주세요.', { soft: true });
 }
 
-// 은행별 목록 중 은행명이 농협인 줄만 선택한다 (기업은행·전북은행 등 다른 줄은 절대 채택하지 않음).
-function applyNonghyupOnly(result){
-  const list = Array.isArray(result && result.은행별계좌) ? result.은행별계좌 : null;
-  if (!list || !list.length) return; // 목록이 없으면 기존 인식값 유지(아래 은행표기 검증이 방어)
-  const isNH = name => {
-    const n = (name || "").toString().replace(/\s/g, "");
-    return /농협|NH/i.test(n) && !/증권|투자|캐피탈|생명|손해|카드/.test(n);
-  };
-  const digits = v => (v || "").toString().replace(/\D/g, "");
-  const nh = list.filter(it => it && isNH(it.은행) && digits(it.계좌번호));
-  const others = new Set(list.filter(it => it && !isNH(it.은행)).map(it => digits(it.계좌번호)).filter(Boolean));
-  const pick = nh.find(it => !others.has(digits(it.계좌번호)));
-  result.농협계좌번호 = pick ? pick.계좌번호.toString().trim() : "";
-  const ibk = list.find(it => it && /기업|IBK/i.test((it.은행 || "").toString()));
-  if (ibk) result.기업은행계좌번호 = ibk.계좌번호;
-  if (!pick) result.농협_은행표기 = "";
+const plain = new Set(); /* '생각' 설정을 모르는 모델 */
+function thinking(m) { return plain.has(m) ? null : /2\.5/.test(m) ? { thinkingBudget: /pro/.test(m) ? 128 : 0 } : { thinkingLevel: /flash/.test(m) ? 'minimal' : 'low' }; }
+async function gemini(m, key, sys, pics, sig) {
+  const parts = [{ text: sys + (pics.length > 1 ? '\n\n아래에 전체 이미지에 이어서 계좌·금액 부분을 확대한 참고 이미지들도 함께 제공된다. 함께 참고해서 계좌번호와 금액 숫자를 정확히 확인한 뒤, 이 고지서를 인식해서 JSON으로 출력해줘.' : '\n\n이 고지서를 인식해서 JSON으로 출력해줘.') }];
+  pics.forEach(p => { if (p.label) parts.push({ text: `[확대 영역: ${p.label}]` }); parts.push({ inline_data: { mime_type: 'image/jpeg', data: p.data } }); });
+  const send = t => post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {}, { contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1, ...(t ? { thinkingConfig: t } : {}) } }, sig);
+  const t = thinking(m); let r = await send(t); if (t && r.status === 400 && /thinking/i.test(r.text)) { plain.add(m); r = await send(null); }
+  if (r.status !== 200) throw trouble(r);
+  const c = ((J(r.text) || {}).candidates || [])[0] || {}, why = c.finishReason, s = ((c.content || {}).parts || []).map(p => p.text || '').join('');
+  if (why && why !== 'STOP') throw new Oops(why === 'MAX_TOKENS' ? '답이 길어 중간에 끊겼습니다. 다시 읽기를 눌러 주세요.' : 'AI가 이 그림에는 답하지 않았습니다. 원본을 보고 직접 적어 주세요.');
+  return parse(s);
 }
-
-async function processOne(row){
-  row.status = "인식중"; row.error = ""; render();
-  const t = currentType();
-  const useCrops = !useCropsCheckbox || useCropsCheckbox.checked;
+async function claude(m, key, sys, pics, sig) {
+  const content = []; pics.forEach(p => { if (p.label) content.push({ type: 'text', text: `[확대 영역: ${p.label}]` }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.data } }); });
+  content.push({ type: 'text', text: pics.length > 1 ? '이 고지서를 인식해서 JSON으로 출력해줘. 위에 제공된 확대 영역 이미지들도 함께 참고해서 계좌번호와 금액 숫자를 정확히 확인해라.' : '이 고지서를 인식해서 JSON으로 출력해줘.' });
+  /* 이 모델은 따로 정하지 않으면 깊게 '생각'하면서 답 길이(max_tokens)를 같이 써 답이 잘린다 → 가볍게 생각하게 하고 길이를 넉넉히 */
+  const r = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, { model: m, max_tokens: 6000, output_config: { effort: 'low' }, system: sys, messages: [{ role: 'user', content }] }, sig);
+  if (r.status !== 200) throw trouble(r);
+  const o = J(r.text) || {}, s = (o.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  if (o.stop_reason === 'max_tokens') throw new Oops('답이 길어 중간에 끊겼습니다. 다시 읽기를 눌러 주세요.');
+  if (o.stop_reason === 'refusal') throw new Oops('AI가 이 그림에는 답하지 않았습니다. 원본을 보고 직접 적어 주세요.');
+  return parse(s);
+}
+const tell = (r, s) => { r.tell = s; sync(); };
+async function ask(r, sys, pics, sig) {
+  const go = $('#provider').value === 'claude' ? claude : gemini; let late = 0, again = 0, off = 0;
   try {
-    const base64 = await getRowBase64(row); // 표시·재인식용 원본 (최대 1600px, 크롭도 이 원본에서 잘라냄)
-    const budget = getImageBudget();
-    const cropSrc = (useCrops && t.focusRegions && t.focusRegions.length) ? await getRowHiBase64(row) : base64;
-    const crops = useCrops ? await cropFocusRegions(cropSrc, t.focusRegions, budget.cropMaxDim, budget.cropQuality) : [];
-    const apiBase64 = await shrinkForApi(base64, budget.mainMaxDim, budget.mainQuality); // 실제 전송용은 절약모드에서 더 축소
-    const result = await recognizeWithRetry(row, apiBase64, t.prompt, crops);
-    applyNonghyupOnly(result); // 은행별 목록에서 농협 줄만 코드로 선택
-
-    // 계좌번호 2단계 재확인 (고해상도 확대 크롭으로 다시 읽어 1차 결과와 비교)
-    let verifyNote = "", verifyMismatch = false;
-    if (t.verifyAccount && $("#verifyAcct") && $("#verifyAcct").checked){
-      try {
-        const v = await verifyAccountByCrop(row, result, t.prompt);
-        if (v){ result.농협계좌번호 = v.account; verifyNote = v.note; verifyMismatch = v.mismatch; }
-      } catch (e){ /* 재확인 실패해도 1차 결과로 계속 진행 */ }
-    }
-
-    // 고지서 종류별 고정값은 항상 유지
-    Object.assign(row.data, t.defaults);
-
-    const { checks } = t.mapResult(row, result);
-    row.data.holder = clampHolder(row.data.holder); // 종류에 상관없이 예금주명 10자 제한을 최종적으로 한 번 더 보장
-    if (verifyNote) row.aiMemo = [verifyNote, row.aiMemo].filter(Boolean).join(" · ");
-    const failed = (checks || []).find(c => !c.ok) ||
-      (verifyMismatch ? { msg: "계좌번호를 두 번 읽은 결과가 달라요. 5/6/8 등 숫자를 원본과 대조해 확인하세요." } : null);
-
-    if (failed){
-      row.status = "확인필요";
-      row.error = failed.msg;
-    } else {
-      row.status = "완료";
-    }
-  } catch (err){
-    row.status = "오류"; row.error = err.message;
-  }
-  render();
-}
-
-async function processAll(){
-  const btn = $("#processBtn");
-  btn.disabled = true;
-  const targets = rows.filter(r => r.status === "대기" || r.status === "오류" || r.status === "확인필요");
-  rateGate.intervalMs = Math.max(300, Math.round((parseFloat(pacingInput.value) || 7) * 1000));
-  rateGate.nextAt = 0;
-  targets.forEach(r => { r.status = "대기"; });
-  // 여러 장을 동시에 진행(최대 6장). 실제 요청 출발은 acquireSlot()이 "요청 간격"대로 줄 세운다.
-  const queue = targets.slice();
-  const workers = Array.from({ length: Math.min(6, queue.length) }, async () => {
-    while (queue.length){
-      const row = queue.shift();
-      // eslint-disable-next-line no-await-in-loop
-      await processOne(row);
-    }
-  });
-  await Promise.all(workers);
-  btn.disabled = false;
-}
-
-// ---- 렌더 ----
-function render(){
-  const has = rows.length > 0;
-  toolbar.style.display = has ? "flex" : "none";
-  tablewrap.style.display = has ? "block" : "none";
-  emptyState.style.display = has ? "none" : "flex";
-  if (!has) return;
-
-  const done = rows.filter(r => r.status === "완료").length;
-  const warn = rows.filter(r => r.status === "확인필요").length;
-  const err = rows.filter(r => r.status === "오류").length;
-  statsEl.innerHTML = `<span class="badge">전체 ${rows.length}</span>` +
-    `<span class="badge" style="color:var(--teal)">완료 ${done}</span>` +
-    (warn ? `<span class="badge" style="color:#B5842F">확인필요 ${warn}</span>` : "") +
-    (err ? `<span class="badge" style="color:var(--rust)">오류 ${err}</span>` : "");
-
-  bodyRows.innerHTML = rows.map(r => {
-    const cells = FIELD_KEYS.map(k => {
-      if (k === "bank") {
-        const options = BANK_CODES.map(b => `<option value="${b}" ${r.data.bank===b?"selected":""}>${b}</option>`).join("");
-        return `<td><select class="cellinput" data-id="${r.id}" data-key="bank" style="min-width:120px">
-          <option value="">${r.data.bank && !BANK_CODES.includes(r.data.bank) ? esc(r.data.bank) : "선택"}</option>
-          ${options}
-        </select></td>`;
-      }
-      const extraAttrs = k === "holder" ? ` maxlength="${HOLDER_MAX_LEN}" title="예금주명은 e호조 등 회계 시스템 호환을 위해 기호 포함 최대 ${HOLDER_MAX_LEN}자까지만 입력됩니다."` : "";
-      return `<td><input class="cellinput" data-id="${r.id}" data-key="${k}" value="${esc(r.data[k])}"${extraAttrs}></td>`;
-    }).join("");
-    const trCls = (r.status === "오류" || r.status === "확인필요") ? ' class="row-err"' : "";
-    return `<tr${trCls}>
-      <td><img class="thumb" data-id="${r.id}" src="${r.thumb}"></td>
-      <td><span class="statusbadge st-${r.status}" title="${esc(r.error)}">${r.status}</span></td>
-      ${cells}
-      <td class="memo-col" title="${esc(r.aiMemo)}">${esc(r.aiMemo)}</td>
-      <td>
-        <div style="display:flex;gap:4px;">
-          <button class="btn-icon" data-act="retry" data-id="${r.id}" title="재인식">↻</button>
-          <button class="btn-icon" data-act="del" data-id="${r.id}" title="삭제">✕</button>
-        </div>
-      </td>
-    </tr>`;
-  }).join("");
-}
-
-function esc(s){
-  return (s ?? "").toString().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-}
-
-// ---- 셀 편집 / 액션 위임 ----
-bodyRows.addEventListener("input", e => {
-  const el = e.target;
-  if (!el.dataset.id) return;
-  const row = rows.find(r => r.id == el.dataset.id);
-  if (!row) return;
-  let value = el.value;
-  if (el.dataset.key === "holder" && value.length > HOLDER_MAX_LEN){
-    value = clampHolder(value);
-    el.value = value; // 붙여넣기 등으로 10자를 넘기면 입력창에서도 바로 잘라서 보여준다
-  }
-  row.data[el.dataset.key] = value;
-});
-bodyRows.addEventListener("change", e => {
-  const el = e.target;
-  if (el.tagName === "SELECT" && el.dataset.id){
-    const row = rows.find(r => r.id == el.dataset.id);
-    if (row) row.data.bank = el.value;
-  }
-});
-bodyRows.addEventListener("click", e => {
-  const thumb = e.target.closest("img.thumb");
-  if (thumb){
-    lightboxImg.src = thumb.src;
-    lightbox.style.display = "flex";
-    return;
-  }
-  const btn = e.target.closest("button[data-act]");
-  if (!btn) return;
-  const row = rows.find(r => r.id == btn.dataset.id);
-  if (!row) return;
-  if (btn.dataset.act === "retry") processOne(row);
-  if (btn.dataset.act === "del") { rows = rows.filter(r => r.id !== row.id); render(); }
-});
-
-$("#clearBtn").addEventListener("click", () => { rows = []; render(); });
-$("#processBtn").addEventListener("click", processAll);
-
-// 금액 관련 열(공급가액/부가세액/공제액/지출액)은 엑셀에서 텍스트가 아니라
-// 실제 숫자로 들어가야 SUM 등으로 합계 계산이 가능하고, 천단위 콤마(회계 표시형식)로 보인다.
-const NUMERIC_KEYS = ["supply", "vat", "deduct", "payout"];
-function toNumericCell(rawValue){
-  if (rawValue === "" || rawValue === null || rawValue === undefined) return "";
-  const n = Number(String(rawValue).replace(/,/g, "").trim());
-  return Number.isFinite(n) ? n : rawValue; // 숫자로 못 바꾸면 원래 값(문자) 그대로 둠
-}
-
-// ---- 엑셀 내보내기 (원본과 동일한 3개 시트: 거래처입력 / 거래처입력설명 / 은행코드_참고자료) ----
-$("#exportBtn").addEventListener("click", () => {
-  if (rows.length === 0) return;
-
-  // 1. 거래처입력
-  const dataRows = rows.map(r => FIELD_KEYS.map(k => {
-    const raw = r.data[k] || "";
-    return NUMERIC_KEYS.includes(k) ? toNumericCell(raw) : raw;
-  }));
-  const ws1 = XLSX.utils.aoa_to_sheet([HEADERS, ...dataRows]);
-  ws1["!cols"] = FIELD_KEYS.map(k => ({ wch: Math.max(12, Math.round((FIELD_WIDTH[k]||100)/7)) }));
-
-  // 금액 열은 셀 표시형식을 "#,##0" (회계/숫자, 천단위 콤마)로 지정해서
-  // 엑셀에서 열자마자 숫자로 보이고 합계(SUM)도 바로 계산되게 한다.
-  NUMERIC_KEYS.forEach(k => {
-    const colIdx = FIELD_KEYS.indexOf(k);
-    if (colIdx === -1) return;
-    for (let r = 1; r <= dataRows.length; r++){
-      const addr = XLSX.utils.encode_cell({ r, c: colIdx });
-      const cell = ws1[addr];
-      if (cell && cell.t === "n"){
-        cell.z = "#,##0";
+    for (;;) {
+      await slot(sig, r); r.sent = true; tell(r, '');
+      try { return await go($('#model').value, $('#apikey').value.trim(), sys, pics, sig); }
+      catch (e) {
+        if (e.wait != null && late < 4) { late++; const ms = Math.min(60000, e.wait || 4000 * 2 ** late); gate.hold = Math.max(gate.hold, Date.now() + ms); gate.slow = Math.min(4, gate.slow * 1.5); tell(r, `요청이 많다고 해서 ${Math.ceil(ms / 1000)}초 뒤에 다시 보냅니다 (${late}/4).`); await nap(ms, sig); continue; }
+        /* 인터넷이 끊기면 한 장만 대표로 두 번 더 보내 보고, 그동안 나머지는 기다린다 */
+        if (e.net && gate.only && gate.only !== r) continue;
+        if (e.net && off < 2) { gate.only = r; tell(r, '인터넷이 끊긴 것 같아 잠시 뒤에 다시 보냅니다.'); await nap(++off * 2000, sig); continue; }
+        if (e.soft && !again++) { gate.hold = Math.max(gate.hold, Date.now() + 1500); tell(r, '답을 받지 못해 한 번 더 보냅니다.'); await nap(1500, sig); continue; }
+        throw e;
       }
     }
-  });
+  } finally { if (gate.only === r) gate.only = null; }
+}
 
-  // 2. 거래처입력설명
-  const ws2 = XLSX.utils.aoa_to_sheet(DESC_ROWS.map(row => row.map(c => c === undefined ? null : c)));
+/* 은행 목록에서 농협 줄만 고른다. '농 협', 'NH농협', '농·축협' 은 농협이고, 같은 번호가 다른 은행 줄에도 있으면 잘못 짝지은 것으로 본다 */
+const bankWord = s => txt(s).replace(/[^가-힣A-Za-z]/g, ''), isNH = s => /농협|농축협|NH/i.test(bankWord(s)) && !/증권|투자|캐피탈|생명|손해|카드/.test(bankWord(s));
+function onlyNonghyup(a) {
+  const list = (Array.isArray(a.은행별계좌) ? a.은행별계좌 : []).filter(x => x && digits(x.계좌번호)); if (!list.length) return;
+  const other = new Set(list.filter(x => !isNH(x.은행)).map(x => digits(x.계좌번호))), nh = list.find(x => isNH(x.은행) && !other.has(digits(x.계좌번호))), ibk = list.find(x => /기업|IBK/i.test(bankWord(x.은행)));
+  a.농협계좌번호 = nh ? txt(nh.계좌번호) : ''; a.농협_은행표기 = nh ? txt(nh.은행) : ''; if (ibk) a.기업은행계좌번호 = ibk.계좌번호;
+}
+/* 계좌 자리만 크게 잘라 한 번 더 읽고 비교한다. 돌려주는 것: {account, flag} 또는 null(처음 읽은 대로) */
+async function twice(r, a, hi, sig) {
+  const b = a.농협계좌_위치, first = txt(a.농협계좌번호); if (!first || !b || !(b.w > 0) || !(b.h > 0)) return null;
+  const lim = v => Math.min(1, Math.max(0, v)), x = lim(b.x - .22), y = lim(b.y - b.h * .7), pic = cut(hi, { x, y, w: lim(b.x + b.w + .08) - x, h: lim(b.y + b.h * 1.7) - y }, 1400);
+  const q = await ask(r, ACCOUNT_VERIFY_PROMPT, [{ data: b64(pic, .95) }], sig), second = txt(q.계좌번호), ibk = digits(q.기업은행계좌번호) || digits(a.기업은행계좌번호);
+  if (!second || digits(second) === ibk || (txt(q.은행표기) && !isNH(q.은행표기))) return ibk && digits(first) === ibk ? { account: '', flag: '농협 줄로 읽은 번호가 기업은행 번호와 같아 비웠습니다. 원본의 농협 줄을 보고 적어 주세요.' } : null;
+  return digits(first) === digits(second) ? null : { account: second, flag: `두 번 읽은 계좌번호가 다릅니다 (처음 ${first}, 다시 ${second}). 5, 6, 8을 원본과 맞춰 보세요.` };
+}
 
-  // 3. 은행코드_참고자료
-  const ws3 = XLSX.utils.aoa_to_sheet([["은행코드"], ...BANK_CODES.map(b => [b])]);
+async function readRow(r, sig) {
+  const t = type(), small = $('#picSize').value === 'small', crop = t.spots && $('#useCrops').checked, two = t.twice && $('#verifyAcct').checked, max = small ? 1024 : 1600;
+  const hi = crop || two ? await paint(r, 3200) : null, pic = hi ? shrink(hi, max) : await paint(r, max), pics = [{ data: b64(pic, small ? .85 : .9) }];
+  if (crop) t.spots.forEach(s => pics.push({ label: s.label, data: b64(cut(hi, s, small ? 720 : 900), small ? .9 : .94) }));
+  if (sig.aborted) throw STOP; const a = await ask(r, t.prompt, pics, sig); onlyNonghyup(a);
+  let v = null; if (two) try { v = await twice(r, a, hi, sig); } catch (e) { if (e.stop || e.all) throw e; } /* 비교하지 못해도 처음 읽은 값은 쓴다 */
+  if (sig.aborted) throw STOP; if (v) a.농협계좌번호 = v.account;
+  const got = t.read(a, fixedOf), d = got.data, note = txt(a.비고).replace(/^(-|(특이 ?사항|이상|문제|해당( ?사항)?)? ?(없음|없습니다)|정상|none|n\/a)[.\s]*$/i, '');
+  if (/축협/.test(bankWord(a.농협_은행표기))) d.bank = '012:지역 농축협'; else d.bank = '011:농협은행';
+  const notBill = !digits(d.account) && money(d.supply) == null && /아님|아닌|아닙|표지|안내문|상세 ?내역/.test(note); if (notBill) d.holder = d.memo = '';
+  for (const k in d) if (!r.mine[k]) r.data[k] = MONEY.includes(k) ? (money(d[k]) == null ? '' : comma(money(d[k]))) : txt(d[k]).slice(0, MAX[k] || 100); /* 손으로 고친 칸은 그대로 */
+  Object.assign(r, { read: true, raw: a, why: '', sure: false, flags: got.flags.concat(v ? [['account', v.flag]] : []), note, ai: got.memo || '', issuer: got.issuer || '', noName: !notBill && got.flags.some(f => f[0] === 'holder'), notBill });
+}
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws1, "거래처입력");
-  XLSX.utils.book_append_sheet(wb, ws2, "거래처입력설명");
-  XLSX.utils.book_append_sheet(wb, ws3, "은행코드_참고자료");
-
-  const today = new Date();
-  const stamp = `${today.getFullYear()}${String(today.getMonth()+1).padStart(2,"0")}${String(today.getDate()).padStart(2,"0")}`;
-  XLSX.writeFile(wb, `${currentType().exportPrefix}_${stamp}.xlsx`);
+/* ===================== 읽기: 여섯 장까지 겹쳐서, 언제든 멈출 수 있게 ===================== */
+let run = null, dirty = false;
+function ready() { if ($('#apikey').value.trim()) return true; fold(false); $('#apikey').focus(); seomuToast('AI 키를 먼저 넣어 주세요. 2번에 있는 '키 발급받기'를 누르면 받을 수 있습니다.'); return false; }
+function read(list) {
+  list = list.filter(r => !r.busy); if (!list.length || !ready()) return;
+  if (!run) { run = { off: new AbortController(), q: [], live: 0, all: 0, done: 0, miss: 0 }; gate.slow = 1; gate.only = null; }
+  list.forEach(r => { r.busy = true; r.sent = false; r.tell = r.why = ''; r.job = run; }); run.q.push(...list); run.all += list.length; spawn(run); sync();
+}
+function spawn(me) { while (me === run && me.live < 6 && me.q.length) { me.live++; one(me, me.q.shift()).finally(() => { me.live--; me.done++; if (me !== run) return; if (me.live || me.q.length) spawn(me); else run = null; sync(); }); } }
+async function one(me, r) {
+  const c = r.off = new AbortController(), off = () => c.abort(); if (me.off.signal.aborted) c.abort(); me.off.signal.addEventListener('abort', off, { once: true });
+  try { await readRow(r, c.signal); dirty = true; me.miss = 0; }
+  catch (e) {
+    if (e.stop || r.job !== me) return; if (!(e instanceof Oops)) console.error(e);
+    r.why = e instanceof Oops ? e.message : '읽는 중에 문제가 생겼습니다. 다시 읽기를 눌러 주세요.';
+    if (e.all) { if (e.key) fold(false); halt(me); }
+    else if (++me.miss >= 5 && me.q.length) { halt(me); seomuToast('연달아 다섯 장을 읽지 못해 멈췄습니다. 표에 적힌 까닭을 보고 다시 눌러 주세요.'); }
+  } finally { me.off.signal.removeEventListener('abort', off); if (r.job === me) { r.busy = r.sent = false; r.tell = ''; } }
+}
+/* 멈추기: 아직 답이 오지 않은 고지서는 다시 '대기'로 */
+function halt(me) { me = me || run; if (!me) return; if (me === run) run = null; me.off.abort(); rows.forEach(r => { if (r.job === me) { r.busy = r.sent = false; r.tell = ''; } }); me.q.length = 0; sync(); }
+$('#stopBtn').addEventListener('click', () => halt());
+$('#processBtn').addEventListener('click', async () => {
+  let list = rows.filter(r => /wait|bad/.test(stateOf(r)));
+  if (!list.length) {
+    list = rows.filter(r => stateOf(r) === 'check' && !r.notBill); if (!list.length) { seomuToast('모두 읽었습니다. 한 장만 다시 읽으려면 그 줄 끝의 단추를 누르세요.'); return; }
+    if (!(await seomuConfirm(`확인이 필요한 고지서 ${list.length}장을 다시 읽습니다. 손으로 고친 칸은 그대로 둡니다.`, { title: '다시 읽을까요?', ok: '다시 읽기' }))) return;
+  }
+  read(list);
 });
+
+/* ===================== 살필 것: 어느 칸이 왜 ===================== */
+const flagOf = (r, k) => r.flags.find(f => f[0] === k);
+/* 비어 있으면 안 되는 칸. 원본과 같다고 눌러도 없어지지 않는다 */
+function must(r) {
+  const d = r.data, out = [], miss = (k, bad, say) => { if (bad) out.push(flagOf(r, k) || [k, say]); };
+  miss('name', !txt(d.name), '거래처명이 비어 있습니다.');
+  miss('holder', !txt(d.holder), '예금주명이 비어 있습니다.');
+  miss('account', !digits(d.account), '농협 계좌번호를 찾지 못했습니다. 원본을 보고 적어 주세요.');
+  miss('supply', money(d.supply) == null, '금액을 읽지 못했습니다. 원본을 보고 적어 주세요.');
+  return out;
+}
+function checks(r) {
+  if (r.notBill) return [['', `고지서가 아닌 쪽 같습니다${r.note ? ` (${r.note})` : ''}. 필요 없으면 빼 주세요.`]];
+  const out = must(r), n = money(r.data.supply); if (r.sure) return out;
+  r.flags.forEach(f => { if (!out.includes(f)) out.push(f); });
+  if (n != null && n < 100) out.push(['supply', `금액이 ${comma(n)}원입니다. 맞는지 원본을 보세요.`]);
+  if (r.twin) out.push(['', `${r.twin}번과 계좌번호, 금액이 같습니다. 같은 고지서를 두 번 넣은 것은 아닌지 보세요.`]);
+  if (r.note) out.push(['', 'AI가 남긴 말: ' + r.note]);
+  return out;
+}
+/* wait 대기, run 읽는 중, ok 완료, check 확인 필요, bad 못 읽음 */
+function stateOf(r) {
+  if (r.busy) return 'run';
+  const has = digits(r.data.account) && money(r.data.supply) != null; /* AI 없이 손으로 다 적은 줄도 완료가 된다 */
+  if (!has && !r.read) return r.why ? 'bad' : 'wait';
+  return r.why ? (has ? 'check' : 'bad') : checks(r).length ? 'check' : 'ok';
+}
+function sayOf(r) { return [r.busy ? r.tell : '', r.busy ? '' : r.why].concat(/wait|run|bad/.test(stateOf(r)) ? [] : checks(r).map(c => c[1])).filter(Boolean); }
+
+/* ===================== 표: 한 장이 두 줄(적는 줄 + 까닭 줄) ===================== */
+const WORD = { wait: ['', '대기'], run: ['run', '읽는 중'], ok: ['ok', '완료'], check: ['warn', '확인 필요'], bad: ['bad', '못 읽음'] };
+const ICON = { again: ['다시 읽기', '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M20 4v4.5h-4.5"/>'], del: ['이 고지서 빼기', '<path d="M7 7l10 10M17 7 7 17"/>'] };
+const cols = () => $('#allCols').checked ? KEYS : MAIN;
+function box(k) { // 값을 적는 칸 하나
+  const e = make(LIST[k] ? 'select' : 'input'); e.dataset.key = k; e.setAttribute('aria-label', LABEL[k]);
+  if (LIST[k]) [''].concat(LIST[k]).forEach(v => e.append(new Option(v, v))); else { e.autocomplete = 'off'; e.spellcheck = false; if (MAX[k]) e.maxLength = MAX[k]; if (MONEY.includes(k)) e.inputMode = 'numeric'; }
+  return e;
+}
+function show(e, v) { if (e === document.activeElement || e.value === v) return; if (e.tagName === 'SELECT' && ![...e.options].some(o => o.value === v)) e.append(new Option(v, v)); e.value = v; } /* 적고 있는 칸은 건드리지 않는다 */
+function lines(r) {
+  const a = make('tr', 'a'), b = make('tr', 'b'), td = (cls, e) => { const t = make('td', cls); t.append(...[].concat(e)); a.append(t); return t; }, f = {};
+  const n = make('span', 'no2'), im = make('img'), look = make('button'), pair = make('div'), tag = make('span', 'tag'), from = make('span', 'from', r.name + (r.pages > 1 ? ` ${r.page}쪽` : '')), says = make('td', 'says'), say = make('div');
+  im.alt = ''; im.src = 'data:image/jpeg;base64,' + r.thumb; look.type = 'button'; look.dataset.act = 'look'; look.title = '원본과 나란히 보기'; look.setAttribute('aria-label', look.title); look.append(im); pair.append(n, look); from.title = from.textContent;
+  td('shot pin', pair).rowSpan = 2; td('', [tag, from]).rowSpan = 2;
+  cols().forEach(k => { f[k] = box(k); td(MONEY.includes(k) ? 'n' : '', f[k]); });
+  const btn = Object.keys(ICON).map(k => { const x = make('button', 'icon-btn' + (k === 'del' ? ' danger' : '')); x.type = 'button'; x.dataset.act = k; x.title = ICON[k][0]; x.setAttribute('aria-label', ICON[k][0]); x.innerHTML = `<svg viewBox="0 0 24 24">${ICON[k][1]}</svg>`; return x; });
+  td('act', btn).rowSpan = 2; says.colSpan = cols().length; says.append(say); b.append(says); a._r = b._r = r; r.ui = { a, b, n, tag, f, say, again: btn[0] }; return [a, b];
+}
+function redraw() { // 열이 바뀌었을 때만 표를 새로 그린다
+  const ks = cols(), all = ks === KEYS, w = [78, 150, ...ks.map(k => k === 'memo' && !all ? 0 : WIDE[k]), 66], g = $('#tb colgroup'), h = $('#headRow'); g.textContent = h.textContent = '';
+  w.forEach(x => { const c = make('col'); if (x) c.style.width = x + 'px'; g.append(c); }); $('#tb').style.minWidth = w.reduce((s, x) => s + (x || 230), 0) + 'px'; $('#tb').classList.toggle('all', all);
+  ['', '상태', ...ks.map(k => LABEL[k]), ''].forEach((t, i) => { const c = make('th', i === 0 ? 'pin' : MONEY.includes(ks[i - 2]) ? 'n' : '', t); h.append(c); });
+  $('#bodyRows').textContent = ''; rows.forEach(r => $('#bodyRows').append(...lines(r)));
+}
+$('#allCols').addEventListener('change', () => { redraw(); sync(); });
+
+function typed(r, e, done) { // 사람이 적은 값. 다시 읽어도 바꾸지 않는다
+  const k = e.dataset.key; if (!r || !k) return;
+  if (!done) { if (r.data[k] === e.value) return; r.data[k] = e.value; r.mine[k] = true; r.flags = r.flags.filter(f => f[0] !== k); dirty = true; }
+  else if (MONEY.includes(k)) { r.data[k] = won(e.value); e.value = r.data[k]; }
+  sync();
+}
+const rowAt = e => (e.closest('tr') || {})._r;
+$('#bodyRows').addEventListener('input', e => typed(rowAt(e.target), e.target));
+$('#bodyRows').addEventListener('change', e => typed(rowAt(e.target), e.target, true));
+$('#bodyRows').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'), r = b && rowAt(b); if (!r) return;
+  if (b.dataset.act === 'look') openLook(r, false);
+  if (b.dataset.act === 'again') read([r]);
+  if (b.dataset.act === 'del') { if (Object.keys(r.mine).length && !(await seomuConfirm(`${rows.indexOf(r) + 1}번 고지서에는 손으로 적은 값이 있습니다.`, { title: '이 고지서를 뺄까요?', ok: '빼기', danger: true }))) return; drop([r]); }
+});
+function drop(list) { list.forEach(r => { if (r.busy && r.off) r.off.abort(); if (r.job) r.job.q = r.job.q.filter(x => x !== r); r.job = null; r.ui.a.remove(); r.ui.b.remove(); }); rows = rows.filter(r => !list.includes(r)); sync(); }
+
+/* ===================== 화면을 값에 맞춘다 (표를 새로 그리지 않아 커서와 적던 글이 그대로 있다) ===================== */
+function stat(host, list) { host.textContent = ''; list.forEach(([k, v, cls]) => { const d = make('div', cls), dd = make('dd', '', v); d.append(make('dt', '', k), dd); host.append(d); }); }
+function sync() {
+  const c = { wait: 0, run: 0, ok: 0, check: 0, bad: 0 }, seen = new Map(); let sum = 0, not = 0;
+  rows.forEach((r, i) => { const n = money(r.data.supply), key = digits(r.data.account) + '|' + n; r.twin = 0; if (digits(r.data.account) && n) { r.twin = seen.get(key) || 0; if (!r.twin) seen.set(key, i + 1); } });
+  rows.forEach((r, i) => {
+    const s = stateOf(r), u = r.ui, ck = /wait|run|bad/.test(s) ? [] : checks(r), need = new Set(ck.map(x => x[0]));
+    c[s]++; if (r.notBill) { not++; if (s === 'check') c.check--; } else sum += money(r.data.supply) || 0;
+    const w = s === 'run' && !r.sent ? ['', '차례 기다림'] : r.notBill && s === 'check' ? ['', '고지서 아님'] : WORD[s]; if (u.tag.textContent !== w[1]) { u.tag.textContent = w[1]; u.tag.className = 'tag ' + w[0]; }
+    u.n.textContent = i + 1; u.again.disabled = s === 'run'; for (const k in u.f) { show(u.f[k], r.data[k]); u.f[k].classList.toggle('need', need.has(k)); }
+    const say = [...(s === 'run' && r.tell ? [['r', r.tell]] : []), ...(s !== 'run' && r.why ? [['d', r.why]] : []), ...ck.map(x => ['w', x[1]]), ...(r.ai && s !== 'run' ? [['', r.ai]] : [])], flat = say.join('\n');
+    if (u.said !== flat) { u.said = flat; u.say.textContent = ''; say.forEach(x => u.say.append(make('span', ...x))); }
+  });
+  const n = rows.length, key = !!$('#apikey').value.trim(), todo = c.wait + c.bad, placeholder = type().fixed.some(f => /0{5}/.test(fixedOf(f.id).name));
+  hide('#tablewrap', !n); hide('#emptyState', !!n); hide('#todo', !n); hide('#verifyBox', !type().twice); hide($('#useCrops').closest('label'), !type().spots);
+  stat($('#stats'), n ? [['전체', n + '장'], ['완료', c.ok + '장'], ['확인 필요', c.check + '장', c.check ? 'warn' : ''], ['합계', comma(sum) + '원', 'main']] : []);
+  [['#no1', n], ['#no2', key], ['#no3', !placeholder], ['#no4', n && c.ok === n]].forEach(([s, on]) => $(s).classList.toggle('done', !!on));
+  document.querySelectorAll('#fixed [data-fix=name]').forEach(e => e.classList.toggle('need', /0{5}/.test(e.value)));
+  drawTodo(c, not); $('#clearBtn').disabled = !n && !adding;
+  const go = $('#processBtn'), out = $('#exportBtn'), wait = rows.filter(r => stateOf(r) === 'wait').length;
+  hide('#stopBtn', !run); go.disabled = !n || !!adding || (!!run && !todo); go.textContent = run && !todo ? `읽는 중 ${run.done}/${run.all}` : !todo || todo === n ? '읽기 시작' : wait ? `${todo}장 더 읽기` : `${todo}장 다시 읽기`;
+  const ready = n && !run && !todo; go.classList.toggle('outline', !!ready); out.classList.toggle('outline', !ready); out.disabled = !n || !!run;
+  $('#say').textContent = adding ? '고지서를 여는 중입니다.' : !n ? '고지서를 넣어 주세요.' : run ? `${run.done}장을 읽었고 ${run.all - run.done}장 남았습니다.${left(run)} 읽는 동안에도 표를 고칠 수 있습니다.` : !key && todo ? '2번에 AI 키를 넣으면 읽을 수 있습니다.' :
+    todo ? (c.bad ? `못 읽은 고지서가 ${c.bad}장 있습니다. 까닭은 표에 적혀 있습니다.` : `${todo}장을 읽을 수 있습니다.`) : c.check ? `확인할 고지서가 ${c.check}장 있습니다. 원본과 맞춰 본 뒤 내려받으세요.` : `${c.ok}장을 모두 읽었습니다. 합계 ${comma(sum)}원입니다.`;
+  if (at) { if (rows.includes(at)) fillLook(); else closeLook(); }
+}
+function left(me) { me.t0 = me.t0 || Date.now(); if (me.done < 2) return ''; const s = (Date.now() - me.t0) / me.done * (me.all - me.done) / 1000; return s < 50 ? ' 1분 안에 끝납니다.' : ` 약 ${Math.ceil(s / 60)}분 걸립니다.`; }
+/* 표 위의 한 줄은 늘 같은 높이로 있고 글과 단추만 바뀐다 → 읽는 동안 표가 오르내리지 않는다 */
+function drawTodo(c, not) {
+  const box = $('#todo'), key = [c.check, not].join(); if (box.dataset.is === key) return; box.dataset.is = key; box.textContent = ''; box.classList.toggle('warn', !!(c.check || not));
+  const t = make('span'), b = (text, act) => { const x = make('button', 'btn outline sm', text); x.type = 'button'; x.dataset.act = act; box.append(x); };
+  if (c.check || not) t.append(make('b', '', [c.check && `확인할 고지서 ${c.check}장`, not && `고지서가 아닌 쪽 ${not}장`].filter(Boolean).join(', ') + '이 있습니다.'), c.check ? ' 노란 칸과 노란 글을 원본과 맞춰 보세요.' : ''); else t.textContent = '값은 표에서 바로 고치면 됩니다. 작은 그림을 누르면 원본이 나란히 열립니다.';
+  box.append(t); b(c.check ? '하나씩 확인하기' : '원본과 맞춰 보기', 'walk'); if (not) b('고지서가 아닌 쪽 빼기', 'dropNo');
+}
+$('#todo').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'dropNo') drop(rows.filter(r => r.notBill));
+  else { const first = rows.find(r => stateOf(r) === 'check' && !r.notBill); openLook(first || rows[0], !!first); }
+});
+
+/* ===================== 원본과 맞춰 보기 ===================== */
+let at = null, walk = false; /* walk: 확인할 것만 골라 넘긴다 */
+const FRONT = ['name', 'bizno', 'holder', 'account', 'supply', 'memo'], lf = {};
+(() => {
+  const host = $('#lookF'), rest = KEYS.filter(k => !FRONT.includes(k)), d = make('details', 'fold'), put = (to, k) => { const f = make('div', 'field'), l = make('label', '', LABEL[k]), e = lf[k] = box(k); e.id = l.htmlFor = 'lk_' + k; e.removeAttribute('aria-label'); f.append(l, e); to.append(f); };
+  FRONT.forEach(k => put(host, k)); d.append(make('summary', '', `나머지 ${rest.length}칸`)); rest.forEach(k => put(d, k)); host.append(d);
+})();
+function fillLook() {
+  const s = stateOf(at), i = rows.indexOf(at), ck = /wait|run|bad/.test(s) ? [] : checks(at), need = new Set(ck.map(x => x[0])), say = $('#lookSay');
+  for (const k in lf) { show(lf[k], at.data[k]); lf[k].classList.toggle('need', need.has(k)); }
+  $('#lookN').textContent = `${i + 1}/${rows.length}번  ${at.name}${at.pages > 1 ? ` ${at.page}쪽` : ''}`; $('#lookPrev').disabled = !i; $('#lookNext').disabled = i === rows.length - 1;
+  say.textContent = ''; say.append(make('span', 'tag ' + WORD[s][0], WORD[s][1])); sayOf(at).concat(at.ai || []).forEach(t => say.append(make('p', '', t)));
+}
+async function openLook(r, only) {
+  if (only != null) walk = only; const im = $('#lookImg'), fresh = at !== r; at = r; $('#look').classList.add('active'); $('#lookPic').scrollTop = 0; near(null); fillLook(); $('.look-f').scrollTop = 0;
+  if (fresh) { im.src = 'data:image/jpeg;base64,' + r.thumb; paint(r, 2000).then(c => { if (at === r) im.src = c.toDataURL('image/jpeg', .9); }, () => { if (at === r) seomuToast('원본을 크게 열지 못했습니다. 작은 그림으로 보여 드립니다.'); }); }
+  const bad = stateOf(r) === 'check' && checks(r).find(x => x[0]); const to = bad ? lf[bad[0]] : $('#lookOk'); to.focus(); if (to.select) to.select(); /* 바로 적으면 고쳐지게 */
+}
+function closeLook() { const r = at; at = null; $('#look').classList.remove('active'); $('#lookImg').removeAttribute('src'); if (r && r.ui.a.isConnected) r.ui.a.querySelector('.shot button').focus({ preventScroll: true }); }
+$('#look [data-close]').addEventListener('click', closeLook); $('#look').addEventListener('pointerdown', e => { if (e.target.id === 'look') closeLook(); });
+/* 그림을 키워 그 자리를 가운데로. 계좌번호나 금액 칸에 들어가면 고지서에서 그 자리를 보여 준다 */
+function near(s) {
+  const pic = $('#lookPic'), im = $('#lookImg'); pic.classList.toggle('near', !!s); im.style.width = s ? Math.round(100 * Math.min(2.6, Math.max(1.5, .85 / (s.w || .4)))) + '%' : ''; if (!s) return;
+  pic.scrollLeft = im.offsetLeft - pic.offsetLeft + (s.x + (s.w || 0) / 2) * im.offsetWidth - pic.clientWidth / 2; pic.scrollTop = im.offsetTop - pic.offsetTop + (s.y + (s.h || 0) / 2) * im.offsetHeight - pic.clientHeight / 2;
+}
+$('#lookImg').addEventListener('click', e => { const b = e.target.getBoundingClientRect(); near($('#lookPic').classList.contains('near') ? null : { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }); });
+$('#lookF').addEventListener('focusin', e => { const s = at && e.target.dataset.key && type().where(at.raw)[e.target.dataset.key]; if (s) near(s); });
+$('#lookF').addEventListener('input', e => typed(at, e.target)); $('#lookF').addEventListener('change', e => typed(at, e.target, true));
+$('#lookF').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || e.ctrlKey || e.target.tagName !== 'INPUT') return; e.preventDefault(); const a = Object.values(lf).filter(x => x.checkVisibility()), n = a[a.indexOf(e.target) + 1]; (n || $('#lookOk')).focus(); if (n && n.select) n.select(); });
+const turnTo = d => { const r = rows[rows.indexOf(at) + d]; if (r) openLook(r); };
+$('#lookPrev').addEventListener('click', () => turnTo(-1)); $('#lookNext').addEventListener('click', () => turnTo(1));
+$('#lookOk').addEventListener('click', () => {
+  const r = at, m = !r.busy && must(r)[0]; if (r.busy) return seomuToast('아직 읽는 중입니다. 다 읽은 뒤에 눌러 주세요.'); if (m) { lf[m[0]].focus(); return seomuToast(m[1]); }
+  Object.assign(r, { sure: true, flags: [], why: '', notBill: false }); sync();
+  const i = rows.indexOf(r), next = walk ? rows.slice(i + 1).concat(rows.slice(0, i)).find(x => stateOf(x) === 'check' && !x.notBill) : rows[i + 1];
+  if (next) openLook(next); else { closeLook(); seomuToast(walk ? '확인할 고지서를 모두 보았습니다.' : '마지막 고지서까지 보았습니다.'); }
+});
+
+/* ===================== 종류 바꾸기, 비우기 ===================== */
+document.querySelectorAll('#types input').forEach(i => i.addEventListener('change', async () => {
+  if (rows.some(r => r.busy || r.read || Object.keys(r.mine).length) && !(await seomuConfirm(`${TYPES[i.value].word} 고지서로 바꾸면 지금까지 읽은 값과 적은 값을 지워야 합니다. 넣은 파일은 그대로 둡니다.`, { title: '고지서 종류를 바꿀까요?', ok: '바꾸기' }))) { $(`#types [value=${kind}]`).checked = true; return; }
+  halt(); kind = i.value; rows.forEach(fresh); dirty = false; setKind();
+}));
+function setKind() { $('#typeNote').textContent = type().note; drawFixed(); sync(); }
+$('#clearBtn').addEventListener('click', async () => {
+  if (rows.length && !(await seomuConfirm(`넣은 고지서 ${rows.length}장과 읽은 값을 모두 지웁니다.`, { title: '모두 비울까요?', ok: '비우기', danger: true }))) return;
+  halt(); turn++; drop(rows.slice()); hide('#fileErr', true); dirty = false; sync();
+});
+
+/* ===================== 이호조 엑셀 ===================== */
+function outRow(r) { // 금액과 사업자등록번호는 숫자로(이호조 양식의 칸 검사가 숫자 10자리만 받는다)
+  return KEYS.map(k => { const v = r.data[k]; if (MONEY.includes(k)) { const n = money(v); return n == null ? '' : n; } if (k === 'bizno') return /^[1-9]\d{9}$/.test(digits(v)) ? +digits(v) : txt(v); return txt(v); });
+}
+$('#exportBtn').addEventListener('click', async () => {
+  const use = rows.filter(r => !r.notBill), open = use.filter(r => stateOf(r) !== 'ok'), done = use.length - open.length, say = []; let list = use;
+  if (!use.length) return seomuToast('내려받을 고지서가 없습니다.');
+  if (open.length) say.push(`아직 끝나지 않은 고지서가 ${open.length}장 있습니다.\n` + open.slice(0, 6).map(r => `${rows.indexOf(r) + 1}번: ${sayOf(r)[0] || '아직 읽지 않았습니다.'}`).join('\n') + (open.length > 6 ? `\n그 밖에 ${open.length - 6}장` : ''));
+  if (use.some(r => /0{5}/.test(r.data.name))) say.push('거래처명에 "00000"이 남아 있습니다. 3번에서 우리 과 이름으로 바꾸면 모든 줄에 들어갑니다.');
+  if (say.length) {
+    const two = open.length && done, a = await seomuConfirm(say.join('\n\n'), { title: '이대로 내려받을까요?', ok: two ? `${use.length}장 모두 받기` : '그대로 받기', alt: two ? `완료한 ${done}장만 받기` : '' });
+    if (!a) return; if (a === 'alt') list = use.filter(r => stateOf(r) === 'ok');
+  }
+  const b = $('#exportBtn'), d = new Date(), day = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); seomuBusy(b, '만드는 중');
+  try { seomuSave(await seomuIhojoBook(list.map(outRow)), `거래처입력_${type().word}_${day}.xlsx`); if (list.length === use.length) dirty = false; }
+  catch (e) { console.error(e); alert('엑셀을 만들지 못했습니다.\n' + (/[가-힣]/.test(e.message) ? e.message : '화면을 닫지 말고 잠시 뒤에 다시 눌러 주세요.')); }
+  seomuBusy(b); sync();
+});
+window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); }); /* 읽은 값을 내려받지 않고 닫을 때 한 번 묻는다 */
+window.addEventListener('load', () => { seomuLoad('pdf'); seomuLoad('exceljs'); }); /* 첫 파일을 바로 열 수 있게 미리 받아 둔다 */
+redraw(); setKind();
+
 </script>
-<script>
-(function(){function p(){try{var h=(function(){var b=document.body,cs=getComputedStyle(b);return Math.ceil(b.getBoundingClientRect().height+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0));})();window.parent.postMessage({__tabHeight:h,__tabId:'bill'},'*');}catch(e){}}
-window.addEventListener('load',p);window.addEventListener('resize',p);document.addEventListener('input',p,true);document.addEventListener('click',function(){setTimeout(p,60)},true);
-if(window.MutationObserver)new MutationObserver(p).observe(document.body,{childList:true,subtree:true,attributes:true});setInterval(p,400);})();
-</script></body>
+</body>
 </html>

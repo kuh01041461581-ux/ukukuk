@@ -207,6 +207,14 @@ var SCANREAD = (function () {
     });
     return best ? best.name : null;
   }
+  /* 읽은 이름과 명부 이름이 자모(첫소리·가운뎃소리·받침)로 몇 개 다른가. 글자 수가 다르면 99 */
+  function jamoDiff(a, b) {
+    a = String(a || '').replace(/[^가-힣]/g, ''); b = String(b || '').replace(/[^가-힣]/g, ''); if (!a || a.length !== b.length) return 99;
+    var n = 0; for (var i = 0; i < a.length; i++) { var x = a.charCodeAt(i) - 0xAC00, y = b.charCodeAt(i) - 0xAC00; n += (Math.floor(x / 588) !== Math.floor(y / 588)) + (Math.floor(x % 588 / 28) !== Math.floor(y % 588 / 28)) + (x % 28 !== y % 28); }
+    return n;
+  }
+  /* 물어보지 않고 그 사람 것으로 봐도 되는가: 자모가 하나까지만 다르고(홈평일=홍평일), 그만큼 닮은 사람이 또 없을 때 */
+  function sureName(txt, name, names) { return jamoDiff(txt, name) <= 1 && names.filter(function (n) { return jamoDiff(txt, n) <= 1; }).length === 1; }
   function cleanAccount(t) { var m = String(t || '').replace(/[^\d\-]/g, '').match(/\d{2,6}(?:-\d{1,8}){1,4}/); return m ? m[0] : ''; }
 
   var BANKS = ['국민은행', '신한은행', '우리은행', '하나은행', '농협은행', '농협', '기업은행', '카카오뱅크', '토스뱅크', '케이뱅크', '전북은행', '광주은행', '부산은행', '경남은행', '대구은행', 'iM뱅크', '제주은행', '새마을금고', '신협', '우체국', '수협은행', 'SC제일은행', '씨티은행', '산업은행', '산림조합'];
@@ -220,7 +228,7 @@ var SCANREAD = (function () {
     });
     return best ? best.b : t;
   }
-  var api = { detectWeekStart: detectWeekStart, fixBank: fixBank, summaryNameCell: summaryNameCell, claimCells: claimCells, bestName: bestName, cleanAccount: cleanAccount, vlines: vlines, grp: grp, detectCalendar: detectCalendar, stampFractions: stampFractions, monthGrid: monthGrid, stampedDates: stampedDates, kindOfDates: kindOfDates,
+  var api = { detectWeekStart: detectWeekStart, fixBank: fixBank, summaryNameCell: summaryNameCell, claimCells: claimCells, bestName: bestName, jamoDiff: jamoDiff, sureName: sureName, cleanAccount: cleanAccount, vlines: vlines, grp: grp, detectCalendar: detectCalendar, stampFractions: stampFractions, monthGrid: monthGrid, stampedDates: stampedDates, kindOfDates: kindOfDates,
     parseDailyTitle: parseDailyTitle, parseClaim: parseClaim, digitDiff: digitDiff, matchClaim: matchClaim, matchDaily: matchDaily, STAMP_ON: STAMP_ON };
   if (typeof module !== 'undefined') module.exports = api;
   return api;

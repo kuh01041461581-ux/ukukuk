@@ -48,7 +48,10 @@ assert.strictEqual(W.simpleTax(500000, 1).tax, 0);                 // 770천원 
 assert.strictEqual(W.simpleTax(1650000, 1).tax, 12020); assert.strictEqual(W.simpleTax(1649999, 1).tax, 11810);   // 구간 경계
 assert.strictEqual(W.simpleTax(10000000, 1).known, false);         // 표 밖 → 직접 입력 안내
 assert.strictEqual(W.calcWorker(a, S).ded.incomeTax, 12020);       // 입력 없이도 자동
-assert.strictEqual(W.calcWorker(Object.assign({}, a, { kids: 1 }), S).ded.incomeTax, W.simpleTax(1653940, 2).tax);   // 8~20세 자녀 1명 = 가족 +1
+// 8~20세 자녀: 표에서 자녀까지 센 가족 수로 찾은 뒤 20,830 / 45,830 / +33,330원을 뺀다 (소득세법 시행령 별표 2 제3호, 2026.2.27. 개정)
+assert.deepStrictEqual([0, 1, 2, 3, 4].map(W.childCredit), [0, 20830, 45830, 79160, 112490]);
+assert.strictEqual(W.calcWorker(Object.assign({}, a, { fam: 2, kids: 1 }), S).ded.incomeTax, 0);                      // 7,520 − 20,830 → 0
+{ const hi = Object.assign({}, a, { ovr: { basePay: 3000000 }, fam: 3, kids: 1 }), g = W.calcWorker(hi, S); assert.strictEqual(g.ded.incomeTax, W.simpleTax(g.taxable, 3).tax - 20830); assert.strictEqual(W.calcWorker(Object.assign({}, hi, { fam: 1, kids: 2 }), S).tax.fam, 3); }
 a.tax = 12020;
 const ca = W.calcWorker(a, S), cb = W.calcWorker(b, S);
 assert.strictEqual(ca.dayRate, 75180);
@@ -128,4 +131,26 @@ r = C({}, {}, { end: '2026-10-20' }); assert.strictEqual(r.days, 11);           
 const young = W.calcWorker(Object.assign({}, b, { ins: null }), S); assert.strictEqual(young.ded.employ, Math.floor(676620 * 0.009 / 10) * 10); // 고지서 없을 때 고용보험 어림
 const old65 = W.calcWorker(Object.assign({}, A0, { ins: null }), S); assert.strictEqual(old65.ded.employ, 0);                       // 65세 이상 고용보험 0
 r = C({ '2026-10-08': 'A', '2026-10-13': 'A' }, { leaveMode: 'accrue' }, { leaveBefore: 3 }); assert.deepStrictEqual([r.wolchaPay, r.leaveBalance], [0, 3 + 1 - 2]); // 적립 방식
+// 5) 2026-12 에 고친 것
+r = C({ '2026-10-13': 'A' }); const r17 = C({ '2026-10-13': 'A' }, {}, { ovr: { days: 17 } }); assert.deepStrictEqual([r.days, r17.basePay], [17, r.basePay]);   // 자동과 같은 날수를 적으면 금액도 같다(연차는 그대로 유급)
+r = C({}, { snackPerDay: 5000 }, { ovr: { days: 10 } }); assert.strictEqual(r.snack, 50000);
+r = C({}, {}, { insO: { health0: 80000 } }); assert.deepStrictEqual([r.ded.health, r.ded.employ, r.edited.includes('ins_health0')], [80000, ca.ded.employ, true]);   // 손으로 고친 보험료
+{ const y = Object.assign({}, b, { ins: null }), e0 = W.calcWorker(y, S).ded.employ; assert.ok(e0 > 0); assert.strictEqual(W.calcWorker(Object.assign({}, y, { insO: { health0: 9000 } }), S).ded.employ, e0); }   // 건강보험만 적어도 고용보험 어림값은 남는다
+r = C({}, {}, { hire: '2026-10-30', end: '2026-10-01' }); assert.deepStrictEqual([r.badDates, r.daily, r.contractDays], [true, false, null]);
+assert.deepStrictEqual([C({}, {}, { hire: '2026-10-01', end: '2026-12-31' }).daily, C({}, {}, { hire: '2026-10-01', end: '2027-01-01' }).daily], [true, false]);   // 92일까지
+assert.strictEqual(W.calcWorker(Object.assign({}, b, { ovr: { juPay: 60140 } }), S).special, true);
+[['50.9.10', '1951-02-03'], ['1950.9.10', '1951-02-03'], ['1950년 9월 10일', '1951-02-03'], ['62. 1. 3.', '1962-01-03'], ['1951-02-03', '1951-02-03'], ['510203-1234567', '1951-02-03'], ['510203', '1951-02-03'], ['50910', '2005-09-10'], ['', '']].forEach(([x, y]) => assert.strictEqual(W.parseRrn(x).birth8, y, x));
+assert.deepStrictEqual(['510203-1******', '5102031234567', '19510203', '1951-02-03'].map(W.birth6Of), ['510203', '510203', '510203', '510203']);
+const RS = rows => W.parseRoster(rows, v => P.seomuExtractPerson(v).name);
+let q = RS([['성명', '주민등록번호', '은행', '계좌번호', '구분', '입사일(선택)', '소득세(선택)'], ['박용군', '900101', '농협', '352-01-2345678', '토·일', '2026.10.15', '5000'], ['1. 이수과', '900101', '', '농협(301-0000-1111-22)', '일용'], ['선우 진', '900101', '', '', '매일'], ['문화유산과', '', '', '']]);
+assert.deepStrictEqual(q.workers.map(w => [w.name, w.kind, w.hire, w.tax, w.bank, w.account]), [['박용군', 'weekend', '2026-10-15', 5000, '농협', '352-01-2345678'], ['이수과', 'weekday', '', null, '농협', '301-0000-1111-22'], ['선우진', 'weekday', '', null, '', '']]); assert.deepStrictEqual(q.skipped, ['문화유산과']);
+q = RS([['성명', '계약기간', '은행·계좌'], ['홍길동', '2026.9.1.~12.31.', '국민은행 123456-01-123456']]); assert.deepStrictEqual([q.workers[0].hire, q.workers[0].end, q.workers[0].bank, q.workers[0].account], ['2026-09-01', '2026-12-31', '국민은행', '123456-01-123456']);
+assert.strictEqual(RS([['과목', '예산', '집행'], ['인건비', '1000', '20'], ['재료비', '30', '4']]).workers.length, 0);                                   // 예산표는 명부가 아니다
+assert.deepStrictEqual(['평일', '주말', '토,일', '토~일', '일요일', '일용직', '화~일', '주5일', '격일'].map(k => RS([['성명', '구분'], ['홍길동', k]]).workers[0].kind).join(), 'weekday,weekend,weekend,weekend,weekend,weekday,weekday,weekday,weekday');
+{ // 고지서를 두 파일로 나눠 넣기
+  const H = (n, t, rows) => ({ [n]: [[t], ...rows] }), A1 = W.parseInsurance(H('건강보험', '2026년 10월', [['성명', '주민등록번호', '근로자총부담금', '사업장부담금'], ['홍평일', '510203-1******', 65070, 65070]])), B1 = W.parseInsurance(H('국민연금', '2026년 10월', [['성명', '생년월일', '본인기여금', '사용자부담금'], ['홍평일', '510203', 70000, 70000]]));
+  const M = W.mergeInsurance(A1, B1), i = W.matchInsurance({ name: '홍평일', birth6: '510203' }, M); assert.deepStrictEqual([i.health[0], i.pension[0], Object.keys(M.found).length], [65070, 70000, 2]);
+  const A2 = W.parseInsurance(H('건강보험', '2026년 10월', [['성명', '생년월일', '근로자총부담금', '사업장부담금'], ['김새벽', '700101', 100, 100]])); assert.strictEqual(W.matchInsurance({ name: '홍평일', birth6: '510203' }, W.mergeInsurance(M, A2)).health[0], 0);
+  assert.deepStrictEqual(W.parseInsurance({ '고용 근로자 명부': [['고용 근로자 명부'], ['성명', '생년월일', '은행', '계좌번호'], ['홍길동', '900101', '농협', '352']] }).found, {});
+}
 console.log('wagecalc OK');

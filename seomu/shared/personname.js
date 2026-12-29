@@ -38,12 +38,28 @@ function seomuLooksLikeOrg(raw) {
   if (s.length < 3) return false;
   return SEOMU_ORG_STRONG.test(s) || SEOMU_ORG_WEAK.test(s);
 }
+/* "홍길동 주무관" · "지방행정주사 홍길동" · "1. 홍길동" 처럼 한 줄에 직급·번호가 같이 있으면 이름만. 이름이 둘이거나 모르는 말이 섞이면 '' */
+var SEOMU_TITLE_TAIL = /(주사보?|서기보?|사무관|서기관|연구사|연구관|지도사|지도관|\d급|팀장|과장|국장|실장|센터장|소장|주무관)$/;
+function seomuPersonInLine(line, knownOrgs) {
+  if (seomuLooksLikePerson(line, knownOrgs)) return seomuNormName(line);
+  var s = seomuNormName(String(line).replace(/^\s*\d+\s*[.)]\s*/, '').replace(/[.。]\s*$/, ''))
+    .replace(/(^|\s)[가-힣](?:\s+[가-힣]){1,3}(?=\s|$)/, function (m) { return ' ' + m.replace(/\s+/g, ''); }) /* 김 철 수 팀장 */
+    .replace(/(^|\s)([가-힣])\s+([가-힣]{2})(?=\s|$)/, function (m, a, b, c) { return SEOMU_TITLES.indexOf(c) >= 0 ? m : a + b + c; }); /* 홍 길동 주무관 */
+  var toks = s.trim().split(/\s+/), who = '';
+  for (var i = 0; i < toks.length; i++) {
+    if (SEOMU_TITLES.indexOf(toks[i]) >= 0 || (toks[i].length > 2 && SEOMU_TITLE_TAIL.test(toks[i]) && toks.length > 1)) continue;
+    if (who || !seomuLooksLikePerson(toks[i], knownOrgs)) return '';
+    who = toks[i];
+  }
+  return who;
+}
 /* 한 칸(줄바꿈 가능)에서 사람 이름만 뽑는다. 못 찾으면 name 은 ''.  org 는 같은 칸에 있던 부서 이름(소속 힌트). */
 function seomuExtractPerson(cell, knownOrgs) {
   var lines = String(cell == null ? '' : cell).split(/\r\n|\r|\n|_x000D_/).map(function (x) { return x.trim(); }).filter(Boolean);
   var name = '', org = '';
   for (var i = 0; i < lines.length; i++) {
-    if (!name && seomuLooksLikePerson(lines[i], knownOrgs)) { name = seomuNormName(lines[i]); continue; }
+    var one = name ? '' : seomuPersonInLine(lines[i], knownOrgs);
+    if (one) { name = one; continue; }
     if (!org && seomuLooksLikeOrg(lines[i])) org = lines[i].replace(/\s+/g, ' ');
   }
   return { name: name, org: org };

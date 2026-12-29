@@ -32,8 +32,11 @@ var WAGE = (function () {
     var s = String(raw == null ? '' : raw).replace(/[^0-9]/g, '');
     var res = { ok: false, birth6: '', birth8: '', y: 0, m: 0, d: 0, hadBack: false };
     if (!s) return res;
-    var yy, mm, dd, cent = 0;
-    if (s.length >= 12) {                       // 주민번호 전체 (엑셀이 앞 0을 지운 12자리 포함)
+    var yy, mm, dd, cent = 0, ymd = /^\s*(\d{4}|\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*[일.]?(\s+\d\d:\d\d)?\s*$/.exec(String(raw));
+    if (ymd) {                                  // 1950.9.10 / 50. 9. 10. / 1950년 9월 10일
+      yy = +ymd[1].slice(-2); mm = +ymd[2]; dd = +ymd[3];
+      cent = ymd[1].length === 4 ? +ymd[1].slice(0, 2) * 100 : yy > (new Date().getFullYear() % 100) ? 1900 : 2000;
+    } else if (s.length >= 12) {                       // 주민번호 전체 (엑셀이 앞 0을 지운 12자리 포함)
       s = s.padStart(13, '0');
       var g = +s[6];
       cent = (g === 1 || g === 2 || g === 5 || g === 6) ? 1900 : (g === 3 || g === 4 || g === 7 || g === 8) ? 2000 : (g === 9 || g === 0) ? 1800 : 0;
@@ -60,7 +63,8 @@ var WAGE = (function () {
     var s = String(v == null ? '' : v).replace(/[^0-9]/g, '');
     if (s.length === 8) return s.slice(2);
     if (s.length === 5) return '0' + s;
-    if (s.length === 6) return s;
+    if (s.length === 6 || s.length === 7) return s.slice(0, 6);      // 510203-1****** 처럼 뒷자리를 가린 것
+    if (s.length === 12 || s.length === 13) return s.padStart(13, '0').slice(0, 6);
     return '';
   }
   function dateOnly(v) {   // 취득일자·고용일 → 'YYYY-MM-DD'
@@ -87,7 +91,7 @@ var WAGE = (function () {
      S 병가 · P 유급휴일(◈, 공휴일 쉬고 일급 지급) · W 휴일근무(■, 1.5배) · w 휴일 4시간 근무(□, 1.5배) · '' 근무 없음 */
   var CODE_INFO = {
     O: { sym: '○', label: '정상', att: 1 }, X: { sym: 'Ｘ', label: '결근', absent: 1 }, A: { sym: '★', label: '연차' }, H: { sym: '◐', label: '반차', att: 1 },
-    S: { sym: '병', label: '병가' }, P: { sym: '◈', label: '유급휴일' }, W: { sym: '■', label: '휴일근무', att: 1 }, w: { sym: '□', label: '휴일4h', att: 1 },
+    S: { sym: '병', label: '병가' }, P: { sym: '◈', label: '유급휴일' }, W: { sym: '■', label: '휴일근무', att: 1 }, w: { sym: '□', label: '휴일 4시간', att: 1 },
     L: { sym: '▼', label: '지각', att: 1 }, E: { sym: '△', label: '조퇴', att: 1 }
   };
   function codeKey(c) { return c ? c.charAt(0) : ''; }
@@ -172,6 +176,9 @@ var WAGE = (function () {
     return r;
   }
 
+  /* 8세 이상 20세 이하 자녀가 있으면 표의 금액에서 뺀다: 별표 2 제3호 (1명 20,830원, 2명 45,830원, 그다음부터 1명에 33,330원) */
+  function childCredit(n) { n = Math.max(0, Math.floor(+n || 0)); return !n ? 0 : n === 1 ? 20830 : 45830 + (n - 2) * 33330; }
+
   /* ---------- 근로자 한 명 계산 ---------- */
   function hourlyOf(S) { var p = parseYm(S.ym); return +((S.hourlyByYear || {})[p.y]) || +S.hourly || 0; }
 
@@ -213,10 +220,10 @@ var WAGE = (function () {
     var wolchaPaidDays = leaveMode === 'pay' ? Math.max(0, wolcha - used) : 0;     // 매월 수당으로 줄 때: 이 달에 쓴 연차만큼은 빼고(이미 유급으로 쉼)
     var leaveBalance = (+w.leaveBefore || 0) + (leaveMode === 'pay' ? 0 : wolcha) - (leaveMode === 'pay' ? Math.max(0, used - wolcha) : used);
     var extraHours = +w.extraHours || 0;
-    var baseAuto = has('days') ? days * dayRate : Math.round(hours * dayRate / hpd);
+    var baseAuto = Math.round((hours + (days - worked.length) * hpd) * dayRate / hpd);   // 근무일수를 직접 적으면 달력과 다른 날수만큼만 더하고 뺀다(유급 연차·병가는 그대로)
     var basePay = pick('basePay', baseAuto), juPay = pick('juPay', joo * juUnit), wolchaPay = pick('wolchaPay', wolchaPaidDays * juUnit), extraPay = pick('extraPay', Math.round(extraHours * hourly));
     var holidayPay = pick('holidayPay', floor10(dayRate * holW * 1.5) + floor10(hourly * 4 * holw * 1.5));
-    var attDays = worked.length;
+    var attDays = days;
     var snack = pick('snack', Math.round((+S.snackPerDay || 0) * attDays)), transport = pick('transport', Math.round((+S.transportPerDay || 0) * attDays));
     var otherAllow = pick('otherAllow', 0), holidayBonus = pick('holidayBonus', 0);
     var allow = holidayPay + snack + transport + otherAllow + holidayBonus;
@@ -227,22 +234,27 @@ var WAGE = (function () {
     var ins = w.ins || null, insOk = !!(ins && ins.found);
     var age = ageAt(w.birth8, monthEnd);
     var rng = contractRange(w, S), contractDays = (rng.start && rng.end) ? Math.round((new Date(rng.end) - new Date(rng.start)) / 86400000) : null;
-    var daily = contractDays != null && contractDays <= 92;     // 참고 프로그램: 근무기간 92일 이하 → 일용근로(소득세·주민세 없음)
-    var st = simpleTax(taxable, (+w.fam || 1) + (+w.kids || 0));
+    var badDates = contractDays != null && contractDays < 0; if (badDates) contractDays = null;      // 종료일이 시작일보다 빠름
+    var daily = contractDays != null && contractDays + 1 <= 92;     // 참고 프로그램: 근무기간 92일 이하 → 일용근로(소득세·주민세 없음). 첫날과 마지막 날을 다 센다
+    var kids = Math.max(0, Math.floor(+w.kids || 0)), st = simpleTax(taxable, Math.max(+w.fam || 1, kids + 1));   // 가족 수에는 자녀도 들어 있다(본인 + 자녀보다 적을 수 없음)
+    var credit = childCredit(kids), tableTax = Math.max(0, st.tax - credit);
     var manual = (w.tax != null && w.tax !== '');
     var taxPct = (S.taxPct != null && S.taxPct !== '') ? +S.taxPct : 100;          // 간이세액표의 80/100/120% 중 선택(원천징수 선택)
-    var taxAuto = daily ? 0 : floor10(st.tax * taxPct / 100);
+    var taxAuto = daily ? 0 : floor10(tableTax * taxPct / 100);
     var incomeTax = manual ? (+w.tax || 0) : taxAuto, localAuto = floor10(incomeTax * 0.1);
     if (manual) edited.push('tax');
     var localTax = pick('localTax', localAuto);
     // 4대보험: 고지서 값. 고지서를 아직 안 넣었으면 고용보험만 (과세 급여 × 0.9%, 65세 이상 0) 으로 어림
     var employEst = (!ins && S.estimateEmploy !== false) ? floor10(taxable * 0.009) * (age != null && age >= 65 ? 0 : 1) : null;
-    var h = ins ? ins.health : [0, 0], pe = ins ? ins.pension : [0, 0], em = ins ? ins.employ : [employEst || 0, 0];
+    // w.insO: 손으로 고친 보험료(health0 = 건강 근로자 부담, health1 = 사업장 부담 …). 고지서를 다시 넣어도 남고, 비우면 고지서 값으로 돌아간다
+    var insO = w.insO || {}, typed = function (k, auto) { if (insO[k] == null || insO[k] === '') return auto; edited.push('ins_' + k); return +insO[k] || 0; };
+    var h = [typed('health0', ins ? ins.health[0] : 0), typed('health1', ins ? ins.health[1] : 0)], pe = [typed('pension0', ins ? ins.pension[0] : 0), typed('pension1', ins ? ins.pension[1] : 0)];
+    var em = [typed('employ0', ins ? ins.employ[0] : employEst || 0), typed('employ1', ins ? ins.employ[1] : 0)], ac = typed('accident', ins ? ins.accident : 0);
     var ded = { health: h[0], pension: pe[0], employ: em[0], incomeTax: incomeTax, localTax: localTax };
     var dedTotal = ded.health + ded.pension + ded.employ + ded.incomeTax + ded.localTax;
-    var er = { health: h[1], pension: pe[1], employ: em[1], accident: ins ? ins.accident : 0 };
+    var er = { health: h[1], pension: pe[1], employ: em[1], accident: ac };
     var erTotal = er.health + er.pension + er.employ + er.accident;
-    var care = ins && ins.care != null ? ins.care : null;
+    var care = ins && ins.care != null ? Math.min(ins.care, ded.health) : null;
     return {
       full: full, firstYear: firstYear, juRaw: Math.min(weeklyHours, 40) / 40 * 8 * hourly,
       hourly: hourly, hoursPerDay: hpd, dayRate: dayRate, worked: worked, days: days, weeklyDays: wd, weeklyHours: weeklyHours,
@@ -252,10 +264,10 @@ var WAGE = (function () {
       nonTax: nonTax, taxable: taxable, paidHours: hours, codes: codes,
       counts: { O: cnt('O'), L: cnt('L'), E: cnt('E'), X: cnt('X'), A: cnt('A'), H: cnt('H'), S: cnt('S'), P: cnt('P'), W: holW, w: holw },
       used: used, sickDays: sickDays, sickPaid: sickPaid, leaveMode: leaveMode, leaveBalance: leaveBalance,
-      age: age, contractDays: contractDays, daily: daily, employEst: employEst, care: care,
+      age: age, contractDays: contractDays, badDates: badDates, daily: daily, employEst: employEst, care: care,
       ded: ded, dedTotal: dedTotal, net: gross - dedTotal, er: er, erTotal: erTotal, total: gross + erTotal,
-      special: joo + wolchaPaidDays > 0 || extraHours > 0 || allow > 0,
-      tax: { auto: taxAuto, manual: manual, row: st.row, fam: st.fam, known: st.known, pct: taxPct, base: taxable, daily: daily },
+      special: joo + wolchaPaidDays > 0 || juPay + wolchaPay + extraPay > 0 || extraHours > 0 || allow > 0,
+      tax: { auto: taxAuto, manual: manual, row: st.row, fam: st.fam, known: st.known, pct: taxPct, base: taxable, daily: daily, table: st.tax, kids: kids, credit: Math.min(credit, st.tax) },
       edited: edited, autoDayRate: autoRate, autoJuUnit: autoJu, localAuto: localAuto, baseAuto: baseAuto
     };
   }
@@ -285,7 +297,8 @@ var WAGE = (function () {
     return -1;
   }
   function detectKind(sheetName, rows) {
-    var n = norm(sheetName);
+    var n = norm(sheetName), h = findHeaderRow(rows);
+    if (h >= 0 && (rows[h] || []).some(function (c) { return /계좌/.test(norm(c)); })) return '';      // 계좌가 있으면 고지서가 아니라 명부
     if (/건강/.test(n)) return 'health';
     if (/국민연금/.test(n)) return 'pension';
     if (/고용/.test(n)) return 'employ';
@@ -316,7 +329,7 @@ var WAGE = (function () {
       if (!kind) return;
       var hdr = findHeaderRow(rows); if (hdr < 0) { notes.push(sn.trim() + ': 성명 머리글을 못 찾음'); return; }
       ym = ym || titleYm(rows);
-      var cName = colOf(rows, hdr, /^(성명|근로자명|이름)$/, hdr, hdr), cBirth = colOf(rows, hdr, /^생년월일$/), cDept = colOf(rows, hdr, /^부서명$/);
+      var cName = colOf(rows, hdr, /^(성명|근로자명|이름)$/, hdr, hdr), cBirth = colOf(rows, hdr, /^(생년월일|주민등록번호|주민번호)/), cDept = colOf(rows, hdr, /^부서명$/);
       var cHire = colOf(rows, hdr, /^(취득일자|고용일)$/);
       var cols = {};
       if (kind === 'health') {
@@ -336,7 +349,8 @@ var WAGE = (function () {
       } else if (kind === 'accident') {
         cols.er = colOf(rows, hdr, /보험료합계/, hdr, hdr + 1);
       }
-      if (cName < 0 || (kind !== 'accident' && cols.emp < 0 && cols.er < 0)) { notes.push(sn.trim() + ': 금액 열을 못 찾음'); return; }
+      var no = function (c) { return c == null || c === -1; };
+      if (cName < 0 || (no(cols.emp) && no(cols.er))) { notes.push(sn.trim() + ': 금액 열을 못 찾음'); return; }
       found[kind] = true;
       for (var i = hdr + 1; i < rows.length; i++) {
         var r = rows[i] || [], nm = String(r[cName] == null ? '' : r[cName]).trim();
@@ -353,15 +367,33 @@ var WAGE = (function () {
     });
     return { people: people, found: found, ym: ym, notes: notes };
   }
+  /* 고지서 여러 개 합치기. 같은 달이면 새 파일에 든 보험만 갈아 끼우고 나머지는 둔다. both: 한꺼번에 넣은 것이라 같은 보험도 사람을 합친다. 다른 달이면 새것으로 바꾼다 */
+  function mergeInsurance(a, b, both) {
+    if (!a || (a.ym && b.ym && a.ym !== b.ym)) return b;
+    Object.keys(b.found).forEach(function (kd) {
+      a.found[kd] = true; if (both) return;
+      Object.keys(a.people).forEach(function (k) {
+        var q = a.people[k]; if (!q.seen || !q.seen[kd]) return;
+        delete q.seen[kd]; q[kd] = kd === 'accident' ? 0 : [0, 0]; if (kd === 'health') delete q.care;
+        if (!Object.keys(q.seen).length) delete a.people[k];
+      });
+    });
+    Object.keys(b.people).forEach(function (k) {
+      var p = b.people[k], q = a.people[k]; if (!q) { a.people[k] = p; return; }
+      Object.keys(p.seen || {}).forEach(function (kd) { q[kd] = p[kd]; q.seen[kd] = 1; });
+      if (p.care != null) q.care = p.care; if (p.hire && (!q.hire || p.hire < q.hire)) q.hire = p.hire; if (p.dept) q.dept = p.dept; q.dup = q.dup || p.dup;
+    });
+    a.ym = a.ym || b.ym; a.notes = b.notes; return a;
+  }
   /* 근로자 ↔ 고지서 사람 찾기: 이름 + 생년월일(6자리). 생년월일이 없으면 이름이 하나뿐일 때만 */
   function matchInsurance(w, parsed) {
     var keys = Object.keys(parsed.people), exact = [], sameName = [];
     keys.forEach(function (k) {
-      var p = parsed.people[k]; if (p.name !== w.name) return;
+      var p = parsed.people[k]; if (norm(p.name) !== norm(w.name)) return;
       if (w.birth6 && p.birth6 === w.birth6) exact.push(p); else sameName.push(p);
     });
     var hit = null, status = 'none', msg = '';
-    if (exact.length) { hit = exact; status = 'ok'; }
+    if (exact.length) { hit = exact.concat(sameName.every(function (p) { return !p.birth6; }) ? sameName : []); status = 'ok'; }   // 생년월일 칸이 없는 시트(산재 등)의 같은 이름도 같이
     else if (!w.birth6 && sameName.length === 1) { hit = sameName; status = 'nameonly'; msg = '생년월일 없이 이름만으로 찾음'; }
     else if (sameName.length) { status = 'birthdiff'; msg = '이름은 같지만 생년월일이 달라 넣지 않음(' + sameName.map(function (p) { return p.birth6 || '-'; }).join(', ') + ')'; }
     else { msg = '고지서에 없음'; }
@@ -378,45 +410,59 @@ var WAGE = (function () {
 
   /* ---------- 근로자 명부 엑셀 ---------- */
   var ROSTER_HEAD = {
-    name: /^(성명|이름|근로자명|근로자|성함)$/, rrn: /^(주민등록번호|주민번호|주민등록|생년월일|생년|주민\(생년월일\))$/,
-    bank: /^(은행|은행명|금융기관)$/, acct: /^(계좌번호|계좌|계좌\(번호\)|입금계좌)$/, kind: /^(구분|근무구분|근무형태|근무|평일주말)$/,
-    hire: /^(입사일|채용일|채용일자|임용일|계약일|계약시작|고용일|취득일|입사일자|근무시작일|계약시작일|시작일)$/, end: /^(근무종료일|계약종료|만료일|종료일자|계약종료일|계약만료일|종료일|퇴사일)$/, tax: /^(소득세|근로소득세)$/, note: /^(비고)$/,
-    fam: /^(공제대상가족|공제대상가족수|부양가족|부양가족수|가족수|공제가족)$/, kids: /^(자녀|자녀수|8세이상20세이하자녀|8~20세자녀)$/
+    name: /^(성명|이름|근로자명|근로자|근로자성명|성함)$/, rrn: /^(주민등록번호|주민번호|주민등록|생년월일|생년)$/,
+    bank: /^(은행|은행명|금융기관|입금은행)$/, acct: /^(계좌번호|계좌|입금계좌|입금계좌번호|은행계좌|은행계좌번호|은행및계좌번호|계좌은행)$/, kind: /^(구분|근무구분|근무형태|근무|평일주말)$/,
+    hire: /^(입사일|채용일|채용일자|임용일|계약일|계약시작|고용일|취득일|입사일자|근무시작일|계약시작일|시작일)$/, end: /^(근무종료일|계약종료|만료일|종료일자|계약종료일|계약만료일|종료일|퇴사일)$/,
+    period: /^(계약기간|근무기간|근로기간|사역기간|근로계약기간)$/, tax: /^(소득세|근로소득세)$/, note: /^(비고)$/,
+    fam: /^(공제대상가족|공제대상가족수|부양가족|부양가족수|가족수|가족|공제가족)$/, kids: /^(자녀|자녀수|8세이상20세이하자녀|8~20세자녀)$/
   };
-  var BANKS = ['국민', '신한', '우리', '하나', '농협', 'NH', '기업', 'IBK', 'SC', '제일', '씨티', '카카오', '케이', '토스', '새마을', '신협', '우체국', '수협', '산림', '부산', '대구', '경남', '광주', '전북', '제주', 'KDB', '산업'];
-  function splitBankAccount(s) {
+  /* '입사일(선택)', '은행·계좌' 처럼 덧붙은 말과 가운뎃점을 뺀 머리글 */
+  function headText(c) { return norm(c).replace(/[\(（\[][^\)）\]]*[\)）\]]/g, '').replace(/[·ㆍ\/,.]/g, ''); }
+  function splitBankAccount(s) {   // '전북은행 1021-01-…', '농협(301-…)'
     s = String(s == null ? '' : s).trim(); if (!s) return { bank: '', acct: '' };
-    var m = /^(.*?[가-힣A-Za-z]+)[\s:：]*([0-9][0-9\-\s]{5,})$/.exec(s);
+    var m = /^(.*?[가-힣A-Za-z]+)\s*[\(（:：]?\s*([0-9][0-9\-\s]{5,})[\)）]?$/.exec(s);
     if (m) return { bank: m[1].trim(), acct: m[2].replace(/\s+/g, '') };
     return { bank: '', acct: s };
   }
+  function periodOf(v) {   // '2026.9.1 ~ 2026.12.31', '2026.9.1.~12.31.'
+    var p = String(v == null ? '' : v).split(/[~∼〜]|부터/), a = dateOnly(p[0]), b = dateOnly(p[1]);
+    if (a && !b && p[1]) { var m = /^\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/.exec(p[1]); if (m) { b = a.slice(0, 5) + P2(+m[1]) + '-' + P2(+m[2]); if (b < a) b = (+a.slice(0, 4) + 1) + b.slice(4); } }
+    return { a: a, b: b };
+  }
+  /* 사람 이름 거르기에는 안 걸렸지만 생년월일이나 계좌가 있는 줄: 번호·괄호·끝 숫자만 떼고 그대로 쓴다('1. 박철수', '선우 진', 'TRAN VAN A') */
+  function plainName(raw) {
+    var s = String(raw).split(/\r?\n/)[0].replace(/^\s*\d+\s*[.)]\s*/, '').replace(/[\(（\[].*?[\)）\]]/g, '').replace(/\d+\s*$/, '').replace(/\s+/g, ' ').trim();
+    if (/^[가-힣\s]+$/.test(s)) s = s.replace(/\s/g, '');
+    return s.length >= 2 && s.length <= 30 && /[가-힣A-Za-z]/.test(s) ? s : '';
+  }
+  var NOT_PERSON = /보험료$|^국민연금$|소득세$|^(합계|총계|소계|계|총인원)$/;
+  /* rows → { workers, skipped: 이름이 아니라고 보고 뺀 칸, cols: 있던 열, header: 머리글이 있었나 } */
   function parseRoster(rows, personFilter) {
     var hdr = -1, map = {};
     for (var i = 0; i < Math.min(rows.length, 30) && hdr < 0; i++) {
       var m = {}, cnt = 0;
-      (rows[i] || []).forEach(function (c, j) { var t = norm(c); Object.keys(ROSTER_HEAD).forEach(function (k) { if (m[k] == null && ROSTER_HEAD[k].test(t)) { m[k] = j; cnt++; } }); });
+      (rows[i] || []).forEach(function (c, j) { var t = norm(c), h = headText(c); Object.keys(ROSTER_HEAD).forEach(function (k) { if (m[k] == null && (ROSTER_HEAD[k].test(t) || ROSTER_HEAD[k].test(h))) { m[k] = j; cnt++; } }); });
       if (m.name != null && cnt >= 2) { hdr = i; map = m; }
     }
     var start = hdr + 1;
-    if (hdr < 0) { map = { name: 0, rrn: 1, bank: 2, acct: 3 }; start = (rows[0] && /성명|이름/.test(norm(rows[0][0]))) ? 1 : 0; }
-    var out = [], skipped = [];
+    if (hdr < 0) { map = { name: 0, rrn: 1, bank: 2, acct: 3 }; start = 0; }
+    var out = [], skipped = [], at = function (row, k) { var v = map[k] == null ? '' : row[map[k]]; return v == null ? '' : v; };
     for (var r = start; r < rows.length; r++) {
       var row = rows[r] || [], raw = row[map.name];
-      if (raw == null || String(raw).trim() === '') continue;
+      if (raw == null || String(raw).trim() === '' || NOT_PERSON.test(norm(raw))) continue;
+      var rr = parseRrn(at(row, 'rrn')), bank = String(at(row, 'bank')).trim(), acct = String(at(row, 'acct')).trim();
+      if (acct && (!bank || /[가-힣A-Za-z]/.test(acct))) { var sp = splitBankAccount(acct); if (sp.bank) { bank = bank || sp.bank; acct = sp.acct; } }
+      var sure = rr.ok || acct.replace(/\D/g, '').length >= 8;
+      if (hdr < 0 && !sure) continue;                                        // 머리글이 없는 표는 생년월일이나 계좌가 있는 줄만
       var name = personFilter ? personFilter(raw) : String(raw).trim();
-      if (!name) { var t = String(raw).replace(/\s+/g, ' ').trim(); if (skipped.indexOf(t) < 0) skipped.push(t); continue; }
-      var rr = parseRrn(map.rrn != null ? row[map.rrn] : '');
-      var bank = map.bank != null ? String(row[map.bank] == null ? '' : row[map.bank]).trim() : '';
-      var acct = map.acct != null ? String(row[map.acct] == null ? '' : row[map.acct]).trim() : '';
-      if (!bank && acct) { var sp = splitBankAccount(acct); if (sp.bank) { bank = sp.bank; acct = sp.acct; } }
-      var kindTxt = map.kind != null ? String(row[map.kind] || '') : '';
-      var kind = /주말|토|일/.test(kindTxt) && !/평일/.test(kindTxt) ? 'weekend' : 'weekday';
-      var hire = map.hire != null ? dateOnly(row[map.hire]) : '', end = map.end != null ? dateOnly(row[map.end]) : '';
-      var tax = map.tax != null && row[map.tax] !== '' && row[map.tax] != null ? num(row[map.tax]) : null;
-      var fam = map.fam != null && row[map.fam] !== '' ? Math.max(1, num(row[map.fam])) : 1, kids = map.kids != null && row[map.kids] !== '' ? Math.max(0, num(row[map.kids])) : 0;
-      out.push({ name: name, birth6: rr.birth6, birth8: rr.birth8, rrnOk: rr.ok, bank: bank, account: acct, kind: kind, hire: hire, end: end, tax: tax, fam: fam, kids: kids, note: map.note != null ? String(row[map.note] || '') : '' });
+      if (!name && sure) name = plainName(raw);
+      if (!name) { var t2 = String(raw).replace(/\s+/g, ' ').trim(); if (skipped.indexOf(t2) < 0) skipped.push(t2); continue; }
+      var kind = /주말|토\s*[·ㆍ,.\/~\-&및]*\s*일|[토일]요일/.test(String(at(row, 'kind'))) ? 'weekend' : 'weekday', pr = periodOf(at(row, 'period'));
+      var tax = at(row, 'tax') !== '' ? num(at(row, 'tax')) : null;
+      var fam = at(row, 'fam') !== '' ? Math.max(1, num(at(row, 'fam'))) : 1, kids = at(row, 'kids') !== '' ? Math.max(0, num(at(row, 'kids'))) : 0;
+      out.push({ name: name, birth6: rr.birth6, birth8: rr.birth8, rrnOk: rr.ok, bank: bank, account: acct, kind: kind, hire: dateOnly(at(row, 'hire')) || pr.a, end: dateOnly(at(row, 'end')) || pr.b, tax: tax, fam: fam, kids: kids, note: String(at(row, 'note')) });
     }
-    return { workers: out, skipped: skipped };
+    return { workers: out, skipped: skipped, cols: map, header: hdr >= 0 };
   }
 
   /* ---------- 납부서 PDF 글자 → 소득세 / 지방소득세 ---------- */
@@ -435,7 +481,7 @@ var WAGE = (function () {
   var api = {
     floor10: floor10, DOW_KO: DOW_KO, parseYm: parseYm, monthDates: monthDates, holidayName: holidayName, isoOf: isoOf, iso: iso,
     parseRrn: parseRrn, birth6Of: birth6Of, scheduledDow: scheduledDow, workDates: workDates, scheduledDatesInMonth: scheduledDatesInMonth,
-    calcWorker: calcWorker, calcAll: calcAll, simpleTax: simpleTax, dayCodes: dayCodes, CODE_INFO: CODE_INFO, codeKey: codeKey, codeSym: codeSym, ageAt: ageAt, hourlyOf: hourlyOf, parseInsurance: parseInsurance, matchInsurance: matchInsurance,
+    calcWorker: calcWorker, calcAll: calcAll, simpleTax: simpleTax, dayCodes: dayCodes, CODE_INFO: CODE_INFO, codeKey: codeKey, codeSym: codeSym, ageAt: ageAt, hourlyOf: hourlyOf, parseInsurance: parseInsurance, matchInsurance: matchInsurance, mergeInsurance: mergeInsurance, childCredit: childCredit,
     parseRoster: parseRoster, parsePayNotice: parsePayNotice, splitBankAccount: splitBankAccount
   };
   if (typeof module !== 'undefined') module.exports = api;

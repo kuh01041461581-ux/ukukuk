@@ -125,6 +125,10 @@ def save(n, man, woman, first=None, ncol=128):
     m = png(man, ncol); d = (first or png(half(man), 64)) + b'BIGH' + struct.pack('>hh', 0, 0) + m
     if woman is not None: f = png(woman, ncol); d += b'BIGK' + bytes([1]) + struct.pack('>hhi', 0, 0, len(f)) + f
     open(f'{MS.mod}/{n}.d', 'wb').write(d); return len(d)
+OWN = ('e9', 'e_4', 'e_5', 'e_9', 'e_10', 'e_11', 'e_12')
+def own(n):
+    """코드로 그린 그림(tools/ending_draw.py → assets/pixel/ending) → [남자, 여자]. 시장이 안 나오면 [그림, None]"""
+    f = lambda k: (notch if n[:2] == 'e_' else SAME)(np.asarray(Image.open(f'{MS.root}/assets/pixel/ending/{n}{k}.png').convert('RGB')).copy()); return [f(''), None] if os.path.exists(f'{MS.root}/assets/pixel/ending/{n}.png') else [f('_m'), f('_f')]
 def main():
     """장면 여덟, 차 마시는 순간(ex8), 결말 여섯을 모드 폴더에 쓴다. ex8 은 98x49 로 키웠다: 위 43줄 = 잔을 든 장면 전체, 아래 여섯 줄 = 김 두 장(그리는 자리는 st2_mod_build.py 의 코드 고치기와 짝)"""
     n = 0
@@ -134,7 +138,9 @@ def main():
     f = np.zeros((49, 98, 4), np.uint8); f[:43, :, :3] = half(P[0][:86, :, :3]); f[:43, :, 3] = 255; f[43:, :18] = steam(False); n += save('ex8', *P, png(f))
     for k in range(7): open(f'{MS.mod}/ef{k}.d', 'wb').write(MS.first_png(f'{MS.src}/ef{k}.d') + b'SKIP')
     for k in (0, 1, 2, 3, 6, 8): n += save(f'e_{k}', *[notch(a) for a in ending(k)])
-    print('장면', len(SCENE) + 1, '장, 결말 6장 →', n // 1024, 'KB')
+    for k in OWN: n += save(k, *own(k), ncol=256)
+    for k in ('new1', 'new2'): open(f'{MS.mod}/{k}.d', 'wb').write(png(np.zeros((43, 98, 3), np.uint8)) + b'SKIP')      # 결말 4·5 위에 겹쳐 그리던 그림: 이제 e_4·e_5 한 장으로 다 그린다(자리 표는 news_studio.py)
+    print('장면', len(SCENE) + 1, '장, 결말', 6 + len(OWN) - 1, '장 →', n // 1024, 'KB')
 def portrait(b, x, w):
     """영정 사진 24x30 칸: 13.m 의 1배 그림에 있는 작은 평소 얼굴(x, 40, w, 28)을 도트 그대로 쓴다. 잘린 어깨는 사진 양옆까지 이어 준다"""
     f = np.asarray(Image.open(io.BytesIO(b[:b.find(b'IEND') + 8])).convert('RGBA'))[40:66, x:x + w]; P = np.zeros((30, 24, 3), np.uint8); P[:] = np.round(np.linspace(0, 1, 30)[:, None, None] * np.array((34, 26, 18)) + np.array((158, 180, 204))); x0, y0 = 12 - w // 2, 4; m = f[..., 3] > 127
@@ -147,11 +153,11 @@ def portrait(b, x, w):
             break
     z = P[y0:y0 + 26, x0:x0 + w]; z[m] = f[m, :3]; return P
 def photo():
-    """과로 결말(e_10): 액자 안을 지금 시장으로 바꾸고 검은 리본을 다시 두른다. 여러 번 돌려도 같은 결과"""
-    p = f'{MS.mod}/e_10.d'; b = open(p, 'rb').read(); one = b[:b.find(b'IEND') + 8]; big = np.asarray(Image.open(io.BytesIO(b[b.find(b'\x89PNG', 8):])).convert('RGB')); face = open(f'{MS.mod}/13.m', 'rb').read(); out = []
+    """과로 결말(e_10): 제단 그림의 빈 액자에 지금 시장을 넣고 검은 리본을 두른다. 여러 번 돌려도 같은 결과"""
+    big = own('e_10')[0]; face = open(f'{MS.mod}/13.m', 'rb').read(); out = []
     for x, w in ((60, 18), (20, 20)):
         a = big.copy(); a[10:40, 42:66] = portrait(face, x, w); yy, xx = np.mgrid[0:90, 0:112]; d = np.abs(xx - 53.5); t = 7 + .74 * d; r = (yy >= t) & (yy < t + 4.2) & (d < 13) & (yy >= 7); a[r] = (38, 36, 48); a[r & (yy < t + 1)] = (84, 82, 104); k = (d < 3) & (yy >= 5) & (yy < 12); a[k] = (46, 44, 58); a[(d < 2) & (yy >= 6) & (yy < 10)] = (108, 106, 130); out.append(a)
-    save('e_10', *out, one, None); print('영정 사진: 지금 시장')
+    save('e_10', *out, ncol=256); print('영정 사진: 지금 시장')
 def preview(out):
     L = [(f'e{k}', scene(k)) for k in SCENE] + [('ex8', sip())] + [(f'e_{k}', [notch(a) for a in ending(k)]) for k in (0, 1, 2, 3, 6, 8)]; z = 4; M = Image.new('RGB', (1590, 9 * 354), (40, 40, 60)); y = 0
     for n, v in L[:9]: [M.paste(Image.fromarray(a).resize((a.shape[1] * z, a.shape[0] * z), 0), (i * 796, y)) for i, a in enumerate(v) if a is not None]; y += 354

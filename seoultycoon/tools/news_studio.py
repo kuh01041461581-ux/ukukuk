@@ -77,5 +77,7 @@ def main():
     open(f'{MS.mod}/eui.d', 'wb').write(png(S1) + png(S2)); T = bytearray(open(f'{MS.src}/mx.d', 'rb').read())
     for i, p in enumerate(L):
         for o, v in zip((0x7e, 0x83, 0x88, 0x8d, 0x92, 0x97), (p[0] - 120, p[1] - 101) + p[2:]): T[2 + o + i] = v & 255
+    for o, was, now in ((0xd2, 4, 3), (0xd6, 54, 56), (0xd7, 2, 45)):              # 결말 4·5 의 e_4·e_5: 원작은 두 줄짜리 조각(54x2) 아래에 new1·new2 를 겹쳤다 → 다른 결말처럼 56x45 한 장으로(new1·new2 는 scene_sheet.py 가 끈다)
+        assert T[2 + o] == was; T[2 + o] = now
     open(f'{MS.mod}/mx.d', 'wb').write(T); captions(); print('뉴스 스튜디오: 세계지도와 앵커 몸통, 결말 자막'); return S2
 if __name__ == '__main__': mask(sys.argv[2]) if sys.argv[1:2] == ['mask'] else main()

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """글 읽기(날짜·시각·기간·담당 부서·개요)가 사람이 쓰는 여러 꼴을 제대로 읽는지."""
 import datetime
+import itertools
 import random
 import os
 import re
@@ -587,8 +588,7 @@ class NothingIsLostTests(unittest.TestCase):
         self.rows("1. 5.(화)\n- 10:00 석탑 점검\n   장소 : 미륵사지\n- 14:00 간담회 / 시청", want[:2])
         for its in self.both("❶ 축제\n◦ 일시 : 1. 5.(화)\n◦ 내용 : 행사 순서\n - 10:00 개막식\n - 14:00 공연"):                 # 한 행사의 시간표는 따로 된 일정이 아니다
             self.assertEqual([v for _l, v in its[0]["lines"]], ["행사 순서", "10:00 개막식", "14:00 공연"])
-        for its in self.both("석탑 점검\n1. 5.(화)\n10:00\n미륵사지"):
-            self.assertEqual([(i["title"], i["date"], i["place"]) for i in its], [("석탑 점검", "2027-01-05", "미륵사지")])
+        self.rows("석탑 점검\n1. 5.(화)\n10:00\n미륵사지", want[:1])
 
     def test_day_and_time_on_two_lines(self):
         """'일자 : 1. 5.(화)' 와 '시간 : 10:00' 을 따로 적어도 날짜·시각이 모두 남는다"""
@@ -1084,6 +1084,111 @@ class NothingIsLostTests(unittest.TestCase):
                                 self.assertEqual(said, [k in where for k in range(3)], text)
         items = W.parse_rough_plan("❶ 석탑 점검\n일시 : 1. 5.(화) 16:30\n장소 : 미륵사지\n참석 : 국장님\n\n❷ 시민 간담회\n일시 : 1. 6.(수) 13:00\n장소 : 시청", "", "", "", self.MON)
         self.assertEqual([e["attend"] for e in W.week_events(items, self.MON)[0]], ["참석", ""])
+
+    def test_date_and_time_on_two_lines_before_the_title(self):
+        want = [("석탑 점검", "01-05", "14:00", "미륵사지"), ("시민 간담회", "01-06", "10:00", "시청")]
+        for gap in ("\n", "\n\n"):
+            self.rows("1. 5.(화)\n14:00\n석탑 점검\n미륵사지" + gap + "1. 6.(수)\n10:00\n시민 간담회\n시청", want)
+            self.rows("1. 5.(화)\n14:00\n석탑 점검\n장소 : 미륵사지" + gap + "1. 6.(수)\n10:00\n시민 간담회\n장소 : 시청", want)
+        self.rows("1. 5.(화)\n14:00\n석탑 점검\n미륵사지\n16:00\n시민 간담회\n시청", [want[0], ("시민 간담회", "01-05", "16:00", "시청")])
+        self.rows("1. 5.(화)\n14:00\n석탑 점검\n미륵사지\n1. 6.(수) 10:00\n시민 간담회\n시청", want)
+        self.rows("1. 5.(화) 14:00\n석탑 점검\n미륵사지\n1. 6.(수)\n10:00\n시민 간담회\n시청", want)
+        self.rows("1. 5.(화)\n석탑 점검\n14:00\n미륵사지\n1. 6.(수)\n10:00\n시민 간담회\n시청", want)
+
+    def test_label_cells_and_value_cells_on_separate_lines(self):
+        """행사개요 표를 고르면 '일시' 와 '1. 5.(화) 14:00' 이 한 줄씩 나뉘어 온다"""
+        events = [("석탑 점검", "1. 5.(화) 14:00", "미륵사지", ["추진상황 보고", "의견 수렴"], "관계 공무원 20명"), ("시민 간담회", "1. 6.(수) 10:00", "시청 대회의실", ["안건 설명", "질의응답"], "주민 50명")]
+        want = [("석탑 점검", "2027-01-05", "14:00", "미륵사지"), ("시민 간담회", "2027-01-06", "10:00", "시청 대회의실")]
+        for names in (("일시", "장소", "내용", "참석"), ("일 시", "장 소", "주요내용", "참석대상"), ("일시:", "장소:", "내용:", "대상:")):
+            for title in ("{t}", "행사명\n{t}", "사 업 명\n{t}", "❶ {t}", "□ {t}", "{n}. {t}", "{n}\n{t}"):
+                for mark in ("", "- ", "○ ", "가. "):
+                    for order in ("WPCA", "WPC", "PWC", "CWP", "WP"):
+                        text = "\n".join("\n".join([title.format(t=t, n=n)] + [{"W": names[0] + "\n" + w, "P": names[1] + "\n" + p, "C": "\n".join([names[2]] + [mark + x for x in c]), "A": names[3] + "\n" + a}[k] for k in order])
+                                         for n, (t, w, p, c, a) in enumerate(events, 1))
+                        for items in (W.parse_rough_plan(text, "", "", "", self.MON), W.read_plan(text.split("\n"), "문화교육국", self.MON)[0]):
+                            self.assertEqual([(i["title"], i.get("date"), i.get("time"), i.get("place")) for i in items], want, text)
+                            for item, (_t, _w, _p, c, a) in zip(items, events):
+                                said = " ".join(v for _l, v in item["lines"])
+                                for x in (c if "C" in order else []) + ([a] if "A" in order else []):
+                                    self.assertIn(x, said, text)
+        plan = "일정\n1. 5.(화) 14:00\n석탑 점검\n미륵사지"                 # 묶음 이름 아래의 날짜 줄은 값 칸이 아니다
+        self.assertEqual(W._label_cells(plan.split("\n"), self.MON), plan.split("\n"))
+
+    def test_date_time_title_and_place_each_on_its_own_line(self):
+        events = [("석탑 점검", 1, "14:00", "미륵사지"), ("시민 간담회", 2, "10:00", "시청 대회의실"), ("주민 설명회", 4, "16:30", "금마면 행정복지센터(2층)")]
+        marks = (lambda k, n: "", lambda k, n: "- ", lambda k, n: "" if k else "□ ", lambda k, n: "" if k else "%d. " % n, lambda k, n: " - " if k else "□ ", lambda k, n: "  " if k else "")
+        for order in (("D", "H", "T", "P"), ("D", "T", "H", "P"), ("D", "T", "P", "H"), ("T", "D", "H", "P"), ("T", "D", "P", "H"), ("T", "P", "D", "H"), ("D", "T", "H, P"), ("D", "T", "H P"), ("T", "D", "H P"), ("D H", "T", "P"), ("T", "D H", "P")):
+            for form in ("{0.month}. {0.day}.({1})", "{0.day}일({1})"):
+                for mark, count, blank in itertools.product(marks, (1, 2, 3), ("", "\n")):
+                    blocks = []
+                    for n, (title, after, hour, place) in enumerate(events[:count], 1):
+                        day = self.MON + datetime.timedelta(after)
+                        cell = {"D": form.format(day, "월화수목금토일"[day.weekday()]), "H": hour, "T": title, "P": place}
+                        blocks.append("\n".join(mark(k, n) + re.sub("[DHTP]", lambda m: cell[m[0]], x) for k, x in enumerate(order)))
+                    text = ("\n" + blank).join(blocks)
+                    want = [(t, (self.MON + datetime.timedelta(d)).isoformat(), h, p) for t, d, h, p in events[:count]]
+                    for items in (W.parse_rough_plan(text, "", "", "", self.MON), W.read_plan(text.split("\n"), "문화교육국", self.MON)[0]):
+                        self.assertEqual([(i["title"], i.get("date"), i.get("time"), i.get("place")) for i in items], want, text)
+
+    def test_titles_that_start_with_a_number(self):
+        """'1. 10주년 기념식' 의 '1. 10' 은 1월 10일이 아니고, 3월에 적은 '1. 9일(화)' 는 3월 9일이다"""
+        titles = ("10주년 기념식", "10대 뉴스 발표", "1월 정례조회", "12월 문화가 있는 날", "3.1절 기념식", "2027년 신년인사회", "20명 위촉식", "1차 추경 심의", "1일 명예시장 위촉", "7일간의 역사여행", "5대 사업 점검", "석탑 점검")
+        hours, places = ("14:00", "10:00", "16:30"), ("미륵사지", "시청 대회의실", "왕궁리유적")
+        for monday in (datetime.date(2027, 1, 4), datetime.date(2027, 3, 8), datetime.date(2026, 11, 9)):
+            days = [monday + datetime.timedelta(k) for k in (1, 3, 4)]
+            for n in range(len(titles)):
+                names = [titles[n], titles[(n + 5) % len(titles)], "용역 보고회"]
+                want = [(names[k], days[k].isoformat(), hours[k], places[k]) for k in range(3)]
+                for mark in ("%d. ", "%d ", "%d) "):
+                    for form in ("{T}\n  {D} {H}\n  {P}\n - 내용 : 추진상황 보고", "{T}\n{D} {H}\n{P}", "{T}\n - 일시 : {D} {H}\n - 장소 : {P}", "{T} / {D} {H} / {P}", "{D} {H} {T} / {P}", "{T}({D} {H}, {P})"):
+                        for day in ("{0.month}. {0.day}.({1})", "{0.day}일({1})"):
+                            text = "\n".join(mark % (k + 1) + form.format(T=names[k], D=day.format(days[k], "월화수목금토일"[days[k].weekday()]), H=hours[k], P=places[k]) for k in range(3))
+                            for items in (W.parse_rough_plan(text, "", "", "", monday), W.read_plan(text.split("\n"), "문화교육국", monday)[0]):
+                                self.assertEqual([(i["title"], i.get("date"), i.get("time"), i.get("place")) for i in items], want, text)
+        items = W.parse_rough_plan("❶ 석탑 점검\n일시 : 1. 5.(화) 14:00\n내용 : 추진 내용\n  1. 10주년 기념 전시\n  2. 20명 위촉", "", "", "", self.MON)
+        self.assertEqual([v for _l, v in items[0]["lines"]], ["추진 내용", "1. 10주년 기념 전시", "2. 20명 위촉"])
+
+    def test_schedule_table_read_back(self):
+        """이 프로그램이 만든 주요일정 표를 고르거나 그 파일을 가져오면 같은 일정이 나온다"""
+        ev = [dict(date="2027-01-05", time="14:00", title="석탑 점검", place="미륵사지", dept="문화유산과", staff="", phone="", lines=[("참석", "국장님")]),
+              dict(date="2027-01-05", time="16:30", title="시민 간담회", place="시청 대회의실", dept="관광과", staff="", phone="", lines=[]),
+              dict(date="2027-01-07", time="종일", end_date="2027-01-10", title="유물 이송", place="국립익산박물관", dept="문화유산과", staff="", phone="", lines=[("참석", "국장님")]),
+              dict(date="2027-01-08", time="10:00", end_time="12:00", end_date="2027-01-09", title="해설사 교육", place="왕궁리유적", dept="문화예술과", staff="", phone="", lines=[]),
+              dict(date="2027-01-10", time="", title="용역 보고회", place="상황실", dept="", staff="", phone="", lines=[("참석", "국장님")])]
+
+        def rows(items):
+            return sorted((e["title"], e["date"], e.get("time") or "", e.get("place") or "", e.get("dept") or "", e.get("attend") or "", e.get("note") or "") for e in W.week_events(items, self.MON)[0])
+        want = rows([dict(e) for e in ev])
+        pkg = registry.load_form("weekly_schedule", ROOTS).render({"org": "문화교육국", "start": self.MON.isoformat(), "events": W.week_events([dict(e) for e in ev], self.MON)[0]})
+        cells = [own_text(p) for n in pkg.section_names() for p in pkg.xml(n).iter(HP + "p")]
+        table = cells[cells.index("날 짜"):]
+        tabs = []
+        for tr in next(t for t in pkg.xml(pkg.section_names()[0]).iter(HP + "tbl") if W._is_schedule_table(t)).findall(HP + "tr"):
+            tabs.append([""] * 7)
+            for tc in tr.findall(HP + "tc"):
+                tabs[-1][int(tc.find(HP + "cellAddr").get("colAddr"))] = ptext(tc)
+        tabs = ["\t".join(t) for t in tabs]
+        filled = [x for x in table if x.strip()]
+        for name, lines in (("고른 표", table), ("빈 줄 없이", filled), ("문서 전체", cells), ("머리줄 없이", filled[7:]), ("탭", tabs), ("탭, 머리줄 없이", tabs[1:])):
+            for items in self.both("\n".join(lines)):
+                self.assertEqual(rows(items), want, name)
+                self.assertEqual(len(items), len(ev), name)
+        self.assertEqual(rows(W.read_plan(W.plan_text_lines(pkg), "문화교육국", self.MON)[0]), want)                   # 표만 있는 파일
+        for whole in (cells, [x.replace("•", "?") for x in cells]):                                                 # 표만 있는 열린 문서
+            lines = W.doc_lines("\r\n".join(cells[:cells.index("날 짜")]), "\r\n".join(whole), "문화교육국")
+            self.assertEqual(rows(W.read_plan(lines, "문화교육국", self.MON)[0]), want)
+
+        for lines in (filled, tabs):                                                                                # 표를 아무 데서나 잘라 골라도 멈추거나 오류가 나지 않는다
+            for n in range(len(lines)):
+                for part in (lines[n:], lines[:n], lines[n:n + 1] * 3, lines[n:n + 2] + lines[-1:]):
+                    self.assertTrue(all(i["title"].strip() for items in self.both("\n".join(part)) for i in items), part)
+
+        plan = registry.load_form("weekly_plan", ROOTS).render({"org": "문화교육국", "items": [dict(e) for e in ev]})      # 계획과 표가 함께 있으면 한 번씩만
+        words = [own_text(p) for n in plan.section_names() for p in plan.xml(n).iter(HP + "p")]
+        for lines in (words + cells, cells + words):
+            for items in self.both("\n".join(lines)):
+                self.assertEqual([i["title"] for i in items], [e["title"] for e in ev])
+                self.assertEqual(rows(items), want)
 
     def test_lettered_lines_with_content(self):
         """'가. 1. 5.(화) 14:00 / 시청 / 위촉식' 아래에 내용 줄을 단 목록 — '나.' 도 따로 된 일정이다"""

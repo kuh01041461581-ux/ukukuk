@@ -159,9 +159,22 @@ def _split_time(line):
     t = _unmark(line)
     if not T.TIME_RE.match(t) or T.DATE_RE.search(t):
         return None
-    m = re.match(r"^((?:[\d\s:：~∼～\-–시분]|오전|오후)+)[\s,/]*(.*)$", t)
+    m = re.match(r"^((?:[\d\s:：~∼～\-–]|(?<=\d)[시분]|(?<=\d\s)[시분](?![가-힣])|오전|오후)+)[\s,/]*(.*)$", t)               # '10:00 시청' 의 '시' 는 시각이 아니다
     got = _only_time(m[1]) if m else None
     return (got[0], got[1], _trim(m[2])) if got else None
+
+
+def _put_clock(cur, line):
+    """날짜와 따로 '14:00' · '14:00, 미륵사지' 만 적은 줄을 그 일정의 시각(과 장소)으로 넣는다 → 넣었는지"""
+    tm = _split_time(line)
+    if not tm or cur.get("time") or cur["lines"] or tm[2] and (cur.get("place") or not _is_place(tm[2])):
+        return False
+    if "date" in cur:
+        cur.update({k: v for k, v in (("time", tm[0]), ("end_time", tm[1])) if v})
+    else:
+        cur["lines"].append(("시간", line.strip()[:len(line.strip()) - len(tm[2])].strip(" ,/")))
+    cur["place"] = cur.get("place") or tm[2]
+    return True
 
 
 def _join_time(item, lines):
@@ -814,9 +827,9 @@ def _has_when(line):
 def doc_lines(body, whole, org=None):
     """열려 있는 문서의 줄 목록: 본문만 훑은 글(body)에 전체 글(whole)의 국 이름표를 제자리에 끼운다.
     본문만 훑으면 표 안에 있는 이름표가 빠지고, 전체 글에는 주요일정 표의 칸 글까지 한 줄씩 섞여 있어 어느 하나만으로는 잘못 읽는다.
-    항목을 표 상자 안에 쓴 문서(본문에 일시가 없거나 전체 글에 더 많은 문서)는 전체 글을 쓴다."""
+    항목을 표 상자 안에 쓴 문서(본문에 일시가 없거나 전체 글에 더 많은 문서)나 주요일정 표만 있는 문서는 전체 글을 쓴다."""
     b, w = (body or "").splitlines(), (whole or "").splitlines()
-    if not any(T.DATE_RE.search(x) or _head(x) for x in b) or sum(map(_has_when, w)) > sum(map(_has_when, b)):
+    if not any(T.DATE_RE.search(x) and not _PERIOD_LINE.match(x.strip()) or _head(x) for x in b) or sum(map(_has_when, w)) > sum(map(_has_when, b)):
         return w if any(x.strip() for x in w) else b
 
     def keyed(lines):                                                   # 기호·빈칸은 두 방법이 다르게 읽을 수 있어 글자·숫자로만 견준다
@@ -859,10 +872,10 @@ def read_plan(lines, org, monday, every=False):
         lines = secs[key]
     elif secs:
         return [], list(secs)
-    plain, tables = _tables([x for x in lines if not _org_tag(x, names)], monday)
+    plain, table = _tables([x for x in lines if not _org_tag(x, names)], monday)
     items = _read_items(plain, monday)
-    if tables is not plain and not any(i.get("date") for i in items):       # 주요일정 표만 있는 문서. 계획이 함께 있으면 표는 보지 않는다(같은 일정이 두 번 들어가지 않게)
-        items = _read_items(tables, monday)
+    if table and not any(i.get("date") for i in items):                     # 주요일정 표만 있는 문서. 계획이 함께 있으면 표는 보지 않는다(같은 일정이 두 번 들어가지 않게)
+        items = [i for i in items if i.get("place") or i.get("lines")] + _read_items(table, monday)
     return items, []
 
 
@@ -962,6 +975,8 @@ def _finish(items, base=None):
         if got.get("date") and not got.get("time") and _HALF_DAY.fullmatch(got.get("when_note") or ""):      # '1. 5.(화) 오전' — 시간 칸에 적은 말 그대로
             got["time"] = got.pop("when_note")
         got["title"] = got["title"].strip() or (NO_TITLE if got.get("date") or got.get("place") or got["lines"] else "")
+        got = {k: v.replace(_GAP, "") if isinstance(v, str) else v for k, v in got.items()}
+        got["lines"] = [(l, v.replace(_GAP, "")) for l, v in got["lines"]]
         items[n] = got
     return [i for i in items if i["title"]]                               # '▶' 처럼 기호만 있던 줄은 일정이 아니다
 
@@ -1087,12 +1102,14 @@ def parse_plan_lines(lines, year=None, left=None):
             if "date" not in cur and _sure_date(body) and kv is None:    # '◦ 1. 5.(화) 14:00, 미륵사지'
                 _put_day(cur, body, year, placed(i))
                 tail = None
+            elif kv is None and _put_clock(cur, body):                   # 날짜 줄 다음의 '- 14:00'
+                tail = None
             elif kv is None:                                             # 이름 없는 '◦ 글' · '- 글' 줄도 버리지 않는다
-                if "date" in cur and not cur.get("place") and not cur["lines"] and _is_place(body) and not placed(i):
-                    cur["place"], tail = body, "place"                   # 일시 바로 다음의 '- 미륵사지'
+                if ("date" in cur or _sure_date(_unmark(next(iter(lines[i + 1:]), "")))) and not cur.get("place") and not cur["lines"] and _is_place(body) and not placed(i):
+                    cur["place"], tail = body, "place"                   # 일시 바로 다음이나 바로 앞의 '- 미륵사지'
                 elif (_who_line(body) or ("", ""))[1] and not cur["staff"]:
                     _set_who(cur, *_who_line(body))                      # '- 문화유산과 홍길동(5708)'
-                elif _wordy(body):
+                elif _wordy(body) or _only_time(body):
                     beside = _style(ln) == _style(owner) and len(ln) - len(ln.lstrip()) <= len(owner) - len(owner.lstrip())
                     label = label if _SUB_LINE.match(ln) and not beside else "내용"
                     _add_text(cur, label, body)
@@ -1412,13 +1429,31 @@ def _is_schedule_table(tbl):
 
 
 def plan_text_lines(pkg):
-    """hwpx 에서 문단 글을 차례로 (표 칸 안 포함) 뽑아 줄 목록으로. 주요일정 표는 뺀다(칸 글이 한 줄씩 일정 제목처럼 섞이지 않게)"""
-    out = []
+    """hwpx 에서 문단 글을 차례로 (표 칸 안 포함) 뽑아 줄 목록으로. 주요일정 표는 뺀다(칸 글이 한 줄씩 일정 제목처럼 섞이지 않게).
+    표 말고는 일시를 적은 줄이 없는 문서면 표의 줄을 칸마다 탭으로 나눠 제자리에 둔다"""
+    def rows(tbl):
+        for tr in tbl.findall(HP + "tr"):
+            cells = [""] * int(tbl.get("colCnt") or 0)
+            for tc in tr.findall(HP + "tc"):
+                at = int(tc.find(HP + "cellAddr").get("colAddr"))
+                cells += [""] * (at + 1 - len(cells))
+                cells[at] = " ".join(" ".join(own_text(p) for p in tc.iter(HP + "p")).split())
+            yield "\t".join(cells)
+    out = []                                                              # (줄, 표의 줄인지)
     for n in pkg.section_names():
         root = pkg.xml(n)
-        skip = {p for tbl in root.iter(HP + "tbl") if _is_schedule_table(tbl) for p in tbl.iter(HP + "p")}
-        out += [own_text(p) for p in root.iter(HP + "p") if p not in skip and own_text(p).strip()]
-    return out
+        inside = {}                                                       # 주요일정 표 안의 문단 → 그 표의 첫 문단이면 표의 줄들
+        for tbl in filter(_is_schedule_table, root.iter(HP + "tbl")):
+            ps = list(tbl.iter(HP + "p"))
+            inside.update(dict.fromkeys(ps, ()))
+            inside.update({p: list(rows(tbl)) for p in ps[:1]})
+        for p in root.iter(HP + "p"):
+            if p in inside:
+                out += [(x, True) for x in inside[p]]
+            elif own_text(p).strip():
+                out.append((own_text(p), False))
+    dated = any(_has_when(x) for x, table in out if not table)
+    return [x for x, table in out if not (table and dated)]
 
 
 # =========================================================== 주간업무계획 표지
@@ -1550,7 +1585,7 @@ def _day_line(line, base):
 
 def _when_text(line, base):
     """'1. 5.(화) 14:00' · '□ 1월 5일' · '[화요일 14:00]' · '1. 5.(화), 7.(목) 14:00' 처럼 날짜(와 시각)만 적은 줄 → 그 글 / 아니면 ''"""
-    s = in_week(_EDGE.sub("", line), base)
+    s = in_week(_EDGE.sub("", _unmark(line)), base)
     w = T.read_when(s, base) if (len(s) > 3 or re.fullmatch(r"\d/\d", s)) and _starts_with_date(s) else None
     return s if w and (not (w["rest"] or w["raw"] or w["place"]) or _days_end(s) == len(s)) else ""
 
@@ -1593,6 +1628,19 @@ def _days_first(lines, base, doc=False):
         return lines[:full[1]] + _days_first(lines[full[1]:], base, doc)
     if len(full) < 2 or not whens[full[0]]:
         return lines
+    apart = [a for a, b in zip(full, full[1:]) if whens[a] and not T.TIME_RE.search(whens[a]) and _only_time(_unmark(lines[b]))]
+    if apart:                                                             # '1. 5.(화)' 아래에 '14:00' 만 적고 그 아래에 제목
+        out, day, last, hour = [], "", 0, False                          # hour: 이 날짜는 시각을 제목보다 먼저 적었는지
+        for k, x in enumerate(lines):
+            if day and _only_time(_unmark(x)) and (hour or out[last] == day):
+                out = out[:last] if out[last] == day else out
+                x, hour = day + " " + _unmark(x), True
+            elif whens[k]:
+                day, hour = T.TIME_RE.split(whens[k])[0].strip(), bool(T.TIME_RE.search(whens[k]))
+                x = x if hour else day
+            last = len(out) if x.strip() else last
+            out.append(x)
+        return _days_first(out, base, doc)
     i, nxt, timed = full[0], lines[full[1]], bool(T.TIME_RE.search(whens[full[0]]))
 
     def own_date(block):
@@ -1609,7 +1657,8 @@ def _days_first(lines, base, doc=False):
     form = [k for k in full if _NUM_SYM.match(lines[k])]                  # '❶ 제목' 서식 — 날짜 줄마다 바로 아래에 '❶ 14:00 석탑 점검' 을 늘어놓은 글은 아니다
     if form and all(T.TIME_RE.search(lines[k]) for k in form) and all(b in form for a, b in zip(full, full[1:] + [None]) if whens[a]):
         form = []
-    if form or own_date(lines[i + 1:j]) or only and (work or doc and not timed) or room or again:
+    clocks = not timed and any(_split_time(lines[k]) for k in full[2:])                                      # 날짜 · 제목 · 시각을 한 줄씩 적은 일정 하나
+    if form or own_date(lines[i + 1:j]) or only and (work or doc and not (timed or clocks)) or room or again:
         return _days_first(_drop_lead(lines[full[1] + 1 if room or spot and (again or own_date(lines[i + 1:j])) else i + 1:], base), base, doc)
     out = []
     while i < len(lines):
@@ -1626,17 +1675,23 @@ def _days_first(lines, base, doc=False):
         if timed and not placed and names[1:2] == [names[0] + 1] and _ROOM.search(block[names[0]]) and not _is_place(block[names[1]].strip()):
             block[names[0]:names[1] + 1] = [block[names[1]], block[names[0]]]                                 # 장소를 제목보다 먼저 적었다
         out += block[:names[0]]
-        prev = None                                                       # 바로 앞의 제목 줄
+        prev = when = None                                                # 바로 앞의 제목 줄 · 시각을 아직 못 본 '일시 : 1. 5.(화)' 의 자리
         for k in range(names[0], len(block)):
             x = block[k]
             text = _unmark(x)
-            if k in names and prev is not None and not placed and (_is_place(text) or timed and _style(x) == (False, "") and len(text) <= 24):
+            clock = when and _split_time(x)
+            if clock and (not clock[2] or _is_place(clock[2])):            # 제목 아래에 '14:00' · '14:00, 미륵사지' 만 적은 줄
+                out[when] += " " + (clock[0] + (" ~ " + clock[1] if clock[1] else "") if clock[2] else text)
+                out += ["장소 : " + clock[2]] if clock[2] else []
+                prev, when = None if clock[2] else prev, None
+            elif k in names and prev is not None and not placed and (_is_place(text) or timed and _style(x) == (False, "") and len(text) <= 24):
                 out.append("장소 : " + text)                               # 제목 바로 다음 줄의 장소
                 prev = None
             elif k in heads:
                 title, _s, place = text.partition(" / ")
                 title, place = (title, place) if place else _cut_place(title)
                 got = [] if timed else _dated(text, day, base)
+                when = None if got or timed else len(out) + 2
                 out += got or ["", chr(0x2776) + " " + title, "일시 : " + day] + (["장소 : " + place] if place else [])
                 prev = None if (got[-1].startswith("장소 : ") if got else place) else k
             else:
@@ -1655,6 +1710,10 @@ _HEAD_CELLS = set(_COLS)
 
 def _fits(kind, t, base):
     """칸의 글이 그 종류의 칸(_COLS)에 적을 만한 말인지"""
+    if t[:1] == "•":                                                      # 이 프로그램의 표는 일정명 앞에 '•' 를 단다
+        return kind == "title"
+    if re.fullmatch(r"(?:국장님?|시장님?|부시장님?)?\s*(?:참석|불참)(?:\s*예정)?", t):
+        return kind in ("boss", "guest", "note", "text")
     if kind == "day":
         return bool(_when_text(t, base)) or len(t) <= 12 and bool(_VAGUE.search(t))
     hour = bool(_only_time(t) or _HALF_DAY.fullmatch(t))
@@ -1673,16 +1732,16 @@ def _fits(kind, t, base):
 def _grid(cells, cols, base):
     """차례로 늘어놓은 칸들을 머리 칸(cols)의 차례에 맞춰 줄로 묶는다 → [{칸 번호: 글}]. 빈 글은 빈 칸이다"""
     rows, last = [{}], -1
-    for t in cells:
+    for n, t in enumerate(cells):
         if not t:
             last += 1
             continue
         if rows[-1] and re.fullmatch(r"\(.*\)", t):                       # '1.5.' 아래의 '(화)' · 제목 아래의 '(2차)'
             rows[-1][max(rows[-1])] += t
             continue
-        c = next((n for n in range(last + 1, len(cols)) if _fits(cols[n], t, base)), None)
-        if c is None:
-            c = next((n for n in range(len(cols)) if _fits(cols[n], t, base)), None)
+        c = next((k for k in range(last + 1, len(cols)) if _fits(cols[k], t, base)), None)
+        if c is None or cols[c] == "note" and cols[0] == "title" and _fits("title", t, base) and any(_fits("day", x, base) for x in cells[n + 1:n + 2]):      # 날짜 바로 앞은 다음 일정의 제목
+            c = next((k for k in range(len(cols)) if _fits(cols[k], t, base)), None)
             if c is None:
                 if rows[-1]:
                     rows[-1][max(rows[-1])] += " " + t
@@ -1693,21 +1752,43 @@ def _grid(cells, cols, base):
     return rows
 
 
-def _tables(lines, base):
-    """주요일정 표에서 옮겨 온 글 — '날짜 · 시간 · 일정명 · 장소 …' 머리 칸이 한 줄에(탭으로 나뉘어) 있거나 한 줄에 하나씩 이어진 곳부터 표 끝까지 — 을 찾는다
-    → (표를 뺀 줄들, 표를 '❶ 제목 / 일시 : …' 줄들로 바꾼 줄들). 표가 없으면 둘 다 받은 그대로"""
+def _fill_days(lines, base):
+    """머리줄 없이 옮겨 온 표의 줄(탭으로 나뉜 칸): 합친 날짜 칸 — 첫 칸이 빈 줄 — 에 위 줄의 날짜를 적고, 날짜나 '비고' 만 있는 줄은 뺀다"""
+    out, day = [], ""
+    for x in lines:
+        cs = [c.strip() for c in x.split("\t")]
+        some = [c for c in cs if c]
+        if len(cs) > 3 and some:
+            day = cs[0] if _when_text(cs[0], base) else "" if cs[0] else day
+            if len(some) == 1 and (day and cs[0] or re.sub(r"\s", "", some[0]) == "비고"):
+                continue
+            if day and not cs[0]:
+                x = (T.TIME_RE.split(day)[0].strip() if any(map(_only_time, cs)) else day) + x
+        elif some:
+            day = ""
+        out.append(x)
+    return out
+
+
+_OWN_HEAD = "날짜 시간 일정명 장소 주관부서 국장님 비고".split()                                                              # 이 프로그램이 만든 표의 머리 칸
+
+
+def _cells(line):
+    """표에서 옮겨 온 한 줄 → 칸들(탭 · '|' · ' / ' 로 나뉜 줄). 칸이 하나뿐이면 []"""
+    cs = line.split("\t") if "\t" in line else re.split(r"[|｜│]", line.strip().strip("|｜│")) if re.search(r"[|｜│]", line) else re.split(r"\s+/\s+", line)
+    return [c.strip() for c in cs] if len(cs) > 1 else []
+
+
+def _table(lines, base):
+    """첫 주요일정 표 — '날짜 · 시간 · 일정명 · 장소 …' 머리 칸이 한 줄에 있거나 한 줄에 하나씩 이어진 곳부터 표 끝까지 — 를 찾는다
+    → (표가 시작하는 줄 번호, 칸 종류들, 표의 줄들 [{칸 번호: 글}], 표 다음의 줄 번호) / 없으면 None"""
     flat = [re.sub(r"\s", "", x) for x in lines]
     full = [k for k, x in enumerate(flat) if x]
-
-    def split(x):
-        cs = [c.strip() for c in (x.split("\t") if "\t" in x else re.split(r"[|｜│]", x.strip().strip("|｜│")) if re.search(r"[|｜│]", x) else re.split(r"\s+/\s+", x))]
-        return cs if len(cs) > 1 else []
 
     def run(n):                                                           # full[n] 부터 이어지는 머리 칸 줄의 수
         return next((m for m in range(n, len(full)) if flat[full[m]] not in _COLS), len(full)) - n
     for n, k in enumerate(full):
-        cs = split(lines[k])
-        names = [re.sub(r"\s", "", c) for c in cs]
+        names = [re.sub(r"\s", "", c) for c in _cells(lines[k])]
         wide = len(names) > 2 and all(c in _COLS for c in names)
         if not wide:
             names = [flat[x] for x in full[n:n + run(n)]] if flat[k] in _COLS else []
@@ -1716,19 +1797,26 @@ def _tables(lines, base):
             cols[cols.index("text")] = "title"
         if len(cols) > 2 and "day" in cols and "title" in cols:
             break
-    else:
-        return lines, lines
+    else:                                                                 # 이 프로그램이 만든 표를 머리줄 없이 골랐는지
+        rows, head = [[c.strip() for c in lines[k].split("\t")] for k in full], []
+        if len(full) > 2 and re.fullmatch(r"\d{1,2}\.\d{1,2}\.", flat[full[0]]) and re.fullmatch(r"\([월화수목금토일]\)", flat[full[1]]):      # 날짜 칸이 두 줄
+            head = _OWN_HEAD
+        elif rows and len(rows[0]) == len(_OWN_HEAD) and all(len(r) == len(_OWN_HEAD) and all(not r[c] or _fits(_COLS[_OWN_HEAD[c]], r[c], base) for c in (0, 1, 5))
+                                                             or not any(r[1:]) and re.sub(r"\s", "", r[0]) == "비고" for r in rows):
+            head = ["\t".join(_OWN_HEAD)]
+        got = _table(head + lines, base) if head else None
+        return (0, got[1], got[2], got[3] - len(head)) if got and got[3] > len(head) else None
     end = len(lines)
     if wide:
         rows = []
         for m in range(k + 1, len(lines)):
-            cs = split(lines[m])
+            cs = _cells(lines[m])
             if not cs and flat[m]:
                 end = m
                 break
             grid = [{c: t for c, t in enumerate(cs) if t}] if len(cs) == len(cols) else [r for r in _grid(cs, cols, base) if r]
             if len(grid) > 1:                                             # 머리 칸과 차례가 다른 표
-                return lines, lines
+                return None
             rows += grid
     else:
         body = full[n + len(cols):]
@@ -1737,30 +1825,43 @@ def _tables(lines, base):
             if flat[x] == "비고" or _NUM_SYM.match(lines[x]) or when or run(n + len(cols) + m) > 2:
                 end = body[m - 1] if when and m else x                    # '일시 : …' 앞줄은 표 다음에 적은 일정의 제목
                 break
-        cells = [re.sub(r"^\s*[•·∙◦▸‣*]\s*(?=\S)", "", x).strip() for x in lines[body[0] if body else end:end]]
+        cells = [re.sub(r"^\?\s+(?=\S)", "• ", x.strip()) for x in lines[body[0] if body else end:end]]            # 한글이 '•' 를 '?' 로 바꿔 줄 때가 있다
+        plain = [re.sub(r"^[•·∙◦▸‣*]\s*(?=\S)", "", x) for x in cells]
+        if any(x[:1] == "•" and (_is_place(p) or any(_fits(kind, p, base) for kind in ("day", "time", "dept"))) for x, p in zip(cells, plain)):      # 칸마다 '•' 를 단 표
+            cells = plain
+        cells = [x if x[:1] == "•" else p for x, p in zip(cells, plain)]
 
         def score(rows):
             named = [cols.index("title") in r for r in rows if set(r) - {cols.index("day")}]
             return 2 * sum(named) - len(named)
         rows = max(_grid(cells, cols, base), _grid([c for c in cells if c], cols, base), key=score)
-        end += 1 if end < len(lines) and flat[end] == "비고" else 0
-    out, day = [], ""
-    for r in rows:
-        got = {}
-        for c, t in sorted(r.items()):
-            got.setdefault(cols[c], []).append(re.sub(r"^[•·∙]\s*", "", t))
-        one = {kind: ts[0] for kind, ts in got.items()}
-        hour, till = one.get("time", ""), re.match(r"[~∼～]\s*" + T.DATE_RE.pattern, one.get("note", ""))
-        day = one.get("day") or (T.DATE_RE.search(day)[0].strip() if hour and T.TIME_RE.search(day) and T.DATE_RE.search(day) else day)      # 합친 칸의 날짜
-        if not one.get("title"):
-            continue
-        when = " ".join(x for x in (day, "" if T.TIME_RE.search(day) else hour, till[0] if till else "") if x)
-        note = one.get("note", "")[till.end():].strip(" ,") if till else one.get("note", "")
-        out += ["", chr(0x2776) + " " + one["title"]] + ["%s : %s" % x for x in (
-            ("일시", when), ("장소", one.get("place")), ("주관부서", one.get("dept")), ("담당자", one.get("name")),
-            ("참석", "국장님" if one.get("boss") and "불참" not in one["boss"] else ""), ("참석", one.get("guest")), ("비고", note)) if x[1]] + ["내용 : " + t for t in got.get("text", ())]
-    rest = _tables(lines[end:], base)
-    return lines[:k] + rest[0], lines[:k] + out + ([""] if out else []) + rest[1]
+    return k, cols, rows, end + (1 if end < len(lines) and flat[end] == "비고" else 0)
+
+
+def _tables(lines, base):
+    """주요일정 표에서 옮겨 온 부분을 가른다 → (표를 뺀 줄들, 표의 줄마다 '❶ 제목 / 일시 : …' 로 바꾼 줄들)"""
+    plain, out = [], []
+    while True:
+        found = _table(lines, base)
+        if not found:
+            return plain + _fill_days(lines, base), out
+        start, cols, rows, end = found
+        plain, lines, day = plain + lines[:start], lines[end:], ""
+        for r in rows:
+            got = {}
+            for c, t in sorted(r.items()):
+                got.setdefault(cols[c], []).append(re.sub(r"^[•·∙]\s*", "", t))
+            one = {kind: ts[0] for kind, ts in got.items()}
+            hour, till = one.get("time", ""), re.match(r"[~∼～]\s*" + T.DATE_RE.pattern, one.get("note", ""))
+            day = one.get("day") or (T.DATE_RE.search(day)[0].strip() if hour and T.TIME_RE.search(day) and T.DATE_RE.search(day) else day)      # 합친 칸의 날짜
+            if not one.get("title"):
+                continue
+            when = ["" if T.TIME_RE.search(day) else hour, till[0] if till else ""]
+            when = " ".join(x for x in [day] + (when if _only_time(hour) and not _only_time(hour)[1] else when[::-1]) if x)          # '1.7.(목) ~ 1. 10.(일) 종일'
+            note = one.get("note", "")[till.end():].strip(" ,") if till else one.get("note", "")
+            out += ["", chr(0x2776) + " " + one["title"]] + ["%s : %s" % x for x in (
+                ("일시", when), ("장소", one.get("place")), ("주관부서", one.get("dept")), ("담당자", one.get("name")),
+                ("참석", "국장님" if one.get("boss") and "불참" not in one["boss"] else ""), ("참석", one.get("guest")), ("비고", note)) if x[1]] + ["내용 : " + t for t in got.get("text", ())]
 
 
 _VAGUE = re.compile(r"매\s*[주월일]|격주|미정|추후|별도|수시|상시|연중|협의\s*중|조율\s*중|[초중하]순")                                # 날짜를 정하지 않은 일정의 날짜 칸
@@ -1823,7 +1924,7 @@ def _rows(lines, base):
     번호 달린 제목이 따로 있거나 다른 제목 아래에 '- ' 로 적은 줄(그 행사의 세부 일정)은 그대로 둔다."""
     cells = {}
     for k, x in enumerate(lines):
-        cs = [c for c in _CELL.split(_unmark(x).strip()) if c]
+        cs = [re.sub(r"^[•∙◦▸‣]\s*(?=\S)", "", c) for c in _CELL.split(_unmark(x).strip()) if c]
         cs = cs[1:] if cs and cs[0].isdigit() else cs
         if len(cs) > 1 and not _field(x):
             cells[k] = cs
@@ -2047,6 +2148,8 @@ def _tidy(lines, base):
         day = _when_text(next(filter(None, m.groups()[1:6])), base) if m else ""
         if day:
             x = m[1] + day + " " + m[7]
+        elif _when_text(x, base):
+            x = in_week(x, base)                                          # '5일(화)' · '화요일' 만 적은 줄
         if not _label_parts(x) and not T.DATE_RE.search(x) and not _OTHER_WEEK.search(x) and not (known and _sub(x)):              # 다른 날짜가 있는 글의 '- 수요일 10:00 공연' 은 내용
             x = _DAY_TIME.sub(lambda m: in_week(m[1] + "요일 " if m[1] else m[0], base), x)
         out.append(x)
@@ -2073,8 +2176,89 @@ def _top_marks(lines, base):
     return [x[cut.get(k, 0):] for k, x in enumerate(lines)]
 
 
+_GAP = "\u2060"                                                           # 읽는 동안 번호와 뒤의 숫자를 가르는, 보이지 않는 글자
+_NOT_COUNT = re.compile(r"\d{1,2}(?:부터|까지|에|자|경|쯤|오전|오후|낮|밤|저녁|새벽|아침|이후|이전|현재|기준|[화수목금토](?:요일)?)(?![가-힣])")      # '1. 5부터' · '1. 5화' 의 5 는 날
+
+
+def _part_marks(lines, base):
+    """'1. 10주년 기념식' · '1. 9일(화) 14:00 석탑 점검' 의 번호가 뒤의 숫자와 붙어 날짜(1월 10일)로 읽히지 않게 사이에 _GAP 을 넣는다(_finish 에서 뺀다).
+    '1 10주년 기념식' · '2 석탑 점검' 처럼 점 없이 이어지는 번호에는 점을 찍는다"""
+    out, runs = list(lines), {}
+    for k, x in enumerate(lines):
+        m = re.match(r"^(\s*)(\d{1,2})\s+(?=\S)", x)
+        if m:
+            seen = runs.setdefault(m[1], [[]])
+            if int(m[2]) == 1:
+                seen.append([])
+            if int(m[2]) == len(seen[-1]) + 1:
+                seen[-1].append((k, m))
+    for seen in [s for ss in runs.values() for s in ss if len(s) > 1 and any(lines[k][m.end()].isdigit() for k, m in s)]:
+        for k, m in seen:
+            out[k] = m[1] + m[2] + ". " + lines[k][m.end():]
+    marks = [re.match(r"^(\s*)(\d{1,2})\.\s+", x) for x in out]
+    used = {(m[1], int(m[2])) for m in marks if m}
+    for k, m in enumerate(marks):
+        if not m:
+            continue
+        n, rest = int(m[2]), out[k][m.end():]
+        listed = {(m[1], n - 1), (m[1], n + 1)} & used                     # 앞뒤 번호가 있다
+        day = re.match(r"(\d{1,2})\s*(월(?![가-힣])|일(?![가-힣]))?", rest)
+        listed = listed or re.match(r"\d{1,2}\s*일\s*\(", rest) and in_week(re.match(r"[^)]*\)?", rest)[0], base) != re.match(r"[^)]*\)?", rest)[0]      # 그 주의 '7일(목)'
+        monday = day and day[2] == "월" and isinstance(base, datetime.date) and (n, int(day[1])) == (T.week_monday(base).month, T.week_monday(base).day)      # '1. 4월 14:00' 은 1월 4일 월요일
+        if listed or n == 1 if day and day[2] == "일" else re.match(r"\d{1,2}[가-힣]", rest) and not _NOT_COUNT.match(rest) and (listed or not monday):
+            out[k] = m[0] + _GAP + rest
+    return out
+
+
+_CELL_NAME = re.compile(r"[가-힣](?:[\s·ㆍ/,]*(?:및\s*)?[가-힣]){1,7}")
+_MORE_NAMES = re.compile(r"[가-힣]{0,4}(?:내용|대상|인원|예산|방법|개요|계획|사항|효과|규모|목적|배경|문의처?|사업비|후원|협조|경과|현황)")
+
+
+def _cell_name(line):
+    """'일시' · '장 소 :' · '참석대상' 처럼 항목 이름만 적은 줄 → (표준이름, 빈칸을 뺀 이름) — 모르는 이름은 'more' / 아니면 None"""
+    t = re.sub(r"\s*[:：]\s*$", "", _MARKS.sub("", line).strip())
+    if not _CELL_NAME.fullmatch(t):
+        return None
+    flat = re.sub(r"\s", "", t)
+    lab = _label_parts(flat + " : .")
+    return (lab[0], flat) if lab else ("more", flat) if _MORE_NAMES.fullmatch(flat) and not re.search(r"[가-힣]{2}\s", t) else None
+
+
+def _label_cells(lines, base):
+    """행사개요 표에서 옮겨 온 글처럼 '일시' 아래 줄에 '1. 5.(화) 14:00' 을 적은 글을 '일시 : 1. 5.(화) 14:00' 한 줄로 잇는다"""
+    names = [_cell_name(x) if x.strip() else None for x in lines] + [None]
+    first = next(filter(None, names), None)                              # 일정마다 맨 먼저 적은 이름
+    if not first:
+        return lines
+
+    def title(k):
+        """다음 일정의 제목 줄인지: 바로 아래에 맨 먼저 적은 이름이 다시 나온다"""
+        return first[0] != "title" and names[k + 1] == first and not names[k] and not re.match(r"\s*[(（※*]", lines[k])
+    pairs = [k for k in range(len(lines) - 1) if names[k] and lines[k + 1].strip() and not names[k + 1] and not title(k + 1)]
+    kinds = {names[k][0] for k in pairs}
+    sure = [k for k in pairs if names[k][0] in ("when", "whenplace") and (T.DATE_RE.match(_unmark(lines[k + 1])) or in_week(lines[k + 1], base) != lines[k + 1])]
+    if not sure or len(kinds) < 2 and (not any(x.strip() for x in lines[:sure[0]]) or names[sure[0]][1] in ("일정", "기한")):
+        return lines
+    out, inside = [], False                                              # inside: 값 칸이 이어지는지
+    for k, x in enumerate(lines):
+        value = re.sub(r"^\s*[◦○ㅇ∘ㆍ▸‣▪·•*\-–—]\s*", "", x).strip()
+        if k - 1 in pairs:
+            out[-1] += " : " + value
+            inside = True
+        elif names[k]:
+            if k in pairs:
+                out.append(re.sub(r"\s*[:：]\s*$", "", x))
+        elif inside and value and not title(k):
+            out.append(" - " + value)
+        else:
+            out += ["", x] if inside and value else [x]
+            inside = False
+    return out
+
+
 def _arrange(lines, base, doc=False):
     """글 줄 → 머리글을 빼고 '제목 다음에 일시·장소' 차례로 고른 줄. '문서' 와 '선택' 이 함께 쓴다"""
+    lines = _part_marks(_label_cells(lines, base), base)
     lines = _top_marks(_sub_numbers(_ungroup(_tidy(_dedent(_plain_depts(lines, base), base, True), base), base)), base)
     return _days_first(_drop_lead(_rows([y for x in lines for y in _split_fields(x)], base), base), base, doc)
 
@@ -2418,7 +2602,7 @@ def parse_loose_plan(lines, dept="", staff="", phone="", year=None):
         if nxt and cur and cur.get("place") and (_field(nxt[0]) or ("",))[0] == "place" and not _BULLET_LINE.match(lines[idx]):
             return True
         has_more = bool(cur and (cur.get("place") or cur["lines"]))      # 장소가 아직 없으면 날짜 다음의 짧은 줄은 장소로 본다
-        return has_more and len(nxt) > 1 and _name_line(nxt[0]) and when_line(nxt[1])
+        return has_more and len(nxt) > 1 and (_name_line(nxt[0]) or bool(cur.get("place")) and _is_place(_unmark(nxt[0]))) and when_line(nxt[1])
 
     def new_title(idx):
         """앞 항목의 일시·장소·내용 다음에 맨 앞에서 시작하는 줄이 새 제목인지(앞 항목에 일시가 없어도)"""
@@ -2466,13 +2650,7 @@ def parse_loose_plan(lines, dept="", staff="", phone="", year=None):
             continue
         if lab and cur is None and (colon or lab[0] in ("when", "whenplace")):
             new_item(NO_TITLE)                                # 제목 없이 '일시 : …' 부터 적은 글
-        tm = _split_time(ln)
-        if tm and cur is not None and not cur.get("time") and not cur["lines"] and (tm[2] == "" or not cur.get("place") and _is_place(tm[2])):
-            if "date" in cur:                                 # '1. 5.(화) 석탑 점검' 다음 줄의 '14:00, 미륵사지'
-                cur.update({k: v for k, v in (("time", tm[0]), ("end_time", tm[1])) if v})
-            else:
-                cur["lines"].append(("시간", ln[:len(ln) - len(tm[2])].strip(" ,/")))
-            cur["place"] = cur.get("place") or tm[2]
+        if cur is not None and _put_clock(cur, ln):           # '1. 5.(화) 석탑 점검' 다음 줄의 '14:00, 미륵사지'
             blank_before = False
             continue
         if cur is not None and not any_field and not cur.get("place") and [l for l, _v in cur["lines"]] == ["시간"] and _is_place(ln):
@@ -2561,13 +2739,23 @@ def parse_loose_plan(lines, dept="", staff="", phone="", year=None):
 
 
 def parse_rough_plan(text, dept="", staff="", phone="", year=None):
-    """선택한 글 → 항목: 엄격한 서식(❶ 제목(부서 담당자) + ◦ 일시 : …)이면 그대로, 아니면 제목 기준으로 느슨하게 읽는다"""
-    lines = _arrange(_tables(clean_plan_lines((text or "").replace("\r", "").split("\n")), year)[1], year)
-    left = []
-    strict = parse_plan_lines(lines, year, left)
-    if strict and not left and (any(map(_NUM_SYM.match, lines)) or sum(1 for it in strict if it.get("date") or it.get("place")) * 2 >= len(strict)):
-        return strict
-    return parse_loose_plan(lines, dept, staff, phone, year)
+    """선택한 글 → 항목: 엄격한 서식(❶ 제목(부서 담당자) + ◦ 일시 : …)이면 그대로, 아니면 제목 기준으로 느슨하게 읽는다.
+    주요일정 표가 함께 있으면 표에만 있는 일정을 뒤에 더한다"""
+    def read(lines):
+        lines, left = _arrange(lines, year), []
+        strict = parse_plan_lines(lines, year, left)
+        if strict and not left and (any(map(_NUM_SYM.match, lines)) or sum(1 for it in strict if it.get("date") or it.get("place")) * 2 >= len(strict)):
+            return strict
+        return parse_loose_plan(lines, dept, staff, phone, year)
+    plain, table = _tables(clean_plan_lines((text or "").replace("\r", "").split("\n")), year)
+    items = read(plain)
+    if table:
+        if not any(i.get("date") for i in items):                         # 표 위의 제목·기간 줄
+            items = [i for i in items if i.get("place") or i.get("lines")]
+        names = [re.sub(r"\W", "", i["title"]) for i in items]
+        times = {(i["date"], i["time"]) for i in items if i.get("date") and i.get("time")}
+        items += [i for i in read(table) if not any(re.sub(r"\W", "", i["title"]) in n for n in names) and (i.get("date"), i.get("time")) not in times]
+    return items
 
 
 def schedule_file_name(org, monday):

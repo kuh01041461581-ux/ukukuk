@@ -665,7 +665,7 @@ class WeeklyTab(ttk.Frame):
             items, _ = weekly.read_plan(lines, self.org(), self.monday, every=True)
         if not items:
             messagebox.showinfo("가져오기", "일정 제목을 찾지 못했어요. 제목 줄 앞에 1 · 2 · ① 같은 번호 기호를 달고, 아래 줄에 일시·장소를 적어 주세요\n"
-                                "(주요일정 표만 있는 문서는 읽지 못해요. 주간업무계획 문서에서 가져와 주세요)")
+                                "(주요일정 표는 '날짜 · 시간 · 일정명 · 장소' 머리줄까지 있어야 읽을 수 있어요)")
             return
         have = {(i.get("date"), i.get("time"), i.get("title")) for i in self.data["items"]}
         added = 0

@@ -78,7 +78,10 @@ def parse_date(s, today=None):
     if not m:
         raise ValueError("날짜를 읽을 수 없어요: %r" % s)
     if m[1]:
-        return datetime.date(_year(m[1]), int(m[2]), int(m[3]))
+        try:
+            return datetime.date(_year(m[1]), int(m[2]), int(m[3]))
+        except ValueError:
+            raise ValueError("없는 날짜예요: %d. %d. %d." % (_year(m[1]), int(m[2]), int(m[3]))) from None
     return near_date(int(m[2]), int(m[3]), today)
 
 

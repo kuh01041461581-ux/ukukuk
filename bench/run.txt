@@ -1,6 +1,7 @@
 # 폴더  모드  인자
-new games steps=420,every=3,1.6@0,shots
 new games steps=600,every=1,0.93@0
-new shots scale=1.6
+base games steps=600,every=1,0.93@0
+new games steps=9000,every=15,0.93@0
+new games steps=420,every=3,1.6@0,shots
+new shots scale=1.6,only=suika+golf+hall
 new wins
-new tarot all

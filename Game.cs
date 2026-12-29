@@ -154,7 +154,7 @@ internal abstract class MiniGame
 	internal static float PS;   // 지금 그리는 화면 배율 (0이면 시스템 배율)
 	private static readonly Dictionary<string, Bitmap> txtCache = new Dictionary<string, Bitmap>();
 	public static readonly Dictionary<string, string> IconSpr = new Dictionary<string, string> {
-		{"catch","ms_pr_glove"},{"jump","ms_pet_jumpup0"},{"bat","ms_bat0"},{"tower2","ms_planks"},{"kick","ms_n_sball"},{"cover","ms_g_pistol"},{"golf","ms_golf_sw0"},
+		{"jump","ms_pet_jumpup0"},{"bat","ms_bat0"},{"kick","ms_n_sball"},{"cover","ms_g_pistol"},{"golf","ms_golf_sw0"},
 		{"rtd","ms_am_fire1"},{"hall","ms_ow_cert"},{"kart","ms_kart_me0"},{"volley","ms_vb_m0"},{"time","ms_tm0"},{"memory","ms_mem"},{"type","ms_ty0"},{"shoot","ms_sh0"},
 		{"hoop","ms_bk_s0"},{"bowl","ms_bwp0"},{"sling","ms_rk"},{"mole","ms_m_mo1"},{"archery","ms_ar_tgt"},{"climb","ms_cp_carab"},{"ice","ms_blk_ice"},{"curl","ms_m_cl_red"},
 		{"run","ms_rn0"},{"flap","ms_pet_fly0"},{"surv","ms_emg0"},{"complaint","ms_of_tel"},{"stamp","ms_fo_stamp"} };
@@ -1044,8 +1044,10 @@ internal sealed class SuikaGame : MiniGame
 	public override void Reset() { if (faces == null) faces = Program.GameFaces(10); fs.Clear(); rgs.Clear(); Score = 0; Over = false; cool = 0.3f; overT = 0; cur = Rnd.Next(4); next = Rnd.Next(4); dropX = W / 2f; }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
-		using (SolidBrush b = new SolidBrush(Col[9])) g.FillEllipse(b, cx - 18, cy - 18, 36, 36);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(240, 90, 100))) g.FillEllipse(b, cx - 12, cy - 12, 24, 24);
+		foreach (float[] o in new[] { new[] { 0f, 13f, -12f, 9f }, new[] { 1f, -15f, -13f, 6.5f }, new[] { 4f, -2f, 3f, 17f } })
+		{
+			int lv = (int)o[0]; float r = o[3]; Color c = Col[lv]; Image im = lv == 4 ? Mascot : null; Art.Put(g, "icorb" + lv, cx + o[1] - r, cy + o[2] - r, r * 2, r * 2, (q, w, h) => { Art.OrbBack(q, w, h, c); if (im != null) { float hh = h * 0.84f, ww = hh * im.Width / im.Height; q.DrawImage(im, new RectangleF((w - ww) / 2f, (h - hh) / 2f + 0.6f, ww, hh)); } Art.Orb(q, w, h, c); });
+		}
 	}
 	private void Drop() { if (cool > 0 || Over) return; fs.Add(new Fr { X = dropX, Y = 70, R = Rad[cur], Lv = cur }); cur = next; next = Rnd.Next(Score > 500 ? 5 : 4); cool = 0.55f; Sfx.Play("thud_soft"); }
 	public override void Click(float x, float y) { dropX = Clamp(x, L + Rad[cur], Rr - Rad[cur]); Drop(); }
@@ -1167,8 +1169,7 @@ internal sealed class TowerGame : MiniGame
 	}
 	public override void Icon(Graphics g, float cx2, float cy)
 	{
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(190, 186, 176)))
-			for (int i = 0; i < 4; i++) g.FillRectangle(b, cx2 - 20 + i * 3, cy + 16 - i * 10, 40 - i * 6, 9);
+		for (int i = 0; i < 4; i++) { int sd = i; float w0 = 42f - i * 7f; Color c = i % 2 == 0 ? Color.FromArgb(206, 199, 188) : Color.FromArgb(186, 178, 170); Art.Put(g, "icslab" + i, cx2 - w0 / 2f + (i == 2 ? 1.6f : 0f), cy + 7.5f - i * 9.6f, w0, 11f, (q, w, h) => Art.Slab(q, w, h, c, sd)); }
 	}
 	private float SumH() { float s = 0; foreach (Ly l in st) s += l.H; return s; }
 	private float HeldX() { return Clamp(craneX - nw / 2f, 6f, W - 6f - nw); }

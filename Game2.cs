@@ -210,8 +210,8 @@ internal sealed class Game2048 : MiniGame
 	public override void Click(float x, float y) { if (x > 292 && x < 392 && y > 96 && y < 126) Undo(); }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
-		using (GraphicsPath p = Gfx.Round(new RectangleF(cx - 20, cy - 18, 40, 36), 8)) using (SolidBrush br = new SolidBrush(Color.FromArgb(244, 190, 90))) g.FillPath(br, p);
-		Txt(g, "2048", 9f, 2, Color.White, cx - 20, cy - 12, 40, 24, StringAlignment.Center);
+		Art.Put(g, "ic2048", cx - 20f, cy - 19f, 40f, 40f, (q, w, h) => Art.Gel(q, w, h, 9f, Color.FromArgb(244, 176, 62)));
+		Txt(g, "2048", 10f, 2, Color.White, cx - 22, cy - 13, 44, 26, StringAlignment.Center);
 	}
 	private void Spawn()
 	{

@@ -21,8 +21,9 @@ internal sealed class JumpRopeGame : MiniGame
 	public override string RightText { get { return jumps + "회"; } }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
-		using (Pen p = new Pen(Color.FromArgb(230, 90, 90), 3f)) g.DrawArc(p, cx - 18, cy - 14, 36, 40, 200, 140);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 90, 60))) { g.FillRectangle(b, cx - 20, cy + 6, 5, 12); g.FillRectangle(b, cx + 15, cy + 6, 5, 12); }
+		PointF a = new PointF(cx - 15f, cy + 3f), b = new PointF(cx - 24f, cy - 28f), c = new PointF(cx + 24f, cy - 28f), d = new PointF(cx + 15f, cy + 3f);
+		using (Pen p = new Pen(Color.FromArgb(150, 60, 10, 24), 6.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawBezier(p, a, b, c, d); using (Pen p = new Pen(Color.FromArgb(244, 92, 92), 4.4f)) g.DrawBezier(p, a, b, c, d); using (Pen p = new Pen(Color.FromArgb(235, 255, 244, 236), 3f) { DashPattern = new[] { 1.5f, 1.7f } }) g.DrawBezier(p, a, b, c, d);
+		foreach (float x in new[] { cx - 15f, cx + 15f }) { Art.Put(g, "icgrip", x - 4.5f, cy + 1f, 9f, 19f, (q, w, h) => { using (GraphicsPath gp = Gfx.Round(new RectangleF(0.6f, 0.6f, w - 1.2f, h - 1.2f), 3.6f)) { q.SetClip(gp); Art.Post(q, w, h, Color.FromArgb(188, 128, 78), true); q.ResetClip(); using (Pen p = new Pen(Color.FromArgb(200, 84, 48, 24), 1.1f)) q.DrawPath(p, gp); } }); }
 	}
 	public override void Reset() { phi = 0.6f; jt = 0f; jumping = false; queued = false; tripped = false; tripT = 0f; jumps = 0; combo = 0; perfects = 0; speedMul = 1f; mulTo = 1f; mulT = 4f; Score = 0; Over = false; msg = ""; msgT = 0f; passed = true; }
 	public override void Click(float x, float y) { Jump(); }

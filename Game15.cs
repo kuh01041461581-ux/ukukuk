@@ -26,7 +26,7 @@ internal sealed class MatchPuzzleGame : MiniGame
 	public override string RightText { get { return "스테이지 " + stage + " · " + moves + "번"; } }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
-		for (int i = 0; i < 3; i++) using (GraphicsPath gp = Gfx.Round(new RectangleF(cx - 20 + i * 14, cy - 6 + (i == 1 ? -8 : 4), 14, 14), 4)) using (SolidBrush b = new SolidBrush(Col[i])) g.FillPath(b, gp);
+		for (int i = 0; i < 4; i++) { int v = i; Color c = Col[i]; Art.Put(g, "icpz" + i, cx - 20f + (i % 2) * 20.5f, cy - 20f + (i / 2) * 20.5f, 19.5f, 20.5f, (q, w, h) => { Art.Gel(q, w, h, 5.5f, c); float mx = w / 2f, my = h / 2f - 1f, s = 4.4f; using (SolidBrush b = new SolidBrush(Color.FromArgb(245, 255, 255, 255))) { if (v == 0) q.FillEllipse(b, mx - s, my - s, s * 2, s * 2); else if (v == 1) q.FillRectangle(b, mx - s, my - s, s * 2, s * 2); else if (v == 2) q.FillPolygon(b, new[] { new PointF(mx, my - s), new PointF(mx + s, my + s), new PointF(mx - s, my + s) }); else q.FillPolygon(b, new[] { new PointF(mx, my - s * 1.2f), new PointF(mx + s * 1.2f, my), new PointF(mx, my + s * 1.2f), new PointF(mx - s * 1.2f, my) }); } }); }
 	}
 	public override void Reset() { inv[0] = 1; inv[1] = 1; inv[2] = 1; itemMode = -1; stage = 1; Score = 0; Over = false; comboMax = 0; msg = ""; msgT = 0f; overT = 0f; NewStage(); }
 	private void NewStage()

@@ -237,6 +237,7 @@ internal sealed class ShellGame : MiniGame
 	public override string RightText { get { return "기회 " + lives; } }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
+		if (Spr.Draw(g, "ms_fo0", cx - 3f, cy - 4f, 34f, 30f, -6f) && Spr.Draw(g, "ms_fo_stamp", cx + 12f, cy + 8f, 20f, 25f, 10f)) return;
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 170, 160))) g.FillPolygon(b, new PointF[] { new PointF(cx - 18, cy + 14), new PointF(cx - 12, cy - 14), new PointF(cx + 12, cy - 14), new PointF(cx + 18, cy + 14) });
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 70, 70))) g.FillEllipse(b, cx - 6, cy + 4, 12, 12);
 	}
@@ -357,7 +358,7 @@ internal sealed class MicroGame : MiniGame
 	public override bool Crosshair { get { return false; } }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
-		StarShape(g, cx - 8, cy - 4, 14, Color.FromArgb(255, 214, 80)); using (Pen p = new Pen(Color.White, 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(p, cx + 6, cy + 12, cx + 16, cy + 2); g.DrawLine(p, cx + 16, cy + 2, cx + 22, cy + 10); }
+		StarShape(g, cx - 5, cy - 4, 18, Color.FromArgb(255, 214, 80)); Art.Put(g, "ic5", cx + 2f, cy + 1f, 21f, 21f, (q, w, h) => Art.Disc(q, w, h, Color.FromArgb(232, 78, 88))); Txt(g, "5", 10.5f, 2, Color.White, cx + 2f, cy + 1f, 21f, 20f, StringAlignment.Center);
 	}
 	public override void Reset() { kind = -1; lastKind = -1; round = 0; lives = 3; streak = 0; Score = 0; Over = false; Next(); }
 	private float Speedf { get { return Math.Min(2.2f, 1f + round * 0.07f); } }

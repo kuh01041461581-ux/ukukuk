@@ -282,6 +282,7 @@ internal sealed class RhythmGame : MiniGame
 	public override string RightText { get { return combo >= 2 ? combo + "연속" : ""; } }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
+		if (Spr.Get("ms_rs0") != null) { Bitmap b0 = Spr.Get("ms_rs0"); float hh = 25f * b0.Height / b0.Width; Spr.Draw(g, "ms_rs1", cx - 9f, cy - 8f, 25f, hh, -10f); Spr.Draw(g, "ms_rs2", cx + 11f, cy - 5f, 25f, hh, 10f); Spr.Draw(g, "ms_rs0", cx, cy + 7f, 27f, hh * 1.08f, 0f); return; }
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(226, 70, 70))) { g.FillEllipse(b, cx - 18, cy - 14, 18, 18); g.FillEllipse(b, cx, cy - 2, 18, 18); }
 	}
 	public override void Reset()

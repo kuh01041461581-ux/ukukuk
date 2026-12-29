@@ -9,7 +9,7 @@ using System.Drawing.Imaging;
 internal static class Art
 {
 	private sealed class Ent { public Bitmap B; public int Use; }
-	private static readonly Dictionary<string, Ent> cache = new Dictionary<string, Ent>(); private static int tick; private static long bytes; private const long Max = 6L * 1024 * 1024;
+	private static readonly Dictionary<string, Ent> cache = new Dictionary<string, Ent>(); private static int tick; private static long bytes; private const long Max0 = 6L * 1024 * 1024;
 	public static void Clear() { foreach (Ent a in cache.Values) a.B.Dispose(); cache.Clear(); bytes = 0; }
 	// key 그림을 (x,y,w,h) 자리에. 처음 한 번만 paint 로 그려요 (paint 의 좌표는 0,0 ~ w,h). nw·nh 를 주면 그 크기로 그려 둔 그림 하나를 늘였다 줄였다 해요
 	public static void Put(Graphics g, string key, float x, float y, float w, float h, Action<Graphics, float, float> paint, float rot = 0f, float al = 1f, bool flip = false, float nw = 0f, float nh = 0f)
@@ -27,7 +27,7 @@ internal static class Art
 		float s = Math.Max(0.4f, Math.Min(3f, ImgCache.Scale(g))); int W = Math.Max(1, (int)Math.Round(nw * s)), H = Math.Max(1, (int)Math.Round(nh * s)); string k = key + "/" + W + "x" + H; Ent a;
 		if (!cache.TryGetValue(k, out a))
 		{
-			if (bytes > Max) { List<KeyValuePair<string, Ent>> all = new List<KeyValuePair<string, Ent>>(cache); all.Sort((p, q) => p.Value.Use.CompareTo(q.Value.Use)); foreach (KeyValuePair<string, Ent> p in all) { if (bytes <= Max * 6 / 10) break; bytes -= p.Value.B.Width * (long)p.Value.B.Height * 4; p.Value.B.Dispose(); cache.Remove(p.Key); } }
+			long Max = s <= 1.6f ? Max0 : (long)(Max0 * s * s / 2.56f); if (bytes > Max) { List<KeyValuePair<string, Ent>> all = new List<KeyValuePair<string, Ent>>(cache); all.Sort((p, q) => p.Value.Use.CompareTo(q.Value.Use)); foreach (KeyValuePair<string, Ent> p in all) { if (bytes <= Max * 7 / 10) break; bytes -= p.Value.B.Width * (long)p.Value.B.Height * 4; p.Value.B.Dispose(); cache.Remove(p.Key); } }
 			Bitmap b = new Bitmap(W, H, PixelFormat.Format32bppPArgb); using (Graphics q = Graphics.FromImage(b)) { q.SmoothingMode = SmoothingMode.AntiAlias; q.PixelOffsetMode = PixelOffsetMode.HighQuality; q.InterpolationMode = InterpolationMode.HighQualityBicubic; q.ScaleTransform(W / nw, H / nh); paint(q, nw, nh); } a = new Ent { B = b }; cache[k] = a; bytes += W * (long)H * 4;
 		}
 		a.Use = ++tick; return a.B;
@@ -56,7 +56,7 @@ internal static class Art
 	// 게이지: 파인 홈 + 색 띠(v 만큼) + 알맞은 구간(z0~z1) + 손잡이. up = 아래에서 위로
 	public static void Gauge(Graphics g, float x, float y, float w, float h, float v, Color a, Color b, bool up = false, float z0 = 0f, float z1 = 0f, bool fill = true, bool knob = true, float al = 1f)
 	{
-		v = Math.Max(0f, Math.Min(1f, v)); string id = (up ? "gu" : "gh") + (int)(w * 10) + "x" + (int)(h * 10); Put(g, id, x - 5f, y - 5f, w + 10f, h + 10f, (q, W, H) => Trough(q, W, H, up), 0f, al);
+		if (float.IsNaN(v)) v = 0f; v = Math.Max(0f, Math.Min(1f, v)); string id = (up ? "gu" : "gh") + (int)(w * 10) + "x" + (int)(h * 10); Put(g, id, x - 5f, y - 5f, w + 10f, h + 10f, (q, W, H) => Trough(q, W, H, up), 0f, al);
 		if (fill) { if (up) Cut(g, id + a.ToArgb() + b.ToArgb(), x, y, w, h, (q, W, H) => Band(q, W, H, a, b, true), 0f, 1f - v, 1f, 1f); else Cut(g, id + a.ToArgb() + b.ToArgb(), x, y, w, h, (q, W, H) => Band(q, W, H, a, b, false), 0f, 0f, v, 1f); }
 		if (z1 > z0) { RectangleF r = up ? new RectangleF(x - 2.5f, y + h * (1f - z1), w + 5f, h * (z1 - z0)) : new RectangleF(x + w * z0, y - 2.5f, w * (z1 - z0), h + 5f); Put(g, "gz" + (int)(r.Width * 2) + "x" + (int)(r.Height * 2), r.X, r.Y, r.Width, r.Height, Zone, 0f, al); }
 		if (knob) { if (up) Put(g, "gku" + (int)w, x - 5f, y + h * (1f - v) - 6f, w + 10f, 12f, Knob, 0f, al); else Put(g, "gkh" + (int)h, x + w * v - 6f, y - 5f, 12f, h + 10f, Knob, 0f, al); }

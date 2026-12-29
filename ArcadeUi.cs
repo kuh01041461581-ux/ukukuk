@@ -114,7 +114,7 @@ internal sealed partial class MaryongGame
 	private void GameIcon(Graphics gr, MiniGame m, float cx, float cy, float max, float rot)
 	{
 		string n; Bitmap b = null; if (MiniGame.IconSpr.TryGetValue(m.Key, out n)) b = Spr.Get(n);
-		if (b == null) { m.Icon(gr, cx, cy); return; }
+		if (b == null) { GraphicsState st = gr.Save(); gr.TranslateTransform(cx, cy); float k = max / 43f; gr.ScaleTransform(k, k); if (Math.Abs(rot) > 0.01f) gr.RotateTransform(rot); try { m.Icon(gr, 0f, 0f); } finally { gr.Restore(st); } return; }
 		float h = max, w = h * b.Width / b.Height; if (w > max * 1.08f) { w = max * 1.08f; h = w * b.Height / b.Width; } Spr.Draw(gr, n, cx, cy, w, h, rot);
 	}
 	private static string ShortName(string s, float pt, float w) { return s.StartsWith("마룡이 ") && MiniGame.TxtW(s, pt, 2) > w ? s.Substring(4) : s; }

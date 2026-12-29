@@ -427,7 +427,7 @@ internal sealed class GolfGame : MiniGame
 	{
 		Hole h = H; bool putting = Surf(ball.X, ball.Y) == 2;
 		bool swg = !putting && (state == 1 || state == 2 || (state == 3 && swingT > 0f)); if (swg) SwingScene(g, t);   // 스윙 장면을 먼저 그리고 안내판을 그 위에 얹어요
-		Art.Panel(g, 8, 42, 160, 44, 12, Color.FromArgb(150, 10, 20, 30));
+		Art.Panel(g, 8, 42, 170, 44, 12, Color.FromArgb(150, 10, 20, 30));
 		Txt(g, (hole + 1) + "번 홀 · 파 " + h.Par, 11f, 2, Color.White, 16, 44, 150, 20, StringAlignment.Near);
 		Txt(g, "핀까지 " + (int)(Dist(ball, h.Pin) * (putting ? 0.06f : 0.5f)) + "m · " + SName[Math.Min(5, Surf(ball.X, ball.Y))], 9.5f, 2, Color.FromArgb(235, 255, 255, 255), 16, 63, 150, 20, StringAlignment.Near);
 		// 바람

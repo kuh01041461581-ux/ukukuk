@@ -17,11 +17,11 @@ export class AttendanceDO {
       const db = { ...cfg, records: {} };
       for (const [k, v] of await ctx.storage.list({ prefix: 'rec:' })) db.records[k.slice(4)] = v;
       const persist = (d, dates) => {
-        const { records, ...config } = d;
-        const entries = { config }, gone = [];
-        for (const date of dates) { if (records[date] === undefined) gone.push('rec:' + date); else entries['rec:' + date] = records[date]; }
-        ctx.storage.put(entries).catch((e) => console.error('storage.put failed', e));
-        if (gone.length) ctx.storage.delete(gone).catch((e) => console.error('storage.delete failed', e));
+        const { records, ...config } = d, keep = [['config', config]], gone = [];
+        for (const date of dates) { if (records[date] === undefined) gone.push('rec:' + date); else keep.push(['rec:' + date, records[date]]); }
+        // 한 번에 128개까지만 저장·삭제할 수 있어 나눠 보냅니다 (중간에 기다리지 않으므로 함께 반영됩니다)
+        for (let i = 0; i < keep.length; i += 100) ctx.storage.put(Object.fromEntries(keep.slice(i, i + 100))).catch((e) => console.error('storage.put failed', e));
+        for (let i = 0; i < gone.length; i += 100) ctx.storage.delete(gone.slice(i, i + 100)).catch((e) => console.error('storage.delete failed', e));
       };
       // 자동 백업: 매일 한 번 명단·강의·설정(작은 데이터)을 14일치 보관. 출석 기록은 날짜별로 따로 저장되어 있음
       const backups = {

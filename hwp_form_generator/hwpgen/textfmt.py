@@ -436,6 +436,9 @@ def normalize_outline(text):
         if "\t" in s and len([c for c in s.split("\t") if c.strip()]) >= 2:
             out.append("| " + " | ".join(c.strip() for c in s.split("\t")) + " |")
             continue
+        if s[0] == "|" and s.count("|") >= 2:                             # '| 칸 | 칸 |' 으로 적은 표 줄
+            out.append(s)
+            continue
         indent = _indent(line)
         kind = _mark_kind(s)
         num = None if kind else _number_mark(s)

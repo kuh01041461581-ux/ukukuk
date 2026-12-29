@@ -346,6 +346,9 @@ class OtherStyleTests(unittest.TestCase):
         self.check("□ 배경\n ○ 홍보\n   - 세부\n     · 더 아래\n ○ 화합", "□ 배경\n◦ 홍보\n▸ 세부\n- 더 아래\n◦ 화합")
         self.check("□ 배경\n ○ 홍보\n   - 세부\n ○ 화합\n   · 점", "□ 배경\n◦ 홍보\n- 세부\n◦ 화합\n▸ 점")
 
+    def test_table_lines_stay(self):
+        self.check("□ 예산\n| 구분 | 금액 |\n| 부스 | 3,000만원 |\n구분\t금액\n○ 문의", "□ 예산\n| 구분 | 금액 |\n| 부스 | 3,000만원 |\n| 구분 | 금액 |\n◦ 문의")
+
     def test_empty_marks_stay(self):
         self.check("□ 추진 방향\n- \n-\n○ ", "□ 추진 방향\n- \n- \n◦ ")
 
@@ -497,6 +500,72 @@ class NothingIsLostTests(unittest.TestCase):
     def test_fields_without_a_title(self):
         its = W.parse_rough_plan("일시 : 1. 7.(목) 14:00\n장소 : 시청", *self.ME, self.MON)
         self.assertEqual([(i["title"], i["date"], i["place"]) for i in its], [("(행사·업무명)", "2027-01-07", "시청")])
+
+    def titles(self, text, want):
+        for its in self.both(text):
+            self.assertEqual([i["title"] for i in its], want)
+        return self.both(text)
+
+    def test_event_words_are_not_names(self):
+        """'음악회' · '설명회' 는 담당자 이름이 아니다 / 제목 바로 아래의 진짜 이름·장소는 그대로 읽는다"""
+        t = "가을 보고회\n○ 내용:부스 운영\n○ 일시: 1/4 14:00~16:00\n   - 현장 안내\n음악회\n - 일시 : 1월 4일 오후 2시\n - 장소:중앙체육관"
+        for its in self.titles(t, ["가을 보고회", "음악회"]):
+            self.assertEqual(its[0]["lines"], [("내용", "부스 운영"), ("내용", "현장 안내")])
+            self.assertEqual(its[1]["place"], "중앙체육관")
+            self.assertNotEqual(its[1].get("staff"), "음악회")
+        for its in self.titles("가을 축제\n홍길동\n1. 5.(화) 10:00\n중앙체육관", ["가을 축제"]):
+            self.assertEqual((its[0]["staff"], its[0]["place"]), ("홍길동", "중앙체육관"))
+        for its in self.titles("가을 축제\n홍길동(문화유산과 5708)\n◦ 일시 : 1. 5.(화) 10:00", ["가을 축제"]):
+            self.assertEqual((its[0]["dept"], its[0]["staff"], its[0]["phone"]), ("문화유산과", "홍길동", "5708"))
+        for its in self.titles("가을 축제\n시청\n1. 5.(화) 10:00", ["가을 축제"]):
+            self.assertEqual(its[0]["place"], "시청")
+            self.assertNotEqual(its[0].get("staff"), "시청")
+
+    def test_title_after_an_item_without_a_date(self):
+        """일시를 안 적은 일정 다음의 번호 없는 제목도 새 일정이다"""
+        t = "❷ 제3회 설명회 (관광과)\n - 장소 : 박물관\n - 주최:익산문화재단\n전시 개막 (문화유산과 홍길동 5708)\n◦ 일시:2027. 1. 6.(수)\n◦ 내용 : 균열 확인"
+        for its in self.titles(t, ["제3회 설명회", "전시 개막"]):
+            self.assertEqual([(i["dept"], i.get("place") or "", i.get("date") or "") for i in its], [("관광과", "박물관", ""), ("문화유산과", "", "2027-01-06")])
+        t = "4. 축제 준비 (문화유산과 홍길동 5708)\n  일시 : 1/9 14:00~16:00\n봄맞이 정비 (관광과)\n  내용:부스 운영\n   - 현장 안내"
+        for its in self.titles(t, ["축제 준비", "봄맞이 정비"]):
+            self.assertEqual([(i["dept"], i.get("place") or "") for i in its], [("문화유산과", ""), ("관광과", "")])                 # 다음 제목이 앞 일정의 장소가 되지 않는다
+        self.titles("가을 음악회\n - 일시 : 1/4 14:00~16:00\n - 내용:균열 확인\n간담회 (문화유산과 홍길동 5708)", ["가을 음악회", "간담회"])
+        self.titles("가을 간담회\n○ 장소: 시청\n○ 내용: 회의\n봄 간담회\n  일시: 1. 9.(토) 10:00", ["가을 간담회", "봄 간담회"])
+        self.titles("석탑 점검\n◦ 내용 : 배수로 정비 및\n주변 정리\n◦ 일시 : 1. 5.(화)", ["석탑 점검"])                                 # '및' 으로 끝난 줄은 다음 줄로 이어진다
+
+    def test_own_labels_in_loose_text(self):
+        for its in self.titles("가을 음악회\n - 일시: 1/4 14:00\n - 장소 : 박물관\n - 협조:익산문화재단\n\n설명회\n  ◦ 일시: 1. 6.(수)\n  ◦ 문의처 : 063-000-0000", ["가을 음악회", "설명회"]):
+            self.assertEqual([i["lines"] for i in its], [[("협조", "익산문화재단")], [("문의처", "063-000-0000")]])
+
+    def test_own_labels_without_marks(self):
+        for its in self.titles("1. 설명회\n  장소 : 박물관\n  일시: 1. 6.(수)\n  협조 : 국립기관\n문의처: 문화계\n2. 간담회\n  일시 : 1. 5.(화)", ["설명회", "간담회"]):
+            self.assertEqual([i["lines"] for i in its], [[("협조", "국립기관"), ("문의처", "문화계")], []])
+
+    def test_own_label_right_after_the_title(self):
+        for its in self.titles("1. 간담회\n  협조: 국립기관\n  일시:1/8 14:00\n2. 축제\n - 일시: 1/9", ["간담회", "축제"]):
+            self.assertEqual((its[0]["lines"], its[0]["date"]), ([("협조", "국립기관")], "2027-01-08"))
+        for its in self.titles("1. 보고회\n◦ 일시:1. 7.(목) 10:00\n◦ 장소:박물관\n축제 준비\n  ◦ 협조: 익산문화재단\n  ◦ 일시: 1/9 14:00", ["보고회", "축제 준비"]):
+            self.assertEqual((its[1]["lines"], its[1]["date"]), ([("협조", "익산문화재단")], "2027-01-09"))
+        for its in self.titles("정비공사 (관광과)\n○ 일시:1. 7.(목) 10:00\n시청", ["정비공사"]):
+            self.assertEqual(its[0]["place"], "시청")
+        self.titles("정비공사 (관광과)\n○ 일시:1. 7.(목) 10:00\n제3회 답사", ["정비공사", "제3회 답사"])
+
+    def test_title_with_nothing_under_it(self):
+        for its in self.titles("축제 준비\n  ◦ 주최: 국립기관\n\n시민 보고회 (관광과)\n\n제3회 음악회\n  ◦ 내용:부스 운영\n  ◦ 일시: 1/7 14:00", ["축제 준비", "시민 보고회", "제3회 음악회"]):
+            self.assertEqual([i.get("date") or "" for i in its], ["", "", "2027-01-07"])
+
+    def test_unnumbered_title_under_a_bare_numbered_one(self):
+        t = "❶ 전시 개막 (문화유산과 홍길동 5708)\n시민 간담회\n◦ 일시:1월 7일 오후 2시\n◦ 장소 : 박물관\n\n2. 보고회\n  내용:공연 관람"
+        for its in self.both(t):
+            self.assertIn("시민 간담회", repr(its))
+
+    def test_lists_without_dates(self):
+        """날짜·장소가 하나도 없는 제목 목록: 제목 아래의 '- 세부' 는 그 제목의 내용이고, 모두 같은 꼴이면 한 줄이 한 일정"""
+        for its in self.titles("축제 준비 (관광과)\n   - 안전요원 배치\n   - 협조: 국립기관\n보고회", ["축제 준비", "보고회"]):
+            self.assertEqual([i["lines"] for i in its], [[("내용", "안전요원 배치"), ("협조", "국립기관")], []])
+        self.titles("- 가을 축제\n- 겨울 축제", ["가을 축제", "겨울 축제"])
+        self.titles("가을 축제\n겨울 축제", ["가을 축제", "겨울 축제"])
+        self.assertEqual([i["title"] for i in W.parse_rough_plan("다음 주 일정\n- 가을 축제\n- 겨울 축제", "", "", "", self.MON)][-2:], ["가을 축제", "겨울 축제"])
 
     def test_whatever_is_written_is_read_back(self):
         """무작위로 만든 일정을 주간업무계획 글로 적고 다시 읽으면 그대로 돌아온다(문서에서 가져오기 · 선택한 글 바꾸기 · 입력 창의 '그 밖의 줄')"""

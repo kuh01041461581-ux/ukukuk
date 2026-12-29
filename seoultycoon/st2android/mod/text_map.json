@@ -1038,6 +1038,10 @@
     [
       "코끼리",
       "공룡봇"
+    ],
+    [
+      "KUKURI FIGHTING [ ",
+      "SEODONG [ SEONHWA "
     ]
   ],
   "_note2": "image_replace: 코드 이미지(client.bin1116)의 UTF-16 문자열을 '같은 글자 수'로만 치환(길이가 바뀌면 오프셋이 깨짐).",

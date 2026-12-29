@@ -1,4 +1,4 @@
-// node seomu/tests/e2e_blur.mjs — 얼굴·글자 블러: 표·문단 PDF, 스캔, 한글 문서, 사진, 손으로 고치기, 파일 바꾸기, 부품이 막혔을 때
+// node seomu/tests/e2e_blur.mjs — 얼굴·개인정보 블러: 표·문단 PDF, 스캔, 한글 문서, 사진, 손으로 고치기, 파일 바꾸기, 부품이 막혔을 때
 // (인터넷에서 PDF·글자 읽는 부품을 받는다. ONLY=1,5 로 골라 돌릴 수 있다)
 import { createRequire } from 'module'; const require = createRequire(import.meta.url);
 import { open, chromium } from './load.mjs'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';

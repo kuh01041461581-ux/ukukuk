@@ -267,6 +267,25 @@
   if(window.MutationObserver)new MutationObserver(watch).observe(document.documentElement,{childList:true,subtree:true});
   document.addEventListener('DOMContentLoaded',watch);
 
+  /* 창 크기를 바꾸면 줄이 접히고 펴지면서 보던 줄이 밀려난다. 적고 있던 칸이나 화면 가운데 줄을 기억해 두었다가 같은 높이에 붙잡아 둔다.
+     (resize 는 이미 밀려난 뒤에 오므로 스크롤을 멈췄을 때, 칸을 옮겼을 때, 마우스가 화면 밖으로 나갈 때 미리 적어 둔다) */
+  var held=null,sizing=false,calm=0,due=0;
+  function loose(e){for(;e&&e!==document.body;e=e.parentElement)if(/fixed|sticky/.test(getComputedStyle(e).position))return true;return false;} /* 스크롤과 따로 노는 것 */
+  function hold(){
+    if(sizing||!innerHeight)return;held=null;if(scrollY<8)return;
+    var a=document.activeElement,r=a&&a!==document.body&&a.getBoundingClientRect(),L=r&&r.height&&r.top>=0&&r.bottom<=innerHeight?[a]:document.elementsFromPoint(innerWidth/2,innerHeight*.4);
+    for(var i=0;i<L.length;i++){var x=L[i].closest('tr,li,p,summary,.field,.drop,.sec-h');if(x&&!loose(L[i])){held={e:x,at:x.getBoundingClientRect().top/innerHeight};return;}}
+  }
+  function soon(){clearTimeout(due);due=setTimeout(hold,120);}
+  ['scroll','focusin','pointerup','keyup'].forEach(function(t){window.addEventListener(t,soon,{passive:true});});
+  document.documentElement.addEventListener('mouseleave',hold);
+  function keep(){if(!held||!held.e.isConnected||!innerHeight)return;var r=held.e.getBoundingClientRect();if(r.height)scrollBy(0,r.top-held.at*innerHeight);}
+  window.addEventListener('resize',function(){
+    if(!held||!innerHeight)return;
+    sizing=true;clearTimeout(calm);calm=setTimeout(function(){keep();sizing=false;hold();},300);
+    keep();requestAnimationFrame(keep); /* 표가 옆으로 넘기는 모양으로 바뀌고 나서 한 번 더 */
+  });
+
   /* 표에 적기: 엑셀처럼 Enter·↑↓ 로 위아래 칸, Ctrl+D 로 윗칸 값, 엑셀에서 복사한 여러 칸을 한 번에 붙여넣기.
      .tbl 에 data-add="#단추" 를 적어 두면 줄이 모자랄 때 그 단추로 줄을 늘린다 */
   var CELL='input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select,textarea';

@@ -58,7 +58,7 @@
 .previewbox{overflow:auto;max-height:70vh;padding:16px;border:1px solid var(--u-border);border-radius:var(--u-r-card);background:var(--u-press);} .previewbox .paper{zoom:.62;margin:0 auto 16px;box-shadow:0 2px 12px rgba(0,0,0,.18);}
 @media (max-width:960px){.steps .st{display:none;}}
 #printRoot{display:none;}
-.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
+.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
 .paper:last-child{page-break-after:auto;break-after:auto;}
 .paper table{border-collapse:collapse;width:100%;}
 .paper th,.paper td{border:1px solid #000;padding:3px 4px;text-align:center;vertical-align:middle;font-weight:normal;}
@@ -813,7 +813,7 @@ $('#btnFillTax').addEventListener('click',function(){
 
 /* ---------- 6. 급여 확정 ---------- */
 var CODE_BTNS=[['O','○ 정상'],['H','◐ 반차'],['A','★ 연차'],['S','병가'],['X','Ｘ 결근'],['P','◈ 유급휴일'],['W','■ 휴일근무'],['w','□ 휴일 4시간'],['-','쉬는 날']];
-var CAL_WORD={H:'반차',A:'연차',S:'병가',X:'결근',P:'유급',W:'휴일',w:'휴일 4시간',L:'지각',E:'조퇴'};
+var CAL_WORD={H:'반차',A:'연차',S:'병가',X:'결근',P:'유급',W:'휴일',w:'4시간',L:'지각',E:'조퇴'};
 function codeLabel(c){var k=WAGE.codeKey(c),i=WAGE.CODE_INFO[k];return !i?'':(k==='L'||k==='E')?i.label+' '+c.slice(1)+'시간':i.label;}
 function calHtml(w){
   var dates=WAGE.monthDates(S.ym),codes=WAGE.dayCodes(w,S),base=WAGE.dayCodes(Object.assign({},w,{codes:{}}),S),m=ymParts().m,changed=false;

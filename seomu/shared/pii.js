@@ -1,4 +1,4 @@
-/* 개인정보로 보이는 글자 찾기 (얼굴·글자 블러). 화면 없이 글자와 자리만 다룬다 → tests/test_pii.js 로 바로 시험한다.
+/* 개인정보로 보이는 글자 찾기 (얼굴·개인정보 블러). 화면 없이 글자와 자리만 다룬다 → tests/test_pii.js 로 바로 시험한다.
    runs  읽는 차례로 놓인 글자 조각 [{str, sep, rect(f0,f1)→{x,y,w,h}, cw?, chars?}]  (sep: 앞 조각과의 사이. '\t' 는 떨어진 칸, '\n' 은 다음 줄)
    keys  찾을 종류 ['rrn','name',…]      words  함께 가릴 단어 */
 var SEOMU_PII=(function(){

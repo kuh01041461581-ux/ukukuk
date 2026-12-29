@@ -178,7 +178,7 @@ html{scrollbar-width:thin;scrollbar-color:var(--u-border2) transparent;}
 </div></div>
 <div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">문서·이미지</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items">
 <button type="button" class="tab-btn" data-tab="imgzip" data-label="한글 문서 이미지 압축" data-desc="한글 문서 속 사진을 줄여 파일 용량을 낮춥니다." data-key="4"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span class="lbl">이미지 압축</span></button>
-<button type="button" class="tab-btn" data-tab="blur" data-label="얼굴·개인정보 블러" data-desc="문서 속 얼굴과 주민번호, 전화번호 같은 개인정보를 찾아 가립니다." data-key="5"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8.5 14.5s1.3 1.5 3.5 1.5 3.5-1.5 3.5-1.5M9 9.5h.01M15 9.5h.01"/></svg><span class="lbl">얼굴·글자 블러</span></button>
+<button type="button" class="tab-btn" data-tab="blur" data-label="얼굴·개인정보 블러" data-desc="문서 속 얼굴과 주민번호, 전화번호 같은 개인정보를 찾아 가립니다." data-key="5"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8.5 14.5s1.3 1.5 3.5 1.5 3.5-1.5 3.5-1.5M9 9.5h.01M15 9.5h.01"/></svg><span class="lbl">얼굴·개인정보 블러</span></button>
 <button type="button" class="tab-btn" data-tab="stamp" data-label="도장 추출" data-desc="스캔한 문서에서 도장만 투명 배경으로 뽑아냅니다." data-key="6"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22h14"/><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z"/><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-3-3c-1.66 0-3 1-3 3s1 2 1 3.5V13"/></svg><span class="lbl">도장 추출</span></button>
 </div></div>
 <div class="nav-group"><button type="button" class="nav-group-label" aria-expanded="true"><span class="gl">취합·인식</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-items">
@@ -378,7 +378,7 @@ html{scrollbar-width:thin;scrollbar-color:var(--u-border2) transparent;}
   activate(IDS.indexOf(start)>=0?start:(IDS.indexOf(st.last)>=0&&start!=='home'?st.last:'home'));
 
   /* 첫 화면이 다 뜬 뒤 한가할 때 자주 쓰는 가벼운 도구를 미리 준비 → 눌렀을 때 바로 열림.
-     (얼굴 블러·수료증은 무거운 부품(AI 모델)이 있어 마우스를 올릴 때만) */
+     (얼굴·개인정보 블러와 수료증은 무거운 부품(AI 모델)이 있어 마우스를 올릴 때만) */
   function idle(fn){(window.requestIdleCallback||function(f){setTimeout(f,1200);})(fn,{timeout:4000});}
   window.addEventListener('load',function(){
     ['outtrip','travel','meal'].forEach(function(t,i){setTimeout(function(){idle(function(){loadTab(t);});},1500+i*1200);});

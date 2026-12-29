@@ -1,4 +1,4 @@
-/* 한글 문서(.hwpx) 안의 사진과 글자를 손볼 때 같이 쓰는 것 (이미지 압축, 얼굴·글자 블러) */
+/* 한글 문서(.hwpx) 안의 사진과 글자를 손볼 때 같이 쓰는 것 (이미지 압축, 얼굴·개인정보 블러) */
 const getExt = p => ((p.match(/\.([a-zA-Z0-9]+)$/) || [])[1] || '').toLowerCase();
 const SRC_MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', bmp: 'image/bmp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff' };
 

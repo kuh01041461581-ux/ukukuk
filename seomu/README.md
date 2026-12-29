@@ -51,7 +51,8 @@ Playwright 와 `xlsx`, `exceljs`, `jszip` 이 있어야 한다(`NODE_PATH`, 필�
 | `e2e_wage` `e2e_wage_more` `e2e_rules` `e2e_scan` | 기간제 인부임 |
 | `e2e_import` | 엑셀 열 제목과 이름 표기가 달라도 읽는지 |
 
-시험을 돌리면 `tests/out` 이 바뀐다. 커밋하기 전에 `git checkout -- seomu/tests/out`.
+시험을 돌리면 만든 서류가 `tests/out` 에 남는다(저장소에는 올리지 않는다).
+**저장소는 누구나 볼 수 있다고 여긴다.** 시험 자료, 설명 줄, 커밋 글에는 지어낸 이름과 번호만 쓰고, 실제 서류에서 읽은 값을 옮겨 적지 않는다.
 자료 다시 만들기: `make_fixtures.py`(시험 파일), `make_scan_fixture.mjs`(가짜 스캔), `make_template.py`·`make_ihojo_template.py`(양식에서 개인정보를 지운 서식), `make_holidays.py`(공휴일, 임시공휴일은 알려진 것만), `make_taxtable.py`(간이세액표).
 
 ## 도구마다 알아 둘 것

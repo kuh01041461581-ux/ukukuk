@@ -29,7 +29,7 @@ ok(/◐ 반차 1/.test(why) && /★ 연차 1/.test(why) && /병가 1/.test(why) 
 // 근로계약 확인
 await tab('files');
 const ct = await fr.$eval('#contractT tbody', e => e.textContent);
-ok(/만 76세/.test(ct) && /국민연금 없음/.test(ct) && /고용보험 실업급여 없음/.test(ct) && /계약 종료일 없음/.test(ct), '근로계약 확인: 나이·보험 제외·종료일 없음 안내');
+ok(/만 75세/.test(ct) && /국민연금 없음/.test(ct) && /고용보험 실업급여 없음/.test(ct) && /계약 종료일 없음/.test(ct), '근로계약 확인: 나이·보험 제외·종료일 없음 안내');
 // 엑셀: 수당이 들어가도 합계가 앱과 같음(수식 결과값)
 const xb64 = await fr.evaluate(async () => { const u = new Uint8Array(await __wage.buildXlsx()); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); });
 fs.writeFileSync(path.join(out, 'rules.xlsx'), Buffer.from(xb64, 'base64'));

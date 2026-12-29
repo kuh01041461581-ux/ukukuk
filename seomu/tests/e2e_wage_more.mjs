@@ -183,6 +183,11 @@ await T('엑셀 날짜로 저장된 고지서', async mk => {
   const D = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5, ws = X.utils.aoa_to_sheet([['2026. 10. 건강보험 고지내역'], [], ['연번', '성명', '생년월일', '취득일자', '근로자총부담금', '사업장부담금'], [1, '홍길동', D(1990, 1, 1), D(2026, 10, 5), 50000, 50000]]); ws.C4.z = 'yyyy-mm-dd'; ws.D4.z = 'm/d/yy';
   const w = X.utils.book_new(); X.utils.book_append_sheet(w, ws, '건강보험'); const t = await mk(); await t.put('f1', one()); await t.put('f2', { name: '고지서.xlsx', mimeType: 'application/octet-stream', buffer: X.write(w, { type: 'buffer', bookType: 'xlsx' }) }); const s = (await t.st())[0]; ok(s.ins === 'ok' && s.health === 50000 && s.hire === '2026-10-05', '생년월일과 취득일을 읽는다', s);
 });
+await T('열 이름을 모르는 고지서', async mk => {
+  const t = await mk(), pen = h => ['성명', '생년월일', h, '사용자부담금'], ins = h => book({ '건강보험': [['2026. 10. 건강보험 고지내역'], [], ['성명', '생년월일', '근로자총부담금', '사업장부담금'], ['홍길동', '900101', 50000, 50000]], '국민연금': [['2026. 10. 국민연금 고지내역'], [], pen(h), ['홍길동', '900101', 70000, 80000]] });
+  await t.put('f1', one()); await t.put('f2', ins('본인 몫')); let say = await t.f.$eval('#insInfo', e => e.innerText); ok(/국민연금 시트에서 본인 부담금 열을 찾지 못해 0원으로 둡니다/.test(say) && /적어 주세요/.test(say) && !/국민연금이 없어/.test(say), '본인 몫 열을 못 찾으면 알린다', say); let c = await t.checks(); ok(/국민연금 시트에서 본인 부담금 열/.test(c), '확인할 것에도 나온다', c);
+  await t.tab('files'); await t.f.fill('#insT [data-k="pension0"]', '70000'); c = await t.checks(); ok(!/국민연금 시트/.test(c) && (await t.st())[0].pension === 70000, '직접 적으면 사라진다', c); const u = await mk(); await u.put('f1', one()); await u.put('f2', ins('근로자부담금')); ok((await u.st())[0].pension === 70000 && !/국민연금 시트/.test(await u.f.$eval('#insInfo', e => e.innerText)), '흔한 다른 이름은 읽는다', (await u.st())[0]);
+});
 await T('달을 바꾸면 그 달에만 쓰는 값', async mk => {
   const t = await mk(); await t.put('f1', one('평일', { '소득세': 12340 })); ok((await t.st())[0].tax === 12340, '명부의 소득세를 쓴다'); await t.ym('2026-11'); const say = await t.toast(); ok((await t.st())[0].tax !== 12340 && /홍길동/.test(say) && /10월/.test(say), '다음 달에는 쓰지 않고, 그렇다고 알려 준다', say);
   await t.ym('2026-10'); ok((await t.st())[0].tax === 12340, '달을 되돌리면 그대로 있다'); const u = await mk(); await u.put('f1', one()); await u.ym('2026-11'); ok(!/홍길동/.test(await u.toast()), '고친 값이 없으면 알리지 않는다', await u.toast());

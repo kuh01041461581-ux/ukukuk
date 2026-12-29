@@ -6,7 +6,7 @@ import sys, openpyxl, pathlib
 src = sys.argv[1]
 wb = openpyxl.load_workbook(src)
 for n in list(wb.sheetnames):
-    if n.strip() in ("Sheet1", "김주말(주말)"):
+    if n.strip() == "Sheet1" or n.strip().endswith("(주말)"):
         del wb[n]
 ws1, ws2, ws3 = wb.worksheets
 ws1.title, ws2.title, ws3.title = "임금지급 명세서", "은행이체(개인별)", "급여지급 명세서"

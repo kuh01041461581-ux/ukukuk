@@ -63,7 +63,7 @@
 .previewbox{overflow:auto;max-height:70vh;padding:16px;border:1px solid var(--u-border);border-radius:var(--u-r-card);background:var(--u-press);} .previewbox .paper{zoom:.62;margin:0 auto 16px;box-shadow:0 2px 12px rgba(0,0,0,.18);}
 @media (max-width:960px){.steps .st{display:none;}}
 #printRoot{display:none;}
-.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
+.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
 .paper:last-child{page-break-after:auto;break-after:auto;}
 .paper table{border-collapse:collapse;width:100%;}
 .paper th,.paper td{border:1px solid #000;padding:3px 4px;text-align:center;vertical-align:middle;font-weight:normal;}
@@ -531,14 +531,23 @@ function rematch(one){
 function unshared(w){
   var s=w.ins&&w.ins.shared||{};return INS.filter(function(k){return s[k[0]]&&!Object.keys(w.insO).some(function(o){return o.indexOf(k[0])===0;});}).map(function(k){return k[1]+' '+won(s[k[0]])+'원';}).join(', ');
 }
-function insKinds(has){return INS.filter(function(k){return !!parsedIns.found[k[0]]===has;}).map(function(k){return k[1];});}
+/* 고지서에 아예 없는 보험. 시트는 있는데 금액 열을 못 찾은 것(trouble)은 따로 알린다 */
+function insMissing(){return INS.filter(function(k){return !parsedIns.found[k[0]]&&!parsedIns.trouble[k[0]];}).map(function(k){return k[1];});}
+/* 금액 열을 못 찾은 보험마다: 그 시트에 이름이 있는데 아직 금액을 적지 않은 사람 */
+function insTrouble(){
+  return Object.keys(parsedIns.trouble).map(function(kd){
+    var t=parsedIns.trouble[kd],key=kd==='accident'?kd:kd+(t.side||0),all=named(),of=t.side==null?all:all.filter(function(w){return w.ins&&w.ins.found&&w.ins.seen[kd];});
+    var left=of.filter(function(w){return w.insO[key]==null||w.insO[key]==='';});if(t.side==null&&left.length<of.length)left=[]; /* 시트를 통째로 못 읽었으면 누구에게 있는 보험인지 모른다. 하나라도 적었으면 아는 것이다 */
+    return {text:t.text,key:key,left:left};
+  });
+}
 function renderIns(){
   $('#s3').hidden=!parsedIns;if(!parsedIns)return;
-  var list=named(),miss=insKinds(false),msg=[],found=list.filter(function(w){return w.ins&&w.ins.found;}).length;
+  var list=named(),miss=insMissing(),msg=[],found=list.filter(function(w){return w.ins&&w.ins.found;}).length;
   paint($('#insStats'),(parsedIns.ym?'<div><dt>고지월</dt><dd>'+ymText(parsedIns.ym)+'</dd></div>':'')+'<div'+(found<list.length?' class="warn"':'')+'><dt>찾은 사람</dt><dd>'+found+'/'+list.length+'명</dd></div>');
   if(parsedIns.ym&&parsedIns.ym!==S.ym)msg.push('<b>고지서는 '+ymText(parsedIns.ym)+'분인데 지급하는 달은 '+ymText()+'입니다.</b>');
   if(miss.length)msg.push('고지서에 '+miss.join(', ')+'이 없어 0원으로 둡니다. 파일이 따로 있으면 더 넣어 주세요.');
-  (parsedIns.notes||[]).forEach(function(n){msg.push(esc(n));});
+  insTrouble().forEach(function(t){msg.push(esc(t.text)+(list.length?' 고지서를 보고 아래 표에 적어 주세요.':''));});
   paint($('#insInfo'),msg.length?'<p class="callout warn" style="margin:0 0 12px">'+msg.join('<br>')+'</p>':'');
   $('#insWrap').hidden=!list.length;
   paint($('#insT tbody'),list.map(function(w){
@@ -569,7 +578,7 @@ async function openFile(f,hint){
   var wb=await seomuBook(f),ins=readIns(wb),r=readRoster(wb);
   if(Object.keys(ins.people).length)return {kind:'ins',data:ins};
   if(r.workers.length&&r.header||r.workers.length&&hint!=='ins')return {kind:'roster',data:r};
-  throw new Error(hint==='ins'?'고지서에서 성명과 보험료 열을 찾지 못했습니다.'+((ins.notes||[]).length?' ('+ins.notes.join(', ')+')':''):hint==='roster'?'성명 열과 생년월일이나 계좌번호 열이 있는 표를 찾지 못했습니다.':'명부도 고지서도 아닌 엑셀입니다.');
+  throw new Error(hint==='ins'?'고지서에서 성명과 보험료 열을 찾지 못했습니다.':hint==='roster'?'성명 열과 생년월일이나 계좌번호 열이 있는 표를 찾지 못했습니다.':'명부도 고지서도 아닌 엑셀입니다.');
 }
 async function takeAll(files,hint){
   var rows=files.map(function(f){return {f:f,st:'run',kind:'',text:'기다리는 중'};}),k,i,mine,r,wait={};
@@ -971,7 +980,8 @@ function checksOf(){
   if(!parsedIns)say('4대보험 고지서를 넣지 않아 '+(S.estimateEmploy?'고용보험만 어림한 값이고 나머지는 0원입니다.':'보험료가 0원입니다.'),'files','#dz2');
   else{
     if(parsedIns.ym&&parsedIns.ym!==S.ym)say('고지서는 '+ymText(parsedIns.ym)+'분인데 지급하는 달은 '+ymText()+'입니다.','files','#dz2');
-    if(insKinds(false).length)say('고지서에 '+insKinds(false).join(', ')+'이 없어 0원입니다.','files','#dz2');
+    if(insMissing().length)say('고지서에 '+insMissing().join(', ')+'이 없어 0원입니다.','files','#dz2');
+    insTrouble().forEach(function(t){if(t.left.length)say(t.text+' '+t.left.slice(0,3).map(function(w){return w.name;}).join(', ')+(t.left.length>3?' 외 '+(t.left.length-3)+'명':'')+' 금액을 적어 주세요.','files','#insT [data-w="'+t.left[0].id+'"][data-k="'+t.key+'"]');});
   }
   var due={health:0,pension:0,employ:0,accident:0,incomeTax:0,localTax:0};
   list.forEach(function(w){

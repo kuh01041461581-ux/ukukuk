@@ -33,7 +33,7 @@ var WAGE = (function () {
     var res = { ok: false, birth6: '', birth8: '', y: 0, m: 0, d: 0, hadBack: false };
     if (!s) return res;
     var yy, mm, dd, cent = 0, ymd = /^\s*(\d{4}|\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*[일.]?(\s+\d\d:\d\d)?\s*$/.exec(String(raw));
-    if (ymd) {                                  // 1950.9.10 / 50. 9. 10. / 1950년 9월 10일
+    if (ymd) {                                  // 1951.2.3 / 51. 2. 3. / 1951년 2월 3일
       yy = +ymd[1].slice(-2); mm = +ymd[2]; dd = +ymd[3];
       cent = ymd[1].length === 4 ? +ymd[1].slice(0, 2) * 100 : yy > (new Date().getFullYear() % 100) ? 1900 : 2000;
     } else if (s.length >= 12) {                       // 주민번호 전체 (엑셀이 앞 0을 지운 12자리 포함)
@@ -158,7 +158,7 @@ var WAGE = (function () {
 
   /* ---------- 소득세: 근로소득 간이세액표(소득세법 시행령 별표 2) ----------
      월급여액(비과세 제외, 4대보험 공제 전 금액) 천원 구간 × 공제대상가족 수(본인 포함, 8~20세 자녀는 1명당 1명 더)로 찾는다.
-     샘플로 확인: 월급여 1,653,940원 → 1,650~1,660천원 구간, 가족 1명 = 12,020원 (홍평일 칸과 같음) */
+     샘플로 확인: 월급여 1,653,940원 → 1,650~1,660천원 구간, 가족 1명 = 12,020원 */
   function simpleTax(gross, fam) {
     var T = (typeof SEOMU_TAXTABLE !== 'undefined') ? SEOMU_TAXTABLE : null;
     fam = Math.max(1, Math.floor(+fam || 1));
@@ -317,9 +317,26 @@ var WAGE = (function () {
     }
     return '';
   }
-  /* sheets: { 시트이름: 2차원 배열 }  →  { people: {키: {...}}, found: {health:true,...}, ym } */
+  var KIND_NAME = { health: '건강보험', pension: '국민연금', employ: '고용보험', accident: '산재보험' }, KIND_WORD = { health: '건강|장기요양|요양', pension: '국민연금|연금', employ: '고용', accident: '산재' };
+  /* 양식에 정해진 이름이 없을 때, 흔히 쓰는 이름(근로자부담금, 사업장부담금)으로 찾는다.
+     어느 금액인지 분명하지 않으면(같은 이름이 둘, 아래에 세부 칸, 다른 보험도 함께 적은 표) 고르지 않고 -1 */
+  function shareCol(rows, hdr, kind, who) {
+    var re = new RegExp('^(' + who + ')(총)?(부담금|부담액|부담분|기여금|보험료|실업급여)$'), ko = /[가-힣]/, at = -1, n = 0;
+    var others = Object.keys(KIND_WORD).filter(function (k) { return k !== kind; }).map(function (k) { return KIND_WORD[k]; }).join('|');
+    if (colOf(rows, hdr, new RegExp('^(' + others + ')(보험)?(료)?$')) >= 0) return -1;
+    for (var i = Math.max(0, hdr - 1); i <= Math.min(rows.length - 1, hdr + 2); i++) (rows[i] || []).forEach(function (c, j) {
+      if (!re.test(norm(c)) || j === at) return;
+      var below = rows[i + 1] || [], split = ko.test(norm(below[j])) || (norm(rows[i][j + 1]) === '' && ko.test(norm(below[j + 1])));
+      at = j; n += split ? 2 : 1;
+    });
+    return n === 1 ? at : -1;
+  }
+  var WORKER = '근로자|본인|개인|가입자|피보험자', OFFICE = '사용자|사업장|사업주|기관|회사';
+  /* sheets: { 시트이름: 2차원 배열 }  →  { people: {키: {...}}, found: {health:true,...}, ym, trouble }
+     trouble: { 보험: { side: 0 본인 · 1 기관 · null 둘 다, text } } 시트는 있는데 금액을 읽지 못한 것 */
   function parseInsurance(sheets) {
-    var people = {}, found = {}, ym = '', notes = [];
+    var people = {}, found = {}, ym = '', trouble = {};
+    function fail(kind, side, what) { trouble[kind] = { side: side, text: KIND_NAME[kind] + ' 시트에서 ' + what + ' 열을 찾지 못해 0원으로 둡니다.' }; }
     function get(name, b6) {
       var k = name + '|' + b6;
       return people[k] || (people[k] = { name: name, birth6: b6, dept: '', hire: '', health: [0, 0], pension: [0, 0], employ: [0, 0], accident: 0, rows: 0 });
@@ -327,30 +344,33 @@ var WAGE = (function () {
     Object.keys(sheets).forEach(function (sn) {
       var rows = sheets[sn] || [], kind = detectKind(sn, rows);
       if (!kind) return;
-      var hdr = findHeaderRow(rows); if (hdr < 0) { notes.push(sn.trim() + ': 성명 머리글을 못 찾음'); return; }
+      var hdr = findHeaderRow(rows); if (hdr < 0) { if (!trouble[kind]) fail(kind, null, '성명'); return; }
       ym = ym || titleYm(rows);
       var cName = colOf(rows, hdr, /^(성명|근로자명|이름)$/, hdr, hdr), cBirth = colOf(rows, hdr, /^(생년월일|주민등록번호|주민번호)/), cDept = colOf(rows, hdr, /^부서명$/);
       var cHire = colOf(rows, hdr, /^(취득일자|고용일)$/);
       var cols = {};
       if (kind === 'health') {
         cols.emp = colOf(rows, hdr, /근로자총부담금/); cols.er = colOf(rows, hdr, /사업장부담금/);
-        cols.hOnly = colOf(rows, hdr, /^건강고지보험료/); cols.care = colOf(rows, hdr, /^장기요양고지보험료/);
-        if (cols.emp < 0) cols.emp = cols.er = colOf(rows, hdr, /고지보험료계/);
+        cols.care = colOf(rows, hdr, /^장기요양고지보험료/);
+        if (cols.emp < 0) { cols.emp = colOf(rows, hdr, /고지보험료계/); if (cols.er < 0) cols.er = cols.emp; }
+        if (cols.emp < 0 && colOf(rows, hdr, /요양/) < 0) cols.emp = shareCol(rows, hdr, kind, WORKER); // 요양을 따로 적은 표의 '근로자부담금'은 건강 몫만일 수 있다
       } else if (kind === 'pension') {
         cols.emp = colOf(rows, hdr, /본인기여금/); cols.er = colOf(rows, hdr, /사용자부담금/);
+        if (cols.emp < 0) cols.emp = shareCol(rows, hdr, kind, WORKER);
       } else if (kind === 'employ') {
         var g = colOf(rows, hdr, /보험료합계/, hdr, hdr + 1);
         if (g >= 0) {
           var sub = rows[hdr + 1] || [];
           for (var k = g; k < g + 3; k++) { var s = norm(sub[k]); if (/근로자/.test(s)) cols.emp = k; else if (/사업주/.test(s)) (cols.er = cols.er == null ? [k] : cols.er.concat(k)); }
-          if (cols.emp == null) cols.emp = g;
-          if (cols.er == null) cols.er = [g + 1, g + 2];
         }
+        if (cols.emp == null) cols.emp = shareCol(rows, hdr, kind, WORKER);
       } else if (kind === 'accident') {
         cols.er = colOf(rows, hdr, /보험료합계/, hdr, hdr + 1);
       }
-      var no = function (c) { return c == null || c === -1; };
-      if (cName < 0 || (no(cols.emp) && no(cols.er))) { notes.push(sn.trim() + ': 금액 열을 못 찾음'); return; }
+      if (cols.er == null || cols.er < 0) cols.er = shareCol(rows, hdr, kind, OFFICE);
+      var noEmp = kind !== 'accident' && cols.emp < 0, noEr = cols.er < 0;
+      if (noEr && (noEmp || kind === 'accident')) { if (!trouble[kind]) fail(kind, null, '금액'); return; }
+      if (noEmp) fail(kind, 0, '본인 부담금'); else if (noEr) fail(kind, 1, '기관 부담금');
       found[kind] = true;
       for (var i = hdr + 1; i < rows.length; i++) {
         var r = rows[i] || [], nm = String(r[cName] == null ? '' : r[cName]).trim();
@@ -361,16 +381,19 @@ var WAGE = (function () {
         if (cHire >= 0) { var h = dateOnly(r[cHire]); if (h && (!p.hire || h < p.hire)) p.hire = h; }
         if (kind === 'health') { p.health[0] += num(r[cols.emp]); p.health[1] += num(r[cols.er]); if (cols.care >= 0) p.care = (p.care || 0) + num(r[cols.care]); }
         else if (kind === 'pension') { p.pension[0] += num(r[cols.emp]); p.pension[1] += num(r[cols.er]); }
-        else if (kind === 'employ') { p.employ[0] += num(r[cols.emp]); p.employ[1] += cols.er.reduce(function (a, c) { return a + num(r[c]); }, 0); }
+        else if (kind === 'employ') { p.employ[0] += num(r[cols.emp]); p.employ[1] += [].concat(cols.er).reduce(function (a, c) { return a + num(r[c]); }, 0); }
         else if (kind === 'accident') { p.accident += num(r[cols.er]); }
       }
     });
-    return { people: people, found: found, ym: ym, notes: notes };
+    Object.keys(trouble).forEach(function (k) { if (found[k] && trouble[k].side == null) delete trouble[k]; }); // 표지 같은 시트
+    return { people: people, found: found, ym: ym, trouble: trouble };
   }
   /* 고지서 여러 개 합치기. 같은 달이면 새 파일에 든 보험만 갈아 끼우고 나머지는 둔다. both: 한꺼번에 넣은 것이라 같은 보험도 사람을 합친다. 다른 달이면 새것으로 바꾼다 */
   function mergeInsurance(a, b, both) {
     if (!a || (a.ym && b.ym && a.ym !== b.ym)) return b;
+    Object.keys(b.trouble).forEach(function (kd) { if (b.trouble[kd].side != null || !a.found[kd]) a.trouble[kd] = b.trouble[kd]; });
     Object.keys(b.found).forEach(function (kd) {
+      if (a.trouble[kd] && !b.trouble[kd] && (!both || a.trouble[kd].side == null)) delete a.trouble[kd];
       a.found[kd] = true; if (both) return;
       Object.keys(a.people).forEach(function (k) {
         var q = a.people[k]; if (!q.seen || !q.seen[kd]) return;
@@ -383,7 +406,7 @@ var WAGE = (function () {
       Object.keys(p.seen || {}).forEach(function (kd) { q[kd] = p[kd]; q.seen[kd] = 1; });
       if (p.care != null) q.care = p.care; if (p.hire && (!q.hire || p.hire < q.hire)) q.hire = p.hire; if (p.dept) q.dept = p.dept; q.dup = q.dup || p.dup;
     });
-    a.ym = a.ym || b.ym; a.notes = b.notes; return a;
+    a.ym = a.ym || b.ym; return a;
   }
   /* 근로자 ↔ 고지서 사람 찾기: 이름 + 생년월일(6자리). 생년월일이 없으면 이름이 하나뿐일 때만 */
   function matchInsurance(w, parsed) {
@@ -400,12 +423,12 @@ var WAGE = (function () {
     else if (!w.birth6 && sameName.length === 1) { hit = sameName; status = 'nameonly'; msg = '생년월일 없이 이름만으로 찾음'; }
     else if (sameName.length) { status = 'birthdiff'; msg = '이름은 같지만 생년월일이 달라 넣지 않음(' + sameName.map(function (p) { return p.birth6 || '-'; }).join(', ') + ')'; }
     else { msg = '고지서에 없음'; }
-    var ins = { found: !!hit, health: [0, 0], pension: [0, 0], employ: [0, 0], accident: 0, hire: '', sheets: {}, status: status, msg: msg, shared: shared };
+    var ins = { found: !!hit, health: [0, 0], pension: [0, 0], employ: [0, 0], accident: 0, hire: '', seen: {}, status: status, msg: msg, shared: shared };
     if (hit) hit.forEach(function (p) {
       ins.health[0] += p.health[0]; ins.health[1] += p.health[1]; ins.pension[0] += p.pension[0]; ins.pension[1] += p.pension[1];
       ins.employ[0] += p.employ[0]; ins.employ[1] += p.employ[1]; ins.accident += p.accident;
       if (p.hire && (!ins.hire || p.hire < ins.hire)) ins.hire = p.hire; ins.dept = p.dept; ins.rows = (ins.rows || 0) + p.rows;
-      if (p.care != null) ins.care = (ins.care || 0) + p.care;
+      if (p.care != null) ins.care = (ins.care || 0) + p.care; Object.keys(p.seen || {}).forEach(function (k) { ins.seen[k] = 1; });
     });
     ins.dup = !!hit && hit.some(function (p) { return p.dup; });
     return ins;

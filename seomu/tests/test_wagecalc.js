@@ -30,8 +30,8 @@ const parsed = W.parseInsurance(sheets);
 assert.deepStrictEqual(Object.keys(parsed.found).sort(), ['accident', 'employ', 'health', 'pension']);
 assert.strictEqual(parsed.ym, '2026-10');
 a.ins = W.matchInsurance(a, parsed); b.ins = W.matchInsurance(b, parsed); c.ins = W.matchInsurance(c, parsed);
-assert.deepStrictEqual([a.ins.health, a.ins.pension, a.ins.employ, a.ins.accident], [[65070, 65070], [0, 0], [0, 13600], 14120]);        // 홍평일 칸과 같은 값
-assert.deepStrictEqual([b.ins.health, b.ins.pension, b.ins.employ, b.ins.accident], [[24400, 24400], [28500, 28500], [5400, 10500], 5290]); // 김주말 칸과 같은 값
+assert.deepStrictEqual([a.ins.health, a.ins.pension, a.ins.employ, a.ins.accident], [[65070, 65070], [0, 0], [0, 13600], 14120]);
+assert.deepStrictEqual([b.ins.health, b.ins.pension, b.ins.employ, b.ins.accident], [[24400, 24400], [28500, 28500], [5400, 10500], 5290]);
 assert.strictEqual(b.ins.status, 'ok');                       // 이름만 같은 다른 사람(880101)은 섞이지 않음
 assert.deepStrictEqual(c.ins.health, [15000, 15000]);         // 같은 사람 두 줄은 합산
 assert.ok(c.ins.dup);
@@ -85,7 +85,7 @@ assert.strictEqual(W.calcWorker(Object.assign({}, a, { extraHours: 2 }), S).extr
 const txt = ' 세입세출외현금납부서 금12,020원(금일만이천이십원) 정리구분 보관금-소득세 건 명 2026년 구춘포역사 기간제근로자 10월분 인부임(홍평일:1,653,940원) '
   + ' 세입세출외현금납부서 금1,200원(금일천이백원) 정리구분 보관금-지방소득세 건 명 인부임(홍평일:1,653,940원)';
 assert.deepStrictEqual(W.parsePayNotice(txt), [{ kind: 'income', amount: 12020, name: '홍평일', gross: 1653940 }, { kind: 'local', amount: 1200, name: '홍평일', gross: 1653940 }]);
-assert.deepStrictEqual(W.parseRrn('5102031234567'), { ok: true, birth6: '510203', birth8: '1951-02-03', y: 1950, m: 9, d: 10, hadBack: true });
+assert.deepStrictEqual(W.parseRrn('5102031234567'), { ok: true, birth6: '510203', birth8: '1951-02-03', y: 1951, m: 2, d: 3, hadBack: true });
 assert.strictEqual(W.parseRrn('0501013123456').birth8, '2005-01-01');
 assert.strictEqual(W.parseRrn(50101).birth6, '050101');
 assert.strictEqual(W.parseRrn('1951-02-03').birth6, '510203');
@@ -139,7 +139,7 @@ r = C({}, {}, { insO: { health0: 80000 } }); assert.deepStrictEqual([r.ded.healt
 r = C({}, {}, { hire: '2026-10-30', end: '2026-10-01' }); assert.deepStrictEqual([r.badDates, r.daily, r.contractDays], [true, false, null]);
 assert.deepStrictEqual([C({}, {}, { hire: '2026-10-01', end: '2026-12-31' }).daily, C({}, {}, { hire: '2026-10-01', end: '2027-01-01' }).daily], [true, false]);   // 92일까지
 assert.strictEqual(W.calcWorker(Object.assign({}, b, { ovr: { juPay: 60140 } }), S).special, true);
-[['50.9.10', '1951-02-03'], ['1950.9.10', '1951-02-03'], ['1950년 9월 10일', '1951-02-03'], ['62. 1. 3.', '1962-01-03'], ['1951-02-03', '1951-02-03'], ['510203-1234567', '1951-02-03'], ['510203', '1951-02-03'], ['50910', '2005-09-10'], ['', '']].forEach(([x, y]) => assert.strictEqual(W.parseRrn(x).birth8, y, x));
+[['51.2.3', '1951-02-03'], ['1951.2.3', '1951-02-03'], ['1951년 2월 3일', '1951-02-03'], ['62. 1. 3.', '1962-01-03'], ['1951-02-03', '1951-02-03'], ['510203-1234567', '1951-02-03'], ['510203', '1951-02-03'], ['50203', '2005-02-03'], ['', '']].forEach(([x, y]) => assert.strictEqual(W.parseRrn(x).birth8, y, x));
 assert.deepStrictEqual(['510203-1******', '5102031234567', '19510203', '1951-02-03'].map(W.birth6Of), ['510203', '510203', '510203', '510203']);
 const RS = rows => W.parseRoster(rows, v => P.seomuExtractPerson(v).name);
 let q = RS([['성명', '주민등록번호', '은행', '계좌번호', '구분', '입사일(선택)', '소득세(선택)'], ['박용군', '900101', '농협', '352-01-2345678', '토·일', '2026.10.15', '5000'], ['1. 이수과', '900101', '', '농협(301-0000-1111-22)', '일용'], ['선우 진', '900101', '', '', '매일'], ['문화유산과', '', '', '']]);
@@ -152,6 +152,19 @@ assert.deepStrictEqual(['평일', '주말', '토,일', '토~일', '일요일', '
   const M = W.mergeInsurance(A1, B1), i = W.matchInsurance({ name: '홍평일', birth6: '510203' }, M); assert.deepStrictEqual([i.health[0], i.pension[0], Object.keys(M.found).length], [65070, 70000, 2]);
   const A2 = W.parseInsurance(H('건강보험', '2026년 10월', [['성명', '생년월일', '근로자총부담금', '사업장부담금'], ['김새벽', '700101', 100, 100]])); assert.strictEqual(W.matchInsurance({ name: '홍평일', birth6: '510203' }, W.mergeInsurance(M, A2)).health[0], 0);
   assert.deepStrictEqual(W.parseInsurance({ '고용 근로자 명부': [['고용 근로자 명부'], ['성명', '생년월일', '은행', '계좌번호'], ['홍길동', '900101', '농협', '352']] }).found, {});
+}
+{ // 열 이름이 다른 고지서: 읽을 수 있으면 읽고, 한쪽이라도 못 찾으면 말없이 0원으로 두지 않는다
+  const P = (heads, vals = [70000, 80000], n = '국민연금보험료') => W.parseInsurance({ [n]: [['2026년 10월 ' + n], ['성명', '생년월일', ...heads], ['홍평일', '510203', ...vals]] }), one = (p, k = 'pension') => (Object.values(p.people)[0] || {})[k], side = (p, k = 'pension') => p.trouble[k] && [p.trouble[k].side, p.trouble[k].text];
+  for (const h of [['본인기여금', '사용자부담금'], ['근로자부담금', '사용자부담금'], ['본인 부담금', '사업장\n부담금'], ['근로자기여금', '기관부담금']]) assert.deepStrictEqual([one(P(h)), side(P(h))], [[70000, 80000], undefined], h.join());
+  let p = P(['본인 몫', '사용자부담금']); assert.deepStrictEqual([one(p), p.found.pension, side(p)], [[0, 80000], true, [0, '국민연금 시트에서 본인 부담금 열을 찾지 못해 0원으로 둡니다.']]);
+  p = P(['본인기여금', '회사 몫']); assert.deepStrictEqual([one(p), side(p)], [[70000, 0], [1, '국민연금 시트에서 기관 부담금 열을 찾지 못해 0원으로 둡니다.']]);
+  p = P(['금액1', '금액2']); assert.deepStrictEqual([!!p.found.pension, side(p)], [false, [null, '국민연금 시트에서 금액 열을 찾지 못해 0원으로 둡니다.']]);
+  p = P(['근로자부담금', '근로자부담금', '사용자부담금'], [1, 2, 3]); assert.strictEqual(side(p)[0], 0, '같은 이름의 열이 둘이면 고르지 않는다');
+  p = P(['장기요양보험료', '근로자부담금', '사업장부담금'], [7000, 50000, 57000], '건강보험'); assert.deepStrictEqual([one(p, 'health')[0], side(p, 'health')[0]], [0, 0], '요양이 따로 있으면 건강 몫만 읽고 끝내지 않는다');
+  p = P(['근로자부담금', '사업장부담금'], [57000, 57000], '건강보험'); assert.deepStrictEqual([one(p, 'health'), side(p, 'health')], [[57000, 57000], undefined]);
+  p = W.parseInsurance({ '건강보험 표지': [['건강보험 고지서 표지'], ['익산시장 귀하']], '건강보험': [['2026년 10월 건강보험'], ['성명', '생년월일', '근로자총부담금', '사업장부담금'], ['홍평일', '510203', 1, 1]] }); assert.deepStrictEqual(p.trouble, {}, '표지가 있어도 읽은 시트가 있으면 알리지 않는다');
+  const H = P(['근로자부담금', '사업장부담금'], [57000, 57000], '건강보험'); p = W.mergeInsurance(P(['본인 몫', '사용자부담금']), H); assert.ok(side(p) && p.found.health, '다른 고지서를 더 넣어도 못 찾은 것은 남는다'); p = W.mergeInsurance(p, P(['본인기여금', '사용자부담금'])); assert.deepStrictEqual([one(p), p.trouble], [[70000, 80000], {}], '제대로 된 것을 넣으면 사라진다');
+  p = W.mergeInsurance(P(['본인기여금', '사용자부담금']), P(['금액1', '금액2'])); assert.deepStrictEqual([one(p), p.trouble], [[70000, 80000], {}], '못 읽는 파일이 먼저 읽은 금액을 지우지 않는다');
 }
 { // 같은 이름이 둘이고 산재에는 생년월일이 없을 때: 넣지 않고 합계를 알려 준다. 한 사람뿐이면 전처럼 넣는다
   const mk = names => W.parseInsurance({ '건강보험': [['2026년 10월 건강보험'], ['성명', '생년월일', '근로자총부담금', '사업장부담금'], ...names.map(([n, b]) => [n, b, 100, 100])], '산재보험료': [['2026년 10월 산재보험'], ['근로자명', '보험료합계'], ...names.map(([n], i) => [n, 1000 * (i + 1)])] });

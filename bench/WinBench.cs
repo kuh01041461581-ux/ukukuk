@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -25,6 +25,7 @@ internal static class WinBench
 			else if (mode == "games") Games(arg);
 			else if (mode == "shots") Shots(arg);
 			else if (mode == "scene") Scenes(arg);
+			else if (mode == "fort") Fort(arg);
 			else if (mode == "wins") Wins(arg);
 		}
 		catch (Exception ex) { W("FATAL " + ex); }
@@ -134,13 +135,14 @@ internal static class WinBench
 		Sfx.GameOn = false; MaryongGame.OpenMenu(); for (int i = 0; i < 20; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
 		return (MaryongGame)Get(typeof(MaryongGame), "cur");
 	}
+	private static readonly Dictionary<string, int> Pk = new Dictionary<string, int>();   // pk=surv:2+cover:4 처럼 코스·근무지·무기를 골라요
 	private static readonly Keys[] KS = { Keys.Left, Keys.Right, Keys.Up, Keys.Down, Keys.Space, Keys.A, Keys.D, Keys.W, Keys.S, Keys.Enter };
 	// 게임 하나를 봇으로 돌리며 그리기 시간을 재요. ql = -1 이면 앱이 스스로 화질을 조절하게 둬요
 	private static Res Drive(MaryongGame f, MiniGame m, Size client, int ql, int steps, int every, string shot)
 	{
 		Res r = new Res(); List<double> ts = new List<double>(); Random rn = new Random(7);
 		Set(f, "g", m); Fld(typeof(MiniGame), "Rnd").SetValue(m, new Random(11)); try { m.Reset(); } catch (Exception ex) { r.Errs++; r.Err = "Reset " + ex.GetType().Name; }
-		Action pick = delegate { if (m.Key == "kart" || m.Key == "surv" || m.Key == "cover") try { m.Press(m.Key == "kart" ? Keys.D2 : Keys.D1); } catch { } };   // 코스·근무지·무기를 골라서 진짜 게임 화면을 재요
+		Action pick = delegate { if (m.Key == "kart" || m.Key == "surv" || m.Key == "cover") try { int pv; if (!Pk.TryGetValue(m.Key, out pv)) pv = m.Key == "kart" ? 2 : 1; m.Press(m.Key == "surv" ? Keys.D1 : (Keys)((int)Keys.D0 + pv)); if (m.Key == "surv") Fld(m.GetType(), "stage").SetValue(null, pv - 1); } catch { } };   // 코스·근무지·무기를 골라서 진짜 게임 화면을 재요
 		Set(f, "state", 2); Set(f, "paused", false); f.ClientSize = client; Call(f, "Relayout"); Call(f, "StartGame"); Set(f, "introT", 0f); Set(f, "finT", 0f); f.ClientSize = client; Call(f, "Relayout");
 		GameInput inp = (GameInput)Get(f, "inp"); pick(); HashSet<Keys> down = (HashSet<Keys>)Get(f, "down"); double tt = 0; bool hold = false; int holdN = 0; float mx = 200, my = 300, gx = 200, gy = 300; string errs = "";
 		using (Graphics fg = f.CreateGraphics()) using (BufferedGraphics bg = BufferedGraphicsManager.Current.Allocate(fg, f.ClientRectangle))
@@ -174,7 +176,7 @@ internal static class WinBench
 	{
 		// arg: "이름:가로x세로비율:ql[,…]" 대신 간단히 배율 목록 · 예) 1@0,0.93@0
 		int steps = 900, every = 6; bool prof = Prof.On; string only = null; int top = 10; List<KeyValuePair<float, int>> cfg = new List<KeyValuePair<float, int>>(); bool shots = false;
-		foreach (string p in arg.Split(new[] { ',' })) { if (p.StartsWith("steps=")) steps = int.Parse(p.Substring(6)); else if (p.StartsWith("every=")) every = int.Parse(p.Substring(6)); else if (p.StartsWith("only=")) only = p.Substring(5); else if (p.StartsWith("top=")) top = int.Parse(p.Substring(4)); else if (p == "shots") shots = true; else { string[] q = p.Split(new[] { '@' }); cfg.Add(new KeyValuePair<float, int>(float.Parse(q[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(q[1]))); } }
+		foreach (string p in arg.Split(new[] { ',' })) { if (p.StartsWith("pk=")) { foreach (string kv in p.Substring(3).Split('+')) { string[] z = kv.Split(':'); Pk[z[0]] = int.Parse(z[1]); } } else if (p.StartsWith("steps=")) steps = int.Parse(p.Substring(6)); else if (p.StartsWith("every=")) every = int.Parse(p.Substring(6)); else if (p.StartsWith("only=")) only = p.Substring(5); else if (p.StartsWith("top=")) top = int.Parse(p.Substring(4)); else if (p == "shots") shots = true; else { string[] q = p.Split(new[] { '@' }); cfg.Add(new KeyValuePair<float, int>(float.Parse(q[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(q[1]))); } }
 		string lp = LogPath; if (File.Exists(lp)) File.Delete(lp);
 		MaryongGame f = OpenArcade(); ((Timer0)new Timer0(Get(f, "tm"))).Stop(); f.Hide();
 		List<MiniGame> games = new List<MiniGame>((MiniGame[])Get(f, "games")); if (!games.Any(x => x is CityHallGame)) { MiniGame h = new CityHallGame(); h.Mascot = Program.OutfitImage(h.Costume) ?? Program.BaseMascotImage(); h.Reset(); games.Add(h); }
@@ -207,6 +209,23 @@ internal static class WinBench
 	{
 		Type t = typeof(MaryongGame).Assembly.GetType(type); foreach (MethodInfo mi in t.GetMethods(BF)) if (mi.Name == m && mi.GetParameters().Length == a.Length) { mi.Invoke(null, a); return; } throw new MissingMethodException(type + "." + m);
 	}
+	// 운세·타로 창의 전체 내용을 이미지로 저장 (글이 칸을 넘치는지 확인)
+	private static void Fort(string arg)
+	{
+		Directory.CreateDirectory(Program.DataDir); string[] pf = { "0|1990|5|14|7|20|0|0|1|ENFP", "0|1988|7|9|23|10|1|0|1|", "1|1958|8|20|-1|0|0|0|10|ISTJ" };
+		for (int k = 0; k < pf.Length; k++)
+		{
+			if (arg.Contains("one") && k > 0) break; File.WriteAllText(Path.Combine(Program.DataDir, "saju2.txt"), pf[k]); File.WriteAllText(Path.Combine(Program.DataDir, "saju2b.txt"), "0|1992|11|3|13|40|1|0|1|ISTJ");
+			Type t = typeof(MaryongGame).Assembly.GetType("FortuneForm"); object f = Activator.CreateInstance(t, true); ((Form)f).Show(); Application.DoEvents();
+			for (int tab = 0; tab < 9; tab++)
+			{
+				try { Call(f, "SwitchProfile", tab == 8 ? 1 : 0); Set(f, "tab", tab); Stopwatch w = Stopwatch.StartNew(); using (Bitmap b = (Bitmap)Call(f, "RenderFull")) { b.Save(Path.Combine(outDir, "f" + k + "_" + tab + ".png"), ImageFormat.Png); W("탭 " + tab + " " + b.Width + "x" + b.Height + " " + w.ElapsedMilliseconds + "ms"); } } catch (Exception ex) { W("탭 " + tab + " 오류 " + (ex.InnerException ?? ex)); }
+			}
+			((Form)f).Close(); W("한 줄: " + Call0("FortuneForm", "TodayLine"));
+		}
+		if (File.Exists(LogPath)) W("error.log " + File.ReadAllText(LogPath)); else W("== error.log 없음");
+	}
+	private static object Call0(string type, string m) { return typeof(MaryongGame).Assembly.GetType(type).GetMethod(m, BF).Invoke(null, null); }
 	private static string Mem0() { using (Process p = Process.GetCurrentProcess()) { p.Refresh(); return "전용 " + p.PrivateMemorySize64 / 1048576 + "MB · 작업집합 " + p.WorkingSet64 / 1048576 + "MB · GDI " + GetGuiResources(p.Handle, 0) + " · USER " + GetGuiResources(p.Handle, 1); } }
 	[System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetGuiResources(IntPtr h, int f);
 	private static void ScreenShot(string name) { Rectangle b = Screen.PrimaryScreen.Bounds; using (Bitmap bm = new Bitmap(b.Width, b.Height, PixelFormat.Format24bppRgb)) { using (Graphics g = Graphics.FromImage(bm)) g.CopyFromScreen(b.Location, Point.Empty, b.Size); bm.Save(Path.Combine(outDir, name + ".png"), ImageFormat.Png); } }

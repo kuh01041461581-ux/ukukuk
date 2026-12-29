@@ -505,9 +505,7 @@
 -resource:spr\bg_soccer.png,spr.bg_soccer.png
 -resource:spr\bg_track.png,spr.bg_track.png
 -resource:spr\bg_base.png,spr.bg_base.png
--resource:spr\bg_arch.png,spr.bg_arch.png
 -resource:spr\bg_rock.png,spr.bg_rock.png
--resource:spr\bg_bowl.png,spr.bg_bowl.png
 -resource:spr\ms_medal.png,spr.ms_medal.png
 -resource:spr\bg_hjump.png,spr.bg_hjump.png
 -resource:spr\ms_zad0.png,spr.ms_zad0.png
@@ -687,7 +685,6 @@
 -resource:spr\ms_slime.png,spr.ms_slime.png
 -resource:spr\ms_tr_flag.png,spr.ms_tr_flag.png
 -resource:spr\ms_tr_stop.png,spr.ms_tr_stop.png
--resource:spr\bg_plaza.png,spr.bg_plaza.png
 -resource:spr\ms_dp0.png,spr.ms_dp0.png
 -resource:spr\ms_dp1.png,spr.ms_dp1.png
 -resource:spr\ms_dp2.png,spr.ms_dp2.png
@@ -1077,6 +1074,9 @@ Game14.cs
 Game15.cs
 Game16.cs
 Fortune.cs
+SajuUi.cs
+SajuText.cs
+SajuCore.cs
 Fortune2.cs
 Fortune3.cs
 Fortune4.cs

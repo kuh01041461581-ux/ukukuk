@@ -117,7 +117,7 @@ internal sealed class BasketGame : MiniGame
 		bool arena = Scene.Draw(g, "arena", curLW, curOX, Scene.Arena); if (!arena) Bg(g, Color.FromArgb(38, 30, 80), Color.FromArgb(120, 86, 150));
 		if (Spr.Get("ms_bk_crowd") != null) { float cj = ((made > 0 && popT > 0) || streak >= 3) ? -Math.Abs((float)Math.Sin(tm * 8)) * 4f : 0f; Bitmap cb = Spr.Get("ms_bk_crowd"); float cw = 300f, chh = cw * cb.Height / cb.Width; using (SolidBrush cs = new SolidBrush(Color.FromArgb(60, 40, 16, 6))) g.FillEllipse(cs, W / 2f - cw / 2f, 404f, cw, 12f); Spr.Draw(g, "ms_bk_crowd", W / 2f, 412f - chh / 2f + cj, cw, chh, 0f); } else for (int row = 0; row < 3; row++) for (int k = 0; k < 14; k++) { float cxp = k * 31f + (row % 2) * 15f + 8f, cyp = 470 + row * 28f; bool cheer = (made > 0 && popT > 0) || streak >= 3; float jmp = cheer ? -Math.Abs((float)Math.Sin(tm * 8 + k + row)) * 6f : 0f; Color hc = Color.FromArgb(60, 30 + (k * 53) % 120, 50 + (k * 29 + row * 40) % 120, 120); using (SolidBrush cb = new SolidBrush(Color.FromArgb(70, 22, 16, 50))) g.FillEllipse(cb, cxp - 11, cyp + 4 + jmp, 22, 34); using (SolidBrush hb2 = new SolidBrush(hc)) g.FillEllipse(hb2, cxp - 6, cyp - 6 + jmp, 12, 12); }
 		if (!arena) using (LinearGradientBrush fl = new LinearGradientBrush(new RectangleF(-curOX, 560, curLW, 40), Color.FromArgb(176, 112, 64), Color.FromArgb(120, 76, 44), 90f)) g.FillRectangle(fl, -curOX, 560, curLW, 40); else Px.Fill(g, Color.FromArgb(70, 60, 26, 8), -curOX, 560f, curLW, 40f);
-		using (Pen wp = new Pen(Color.FromArgb(40, 60, 30, 10), 1.4f)) for (int k = -(int)(curOX / 46f) - 2; k < 9 + (int)(curOX / 46f) + 2; k++) g.DrawLine(wp, k * 46f, 560, k * 46f - 18f, 600);
+		if (!arena) using (Pen wp = new Pen(Color.FromArgb(40, 60, 30, 10), 1.4f)) for (int k = -(int)(curOX / 46f) - 2; k < 9 + (int)(curOX / 46f) + 2; k++) g.DrawLine(wp, k * 46f, 560, k * 46f - 18f, 600);
 		{   // 3점 라인: 이 선보다 왼쪽(멀리)에서 던지면 3점 거리예요
 			PointF[] lc = new PointF[13]; for (int k = 0; k < 13; k++) { float a3 = (-90f + k * 15f) * (float)Math.PI / 180f; lc[k] = new PointF(176f - 26f * (float)Math.Cos(a3), 498f + 62f * (float)Math.Sin(a3)); }
 			PointF[] zp3 = new PointF[15]; zp3[0] = new PointF(-curOX, 436f); for (int k = 0; k < 13; k++) zp3[k + 1] = lc[k]; zp3[14] = new PointF(-curOX, 560f);
@@ -386,7 +386,7 @@ internal sealed class BowlGame : MiniGame
 	public override void Draw(Graphics g, double tm)
 	{
 		// 볼링장 벽·천장
-		BgImg(g, Spr.Has("bg_bowl2") ? "bg_bowl2" : "bg_bowl", Color.FromArgb(18, 14, 44), Color.FromArgb(70, 38, 110));
+		BgImg(g, "bg_bowl2", Color.FromArgb(18, 14, 44), Color.FromArgb(70, 38, 110));
 		bool b2 = Spr.Has("bg_bowl2");
 		if (!b2) for (int i = 0; i < 7; i++) { float lx = 30 + i * 56; using (SolidBrush b = new SolidBrush(Color.FromArgb(60 + (i % 2) * 40, 255, 220, 160))) g.FillEllipse(b, lx - 14, 18 + (i % 2) * 10, 28, 8); }
 		if (!b2) using (Pen p = new Pen(Color.FromArgb(120, 255, 90, 160), 3f)) g.DrawLine(p, 60, 120, 340, 120);

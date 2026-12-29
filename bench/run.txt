@@ -1,5 +1,3 @@
 # 폴더  모드  인자
-base games steps=1800,every=10,0.93@0,only=kart+surv+cover+golf+rtd+soli
-new games steps=1800,every=10,0.93@0,shots,only=kart+surv+cover+golf+rtd+soli
-p_new games steps=1800,every=20,top=14,0.93@0,only=surv+kart+cover
-new wins flap+kart+surv
+new fort all
+new games steps=900,every=6,1@0,shots,only=surv+cover,pk=surv:1+cover:4

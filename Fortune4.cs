@@ -82,10 +82,6 @@ internal partial class FortuneForm
 		"재성이 없어서 돈과 성과에 대한 집착이 적은 편이에요. 돈 관리는 자동이체·예산표 같은 시스템으로 하면 새는 곳이 막혀요.",
 		"관성이 없어서 얽매이는 것을 싫어하고 자유로워요. 조직의 틀 안에서는 답답할 수 있으니 재량이 큰 일이 잘 맞아요.",
 		"인성이 없어서 의지할 곳이 적다고 느끼기 쉬워요. 스스로 배우고 자격·학습으로 나만의 뒷받침을 만들면 든든해져요." };
-	private static readonly string[] BrRel = {   // [기둥: 0 연지 · 1 월지 · 2 시지][관계: 0 합 · 1 충 · 2 해]
-		"어린 시절부터 자연스럽게 어울린 사람이 많고, 집안과 인연이 부드럽게 이어져요.", "집안·고향과 떨어져 일찍 독립하거나 환경이 크게 바뀌는 흐름이 있어요.", "가까운 사람과 사소한 오해가 쌓이기 쉬워요. 말은 한 번 더 확인하세요.",
-		"사회·직장에서 사람과 잘 맞물려요. 협업과 소개로 기회가 와요.", "직장과 사생활 사이 충돌이나 이직·부서 이동 같은 변화가 한 번은 와요. 준비해 두면 기회가 돼요.", "직장에서 오해가 쌓이기 쉬워요. 보고와 기록을 남기세요.",
-		"자녀·후배와 인연이 좋고 말년이 따뜻해요.", "말년에 환경이 바뀌거나 자녀·후배와 생각 차이가 생길 수 있어요. 대화를 일찍 열어 두세요.", "가까운 사람에게 서운함을 숨기기 쉬워요. 작게 자주 표현하세요." };
 	private static readonly string[] MbEI = {
 		"E(외향)와 신강이 겹쳐 에너지를 밖으로 크게 쓰는 타입이에요. 앞에 서는 자리에서 빛나지만 남의 속도를 기다리는 연습이 필요해요.",
 		"E(외향)지만 사주 힘은 부드러운 편이라 사람 속에서 힘을 얻되 맞추다 지치기 쉬워요. 만남 뒤 혼자 쉬는 시간을 꼭 넣으세요.",
@@ -128,61 +124,17 @@ internal partial class FortuneForm
 		"편재운이에요. 새 수입원과 사람이 들어와요. 큰돈이 움직이니 계약서와 한도를 꼭 정하세요.", "정재운이에요. 월급·저축처럼 안정적인 재물이 늘어요. 계획대로 성실히 쌓아 가세요.",
 		"편관운이에요. 책임과 압박이 커지지만 성장의 시험이에요. 건강과 수면을 지키며 버티면 한 단계 올라서요.", "정관운이에요. 승진·자격·안정된 인연처럼 인정받는 일이 생겨요. 규칙과 신용을 지키면 보상이 와요.",
 		"편인운이에요. 새 공부와 독특한 관심사가 생겨요. 생각이 많아지니 한 가지를 정해 실행하세요.", "정인운이에요. 배움·문서·귀인의 도움이 따라요. 자격·계약·이사처럼 문서 일에 좋은 해예요." };
-	private static readonly string[] YrBr = { "", "올해 지지가 일지와 육합이에요. 사람 인연과 협력이 좋아져요.", "올해 지지가 일지와 충이에요. 이동·이직·이사 같은 변화가 커요. 큰 결정은 미리 준비하세요.", "올해 지지와 일지가 해(害)예요. 오해가 쌓이기 쉬우니 말로 풀어 주세요.", "올해 지지가 일지와 삼합이에요. 함께하는 사람들 덕에 일이 풀려요." };
 	private static readonly string[] HeWk = { "목(간·눈·근육)이 약해요. 눈 피로와 근육 뭉침에 주의하고 스트레칭·산책을 늘리세요.", "화(심장·혈액순환)가 약해요. 손발이 차기 쉬우니 가벼운 유산소와 따뜻한 음식을 챙기세요.", "토(위장·소화)가 약해요. 불규칙한 식사를 피하고 천천히 먹으세요.", "금(폐·피부·호흡)이 약해요. 환절기 감기와 건조함에 주의하고 호흡 운동을 해 보세요.", "수(신장·방광·수면)가 약해요. 수분과 충분한 수면을 챙기고 허리를 따뜻하게 하세요." };
 	private static readonly string[] HeSt = { "목이 넘쳐요. 예민함과 두통이 올 수 있으니 쉬는 시간을 일정에 넣으세요.", "화가 넘쳐요. 조급함·불면·혈압에 유의하고 미지근한 물과 명상을 권해요.", "토가 넘쳐요. 생각이 많아 소화가 더디고 몸이 무거워져요. 걷기를 늘리세요.", "금이 넘쳐요. 건조·긴장·어깨 결림이 오기 쉬워요. 가습과 따뜻한 차를 챙기세요.", "수가 넘쳐요. 몸이 붓고 차가워지기 쉬워요. 땀 나는 운동을 늘리세요." };
-	private string sxKey; private List<string[]> sxList;
-	private List<string[]> SajuExtra(int me)
+	// MBTI 와 사주를 겹쳐 읽기
+	private List<string[]> MbExtra(int me, Saju.An an)
 	{
-		string key = pil.Y + "," + pil.M + "," + pil.D + "," + pil.H + "," + mbti; if (sxList != null && key == sxKey) return sxList;
-		List<string[]> L = new List<string[]>(); int dm = pil.D % 10, de = Saju.SE(dm); double st = Saju.Strength(pil);
-		int[] gc = new int[5]; int sg = 0, jg = 0; int[] stems = { pil.Y % 10, pil.M % 10, pil.H >= 0 ? pil.H % 10 : -1 };
-		foreach (int sm in stems) if (sm >= 0) { int r = Saju.Rel(de, Saju.SE(sm)); gc[r]++; bool diff = sm % 2 != dm % 2; if (r == 1 && diff) sg++; if (r == 3 && diff) jg++; }
-		int[] brs = { pil.Y % 12, pil.M % 12, pil.D % 12, pil.H >= 0 ? pil.H % 12 : -1 };
-		foreach (int b in brs) if (b >= 0) { int sm = Saju.BMain[b]; int r = Saju.Rel(de, Saju.SE(sm)); gc[r]++; bool diff = sm % 2 != dm % 2; if (r == 1 && diff) sg++; if (r == 3 && diff) jg++; }
-		int grade = st < 0.3 ? 0 : (st < 0.42 ? 1 : (st < 0.58 ? 2 : (st < 0.72 ? 3 : 4)));
-		L.Add(new[] { "#", "일간의 힘과 십성 구조" });
-		L.Add(new[] { "일간의 힘 · " + StrName[grade], StrTx[grade] + "\n▶ 십성 분포: 비겁 " + gc[0] + " · 식상 " + gc[1] + " · 재성 " + gc[2] + " · 관성 " + gc[3] + " · 인성 " + gc[4] });
-		string gt = ""; int mxg = 0; for (int i = 1; i < 5; i++) if (gc[i] > gc[mxg]) mxg = i; if (gc[mxg] >= 3) gt += GrMany[mxg]; int mng = -1; for (int i = 0; i < 5; i++) if (gc[i] == 0) { mng = i; break; } if (mng >= 0) gt += (gt.Length > 0 ? "\n" : "") + GrNone[mng];
-		if (gt.Length > 0) L.Add(new[] { "기운이 몰리고 빈 곳", gt });
-		string cb = "";
-		if (gc[1] >= 1 && gc[2] >= 1) cb += "● 식상생재: 재능과 결과물이 수입으로 이어지는 구조예요. 기술·콘텐츠·서비스처럼 내 결과물이 돈이 되는 일이 잘 맞아요.\n";
-		if (gc[3] >= 1 && gc[4] >= 1) cb += "● 관인상생: 조직·자격·학위가 명예로 이어지는 구조예요. 공직·교육·전문직처럼 체계 안에서 인정받아요.\n";
-		if (sg >= 1 && jg >= 1) cb += "● 상관견관: 말과 행동이 규칙과 부딪히기 쉬운 구조예요. 윗사람에게는 의견을 '제안과 근거'로 전하면 오히려 신뢰를 얻어요.\n";
-		if (gc[2] >= 3 && st < 0.42) cb += "● 재다신약: 기회와 돈은 많이 보이는데 내 힘이 부족한 구조예요. 욕심을 줄이고 체력·시간 안에서 한두 가지만 단단히 하세요.\n";
-		if (gc[0] >= 3 && gc[2] >= 1) cb += "● 비겁쟁재: 사람과 돈이 엮이면 손해가 나기 쉬워요. 돈 거래는 기록하고 보증은 피하세요.\n";
-		if (cb.Length > 0) L.Add(new[] { "사주의 구조 읽기", cb.TrimEnd('\n') });
-		{ int mb = pil.M % 12, mm = Saju.BMain[mb], mr = Saju.Rel(de, Saju.SE(mm)); bool dl = mr == 0 || mr == 4;
-		  L.Add(new[] { "격국 · 월지가 만든 성격", GkTx[Saju.TGIndex(dm, mm)] + "\n▶ 격국은 태어난 달의 기운으로 삶의 큰 방향을 읽는 자평명리의 핵심 원리예요." });
-		  L.Add(new[] { "월령과 계절의 조후", SeaTx[((mb + 10) % 12) / 3] + "\n▶ " + (dl ? "월령을 얻었어요(득령). 달의 기운이 나를 도와 뿌리가 단단해요." : "월령을 얻지 못했어요(실령). 스스로 힘을 보태는 노력과 도와주는 사람이 중요해요.") }); }
-		// 용신(도움이 되는 기운): 신강이면 힘을 빼 주는 쪽, 신약이면 받쳐 주는 쪽, 중화면 가장 약한 오행
-		int[] ec = Saju.Count(pil); int ys, bad; string how;
-		if (grade >= 3) { ys = 1; for (int r = 2; r <= 3; r++) if (gc[r] < gc[ys]) ys = r; bad = 4; how = "넘치는 힘을 쓸 곳(" + GrName[ys] + ")을 늘리는 것이 좋아요."; }
-		else if (grade <= 1) { ys = gc[4] <= gc[0] ? 4 : 0; bad = 3; how = "나를 받쳐 주는 곳(" + GrName[ys] + ")을 채우는 것이 좋아요."; }
-		else { int mn = 0; for (int i = 1; i < 5; i++) if (ec[i] < ec[mn]) mn = i; ys = ((mn - de) % 5 + 5) % 5; bad = (ys + 2) % 5; how = "가장 약한 기운을 채워 균형을 맞추는 것이 좋아요."; }
-		int ye = (de + ys) % 5, be = (de + bad) % 5;
-		L.Add(new[] { "도움이 되는 기운 · " + Saju.EN[ye], how + "\n▶ 행운색 " + ELuckColor[ye] + " · 방향 " + EDir2[ye] + " · 음식 " + EFood[ye] + "\n▶ 과해지면 부담이 되는 기운: " + Saju.EN[be] + " (" + ELuckColor[be] + " 계열을 많이 쓰는 날은 쉬어 가세요)\n※ 간단한 억부 기준이라 실제 상담과 다를 수 있어요." });
-		{ int mx = 0, mn = 0; for (int i = 1; i < 5; i++) { if (ec[i] > ec[mx]) mx = i; if (ec[i] < ec[mn]) mn = i; } string ha = ec[mn] <= 1 ? "▶ 약한 쪽 · " + HeWk[mn] : "오행이 고르게 퍼져 있어 큰 편중은 없어요."; if (ec[mx] >= 3) ha += "\n▶ 넘치는 쪽 · " + HeSt[mx]; L.Add(new[] { "오행으로 보는 건강", ha }); }
-		{ int yr = DateTime.Now.Year, ysm = (yr - 4) % 10, ybr = (yr - 4) % 12, rb = Saju.BRel(pil.D % 12, ybr); L.Add(new[] { "올해(" + yr + "년) 세운 · " + Saju.SK[ysm] + Saju.BK[ybr], YrTx[Saju.TGIndex(dm, ysm)] + (rb >= 1 && rb <= 4 ? "\n▶ " + YrBr[rb] : "") }); }
-		// 지지 합충
-		string rel = ""; int[] pj = { 0, 1, 3 }; string[] pnm = { "연지", "월지", "시지" }; int db = pil.D % 12;
-		for (int k = 0; k < 3; k++) { int b = brs[pj[k]]; if (b < 0) continue; int br = Saju.BRel(db, b); int ri = br == 1 || br == 4 ? 0 : (br == 2 ? 1 : (br == 3 ? 2 : -1)); if (ri >= 0) rel += "● 일지 " + Saju.BK[db] + " ↔ " + pnm[k] + " " + Saju.BK[b] + " (" + (br == 1 ? "육합" : (br == 4 ? "삼합 기운" : (br == 2 ? "충" : "해"))) + "): " + BrRel[k * 3 + ri] + "\n"; }
-		L.Add(new[] { "지지의 합과 충", rel.Length > 0 ? rel.TrimEnd('\n') : "일지와 다른 기둥 사이에 큰 합·충이 없어요. 환경 변화가 완만하고, 변화는 스스로 정하는 시점에 오는 편이에요." });
-		L.Add(new[] { "#", "MBTI와 사주 연결" });
-		if (mbti == "" || mbti.Length != 4) L.Add(new[] { "MBTI를 고르면 더 구체적으로 풀어 드려요", "위쪽 MBTI 칸에서 유형을 고르면 일간의 힘, 십성 구조와 겹쳐서 성향·일하는 방식·관계 습관을 함께 풀어 드려요." });
-		else
-		{
-			bool e = mbti[0] == 'E', n = mbti[1] == 'N', t = mbti[2] == 'T', j = mbti[3] == 'J', strong = grade >= 3; bool cool = de == 3 || de == 4;
-			bool inf = gc[4] + gc[1] >= gc[2] + gc[3], act = gc[1] + gc[0] >= gc[3] + gc[4];
-			L.Add(new[] { mbti + " × " + Saju.SK[dm] + " 일간 · 에너지와 인식", MbEI[(e ? 0 : 2) + (strong ? 0 : 1)] + "\n" + MbNS[(n ? 0 : 2) + ((n ? inf : !inf) ? 0 : 1)] });
-			L.Add(new[] { "판단과 생활 방식", MbTF[(t ? 0 : 2) + ((t ? cool : !cool) ? 0 : 1)] + "\n" + MbJP[(j ? 0 : 2) + ((j ? !act : act) ? 0 : 1)] });
-			L.Add(new[] { "한 줄 정리", mbti + "(" + MBT[Array.IndexOf(MB, mbti)] + ")의 " + (e ? "바깥으로 향하는" : "안으로 깊어지는") + " 힘과 " + Saju.EN[me] + " 일간(" + StrName[grade] + ")이 만나 " + ELine[me] + "이 돋보여요. 부족한 부분은 " + Saju.EN[ye] + " 기운(" + ELuckColor[ye] + "·" + EDir2[ye] + ")을 생활에 더해 채워 보세요.", "hi" });
-		}
-		sxKey = key; sxList = L; return L;
-	}
-	private float SajuExtraDraw(Graphics g, float y, int me)
-	{
-		foreach (string[] it in SajuExtra(me)) { if (it[0] == "#") y = SecHead(g, y + 4, it[1], null); else y = Para(g, y, it[0], it[1], it.Length > 2, null); }
-		return y;
+		List<string[]> L = new List<string[]>(); int dm = pil.D % 10; double[] G = an.G; L.Add(new[] { "#", "MBTI와 사주 연결" });
+		if (mbti == "" || mbti.Length != 4) { L.Add(new[] { "MBTI를 고르면 더 구체적으로 풀어 드려요", "위쪽 MBTI 칸에서 유형을 고르면 일간의 힘, 십성 구조와 겹쳐서 성향·일하는 방식·관계 습관을 함께 풀어 드려요." }); return L; }
+		bool e = mbti[0] == 'E', n = mbti[1] == 'N', t = mbti[2] == 'T', j = mbti[3] == 'J', strong = an.Grade >= 3, cool = me == 3 || me == 4, inf = G[4] + G[1] >= G[2] + G[3], act = G[1] + G[0] >= G[3] + G[4]; int ye = an.Yong;
+		L.Add(new[] { mbti + " × " + Saju.SK[dm] + " 일간 · 에너지와 인식", MbEI[(e ? 0 : 2) + (strong ? 0 : 1)] + "\n" + MbNS[(n ? 0 : 2) + ((n ? inf : !inf) ? 0 : 1)] });
+		L.Add(new[] { "판단과 생활 방식", MbTF[(t ? 0 : 2) + ((t ? cool : !cool) ? 0 : 1)] + "\n" + MbJP[(j ? 0 : 2) + ((j ? !act : act) ? 0 : 1)] });
+		L.Add(new[] { "한 줄 정리", mbti + "(" + MBT[Array.IndexOf(MB, mbti)] + ")의 " + (e ? "바깥으로 향하는" : "안으로 깊어지는") + " 힘과 " + Saju.EN[me] + " 일간(" + StrName[an.Grade] + ")이 만나 " + ELine[me] + "이 돋보여요. 부족한 부분은 " + Saju.EN[ye] + " 기운(" + ELuckColor[ye] + "·" + EDir2[ye] + ")을 생활에 더해 채워 보세요.", "hi" });
+		return L;
 	}
 }

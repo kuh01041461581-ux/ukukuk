@@ -98,16 +98,10 @@ internal partial class FortuneForm
 	}
 
 
-	// 평생 대운 점수: 사람마다 기복이 뚜렷하게 보이도록 본인 안에서 상대 비교로 늘려 줘요
+	// 평생 대운 점수 (초년은 월주의 기운으로 봐요)
 	private List<Saju.LuckR> LifeLuck()
 	{
 		List<Saju.LuckR> L = new List<Saju.LuckR>(); if (pil.StartAge > 1) L.Add(Saju.Luck(pil, bg, pil.M)); for (int k = 0; k < 8; k++) L.Add(Saju.Luck(pil, bg, pil.Dae[k]));
-		for (int c = 0; c < 5; c++)
-		{
-			int mn = 9, mx = 0; foreach (Saju.LuckR r in L) { int v = c < 4 ? r.S[c] : r.Total; mn = Math.Min(mn, v); mx = Math.Max(mx, v); }
-			if (mx - mn < 1) continue;
-			foreach (Saju.LuckR r in L) { int v = c < 4 ? r.S[c] : r.Total; double st = 1 + 4.0 * (v - mn) / (mx - mn); int nv = Math.Max(1, Math.Min(5, (int)Math.Round(0.65 * st + 0.35 * v))); if (c < 4) r.S[c] = nv; else r.Total = nv; }
-		}
 		return L;
 	}
 
@@ -120,6 +114,7 @@ internal partial class FortuneForm
 		{
 			int di = pil.Dae[k]; Saju.LuckR r = LLd[(pil.StartAge > 1 ? 1 : 0) + k]; int a0 = pil.StartAge + k * 10, a1 = a0 + 9; int g1 = Array.IndexOf(TGN, r.G1); bool cur = age >= a0 && age <= a1;
 			string b = Dsc[Saju.Rel(me, Saju.SE(di % 10))] + " · 천간 " + r.G1 + " / 지지 " + r.G2 + "\n" + (g1 >= 0 ? YrTG[g1].Replace("해예요", "시기예요").Replace("해에", "시기에") : "") + "\n▶ 애정 " + StarS(r.S[0]) + "  재물 " + StarS(r.S[1]) + "\n▶ 출세 " + StarS(r.S[2]) + "  건강 " + StarS(r.S[3]);
+			b += "\n" + Saju.FavText(Saju.Rel(me, Saju.SE(di % 10)), Saju.FavOf(pil, di)); for (int n = 0; n < r.Notes.Count && n < 3; n++) b += "\n● " + r.Notes[n];
 			if (k == 0 && a0 > 0) b = "(그 이전은 어린 시절 기운이에요)\n" + b;
 			y = Para(g, y, (cur ? "▶ 지금 · " : "") + a0 + "~" + a1 + "세 · " + Saju.Name(di) + " 대운", b, cur, StarS(r.Total));
 		}
@@ -167,34 +162,6 @@ internal partial class FortuneForm
 		"곧고 정직해서 한번 마음을 주면 변치 않아요. 표현이 서툴러 오해받을 수 있어요.", "부드럽고 눈치가 빨라 사랑받지만 속마음을 숨기는 편이에요.", "밝고 적극적이라 연애에서 분위기를 이끌어요. 쉽게 달아오르고 식을 수 있어요.", "다정하고 섬세해 상대를 깊이 배려해요. 서운함을 오래 품지 않도록 해요.", "묵직하고 믿음직한 연인이에요. 낭만 표현이 부족하니 작은 이벤트를 챙겨요.",
 		"포근하고 알뜰하게 챙기는 스타일이에요. 속으로 참다가 폭발하지 않게 말로 풀어요.", "의리 있고 결단력 있는 연인이에요. 직설적인 말투가 상처가 될 수 있어요.", "예민하고 완벽을 추구해 상대에게도 기준이 높아요. 여유를 조금만 더 가져요.", "자유롭고 포용력이 커서 사람이 모여요. 한 곳에 매이는 걸 답답해할 수 있어요.", "감성적이고 헌신적이에요. 상대에게 기대를 걸다 상처받지 않게 마음을 단단히 해요." };
 
-	private float SajuDetail(Graphics g, float y, int me)
-	{
-		int dm = pil.D % 10; int[] cnt = new int[5];
-		int[] idx = { pil.Y, pil.M, pil.D, pil.H }; foreach (int ix in idx) if (ix >= 0) { cnt[Saju.SE(ix % 10)]++; cnt[Saju.BE(ix % 12)]++; }
-		int mn = 0, mx = 0; for (int i = 1; i < 5; i++) { if (cnt[i] < cnt[mn]) mn = i; if (cnt[i] > cnt[mx]) mx = i; }
-		y = SecHead(g, y, "사주 자세한 풀이", null);
-		y = Para(g, y, "나의 중심 · " + Saju.SK[dm] + " 일간 (" + Saju.EN[me] + ")", DMText[dm] + "\n▶ 연애 스타일: " + DMLove[dm], true, null);
-		int db = pil.D % 12; int dgi = Saju.TGIndex(dm, Saju.BMain[db]);
-		y = Para(g, y, "배우자궁 · 일지 " + Saju.BK[db], SpPalace[dgi] + "\n▶ 일지 12운성 " + StageTx[Array.IndexOf(new[] { "장생", "목욕", "관대", "건록", "제왕", "쇠", "병", "사", "묘", "절", "태", "양" }, Saju.Stage(dm, db))], false, null);
-		string[] pn = { "연주 (초년·가문)", "월주 (사회·직업)", "시주 (말년·자녀)" }; int[] pi = { pil.Y, pil.M, pil.H }; string[] pl = { "어린 시절과 집안 분위기, 조상 복을 보여줘요.", "사회생활과 직업, 타고난 환경을 보여줘요. 사주에서 가장 힘이 큰 자리예요.", "말년과 자녀, 내가 꿈꾸는 미래를 보여줘요." };
-		y = SecHead(g, y + 4, "기둥별 의미", null);
-		for (int k = 0; k < 3; k++)
-		{
-			if (pi[k] < 0) { y = Para(g, y, pn[k], "태어난 시각을 모르면 풀 수 없어요. 위쪽에서 시간을 골라 주세요.", false, null); continue; }
-			int t1 = Saju.TGIndex(dm, pi[k] % 10), t2 = Saju.TGIndex(dm, Saju.BMain[pi[k] % 12]);
-			y = Para(g, y, pn[k] + " · " + Saju.Name(pi[k]), pl[k] + "\n▶ 겉으로 드러나는 힘(천간 " + Saju.TenGod(dm, pi[k] % 10) + "): " + TG10[t1] + "\n▶ 속에 담긴 힘(지지 " + Saju.TenGod(dm, Saju.BMain[pi[k] % 12]) + "): " + TG10[t2], false, null);
-		}
-		y = SecHead(g, y + 4, "오행 균형과 보완", null);
-		y = Para(g, y, "부족한 기운 · " + Saju.EN[mn] + (cnt[mn] == 0 ? " (없음)" : ""), ELack[mn] + "\n▶ 행운색 " + ELuckColor[mn] + " · 방향 " + EDir2[mn] + " · 음식 " + EFood[mn], false, null);
-		y = Para(g, y, "넘치는 기운 · " + Saju.EN[mx] + " (" + cnt[mx] + "개)", EOver[mx] + "\n▶ 몸에서 신경 쓸 곳: " + Saju.Organ[mx] + " (과다) / " + Saju.Organ[mn] + " (부족)", false, null);
-		int mb = pil.M % 12; int tgi = Saju.TGIndex(dm, Saju.BMain[mb]);
-		y = SecHead(g, y + 4, "직업과 재물", null);
-		y = Para(g, y, "어울리는 일", TGJob[tgi] + "\n" + TG10[tgi], false, null);
-		y = Para(g, y, "인생 활용법", "원국에서 가장 많은 기운은 " + Saju.EN[mx] + ", 가장 약한 기운은 " + Saju.EN[mn] + "이에요. 강점은 살리고 약점은 생활 습관으로 채워 주면 균형이 잡혀요. 더 자세한 시기별 흐름은 '평생' 탭의 대운 풀이와 '연도' 탭의 해마다 풀이에서 볼 수 있어요.", false, null);
-		y = SajuExtraDraw(g, y + 4, me);
-		return y + 8f;
-	}
-
 	// ── 토정비결 상세 ──
 	private int tjA, tjC, tjD, tjNo, tjYr; private string tjSeed = "";
 	private static readonly string[] TSangL = { "",
@@ -236,13 +203,13 @@ internal partial class FortuneForm
 	private float TojiDetail(Graphics g, float y)
 	{
 		int a = tjA, c = tjC, d = tjD; string seed = tjSeed;
-		y = SecHead(g, y, tjYr + "년 토정비결 자세한 풀이", tjNo + "번 괘");
+		y = SecHead(g, y, tjYr + "년 토정비결 자세한 풀이", tjNo + "괘");
 		y = Para(g, y, "한 해의 큰 흐름 · 상괘 " + a, TSangL[a], true, null);
 		y = Para(g, y, "일·재물·인연 · 중괘 " + c, TJungL[c], false, null);
 		y = Para(g, y, "마음가짐 · 하괘 " + d, THaL[d], false, null);
 		y = SecHead(g, y + 4, "올해의 네 가지 포인트", null);
 		y = Para(g, y, "재물 · 관계 · 건강 · 이동", TjMoney[(a + c) % 4] + "\n" + TjRel[(c + d) % 4] + "\n" + TjHealth[(a + d) % 4] + "\n" + TjMove[(a + c + d) % 4], false, null);
-		y = SecHead(g, y + 4, "월별 자세히", "음력 흐름 기준 약식");
+		y = SecHead(g, y + 4, "월별 자세히", "음력 달 기준");
 		for (int m = 1; m <= 12; m++)
 		{
 			int lv = Math.Max(1, Math.Min(5, 3 + (Saju.Hash(seed + "m" + m) % 5) - 2 + (a >= 5 && m % 4 == 0 ? 1 : 0)));
@@ -277,17 +244,19 @@ internal partial class FortuneForm
 		"일지가 충이에요. 사소한 일로 크게 다툴 수 있으니 감정이 올라올 때는 잠시 자리를 피했다가 다시 이야기하세요.",
 		"일지가 해예요. 말 못한 서운함이 쌓이기 쉬워요. 작은 불만도 그날 풀면 문제가 되지 않아요.",
 		"일지가 삼합이에요. 함께 목표를 세우면 시너지가 커지는 조합이에요. 같은 일을 같이 하면 더 가까워져요.",
-		"일지가 같아요. 속마음과 생활 패턴이 닮아 편안해요. 다만 단점도 닮아서 서로 지적할 때는 부드럽게 해요." };
+		"일지가 같아요. 속마음과 생활 패턴이 닮아 편안해요. 다만 단점도 닮아서 서로 지적할 때는 부드럽게 해요.",
+		"일지가 원진이에요. 좋아하면서도 까닭 없이 서운해지는 순간이 있어요. 짐작하지 말고 '지금 어떤 마음이야?' 하고 물어보면 금세 풀려요." };
 	private static readonly string[] MAnimalTx = {
 		"띠 궁합은 평범해요. 특별한 도움도 방해도 없으니 서로의 노력이 결과를 결정해요.",
 		"띠가 육합이에요. 가족·친구 모임에서도 잘 어울리는 찰떡 띠예요.",
 		"띠가 충이에요. 정반대 성향이 끌림이 되기도 하고 갈등이 되기도 해요. 취향 차이를 즐기는 쪽으로 풀어 보세요.",
 		"띠가 해예요. 오해가 쌓이기 쉬우니 확인 질문을 아끼지 마세요.",
 		"띠가 삼합이에요. 주변 사람들과 함께할 때 더 빛나는 사이예요.",
-		"같은 띠예요. 통하는 부분이 많고 서로의 마음을 쉽게 알아요." };
+		"같은 띠예요. 통하는 부분이 많고 서로의 마음을 쉽게 알아요.",
+		"띠가 원진이에요. 가까울수록 작은 말에 마음이 상하기 쉬워요. 가끔은 각자의 시간을 가지면 오히려 더 가까워져요." };
 	private static readonly string[] MDate = { "산책·자연 속 데이트가 잘 맞아요 (목).", "밝고 활기찬 곳, 공연·맛집 데이트가 좋아요 (화).", "집이나 카페에서 편안하게 시간을 보내는 데이트가 좋아요 (토).", "전시·영화처럼 정돈된 분위기의 데이트가 좋아요 (금).", "바다·호수 같은 물가나 조용한 분위기가 잘 어울려요 (수)." };
 
-	private float MatchDetail(Graphics g, float y, int a, int b, int ea, int eb, int q2, int q3, int s1, int s2, int s3, int s4, int s5, int score, int li, int fe, int bothLack)
+	private float MatchDetail(Graphics g, float y, int a, int b, int ea, int eb, int q2, int q3, int s1, int s2, int s3, int s4, int s5, int score, int li, int fe, int bothLack, int s6, string n4, List<string> cross)
 	{
 		y = SecHead(g, y, "궁합 자세한 풀이", score + "점");
 		y = Para(g, y, "한 줄 총평", MLvTx[li], true, null);
@@ -295,8 +264,9 @@ internal partial class FortuneForm
 		y = Para(g, y, "성향 궁합 (일간) · " + s1 + "점", MStemTx[k1], false, null);
 		y = Para(g, y, "배우자궁 (일지) · " + s2 + "점", MBranchTx[q2], false, null);
 		y = Para(g, y, "띠 궁합 · " + s3 + "점", MAnimalTx[q3], false, null);
-		string ft = fe >= 0 ? "서로 부족한 " + Saju.EN[fe] + " 기운을 채워 주는 조합이에요. 한쪽에게 모자란 점을 다른 쪽이 자연스럽게 보완해요." : (bothLack > 0 ? "둘 다 부족한 기운이 있어서 같은 약점을 가졌어요. 같이 그 기운을 채우는 생활을 하면 도움이 돼요." : "오행 균형이 비슷해서 큰 보완 관계는 없지만 안정적이에요.");
-		y = Para(g, y, "오행 보완 · " + s4 + "점", ft, false, null);
+		Saju.An aA = Saju.Look(pM), aB = Saju.Look(pP);
+		y = Para(g, y, "필요한 기운 · " + s4 + "점", n4 + "\n▶ 내 용신은 " + Saju.EN[aA.Yong] + ", 상대의 " + Saju.EN[aA.Yong] + " 기운은 " + Math.Round(aB.E[aA.Yong]) + "%예요.\n▶ 상대 용신은 " + Saju.EN[aB.Yong] + ", 내 " + Saju.EN[aB.Yong] + " 기운은 " + Math.Round(aA.E[aB.Yong]) + "%예요.", false, null);
+		y = Para(g, y, "네 기둥의 어울림 · " + s6 + "점", cross.Count == 0 ? "두 사람의 여덟 글자 사이에 크게 끌리거나 부딪히는 자리가 없어요. 관계의 색깔은 함께 보낸 시간이 만들어 가요." : string.Join("\n", cross.ToArray()), false, null);
 		y = SecHead(g, y + 4, "서로에게 어떤 사람일까", null);
 		y = Para(g, y, "상대가 나에게 · " + Saju.TenGod(a, b), TGMean[Saju.TGIndex(a, b)] + " 같은 존재예요. " + YrTG[Math.Max(0, Array.IndexOf(TGN, Saju.TenGod(a, b)))].Replace("해예요", "관계예요").Replace("시기예요", "관계예요"), false, null);
 		y = Para(g, y, "내가 상대에게 · " + Saju.TenGod(b, a), TGMean[Saju.TGIndex(b, a)] + " 같은 존재예요.", false, null);
@@ -308,7 +278,7 @@ internal partial class FortuneForm
 		}
 		y = SecHead(g, y + 4, "함께 잘 지내는 법", null);
 		int he = fe >= 0 ? fe : ea;
-		y = Para(g, y, "갈등이 생기면", q2 == 2 || q2 == 3 ? "감정이 올라오면 바로 결론 내지 말고 하루 뒤에 다시 이야기하세요. 비난보다 '나는 ~해서 속상했어'로 시작하면 풀려요." : "서로를 탓하기보다 상황을 같이 보세요. 먼저 사과하는 쪽이 지는 게 아니라 관계를 지키는 쪽이에요.", false, null);
+		y = Para(g, y, "갈등이 생기면", q2 == 2 || q2 == 3 || q2 == 6 ? "감정이 올라오면 바로 결론 내지 말고 하루 뒤에 다시 이야기하세요. 비난보다 '나는 ~해서 속상했어'로 시작하면 풀려요." : "서로를 탓하기보다 상황을 같이 보세요. 먼저 사과하는 쪽이 지는 게 아니라 관계를 지키는 쪽이에요.", false, null);
 		y = Para(g, y, "데이트·함께할 일", MDate[he] + " 둘이 같이 새로운 취미 하나를 정해 꾸준히 해 보세요.", false, null);
 		y = Para(g, y, "오래 가는 비결", score >= 80 ? "이미 잘 맞는 사이일수록 감사 표현이 줄어요. 기념일보다 평범한 날의 안부와 고맙다는 말을 챙기세요." : "다른 점을 고치려 하기보다 서로의 방식으로 받아들이는 연습이 가장 큰 보약이에요. 한 달에 한 번 서로의 불만을 솔직하게 나누는 시간을 가져 보세요.", false, null);
 		y = Para(g, y, "알아두세요", "사주 궁합은 두 사람의 기운을 재미로 견주어 보는 풀이예요. 실제 관계는 서로의 마음과 노력이 가장 중요해요.", false, null);
@@ -319,13 +289,13 @@ internal partial class FortuneForm
 	private float MaxY() { return Math.Max(0f, contentH - 740f); }
 	private void DrawYearArrows(Graphics g)
 	{
-		if ((tab != 4 && tab != 7) || ySc > 20f) return; int yr = tab == 4 ? tY4 : tY7;
+		if ((tab != 4 && tab != 7 && tab != 0 && tab != 2) || ySc > 20f) return; int yr = tab == 4 ? tY4 : tY7;
 		for (int i = 0; i < 2; i++)
 		{
 			yR[i] = new RectangleF(i == 0 ? 298f : 372f, 146f, 24f, 24f); using (GraphicsPath gp = Gfx.Round(yR[i], 12)) { using (SolidBrush b = new SolidBrush(PCard)) g.FillPath(b, gp); using (Pen p = new Pen(PLine, 1f)) g.DrawPath(p, gp); }
 			FUi.Text(g, i == 0 ? "◀" : "▶", FUi.F(8.5f, 1), PRed, yR[i], StringAlignment.Center, StringAlignment.Center, false);
 		}
-		FUi.Text(g, yr + "년", FUi.F(9.5f, 1), PInk, new RectangleF(322, 146, 50, 24), StringAlignment.Center, StringAlignment.Center, false);
+		string lb = tab == 0 ? (dOff == 0 ? "오늘" : (dOff == 1 ? "내일" : (dOff == 2 ? "모레" : (dOff == -1 ? "어제" : dOff + "일 뒤")))) : (tab == 2 ? DateTime.Now.AddMonths(mOff).Month + "월" : yr + "년"); FUi.Text(g, lb, FUi.F(9.5f, 1), PInk, new RectangleF(322, 146, 50, 24), StringAlignment.Center, StringAlignment.Center, false);
 	}
 	private void DrawScrollbar(Graphics g)
 	{
@@ -334,8 +304,8 @@ internal partial class FortuneForm
 	}
 	private bool YearClick(float x, float y)
 	{
-		if (tab != 4 && tab != 7) return false; int lo = DateTime.Now.Year - 1, hi = DateTime.Now.Year + 9;
-		for (int i = 0; i < 2; i++) if (yR[i].Contains(x, y - 38)) { int d = i == 0 ? -1 : 1; if (tab == 4) tY4 = Math.Max(lo, Math.Min(hi, tY4 + d)); else tY7 = Math.Max(lo, Math.Min(hi, tY7 + d)); ySc = 0; Sfx.Play("tick"); Invalidate(); return true; }
+		if (tab != 4 && tab != 7 && tab != 0 && tab != 2) return false; if (ySc > 20f) return false; int lo = DateTime.Now.Year - 1, hi = DateTime.Now.Year + 9;
+		for (int i = 0; i < 2; i++) if (yR[i].Contains(x, y - 38)) { int d = i == 0 ? -1 : 1; if (tab == 0) dOff = Math.Max(-1, Math.Min(30, dOff + d)); else if (tab == 2) mOff = Math.Max(-1, Math.Min(12, mOff + d)); else if (tab == 4) tY4 = Math.Max(lo, Math.Min(hi, tY4 + d)); else tY7 = Math.Max(lo, Math.Min(hi, tY7 + d)); ySc = 0; Sfx.Play("tick"); Invalidate(); return true; }
 		return false;
 	}
 }

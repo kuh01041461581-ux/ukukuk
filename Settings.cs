@@ -872,13 +872,13 @@ internal partial class Program
 			dRefresh(); pAr.VisibleChanged += delegate { if (pAr.Visible) dRefresh(); };
 			Card cg = card(pAr, 284, 92);
 			Lbl(cg, "오락실 열기", 11f, 1, Theme.Ink, 18, 12, 360, 22);
-			Lbl(cg, "게임 목록 화면이 바로 열려요 (명령 입력으로 들어갈 때와 같아요)", 9f, 0, Theme.Sub, 18, 36, CW - 36 - 130, 18);
+			Lbl(cg, "게임 목록이 바로 열려요 · 갈래별로 골라 볼 수 있어요", 9f, 0, Theme.Sub, 18, 36, CW - 36 - 130, 18);
 			TButton openAr = new TButton("오락실 열기", BK.Primary); openAr.Pt = 9.5f; openAr.Location = new Point(Zs(CW - 18 - 110), Zs(26)); openAr.Size = new Size(Zs(110), Zs(36));
 			openAr.Click += delegate { MaryongGame.OpenMenu(); }; cg.Controls.Add(openAr);
 			Lbl(cg, "비밀 게임은 모든 게임을 한 번씩 해보면 열려요", 9f, 0, Theme.Muted, 18, 62, 400, 18);
 			Card cl = card(pAr, 390, 92);
 			Lbl(cl, "저사양 모드", 11f, 1, Theme.Ink, 18, 12, 200, 22);
-			Lbl(cl, "게임을 낮은 화질로 시작하고 폭죽을 꺼서 느린 PC에서도 덜 끊겨요 · 게임이 끝나면 메모리를 바로 비워요", 9f, 0, Theme.Sub, 18, 34, CW - 36 - 110, 18);
+			Lbl(cl, "폭죽을 끄고 더 가볍게 그려요 · 오락실을 닫으면 메모리를 바로 비워요", 9f, 0, Theme.Sub, 18, 34, CW - 36 - 110, 18);
 			TSeg lSeg = new TSeg(new string[] { "끄기", "켜기" }); lSeg.BackColor = Theme.Bg; lSeg.SnapIndex(Arcade.LowSpec ? 1 : 0); lSeg.Location = new Point(Zs(18), Zs(54));
 			lSeg.Changed += delegate { Arcade.LowSpec = lSeg.Index == 1; }; cl.Controls.Add(lSeg);
 			pAr.VisibleChanged += delegate { if (pAr.Visible) lSeg.SnapIndex(Arcade.LowSpec ? 1 : 0); };

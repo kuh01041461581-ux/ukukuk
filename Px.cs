@@ -100,7 +100,8 @@ internal static unsafe class Px
 		float[] e = T(g); if (Math.Abs(e[1]) > 1e-4f || Math.Abs(e[2]) > 1e-4f || e[0] <= 0f || e[3] <= 0f) return false;
 		int w = Math.Max(1, (int)Math.Round(d.Width * e[0])), h = Math.Max(1, (int)Math.Round(d.Height * e[3])), x = (int)Math.Round(d.X * e[0] + e[4]), y = (int)Math.Round(d.Y * e[3] + e[5]);
 		Bitmap b = Exact(key, src, part, w, h, flip); if (b == null) return false;
-		if (On(g))
+		int kx0, ky0, kx1, ky1; int clip = On(g) ? Clipped(g, e, out kx0, out ky0, out kx1, out ky1) : 2;
+		if (clip == 0)
 		{
 			// 화면이 흔들릴 때 가장자리가 비지 않게: 원래 자리에 한 번 깔고 그 위에 옮겨 그려요
 			if (x != 0 && x > -40 && x < 40 && w >= bw - 1 || y != 0 && y > -40 && y < 40 && h >= bh - 1 && w >= bw - 1) Copy(b, 0, 0);
@@ -143,6 +144,29 @@ internal static unsafe class Px
 		}
 		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(x, y - 1f, w, h + 2f), a, b, 90f)) g.FillRectangle(lb, x, y, w, h);
 	}
+
+	// ── 돋보기(저격총 조준경) ── 지금까지 그려진 화면을 (cx,cy) 중심으로 zoom 배 키워서 반지름 r 동그라미 안에 그려요. 장면을 두 번 그리지 않아서 가벼워요
+	private static uint[] lensBuf;
+	public static bool Lens(Graphics g, float cx, float cy, float r, float zoom)
+	{
+		if (!On(g)) return false; float[] e = T(g); if (Math.Abs(e[1]) > 1e-4f || Math.Abs(e[2]) > 1e-4f || e[0] <= 0f) return false;
+		float X = cx * e[0] + e[4], Y = cy * e[3] + e[5], R = r * e[0], sr = R / zoom + 2f; int x0 = Math.Max(0, (int)(X - R)), y0 = Math.Max(0, (int)(Y - R)), x1 = Math.Min(bw, (int)(X + R) + 2), y1 = Math.Min(bh, (int)(Y + R) + 2);
+		int sx0 = Math.Max(0, Math.Min(bw - 1, (int)(X - sr))), sy0 = Math.Max(0, Math.Min(bh - 1, (int)(Y - sr))), sx1 = Math.Max(sx0 + 1, Math.Min(bw, (int)(X + sr) + 2)), sy1 = Math.Max(sy0 + 1, Math.Min(bh, (int)(Y + sr) + 2)), sw = sx1 - sx0, sh = sy1 - sy0;
+		if (x0 >= x1 || y0 >= y1) return true; if (lensBuf == null || lensBuf.Length < sw * sh) lensBuf = new uint[sw * sh]; for (int y = 0; y < sh; y++) { uint* s = (uint*)(bits + (sy0 + y) * (long)bst) + sx0; for (int x = 0; x < sw; x++) lensBuf[y * sw + x] = s[x]; }
+		for (int y = y0; y < y1; y++)
+		{
+			uint* d = (uint*)(bits + y * (long)bst); float dy = y + 0.5f - Y, fy = Math.Max(0f, Math.Min(sh - 1.001f, Y + dy / zoom - 0.5f - sy0)); int iy = (int)fy, iy2 = Math.Min(sh - 1, iy + 1); uint wy = (uint)((fy - iy) * 256f);
+			for (int x = x0; x < x1; x++)
+			{
+				float dx = x + 0.5f - X, q = R - (float)Math.Sqrt(dx * dx + dy * dy); if (q <= -0.5f) continue; float fx = Math.Max(0f, Math.Min(sw - 1.001f, X + dx / zoom - 0.5f - sx0)); int ix = (int)fx, ix2 = Math.Min(sw - 1, ix + 1); uint wx = (uint)((fx - ix) * 256f);
+				ulong a = X2(lensBuf[iy * sw + ix], lensBuf[iy * sw + ix2], wx), b = X2(lensBuf[iy2 * sw + ix], lensBuf[iy2 * sw + ix2], wx), v = ((a * (256 - wy) + b * wy) >> 8) & M;
+				if (q < 0.5f) { uint k = (uint)((q + 0.5f) * 256f); v = ((v * k + X_(d[x]) * (256 - k)) >> 8) & M; } d[x] = P(v) | 0xFF000000u;
+			}
+		}
+		return true;
+	}
+	private static ulong X_(uint p) { return X(p); }
+	private static ulong X2(uint p, uint q, uint w) { return ((X(p) * (256 - w) + X(q) * w) >> 8) & M; }
 
 	// ── 작은 사각형(볼록한 네 점) ── 시청 철거처럼 한 장면에 수천 개를 칠할 때, GDI+ 를 거치지 않고 그림 메모리에 바로 칠해요
 	public static void Quad(IntPtr mem, int w, int h, float sc, PointF[] p, Color col)

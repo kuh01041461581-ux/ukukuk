@@ -609,7 +609,7 @@ internal sealed class JumpGame : MiniGame
 			bool csp = Spr.Draw(g, "coin" + (1 + (((int)(t * 9 + c.Ph * 2)) % 4 + 4) % 4), c.X, cy, 28f, 28f, 0f); if (!csp) using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 205, 70))) g.FillEllipse(b, c.X - rw, cy - 11, rw * 2, 22);
 			if (!csp) using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 238, 160))) g.FillEllipse(b, c.X - rw * 0.55f, cy - 7, rw * 1.1f, 14);
 		}
-		if (speed > 420f) { float sa = Math.Min(1f, (speed - 420f) / 300f); using (Pen sp = new Pen(Color.FromArgb((int)(60 * sa), 255, 255, 255), 1.6f)) for (int sl = 0; sl < 7; sl++) { float sx0 = ((sl * 131 - (float)dist * 1.6f) % 460f + 460f) % 460f - 30f, sy0 = 120 + (sl * 71) % 300; g.DrawLine(sp, sx0, sy0, sx0 + 34f + 30f * sa, sy0); } }
+		if (speed > 420f) { float sa = Math.Min(1f, (speed - 420f) / 300f); using (Pen sp = new Pen(Color.FromArgb((int)(60 * sa), 255, 255, 255), 1.6f)) for (int sl = 0; sl < 7 * LW / 400; sl++) { float sp0 = LW + 60f, sx0 = ((sl * 131 - (float)dist * 1.6f) % sp0 + sp0) % sp0 - 30f, sy0 = 120 + (sl * 71) % 300; g.DrawLine(sp, sx0, sy0, sx0 + 34f + 30f * sa, sy0); } }
 		{ float hgt = Math.Max(0f, Ground - y); float sw = 38f * (1f - Math.Min(0.55f, hgt / 280f)); if (!falling) using (SolidBrush sb = new SolidBrush(Color.FromArgb((int)(70 * (1f - Math.Min(0.6f, hgt / 280f))), 0, 0, 0))) g.FillEllipse(sb, 70 - sw, Ground - 4f, sw * 2, 9f); }
 		foreach (Dst d in dst) { float u = d.Age / d.Life, rr = d.R * (0.6f + 0.9f * u); using (SolidBrush db = new SolidBrush(Color.FromArgb((int)(120 * (1f - u)), 200, 190, 235))) g.FillEllipse(db, d.X - rr, d.Y - rr, rr * 2, rr * 2); }
 		float tilt = falling ? 20f : (onGround ? (float)Math.Sin(t * 16) * 3 : Clamp(vy / 90f, -10, 14));

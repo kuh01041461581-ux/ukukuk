@@ -11,10 +11,10 @@
 .say-rule b{font-variant-numeric:tabular-nums;} .say-rule + .fold{margin-top:4px;}
 #checks:not(:empty){margin-bottom:10px;}
 .who b{display:block;line-height:1.45;} .who small{display:block;font-size:12.5px;line-height:1.45;color:var(--u-text2);}
-#empTable{min-width:945px;}
+#empTable{min-width:965px;}
 #empTable tr[data-id] > td{padding-top:5px;padding-bottom:5px;}
 #empTable tr.off > td:not(:first-child),#empTable tr.off .who :is(b,small){color:var(--u-text3);} #empTable tr.off .who b{font-weight:400;} #empTable tr.off .fldPay{text-decoration:line-through;color:var(--u-text3);} /* 체크를 끈 사람: 읽을 수는 있게 흐리고, 금액에는 줄을 긋는다 */
-#empTable .who .tags{display:flex;flex-wrap:wrap;gap:0 8px;} #empTable .tag{align-items:baseline;white-space:normal;} #empTable .tag::before{position:relative;top:-1px;}
+#empTable .who .tags{display:flex;flex-wrap:wrap;gap:0 8px;} #empTable .tag{align-items:baseline;white-space:normal;} #empTable .tag::before{position:relative;top:-1px;} #empTable .tag.run{flex-basis:100%;}
 /* 금액: 고치면 주황색, 아래에 계산한 금액과 되돌리기. 밑줄이 하나 늘어도 줄 높이는 그대로다 */
 #empTable tr[data-id] > .pay{padding-top:1px;padding-bottom:1px;} #empTable .fldPay{height:28px;} #empTable .fldPay.ed{font-weight:600;color:var(--u-warn);}
 .was{display:block;padding-right:9px;font-size:12px;line-height:17px;color:var(--u-text2);white-space:nowrap;} .was .link{margin-left:3px;}
@@ -25,7 +25,21 @@
 .days{position:sticky;left:0;box-sizing:border-box;width:100cqw;margin:0;padding:8px 16px 12px;list-style:none;columns:400px;column-gap:44px;font-size:13px;line-height:1.5;} .tbl.more .days{padding-right:52px;}
 .days li{display:grid;grid-template-columns:62px 152px minmax(0,1fr) 54px;gap:0 10px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--u-border);break-inside:avoid;}
 .days .why{display:flex;flex-wrap:wrap;gap:0 10px;color:var(--u-text2);} .days .n{text-align:right;font-variant-numeric:tabular-nums;} .days s{color:var(--u-text3);}
+/* 두 여비로 나누기: 날짜 하나가 단추 하나. 파란 것은 먼저 쓸 여비, 흰 것은 나머지를 줄 여비. 테두리가 진한 것은 직접 옮긴 날 */
+#cutBox .fields{margin:0;align-items:flex-end;} #cutBox .fields .link{width:auto;margin-bottom:6px;font-size:13px;} #cutSay{min-height:22px;margin:10px 0 6px;font-size:13.5px;line-height:22px;} #cutTable th .link{margin-left:12px;font-size:12.5px;}
+#cutTable{min-width:484px;} #cutTable col.m{width:100px;} @media (min-width:700px){#cutTable col.m{width:136px;}} @media (max-width:699px){#cutSay{min-height:44px;}} #cutTable td{padding-top:6px;padding-bottom:6px;} #cutTable td.n{padding-left:4px;padding-right:2px;}
+.chips{display:flex;flex-wrap:wrap;gap:5px;}
+.day{appearance:none;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border:1px solid var(--u-border2);border-radius:6px;background:var(--u-card);font:inherit;font-size:13px;line-height:1;color:var(--u-text2);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.day b{color:var(--u-text);} button.day{cursor:pointer;} button.day:hover{border-color:var(--u-text3);}
+.day.a{background:var(--u-tint);border-color:var(--u-tint2);color:var(--u-primary);} .day.a b{color:inherit;} button.day.a:hover{border-color:var(--u-primary);} .day.pin,button.day.pin:hover{border-color:currentColor;}
+.pair{display:inline-flex;} .pair .day:first-child{border-radius:6px 0 0 6px;} .pair .day + .day{margin-left:-1px;border-radius:0 6px 6px 0;} .pair .day.pin,.pair .day:hover{position:relative;}
+.day.z{padding:0 5px;border-color:transparent;background:none;color:var(--u-text3);} .day.z b{font-weight:400;color:inherit;}
+.cut{appearance:none;width:100%;height:28px;padding:0 8px;border:0;border-radius:6px;background:none;font:inherit;text-align:right;color:inherit;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;} .cut:hover{background:var(--u-press);}
+.cut:empty::before{content:"모두 여기로";font-size:12px;color:var(--u-text2);opacity:0;} tr:hover .cut:empty::before,.cut:empty:focus-visible::before{opacity:1;}
+.sw{display:inline-block;width:11px;height:11px;margin-right:6px;border:1px solid var(--u-border2);border-radius:3px;background:var(--u-card);vertical-align:-1px;} .sw.a{background:var(--u-tint2);border-color:var(--u-primary);}
+#cutOut{display:flex;flex-wrap:wrap;gap:8px 24px;} .one{display:flex;align-items:center;gap:8px;} .one > span{max-width:180px;font-size:12.5px;line-height:17px;text-align:right;color:var(--u-text2);font-variant-numeric:tabular-nums;} .one > span b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--u-text);}
 /* 내려받을 엑셀과 같은 모양 (종이라서 어두운 화면에서도 희다) */
+.cap{max-width:900px;margin:0 auto 8px;font-size:13.5px;color:var(--u-text2);} .cap b{color:var(--u-text);} .paper + .cap{margin-top:26px;}
 .paper{max-width:900px;margin:0 auto;padding:26px 30px 32px;background:#fff;color:#111;border:1px solid var(--u-border2);box-shadow:0 1px 2px rgba(0,0,0,.05),0 12px 32px -18px rgba(0,0,0,.25);overflow-x:auto;}
 .paper table{width:100%;min-width:700px;border-collapse:collapse;border:2px solid #111;font-size:12.5px;}
 .paper td,.paper th{border:1px solid #555;padding:7px 8px;text-align:center;font-weight:400;line-height:1.5;}
@@ -96,19 +110,38 @@
 <section class="sec wide hidden" id="step2">
   <div class="sec-h"><h2><span class="no">5</span>대상자와 금액</h2><dl class="stats" id="statsRow"></dl>
     <div class="row push"><div class="search" id="searchWrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="searchBox" placeholder="이름 찾기" aria-label="이름 찾기"></div>
-      <div class="seg" id="viewSeg"><button type="button" class="on" data-v="edit">고치기</button><button type="button" data-v="paper">명세서 모양으로 보기</button></div></div></div>
+      <div class="seg" id="viewSeg"><button type="button" class="on" data-v="edit">고치기</button><button type="button" data-v="cut">두 여비로 나누기</button><button type="button" data-v="paper">명세서 모양으로 보기</button></div></div></div>
   <div class="sec-b">
     <div id="checks"></div>
     <div class="tbl" id="empWrap"><table id="empTable">
-      <colgroup><col style="width:36px"><col style="width:44px"><col style="width:136px"><col style="width:160px"><col style="width:138px"><col style="width:100px"><col style="width:148px"><col style="width:80px"><col></colgroup>
+      <colgroup><col style="width:36px"><col style="width:44px"><col style="width:136px"><col style="width:180px"><col style="width:138px"><col style="width:100px"><col style="width:148px"><col style="width:80px"><col></colgroup>
       <thead><tr><th><input type="checkbox" id="toggleAll" checked aria-label="보이는 사람 모두 고르기" title="보이는 사람 모두 고르기"></th><th>연번</th><th>성명</th><th>지급일</th><th class="n">금액(원)</th><th>은행</th><th>계좌번호</th><th>예금주</th><th>출장목적</th></tr></thead>
       <tbody id="empTableBody"></tbody></table></div>
     <ul class="note" id="empNote">
       <li>체크한 사람만 명세서에 들어갑니다. 금액, 은행, 계좌번호, 예금주, 출장목적은 칸을 눌러 바로 고칠 수 있고, 엑셀에서 여러 칸을 복사해 붙여넣어도 됩니다.</li>
       <li>고친 금액은 주황색으로 보이고 그대로 명세서와 이호조에 들어갑니다. 지우면 계산한 금액으로 돌아갑니다.</li>
-      <li>지급일을 누르면 날짜별 시간과 금액이 펼쳐집니다. '2건 합산'은 하루 두 번 나간 출장을 더한 날이고, 화면에만 보입니다.</li>
+      <li>파란 '2만원(1만+1만)'은 오전 반, 오후 반처럼 하루 두 번 나가 2만원을 받는 날입니다. 화면에만 보입니다. 지급일을 누르면 날짜별 시간과 금액이 펼쳐집니다.</li>
     </ul>
-    <div class="paper hidden" id="paper"></div>
+    <div class="hidden" id="cutBox">
+      <div class="fields">
+        <div class="field"><label for="cutA">먼저 쓸 여비</label><input type="text" id="cutA" maxlength="30" placeholder="국내여비"></div>
+        <div class="field" style="--w:160px"><label for="cutWon">여기서 줄 금액 (원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="cutWon" placeholder="예: 180,000"></div>
+        <div class="field"><label for="cutB">나머지를 줄 여비</label><input type="text" id="cutB" maxlength="30" placeholder="다른 여비"></div>
+        <button type="button" class="link" id="cutOff">나누지 않기</button>
+      </div>
+      <p id="cutSay" aria-live="polite"></p>
+      <div class="tbl"><table id="cutTable">
+        <colgroup><col style="width:130px"><col><col class="m"><col class="m"></colgroup>
+        <thead><tr><th>성명</th><th>날짜별 금액<button type="button" class="link" id="cutReset"></button></th><th class="n"><span class="sw a"></span><span id="cutHeadA"></span></th><th class="n"><span class="sw"></span><span id="cutHeadB"></span></th></tr></thead>
+        <tbody id="cutBody"></tbody></table></div>
+      <ul class="note">
+        <li>위에서부터 차례로 먼저 쓸 여비에 넣고, 정한 금액에 꼭 맞도록 날짜로 나눕니다.</li>
+        <li>붙어 있는 1만과 +1만은 오전 반, 오후 반처럼 두 번 나가 2만원을 받는 날입니다. 하나씩 눌러 반만 옮길 수 있고, 날짜로만은 맞지 않을 때는 저절로 반씩 나눕니다.</li>
+        <li>날짜를 누르면 다른 쪽으로 옮기고, 그만큼 다른 날로 다시 맞춥니다. 오른쪽 금액 칸을 누르면 그 사람 것이 모두 그쪽으로 갑니다.</li>
+        <li>지급명세서와 이호조를 여비마다 따로 내려받습니다. 적은 여비 이름은 파일 이름과 명세서 제목에 들어갑니다.</li>
+      </ul>
+    </div>
+    <div class="hidden" id="paper"></div>
   </div>
 </section>
 
@@ -116,6 +149,10 @@
   <span class="say" id="previewFootnote"></span>
   <button type="button" class="btn outline" id="btnDownloadEhojo">이호조 거래처입력 내려받기</button>
   <button type="button" class="btn" id="btnDownload">지급명세서 내려받기</button>
+  <div class="hidden" id="cutOut">
+    <div class="one"><span id="cutOutA"></span><button type="button" class="btn outline" id="btnAEhojo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>이호조</button><button type="button" class="btn" id="btnA" data-key="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>지급명세서</button></div>
+    <div class="one"><span id="cutOutB"></span><button type="button" class="btn outline" id="btnBEhojo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>이호조</button><button type="button" class="btn" id="btnB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>지급명세서</button></div>
+  </div>
 </div>
 
 <script>
@@ -126,12 +163,13 @@
   const pad = n => String(n).padStart(2,'0');
   const md = d => +d.slice(5,7)+'/'+ +d.slice(8), weekday = d => '일월화수목금토'[new Date(d+'T00:00').getDay()]; // '2026-09-03' -> '9/3', '목'
 
-  let employees = {};   // id -> {id,name,dept,purposeCounts,records:[{date,day,from,to,hours}],allCount}
+  let employees = {};   // id -> {id,name,dept,records:[{date,day,from,to,hours,why}],allCount}
   let empOrder = [];    // 파일에 나온 순서
   let results = {};     // id -> {total, days, allDays, capped, …}
   let selection = {};   // id -> 명세서에 넣을지
-  let overrides = {};   // id -> {bank,account,holder,purpose,typed,pay}  (다음 달 파일을 넣어도 계좌는 남는다. pay: 직접 적은 지급액, 없으면 null)
+  let overrides = {};   // id -> {bank,account,holder,purpose,typed,pay,side}  (다음 달 파일을 넣어도 계좌는 남는다. pay: 직접 적은 지급액, 없으면 null. side: 두 여비로 나눌 때 직접 옮긴 날 {날짜:'a'|'b'})
   const opened = new Set(); // 날짜별 내역을 펼친 사람
+  let plan = null;      // 두 여비로 나눈 결과 (divide)
   let info = null;      // 지금 파일에서 알아낸 것 {month, months, skipped, noName, multi, split, joined}
   let last = null;      // 지금 파일의 줄 {rows, cols, file}  (사람을 합치거나 나눌 때 다시 읽는다)
   const joined = new Set(); // 소속이 달라도 한 사람으로 합치기로 한 이름
@@ -180,11 +218,11 @@
   // 읽은 기록을 화면에 옮긴다
   function take(got){
     const file = last.file, sameMonth = info && info.month===got.month, before = overrides, was = selection; // 같은 달 파일을 다시 넣은 것이면 고쳐 둔 것을 살린다
-    if(!sameMonth) Object.values(before).forEach(o=>{ o.typed = false; o.pay = null; }); // 직접 적은 목적과 금액은 그 달에만 쓴다
+    if(!sameMonth){ Object.values(before).forEach(o=>{ o.typed = false; o.pay = null; o.side = {}; }); $('cutWon').value = ''; } // 직접 적은 목적과 금액, 나눈 것은 그 달에만 쓴다
     employees = got.employees; empOrder = got.order; info = got; overrides = Object.assign({}, before); selection = {}; opened.clear();
     empOrder.forEach(id=>{
       const own = before[id], o = own || before[Object.keys(before).find(k=>k.startsWith(id+'|'))] || {}; // 나눴던 사람을 합치면 먼저 나온 사람의 계좌를 쓴다. 금액은 다시 계산한다
-      overrides[id] = {bank:o.bank||'', account:o.account||'', holder:o.holder||employees[id].name, purpose:o.typed?o.purpose:mostCommonPurpose(employees[id]), typed:!!o.typed, pay:own?own.pay:null};
+      overrides[id] = {bank:o.bank||'', account:o.account||'', holder:o.holder||employees[id].name, purpose:o.typed?o.purpose:commonPurpose(employees[id].records), typed:!!o.typed, pay:own?own.pay:null, side:own?own.side:{}};
       selection[id] = sameMonth && id in was ? was[id] : true;
     });
     if(ref && !sameMonth) applyRef(); else if(ref) applyRef(true);
@@ -492,31 +530,28 @@
       const {who, cell, p, row} = x, id = keyOf(x);
       const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), date = ymd(p.start);
       if(ymd(p.end)!==date) multi.push(`${who.name} (${cell})`);
-      if(!people[id]){ people[id] = {id, name:who.name, dept:'', purposeCounts:{}, records:[], allCount:0}; order.push(id); }
+      if(!people[id]){ people[id] = {id, name:who.name, dept:'', records:[], allCount:0}; order.push(id); }
       const e = people[id], why = cols.purpose>=0 ? text(row[cols.purpose]) : '';
       e.dept = e.dept || x.dept; e.allCount++; count++; months[date.slice(0,7)] = (months[date.slice(0,7)]||0)+1;
       const hm = d => pad(d.getHours())+':'+pad(d.getMinutes());
-      e.records.push({date, day:p.start.getDate(), from:hm(p.start), to:(ymd(p.end)!==date?md(ymd(p.end))+' ':'')+hm(p.end), hours:(p.end-p.start)/3600000});
-      if(why) e.purposeCounts[why] = (e.purposeCounts[why]||0)+1;
+      e.records.push({date, day:p.start.getDate(), from:hm(p.start), to:(ymd(p.end)!==date?md(ymd(p.end))+' ':'')+hm(p.end), hours:(p.end-p.start)/3600000, why});
     });
     return {employees:people, order, count, skipped, noName, multi, split:[...apart], joined:twins.filter(n=>joined.has(n)), months, month:Object.keys(months).sort((a,b)=>months[b]-months[a])[0]};
   }
-  function mostCommonPurpose(emp){
-    let best=null, bestN=-1;
-    for(const p in emp.purposeCounts){
-      if(emp.purposeCounts[p] > bestN){ best=p; bestN = emp.purposeCounts[p]; }
-    }
-    return best || '';
+  // 가장 많이 나온 출장목적 (같은 수면 먼저 나온 것)
+  function commonPurpose(recs){
+    const n = {}; recs.forEach(r=>{ if(r.why) n[r.why] = (n[r.why]||0)+1; });
+    return Object.keys(n).reduce((best,why)=>n[why]>(n[best]||0) ? why : best, '');
   }
-
+  const span = r => r.from+'~'+r.to;
 
   // ---------- 여비 계산 ----------
   // 하루치: 같은 날 출장은 2건까지 인정한다. 건마다 시간으로 따로 계산해 더하고 하루 최대(2만원)에서 자른다
   const TRIPS_A_DAY = 2;
   function feeOfDay(recs, rules){
     const one = r => r.hours>=rules.fullHours ? rules.dailyCap : r.hours>=rules.splitHours ? rules.dailyCap/2 : 0;
-    const use = recs.map(one).sort((a,b)=>b-a).slice(0,TRIPS_A_DAY), sum = use.reduce((a,b)=>a+b, 0), fee = Math.min(rules.dailyCap, sum), long = Math.max(...recs.map(r=>r.hours));
-    const two = fee>use[0]; // 한 건으로는 모자라 두 건을 더해 나온 금액
+    const use = recs.map(r=>({r, v:one(r)})).sort((a,b)=>b.v-a.v).slice(0,TRIPS_A_DAY), sum = use.reduce((a,b)=>a+b.v, 0), fee = Math.min(rules.dailyCap, sum), long = Math.max(...recs.map(r=>r.hours));
+    const two = fee>use[0].v ? use.map(u=>u.r) : null; // 한 건으로는 모자라 반씩 두 건을 더한 날이면 그 두 건
     const why = two ? (recs.length>TRIPS_A_DAY?recs.length+'건 중 ':'')+'2건 합산' : sum>fee ? '하루 최대' : long>=rules.fullHours ? rules.fullHours+'시간 이상' : long>=rules.splitHours ? rules.fullHours+'시간 미만' : rules.splitHours+'시간 미만';
     return {fee, two, why};
   }
@@ -527,7 +562,7 @@
       const recs = byDate[d].sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0), {fee, two, why} = feeOfDay(recs, rules);
       // 배차 현황에 관내로 나간 기록이 있는 날만 줄인다. 출장 기록의 '공무용차량' 표시는 보지 않는다
       const cut = vehicles && fee>0 && hasInJurisdictionVehicleUsage(emp.name, d, rules) ? Math.min(fee, rules.vehicleDeduction) : 0;
-      return {date:d, day:recs[0].day, times:recs.map(r=>r.from+'~'+r.to), fee:fee-cut, cut, two, why, paid:false};
+      return {date:d, day:recs[0].day, recs, fee:fee-cut, cut, two, why, paid:false};
     });
     // 한 달 최대까지: 금액이 큰 날부터 채우고 남는 자리를 작은 날로 메운다
     let total = 0, capped = false;
@@ -537,6 +572,62 @@
   const left = x => x.fee>0 && !x.paid; // 한 달 최대를 채워 빠진 날
   // 지급액: 직접 적은 금액이 있으면 그것을, 없으면 계산한 금액을 준다
   const payOf = id => overrides[id].pay!=null ? overrides[id].pay : results[id].total, edited = id => payOf(id)!==results[id].total;
+
+  // 하루 두 번 나가 더한 금액을 그대로 받는 날 (공용차로 줄었거나 한 달 최대로 빠진 날은 뺀다)
+  const fullTwice = x => x.two && x.paid && !x.cut;
+
+  // ---------- 두 여비로 나누기 ----------
+  // 옮기는 단위는 돈이 나가는 하루이고, 하루 두 번 나가 더한 날은 반씩('날짜'와 '날짜~2') 둘이다
+  // 계산보다 더 적은 금액은 따로 한 덩어리('+')로 두고, 덜 적었으면 뒤쪽 날부터 깎는다
+  function unitsOf(id){
+    const list = results[id].days.map(x=>({k:x.date, fee:x.paid?x.fee:0, x, recs:x.recs}));
+    let d = payOf(id)-results[id].total;
+    for(let i=list.length-1; d<0 && i>=0; i--){ const cut = Math.min(list[i].fee, -d); list[i].fee -= cut; d += cut; }
+    if(d>0) list.push({k:'+', fee:d});
+    return list.flatMap(u=>u.x && fullTwice(u.x) && u.fee===u.x.fee ? u.x.two.map((r,i)=>({k:u.k+(i?'~2':''), fee:u.fee/2, x:u.x, recs:[r], half:i+1})) : [u]);
+  }
+  // 정한 금액을 넘지 않는 가장 큰 합을 찾고, 그 합이 되게 앞에서부터 고른다. 고른 자리를 돌려준다
+  function fill(fees, room){
+    const took = new Set(), gcd = (a,b)=>b?gcd(b,a%b):a, unit = fees.reduce(gcd, 0);
+    if(room>=fees.reduce((a,b)=>a+b, 0)) return new Set(fees.keys());
+    let rest = Math.floor(room/unit); if(!(rest>0)) return took;
+    const last = rest*fees.length<5e7 ? new Int32Array(rest+1).fill(-1) : null; // last[합]: 그 합을 만들 수 있는 가장 뒤쪽 시작 자리
+    if(last){
+      last[0] = fees.length;
+      for(let i=fees.length-1;i>=0;i--) for(let f=fees[i]/unit, s=rest;s>=f;s--) if(last[s]<0 && last[s-f]>i) last[s] = i;
+      while(last[rest]<0) rest--;
+    }
+    fees.forEach((fee,i)=>{ const f = fee/unit; if(f ? f<=rest && (!last || last[rest-f]>i) : rest>0){ took.add(i); rest -= f; } });
+    return took;
+  }
+  // 먼저 쓸 여비(a)에 정한 금액까지 넣고 나머지는 b. 직접 옮긴 날은 그대로 두고 나머지 날로 맞춘다
+  function divide(ids){
+    const typed = $('cutWon').value, limit = typed!=='' && +typed>=0 ? +typed : Infinity, of = {}, free = []; let room = limit;
+    ids.forEach(id=>{
+      const list = unitsOf(id), move = list.filter(u=>u.fee>0); if(!move.length) move.push({k:'0', fee:0}); // 0원인 사람도 어느 한쪽 명세서에는 들어간다
+      move.forEach(u=>{ u.side = overrides[id].side[u.k]; u.pin = !!u.side; if(!u.side) free.push(u); else if(u.side==='a') room -= u.fee; });
+      of[id] = {list, move};
+    });
+    // 반씩 나눌 수 있는 날도 되도록 통째로 옮기고, 통째로는 정한 금액이 덜 찰 때만 반으로 나눈다
+    const pick = groups => { const cost = groups.map(g=>g.reduce((n,u)=>n+u.fee, 0)), took = [...fill(cost, room)]; return {sum:took.reduce((n,i)=>n+cost[i], 0), units:new Set(took.flatMap(i=>groups[i]))}; };
+    const byDay = pick(free.reduce((g,u)=>{ const p = g[g.length-1]; if(u.half===2 && p && p[0].x===u.x) p.push(u); else g.push([u]); return g; }, [])), byHalf = pick(free.map(u=>[u])), got = byHalf.sum>byDay.sum ? byHalf : byDay;
+    free.forEach(u=>{ u.side = got.units.has(u) ? 'a' : 'b'; });
+    const sum = {a:0, b:0};
+    ids.forEach(id=>{ const m = of[id]; ['a','b'].forEach(k=>{ m[k] = m.move.reduce((n,u)=>n+(u.side===k?u.fee:0), 0); sum[k] += m[k]; }); });
+    const on = limit<Infinity || sum.b>0;
+    // 그 여비로 가는 날들. 돈이 나가지 않는 날은 나머지 쪽에, 한 사람이 통째로 한쪽이면 그쪽에 적는다. 돈이 나가는 날이 없는 쪽(더 준 금액뿐이거나 0원)에는 모두 적는다
+    const inside = (id, k) => { const {list, move} = of[id], mine = y=>move.some(u=>u.x && u.side===y), rest = mine('b')?'b':'a'; return list.filter(u=>u.x && (!mine(k) || (u.fee>0?u.side:rest)===k)); };
+    const part = (k, input, name) => ({k, name, sum:sum[k], title:title($(input).value.trim()), tail:'_'+name, pay:id=>of[id][k],
+      ids:ids.filter(id=>of[id][k]>0 || !(of[id].a+of[id].b) && (sum.b>0 ? of[id].move[0].side : 'a')===k),
+      days:id=>[...new Set(inside(id,k).map(u=>u.x))].map(x=>x.day).join(','),
+      // 두 여비로 나뉜 사람은 그 여비로 가는 출장에서 목적을 고른다. 옮긴 반의 목적이 비어 있으면 그날 다른 건에서 찾는다 (직접 적은 목적은 그대로)
+      purpose:id=>{ const o = overrides[id]; if(o.typed || !(of[id].a && of[id].b)) return o.purpose;
+        const my = inside(id,k), from = recs => commonPurpose(employees[id].records.filter(r=>recs.includes(r))); return from(my.flatMap(u=>u.recs)) || from(my.flatMap(u=>u.x.recs)) || o.purpose; }});
+    const nameA = $('cutA').value.trim() || '국내여비', nameB = $('cutB').value.trim() || '다른 여비';
+    return {on, limit, of, free, a:part('a','cutA',nameA), b:part('b','cutB',nameB===nameA?nameB+' (나머지)':nameB)};
+  }
+  // 내려받을 명세서: 나누지 않으면 한 벌, 나누면 두 벌
+  const whole = () => ({ids:chosen(), sum:chosen().reduce((s,id)=>s+payOf(id),0), title:title(), tail:'', pay:payOf, days:id=>results[id].allDays.join(','), purpose:id=>overrides[id].purpose});
 
   // ---------- 화면 ----------
   function show(on){ ['step2','step3','outBar'].forEach(id=>$(id).classList.toggle('hidden', !on)); }
@@ -576,23 +667,29 @@
     const cell = (k,v,c) => `<div${c?` class="${c}"`:''}><dt>${k}</dt><dd>${v}</dd></div>`;
     $('statsRow').innerHTML = cell('합계', won(sum)+'원','main') + cell('대상자', `${ids.length}명${ids.length<empOrder.length?` / ${empOrder.length}명`:''}`) + cell('한 달 최대에 걸린 사람', capped+'명') + (vehicles ? cell('공용차량으로 뺀 금액', won(cut)+'원') : '');
     $('previewFootnote').textContent = !ids.length ? '명세서에 넣을 사람을 한 명 이상 체크해 주세요.' : `${ids.length}명, 합계 ${won(sum)}원` + (mine.length ? `. 금액을 고친 사람 ${mine.length}명` : '') + (over ? `, 한 달 최대 ${won(cap)}원을 넘는 사람 ${over}명` : '');
-    ['btnDownload','btnDownloadEhojo'].forEach(id=>$(id).disabled = !ids.length);
+    plan = divide(ids);
+    ['btnDownload','btnDownloadEhojo'].forEach(id=>{ $(id).disabled = !ids.length; $(id).classList.toggle('hidden', plan.on); }); $('cutOut').classList.toggle('hidden', !plan.on);
+    [['A',plan.a],['B',plan.b]].forEach(([K,p])=>{
+      $('cutOut'+K).innerHTML = `<b title="${esc(p.name)}">${esc(p.name)}</b> ${p.ids.length}명 ${won(p.sum)}원`; $('cutHead'+K).textContent = p.name;
+      [['btn'+K,'지급명세서'],['btn'+K+'Ehojo','이호조 거래처입력']].forEach(([id,what])=>{ $(id).disabled = !p.ids.length; $(id).setAttribute('aria-label', p.name+' '+what+' 내려받기'); });
+    });
     const seen = [...document.querySelectorAll('#empTableBody .chkSel')], on = seen.filter(x=>x.checked).length, all = $('toggleAll');
     all.checked = seen.length>0 && on===seen.length; all.indeterminate = on>0 && on<seen.length;
-    renderPaper(ids, sum);
+    renderPaper(plan.on ? [plan.a, plan.b].filter(p=>p.ids.length) : [whole()]); if(!$('cutBox').classList.contains('hidden')) renderCut();
   }
-  // 날짜 여러 개를 짧게: 한 달 최대를 채워 빠진 날에는 줄을 긋는다
-  const dayList = a => a.slice(0, a.length>6?5:6).map(x=>left(x)?`<s>${md(x.date)}</s>`:md(x.date)).join(', ') + (a.length>6?` 외 ${a.length-5}일`:'');
+  const man = v => (v%10000 ? won(v) : v/10000+'만'), twice = v => man(v/2)+'+'+man(v/2); // 20000 -> '2만', '1만+1만'
   function tagsOf(r){
-    const tag = (a, cls, name, say) => a.length ? `<span class="tag${cls}" title="${say}${a.some(left)?' 줄 그은 날은 한 달 최대를 채워 빠졌습니다.':''}"><span>${name} ${dayList(a)}</span></span>` : '';
+    const two = r.days.filter(fullTwice), car = r.days.filter(x=>x.cut>0), dates = a => a.map(x=>md(x.date)).join(', ');
     return (r.capped?'<span class="tag warn" title="한 달 최대 금액을 채워 남은 날은 빠졌습니다.">한 달 최대</span>':'')
-      + tag(r.days.filter(x=>x.two), ' run', '2건 합산', '하루 두 번 나간 출장을 더한 날입니다.') + tag(r.days.filter(x=>x.cut>0), '', '차량', '공용차량을 타서 금액을 뺀 날입니다.');
+      + (car.length?`<span class="tag" title="${dates(car)}에 공용차량을 탔습니다.">차량 ${car.length}일</span>`:'')
+      + (two.length?`<span class="tag run" title="하루 두 번 나간 출장을 더해 ${man(two[0].fee)}원인 날입니다."><span>${man(two[0].fee)}원(${twice(two[0].fee)}) ${dates(two)}</span></span>`:'');
   }
   function daysRow(id){
-    return `<tr class="dt"><td colspan="9"><ul class="days">${results[id].days.map(x=>`<li><b>${md(x.date)} (${weekday(x.date)})</b><span>${x.times.join(', ')}</span><span class="why">${x.two?`<span class="tag run">${x.why}</span>`:`<span>${x.why}</span>`}${x.cut?`<span>공용차량 ${won(-x.cut)}</span>`:''}${left(x)?'<span>한 달 최대를 채워 뺌</span>':''}</span><span class="n">${left(x)?`<s>${won(x.fee)}</s>`:won(x.fee)}</span></li>`).join('')}</ul></td></tr>`;
+    return `<tr class="dt"><td colspan="9"><ul class="days">${results[id].days.map(x=>`<li><b>${md(x.date)} (${weekday(x.date)})</b><span>${x.recs.map(span).join(', ')}</span><span class="why"><span${fullTwice(x)?' class="tag run"':''}>${x.why}</span>${x.cut?`<span>공용차량 ${won(-x.cut)}</span>`:''}${left(x)?'<span>한 달 최대를 채워 뺌</span>':''}</span><span class="n">${left(x)?`<s>${won(x.fee)}</s>`:won(x.fee)}</span></li>`).join('')}</ul></td></tr>`;
   }
+  const query = () => $('searchBox').value.replace(/\s/g,''), nobody = q => `이름에 "${esc(q)}"${seomuJosa(q,'이/가')} 들어간 사람이 없습니다.`;
   function renderEmpTable(){
-    const q = $('searchBox').value.replace(/\s/g,''), rows = [];
+    const q = query(), rows = [];
     getDisplayOrder().forEach((id,i)=>{
       const e = employees[id], r = results[id], o = overrides[id]; if(q && !e.name.includes(q)) return;
       const inp = (k,label) => `<td><input type="text" data-k="${k}" class="fld${k[0].toUpperCase()+k.slice(1)}" value="${esc(o[k])}" aria-label="${esc(e.name)} ${label}"></td>`;
@@ -601,14 +698,48 @@
         + `<td class="n pay"><input type="text" inputmode="numeric" autocomplete="off" data-won data-k="pay" class="fldPay${edited(id)?' ed':''}" value="${payOf(id)}" placeholder="${won(r.total)}" aria-label="${esc(e.name)} 금액"><small class="was"${edited(id)?'':' hidden'}>계산 ${won(r.total)} <button type="button" class="link" data-back>되돌리기</button></small></td>`
         + inp('bank','은행')+inp('account','계좌번호')+inp('holder','예금주')+inp('purpose','출장목적')+'</tr>' + (opened.has(id)?daysRow(id):''));
     });
-    $('empTableBody').innerHTML = rows.join('') || `<tr><td colspan="9" class="empty">이름에 "${esc(q)}"${seomuJosa(q,'이/가')} 들어간 사람이 없습니다.</td></tr>`;
+    $('empTableBody').innerHTML = rows.join('') || `<tr><td colspan="9" class="empty">${nobody(q)}</td></tr>`;
   }
-  function renderPaper(ids, sum){
-    const day = r => r.allDays.join(',');
-    $('paper').innerHTML = `<table><tr><td class="ttl" colspan="7">${esc(title())}</td></tr><tr class="hd"><td colspan="5" rowspan="2" style="font-size:15px">지 출 명 세 서</td><td rowspan="2">출장명령부<br>대조자</td><td class="l">직급 : ${esc($('metaApproverRank').value)}</td></tr><tr class="hd"><td class="l">성명 : ${esc($('metaApproverName').value)}<span style="float:right">(인)</span></td></tr>`
-      + `<tr class="hd">${['연번','성명','금액(원)','은행명','계좌번호','출장기간(일)','출장목적'].map(h=>`<th>${h}</th>`).join('')}</tr><tr><td></td><td><b>계</b></td><td class="r"><b>${won(sum)}</b></td><td></td><td></td><td></td><td></td></tr>`
-      + ids.map((id,i)=>{ const o = overrides[id], r = results[id]; return `<tr><td>${i+1}</td><td style="white-space:nowrap">${esc(employees[id].name)}</td><td class="r">${won(payOf(id))}</td><td>${esc(o.bank)}</td><td>${esc(o.account)}</td><td>${day(r)}</td><td>${esc(o.purpose)}</td></tr>`; }).join('') + '</table>';
+  function renderPaper(parts){
+    $('paper').innerHTML = parts.map(p=>(p.name ? `<p class="cap"><b>${esc(p.name)}</b> ${p.ids.length}명, ${won(p.sum)}원</p>` : '')
+      + `<div class="paper"><table><tr><td class="ttl" colspan="7">${esc(p.title)}</td></tr><tr class="hd"><td colspan="5" rowspan="2" style="font-size:15px">지 출 명 세 서</td><td rowspan="2">출장명령부<br>대조자</td><td class="l">직급 : ${esc($('metaApproverRank').value)}</td></tr><tr class="hd"><td class="l">성명 : ${esc($('metaApproverName').value)}<span style="float:right">(인)</span></td></tr>`
+      + `<tr class="hd">${['연번','성명','금액(원)','은행명','계좌번호','출장기간(일)','출장목적'].map(h=>`<th>${h}</th>`).join('')}</tr><tr><td></td><td><b>계</b></td><td class="r"><b>${won(p.sum)}</b></td><td></td><td></td><td></td><td></td></tr>`
+      + p.ids.map((id,i)=>{ const o = overrides[id]; return `<tr><td>${i+1}</td><td style="white-space:nowrap">${esc(employees[id].name)}</td><td class="r">${won(p.pay(id))}</td><td>${esc(o.bank)}</td><td>${esc(o.account)}</td><td>${p.days(id)}</td><td>${esc(p.purpose(id))}</td></tr>`; }).join('') + '</table></div>').join('');
   }
+  // 두 여비로 나누기 화면
+  function sayCut(){
+    const {limit, a, b, free} = plan, ids = chosen(), low = Math.min(...free.filter(u=>u.fee>0).map(u=>u.fee)), both = ids.filter(id=>plan.of[id].a>0 && plan.of[id].b>0).map(id=>employees[id].name);
+    if(!ids.length) return '체크한 사람이 없습니다.';
+    if(limit===Infinity) return b.sum ? `옮긴 날만 ${b.name}에서 줍니다.` : `여기서 줄 금액을 적으면 나머지는 ${b.name}에서 주도록 나눕니다.`;
+    if(a.sum>limit) return `직접 옮긴 날이 정한 금액보다 ${won(a.sum-limit)}원 많습니다.`;
+    if(a.sum===limit) return a.sum ? `정한 ${won(limit)}원에 꼭 맞췄습니다.${both.length?` 두 여비로 나뉜 사람은 ${both.slice(0,3).join(', ')}${both.length>3?` 외 ${both.length-3}명`:''}입니다.`:''}` : `모두 ${b.name}에서 줍니다.`;
+    if(!b.sum) return `합계가 ${won(a.sum)}원이라 모두 ${a.name}에서 줄 수 있습니다.`;
+    if(!a.sum && low>limit) return `${won(limit)}원으로는 출장 한 건도 줄 수 없습니다. 가장 적은 금액이 ${won(low)}원입니다.`;
+    return (free.some(u=>u.fee>0 && u.side==='b') ? '출장 한 건 금액은 쪼개지 않아 ' : '')+`정한 금액보다 ${won(limit-a.sum)}원 적습니다.`;
+  }
+  function renderCut(){
+    const ids = chosen(), q = query(), pins = ids.reduce((n,id)=>n+new Set(plan.of[id].move.filter(u=>u.pin && u.fee>0).map(u=>u.x||u.k)).size, 0);
+    $('cutSay').textContent = sayCut(); $('cutReset').textContent = `직접 옮긴 ${pins}일 되돌리기`; $('cutReset').style.visibility = pins ? '' : 'hidden'; $('cutOff').style.visibility = plan.on ? '' : 'hidden'; // 자리는 늘 비워 둔다
+    $('cutBody').innerHTML = ids.filter(id=>employees[id].name.includes(q)).map(id=>{
+      const m = plan.of[id], e = employees[id], zero = !(m.a+m.b);
+      const chip = u => { const day = u.x ? md(u.x.date) : '더 준 금액', what = u.x ? esc(`${day} (${weekday(u.x.date)}) ${u.recs.map(r=>(span(r)+' '+r.why).trim()).join(', ')}`) : '계산한 금액보다 더 적은 금액';
+        return u.fee>0 ? `<button type="button" class="day ${u.side}${u.pin?' pin':''}" data-k="${u.k}" title="${what}" aria-label="${esc(e.name)} ${day}${u.half?' '+span(u.recs[0]):''} ${won(u.fee)}원, ${esc(plan[u.side].name)}">${u.half===2?'':day}<b>${u.half===2?'+':''}${man(u.fee)}</b></button>` : `<span class="day z" title="${what}. 돈이 나가지 않는 날">${day}<b>0</b></span>`; };
+      const cell = k => `<td class="n"><button type="button" class="cut" data-k="${k}" title="모두 ${esc(plan[k].name)}에서 주기" aria-label="${esc(e.name)} 모두 ${esc(plan[k].name)}에서 주기${m[k]?`, 지금 ${won(m[k])}원`:''}">${m[k] ? won(m[k]) : zero && plan[k].ids.includes(id) ? '0' : ''}</button></td>`;
+      return `<tr data-id="${esc(id)}"><td class="who"><b>${esc(e.name)}</b><small>${esc(e.dept)}</small></td><td><div class="chips">${m.list.map((u,i)=>u.half===1 ? `<span class="pair">${chip(u)}${chip(m.list[i+1])}</span>` : u.half ? '' : chip(u)).join('')}</div></td>${cell('a')}${cell('b')}</tr>`;
+    }).join('') || `<tr><td colspan="4" class="empty">${ids.length ? nobody(q) : '"고치기"에서 받을 사람을 체크해 주세요.'}</td></tr>`;
+  }
+  $('cutBody').addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return; const id = b.closest('tr').dataset.id, k = b.dataset.k, side = overrides[id].side, m = plan.of[id];
+    if(b.matches('.day')){ // 저절로 그쪽으로 가는 날이면 붙잡아 두지 않는다
+      const at = p => p.of[id].move.find(u=>u.k===k).side, to = at(plan)==='a' ? 'b' : 'a'; delete side[k]; if(at(divide(chosen()))!==to) side[k] = to;
+    }else{ const held = m.move.every(u=>u.pin && u.side===k); m.move.forEach(u=>{ if(held) delete side[u.k]; else side[u.k] = k; }); }
+    renderSum();
+    const tr = [...$('cutBody').children].find(r=>r.dataset.id===id), x = tr && [...tr.querySelectorAll('button')].find(y=>y.dataset.k===k && y.className.split(' ')[0]===b.className.split(' ')[0]); if(x) x.focus({preventScroll:true});
+  });
+  const unpin = () => Object.values(overrides).forEach(o=>{ o.side = {}; });
+  $('cutReset').addEventListener('click', ()=>{ unpin(); renderSum(); });
+  $('cutOff').addEventListener('click', ()=>{ unpin(); $('cutWon').value = ''; renderSum(); $('cutWon').focus(); });
+  $('cutWon').addEventListener('input', renderSum);
 
   $('checks').addEventListener('click', e=>{
     const b = e.target.closest('[data-join],[data-split]'); if(!b) return;
@@ -642,18 +773,19 @@
   });
   $('searchBox').addEventListener('input', ()=>{ renderEmpTable(); renderSum(); });
   $('viewSeg').addEventListener('click', e=>{
-    const b = e.target.closest('button'); if(!b) return; const paper = b.dataset.v==='paper';
+    const b = e.target.closest('button'); if(!b) return; const v = b.dataset.v;
     [...$('viewSeg').children].forEach(x=>x.classList.toggle('on', x===b));
-    $('paper').classList.toggle('hidden', !paper); ['empWrap','empNote','searchWrap'].forEach(id=>$(id).classList.toggle('hidden', paper));
+    $('paper').classList.toggle('hidden', v!=='paper'); $('cutBox').classList.toggle('hidden', v!=='cut'); ['empWrap','empNote'].forEach(id=>$(id).classList.toggle('hidden', v!=='edit')); $('searchWrap').classList.toggle('hidden', v==='paper');
+    if(v==='cut') renderCut();
   });
-  ['metaApproverRank','metaApproverName'].forEach(id=>{ // 대조자는 달마다 같으므로 기억한다
+  ['metaApproverRank','metaApproverName','cutA','cutB'].forEach(id=>{ // 대조자와 여비 이름은 달마다 같으므로 기억한다
     try{ $(id).value = localStorage.getItem('travel_'+id) || ''; }catch(e){}
     $(id).addEventListener('input', ()=>{ try{ localStorage.setItem('travel_'+id, $(id).value); }catch(e){} });
   });
-  ['metaTitleYM','metaApproverRank','metaApproverName'].forEach(id=>$(id).addEventListener('input', ()=>{ if(empOrder.length) renderSum(); }));
+  ['metaTitleYM','metaApproverRank','metaApproverName','cutA','cutB'].forEach(id=>$(id).addEventListener('input', ()=>{ if(empOrder.length) renderSum(); }));
 
   // ---------- 지급명세서 엑셀 (총괄 서식) ----------
-  const title = () => ($('metaTitleYM').value+' 국내여비 지급 명세서').trim();
+  const title = name => `${$('metaTitleYM').value} ${name||'국내여비'} 지급 명세서`.trim();
   const fileYm = () => $('metaTitleYM').value.replace(/[^0-9a-zA-Z가-힣]/g,'') || '결과';
   async function making(btn, fn){
     btn.disabled = true;
@@ -677,11 +809,10 @@
   }
 
 
-  async function buildLedger(){
+  async function buildLedger(part){
     await seomuNeed('exceljs');
-    const ids = chosen(), title_ = title();
+    const {ids, pay, title:title_, sum:grandTotal} = part;
     const apRank = $('metaApproverRank').value, apName = $('metaApproverName').value;
-    const grandTotal = ids.reduce((s,id)=>s+payOf(id),0);
 
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('지급명세서', {views:[{showGridLines:false, view:'pageBreakPreview'}]});
@@ -747,22 +878,22 @@
     // 데이터 행
     ids.forEach((id, idx)=>{
       const r = dataStartRow + idx;
-      const emp = employees[id]; const res = results[id]; const ov = overrides[id];
+      const emp = employees[id]; const ov = overrides[id];
       ws.getRow(r).height = 39;
 
       const a = ws.getCell(r,1); a.value = idx+1; a.font={name:'돋움', size:11, bold:true}; a.alignment={horizontal:'center', vertical:'middle'};
       const b = ws.getCell(r,2); b.value = emp.name; b.font={name:'맑은 고딕', size:11}; b.alignment={horizontal:'center', vertical:'middle'};
-      const c = ws.getCell(r,3); c.value = payOf(id); c.font={name:'돋움', size:11}; c.alignment={horizontal:'right', vertical:'middle'}; c.numFmt = '_-* #,##0_-;-* #,##0_-;_-* "-"_-;_-@_-';
+      const c = ws.getCell(r,3); c.value = pay(id); c.font={name:'돋움', size:11}; c.alignment={horizontal:'right', vertical:'middle'}; c.numFmt = '_-* #,##0_-;-* #,##0_-;_-* "-"_-;_-@_-';
       const d = ws.getCell(r,4); d.value = ov.bank; d.font={name:'맑은 고딕', size:11}; d.alignment={horizontal:'center', vertical:'middle'};
       const e = ws.getCell(r,5); e.value = ov.account; e.font={name:'돋움', size:10}; e.alignment={horizontal:'center', vertical:'middle'};
-      const f = ws.getCell(r,6); f.value = res.allDays.join(','); f.font={name:'돋움', size:11}; f.alignment={horizontal:'center', vertical:'middle', wrapText:true};
+      const f = ws.getCell(r,6); f.value = part.days(id); f.font={name:'돋움', size:11}; f.alignment={horizontal:'center', vertical:'middle', wrapText:true};
       mergeTrack(r,7,r,8);
-      const g = ws.getCell(r,7); g.value = ov.purpose; g.font={name:'맑은 고딕', size:11}; g.alignment={horizontal:'center', vertical:'middle', wrapText:true};
+      const g = ws.getCell(r,7); g.value = part.purpose(id); g.font={name:'맑은 고딕', size:11}; g.alignment={horizontal:'center', vertical:'middle', wrapText:true};
     });
 
     // 금액(원) 컬럼(C열) 자동 너비 조정 - 값이 길어 ### 로 표시되는 것 방지
     {
-      const amountValues = [grandTotal, ...ids.map(payOf)];
+      const amountValues = [grandTotal, ...ids.map(pay)];
       const maxAmountLen = Math.max(...amountValues.map(v=>Number(v||0).toLocaleString('ko-KR').length));
       const neededWidth = maxAmountLen + 4; // 천단위 콤마/여백 버퍼
       if(neededWidth > ws.getColumn(3).width) ws.getColumn(3).width = neededWidth;
@@ -793,27 +924,28 @@
     ws.pageSetup = {orientation:'portrait', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:many?0:1};
     if(many) ws.pageSetup.printTitlesRow = '1:5';
 
-    seomuSave(await wb.xlsx.writeBuffer(), `출장여비_지급명세서_${fileYm()}.xlsx`);
+    seomuSave(await wb.xlsx.writeBuffer(), `출장여비_지급명세서_${fileYm()}${part.tail}.xlsx`);
   }
-  $('btnDownload').addEventListener('click', ()=>making($('btnDownload'), buildLedger));
 
   // ---------- 이호조 거래처입력 ----------
-  $('btnDownloadEhojo').addEventListener('click', ()=>making($('btnDownloadEhojo'), async ()=>{
-    const all = chosen(), ids = all.filter(id=>payOf(id)>0), zero = all.filter(id=>!(payOf(id)>0)).map(id=>employees[id].name);
+  async function buildIhojo({ids:all, pay, tail}){
+    const ids = all.filter(id=>pay(id)>0), zero = all.filter(id=>!(pay(id)>0)).map(id=>employees[id].name);
     if(!ids.length) return alert('지급액이 있는 사람이 없습니다.');
     const noAcc = [], noCode = [], names = a => a.slice(0,8).join(', ')+(a.length>8?` 외 ${a.length-8}명`:'');
     const rows = ids.map(id=>{
       const o = overrides[id], n = employees[id].name, code = seomuBankCode(o.bank);
       if(!o.account.trim() || !o.bank.trim()) noAcc.push(n); else if(!code) noCode.push(`${n}(${o.bank})`);
-      return [n, '30:개인', '', '', '10:계좌이체', code||o.bank, o.holder||n, o.account, payOf(id), 0, 0, payOf(id)];
+      return [n, '30:개인', '', '', '10:계좌이체', code||o.bank, o.holder||n, o.account, pay(id), 0, 0, pay(id)];
     });
     const ask = [];
     if(noAcc.length) ask.push('은행이나 계좌번호가 비어 있습니다: '+names(noAcc));
     if(noCode.length) ask.push('은행 코드를 찾지 못해 적힌 그대로 넣습니다: '+names(noCode));
     if(ask.length && !(await seomuConfirm(ask.join('\n')+'\n\n이대로 내려받을까요?', {title:'확인할 것이 있습니다', ok:'그대로 내려받기'}))) return;
-    seomuSave(await seomuIhojoBook(rows, template), `이호조_관내여비_${fileYm()}.xlsx`);
+    seomuSave(await seomuIhojoBook(rows, template), `이호조_관내여비_${fileYm()}${tail}.xlsx`);
     if(zero.length) seomuToast(`지급액이 0원인 ${zero.length}명은 뺐습니다: ${names(zero)}`);
-  }));
+  }
+  [['btnDownload',buildLedger,whole],['btnDownloadEhojo',buildIhojo,whole],['btnA',buildLedger,()=>plan.a],['btnAEhojo',buildIhojo,()=>plan.a],['btnB',buildLedger,()=>plan.b],['btnBEhojo',buildIhojo,()=>plan.b]]
+    .forEach(([id,build,part])=>$(id).addEventListener('click', ()=>making($(id), ()=>build(part()))));
 
   sayRules();
   window.addEventListener('load', ()=>{ seomuLoad('xlsx'); seomuLoad('exceljs'); }); // 첫 파일을 바로 읽을 수 있게 미리 받아 둔다

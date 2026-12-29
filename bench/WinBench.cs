@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -163,7 +163,7 @@ internal static class WinBench
 				Set(f, "paused", false); Set(f, "state", 2); if (ql >= 0) { Set(f, "ql", ql); Set(f, "qSkip", 90); }
 				long t0 = Stopwatch.GetTimestamp(); Call(f, "OnPaint", new PaintEventArgs(bg.Graphics, f.ClientRectangle)); double ms = Ms(Stopwatch.GetTimestamp() - t0);
 				if (i >= every * 6) ts.Add(ms);
-				if (shot != null && i / every == steps / every * 2 / 3) SaveFrame(f, shot);
+				if (shot != null && i / every == steps / every * 2 / 3) { try { using (Bitmap fb = new Bitmap(f.ClientSize.Width, f.ClientSize.Height, PixelFormat.Format24bppRgb)) { using (Graphics q = Graphics.FromImage(fb)) bg.Render(q); fb.Save(shot, ImageFormat.Png); } } catch { SaveFrame(f, shot); } }   // 글씨까지 얹은 최종 화면
 			}
 		r.Ql = (int)Get(f, "ql"); ts.Sort(); r.N = ts.Count; if (ts.Count > 0) { r.Avg = ts.Average(); r.Med = ts[ts.Count / 2]; r.P95 = ts[(int)(ts.Count * 0.95)]; r.Max = ts[ts.Count - 1]; } if (errs != "") r.Err = errs; return r;
 	}

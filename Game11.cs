@@ -366,7 +366,10 @@ internal sealed class CoverGame : MiniGame
 		if (!Spr.Has("bg_street")) using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 60, 90))) for (int i = 0; i < 7; i++) { float bh = 60f + (i * 37 % 50); g.FillRectangle(b, i * 60 - 10, 190f - bh, 52, bh + 10); }
 		if (!Spr.Has("bg_street")) using (SolidBrush b = new SolidBrush(Color.FromArgb(104, 100, 112))) g.FillRectangle(b, 0, 190, LW, 248);
 		if (!Spr.Has("bg_street")) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) for (int i = 0; i < 8; i++) g.FillRectangle(b, i * 56 + 10, 290, 28, 4);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 255, 100, 90))) g.FillRectangle(b, LW - 10, 190, 10, 248);
+		Art.Put(g, "defline", LW - 26f, 188f, 26f, WallTop - 188f, (q, w, h) =>   // 지켜야 할 선: 붉게 번지는 빛 + 안전띠
+		{
+			using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(-0.5f, 0, w + 1f, h), Color.FromArgb(0, 255, 70, 60), Color.FromArgb(150, 255, 70, 60), 0f)) q.FillRectangle(lb, 0, 0, w, h); q.SetClip(new RectangleF(w - 7f, 0, 7f, h)); q.Clear(Color.FromArgb(230, 255, 204, 60)); using (SolidBrush b = new SolidBrush(Color.FromArgb(235, 44, 40, 48))) for (float y = -8f; y < h; y += 16f) q.FillPolygon(b, new[] { new PointF(w - 8f, y + 8f), new PointF(w + 1f, y), new PointF(w + 1f, y + 8f), new PointF(w - 8f, y + 16f) }); q.ResetClip();
+		}, 0f, 0.86f);
 		if (sel) { g.Restore(world); DrawSelect(g, t); return; }
 		float a = AimAng(), e1 = peek * peek * (3f - 2f * peek);
 		bool shooting = peek >= 0.5f;

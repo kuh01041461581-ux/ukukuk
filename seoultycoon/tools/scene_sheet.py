@@ -1,4 +1,4 @@
-"""사건 장면(e#, ex8)과 결말 그림(e_#): 지피티가 지금 시장 얼굴로 뽑은 시트(assets/gpt/scene/scene_*.png)를 게임 크기의 도트로 바꾼다. 프롬프트는 tools/scene_prompts.py
+"""사건 장면(e#, ex8)과 결말 그림(e_#): 지피티가 지금 시장 얼굴로 뽑은 시트(assets/gpt/scene/scene_*.png)를 게임 크기의 도트로 바꾼다. 프롬프트는 tools/scene_prompts.py. 결말 4·5·9~12 는 코드로 그린 그림(tools/ending_draw.py → assets/pixel/ending)을 넣는다
 지피티 그림은 장면마다 도트 크기가 4.0~5.8 화소로 조금씩 달라서 고정 격자로 읽으면 가는 선이 끊긴다 → 그림의 색 경계를 따라 격자선을 놓고(lines) 칸마다 색 하나만 읽는다.
 파일 = [1배 PNG]['BIGH' 남자 시장 2배 그림]['BIGK' 1 여자 시장 2배 그림]. 어느 쪽을 그릴지는 GfxLib.mayorNow 가 게임의 시장 번호를 읽어 정한다. 여자 얼굴 덧그림 ef0~ef6 은 안 그린다('SKIP').
 python3 -I tools/scene_sheet.py          장면과 결말 그림을 쓴다(원작 그림의 2배 층을 만드는 sprites_hd.py 뒤에)
@@ -89,8 +89,23 @@ def deco_2(a): return write(a, word('익산시장 재선'), 74, 8, (250, 250, 25
 def deco_8(a, cx=84): return write(a, word('익산치킨'), cx, 17, (255, 232, 150), lambda c: (c[..., 0] > 120) & (c[..., 1] < 70), (96, 14, 24))
 SAME = lambda a: a
 # 장면: 번호 → (남자 시트, 여자 시트, 띠 번호, 왼쪽 자리, 읽을 폭, 손질)
-SCENE = {0: ('ma', 'fa', 0, 62, 196, SAME), 1: ('ma', 'fa', 1, 74, 196, SAME), 3: ('ma', 'fa', 2, 82, 196, deco3), 5: ('mb', None, 3, 70, 196, deco5), 6: ('ma', 'fa', 3, 62, 212, deco6), 7: ('mb', 'fb', 0, 100, 196, SAME), 8: ('mb', 'fb', 1, 100, 196, SAME), 9: ('mb', 'fb', 2, 92, 196, SAME)}
-def scene(k): m, f, i, x, w, fn = SCENE[k]; return [fn(strip(s, i, x, w)) if s else None for s in (m, f)]
+SCENE = {0: ('ma', 'fa', 0, 62, 196, SAME), 1: ('ma', 'fa', 1, 74, 196, SAME), 3: ('ma', 'fa', 2, 82, 196, deco3), 5: ('mb', None, 3, 70, 196, deco5), 6: ('ma', 'fa', 3, 62, 212, deco6), 7: ('mb', 'fb', 0, 100, 196, SAME), 8: ('mb', 'fb', 1, 100, 196, SAME), 9: None}      # 9(찜질방)는 sauna()
+# 찜질방 얼굴의 점: 지피티가 얼굴을 점 격자보다 잘게 그려서 그대로 줄이면 눈과 입이 뭉개진다 → 눈·입만 원본을 보며 직접 찍는다. (시장, 왼쪽, 위, 줄마다 한 점 한 글자)
+INK = (dict(K=(30, 20, 22), D=(108, 62, 48), w=(238, 214, 202), v=(224, 166, 140), e=(150, 86, 62), r=(204, 100, 78), R=(228, 124, 98), q=(248, 150, 120), t=(242, 230, 222), u=(214, 190, 182), n=(118, 66, 54), s=(236, 150, 110)),
+       dict(K=(44, 20, 20), D=(116, 60, 48), B=(62, 30, 25), b=(118, 62, 42), h=(252, 240, 230), v=(222, 172, 152), s=(244, 178, 142), m=(204, 78, 70), r=(234, 98, 84), R=(246, 120, 102), k=(252, 132, 112), q=(255, 164, 146), c=(214, 138, 108), d=(160, 80, 64)))
+FACE = ((0, 88, 24, ('...DKKD..', '.DKwKKeD.')), (0, 102, 23, ('.DKKKKD.', 'DvwKKDs.')), (0, 94, 35, ('..rrrrrrrrnK', 'Knuttttttttn', '..nutttttun.', '..RqqqqRRR..')),
+        (1, 88, 28, ('..DKKKKD.', '.KvBhBbsD', '...DbbD..')), (1, 102, 27, ('..DKKKKDD', '.DvBhBbvK', '...DbbD..')), (1, 94, 40, ('...........c', 'cdrrRkRrrrd.', '..rmmmmmmmr.', '..rRqqqqRr..', '...srrrrs...')))
+def sauna(dot=5.6, x=178, tops=(2, 545)):
+    """찜질방(e9): 시트 sauna(위 = 남자, 아래 = 여자)에서 한 점을 5.6 화소로 읽어 양머리부터 두른 수건까지 담는다"""
+    r = [dots(sheet('sauna')[y:int(y + 86 * dot), x:int(x + 196 * dot)], 196, 86) for y in tops]
+    for w, x0, y0, rows in FACE:
+        for j, row in enumerate(rows):
+            for i, c in enumerate(row):
+                if c != '.': r[w][y0 + j, x0 + i] = INK[w][c]
+    return r
+def scene(k):
+    if k == 9: return sauna()
+    m, f, i, x, w, fn = SCENE[k]; return [fn(strip(s, i, x, w)) if s else None for s in (m, f)]
 def sip():
     """차를 마시는 순간(ex8). 의자 오른쪽(벽·액자·꽃)은 잔을 내린 장면의 도트를 그대로 써서 두 장이 바뀔 때 배경이 흔들리지 않는다"""
     r = [strip('more', 0, 100), strip('fb', 3, 100)]; W = 122
@@ -125,14 +140,14 @@ def save(n, man, woman, first=None, ncol=128):
     m = png(man, ncol); d = (first or png(half(man), 64)) + b'BIGH' + struct.pack('>hh', 0, 0) + m
     if woman is not None: f = png(woman, ncol); d += b'BIGK' + bytes([1]) + struct.pack('>hhi', 0, 0, len(f)) + f
     open(f'{MS.mod}/{n}.d', 'wb').write(d); return len(d)
-OWN = ('e9', 'e_4', 'e_5', 'e_9', 'e_10', 'e_11', 'e_12')
+OWN = ('e_4', 'e_5', 'e_9', 'e_10', 'e_11', 'e_12')
 def own(n):
     """코드로 그린 그림(tools/ending_draw.py → assets/pixel/ending) → [남자, 여자]. 시장이 안 나오면 [그림, None]"""
-    f = lambda k: (notch if n[:2] == 'e_' else SAME)(np.asarray(Image.open(f'{MS.root}/assets/pixel/ending/{n}{k}.png').convert('RGB')).copy()); return [f(''), None] if os.path.exists(f'{MS.root}/assets/pixel/ending/{n}.png') else [f('_m'), f('_f')]
+    f = lambda k: notch(np.asarray(Image.open(f'{MS.root}/assets/pixel/ending/{n}{k}.png').convert('RGB')).copy()); return [f(''), None] if os.path.exists(f'{MS.root}/assets/pixel/ending/{n}.png') else [f('_m'), f('_f')]
 def main():
-    """장면 여덟, 차 마시는 순간(ex8), 결말 여섯을 모드 폴더에 쓴다. ex8 은 98x49 로 키웠다: 위 43줄 = 잔을 든 장면 전체, 아래 여섯 줄 = 김 두 장(그리는 자리는 st2_mod_build.py 의 코드 고치기와 짝)"""
+    """장면 여덟, 차 마시는 순간(ex8), 결말 열둘(여섯은 지피티 시트, 여섯은 ending_draw.py 의 그림)을 모드 폴더에 쓴다. ex8 은 98x49 로 키웠다: 위 43줄 = 잔을 든 장면 전체, 아래 여섯 줄 = 김 두 장(그리는 자리는 st2_mod_build.py 의 코드 고치기와 짝)"""
     n = 0
-    for k in SCENE: n += save(f'e{k}', *scene(k))
+    for k in SCENE: n += save(f'e{k}', *scene(k), ncol=256 if k == 9 else 128)
     P = []
     for a in sip(): A = np.zeros((98, 196, 4), np.uint8); q = np.asarray(Image.open(io.BytesIO(png(a))).convert('RGB')); A[:86, :, :3] = q; A[:86, :, 3] = 255; A[86:, :36] = steam(True); P.append(A)
     f = np.zeros((49, 98, 4), np.uint8); f[:43, :, :3] = half(P[0][:86, :, :3]); f[:43, :, 3] = 255; f[43:, :18] = steam(False); n += save('ex8', *P, png(f))
@@ -140,7 +155,7 @@ def main():
     for k in (0, 1, 2, 3, 6, 8): n += save(f'e_{k}', *[notch(a) for a in ending(k)])
     for k in OWN: n += save(k, *own(k), ncol=256)
     for k in ('new1', 'new2'): open(f'{MS.mod}/{k}.d', 'wb').write(png(np.zeros((43, 98, 3), np.uint8)) + b'SKIP')      # 결말 4·5 위에 겹쳐 그리던 그림: 이제 e_4·e_5 한 장으로 다 그린다(자리 표는 news_studio.py)
-    print('장면', len(SCENE) + 1, '장, 결말', 6 + len(OWN) - 1, '장 →', n // 1024, 'KB')
+    print('장면', len(SCENE) + 1, '장, 결말', 6 + len(OWN), '장 →', n // 1024, 'KB')
 def portrait(b, x, w):
     """영정 사진 24x30 칸: 13.m 의 1배 그림에 있는 작은 평소 얼굴(x, 40, w, 28)을 도트 그대로 쓴다. 잘린 어깨는 사진 양옆까지 이어 준다"""
     f = np.asarray(Image.open(io.BytesIO(b[:b.find(b'IEND') + 8])).convert('RGBA'))[40:66, x:x + w]; P = np.zeros((30, 24, 3), np.uint8); P[:] = np.round(np.linspace(0, 1, 30)[:, None, None] * np.array((34, 26, 18)) + np.array((158, 180, 204))); x0, y0 = 12 - w // 2, 4; m = f[..., 3] > 127

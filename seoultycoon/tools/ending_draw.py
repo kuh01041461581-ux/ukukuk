@@ -1,7 +1,6 @@
-"""지피티 없이 코드로 그린 결말 그림과 찜질방 장면(남자 시장). 결과는 assets/pixel/ending/*.png(도트 하나 = 화소 하나)이고 앱에는 tools/scene_sheet.py 가 넣는다
+"""지피티 없이 코드로 그린 결말 그림. 결과는 assets/pixel/ending/*.png(도트 하나 = 화소 하나)이고 앱에는 tools/scene_sheet.py 가 넣는다
 e_9 백수    배산체육공원 벤치에서 하품하는 시장(초록 추리닝, 구인 신문, 비둘기)          e_10 과로사  제단(영정 사진은 scene_sheet.py photo 가 채운다)
 e_11 구속   쇠창살 앞의 수갑          e_12 파면   현수막을 든 시민들          e_4 테마파크 사장  마룡이와 악수          e_5 환경부 장관  만경강에서 묘목을 든 시장
-e9          찜질방 장면: 남자 시장은 맨어깨, 여자 시장은 어깨가 드러나는 민소매 찜질복에 수건을 두른 모습
 시장의 얼굴과 몸은 앞서 만든 장면(tools/scene_sheet.py 의 도트)에서 오려 쓰므로 다른 결말과 같은 사람이다. 배경·옷·소품은 전부 여기서 그린다
 python3 tools/ending_draw.py [이름 …]     그림을 새로 그린다(이름을 안 주면 전부. 시민 얼굴을 줄이는 e_12 만 10초쯤 걸린다)
 python3 tools/ending_draw.py preview 파일   그려 둔 그림을 한 장에 모아 본다"""
@@ -70,53 +69,6 @@ def idle(w, bg):
     for s, p in zip((1, -1), ([(24, 67), (14, 69), (7, 74), (2.5, 81), (1.5, 88)], [(72, 66.5), (82, 68.2), (91, 73.5), (96.5, 81), (99, 88)]) if w else ([(22, 65), (12, 67.8), (5, 72.5), (1, 79), (0, 87)], [(73, 65.8), (84, 67.8), (93, 73), (99, 81), (102, 88)])):
         for d in (0, 2.9): c.fill(c.line([(x + s * d * .62, y + d * .95) for x, y in p], 1.25), H('e8f3ee'))
     l, n = layer(c); put(a, l, n & m); t = skin & ~n; a = ramp(a, t, HS('b9bdd6 d9dcec f3f3fb ffffff'), *np.percentile(a[t].astype(float) @ LUM, (1, 99))); return put(bg.copy(), a, m, 0, 4)
-# ── e9 찜질방(남자 시장) ──
-BODY = HS('8c4a32 bd7048 df9365 f2a878 fcbb8d fec59a')
-def shoulder(a, rows, L, Q, edge, skin, on, n):
-    """소매가 있던 턱을 깎아 어깨에서 팔까지 한 줄로 잇는다(L, Q = 줄마다 왼쪽·오른쪽 끝). 깎인 자리는 같은 줄의 벽 나무색으로 메운다"""
-    for y, l, r in zip(rows, L, Q):
-        l, r, o = int(round(l)), int(round(r)), a[y].copy(); wood = lambda lo, hi: [i for i in range(lo, hi) if o[i, 2] < 96 and o[i, 1] < 150] or [min(range(lo, hi), key=lambda i: o[i, 2])]; wl, wr = wood(9, l - 3), wood(r + 4, 186)
-        for x in range(l - n, l): a[y, x] = o[wl[-1 - x % min(4, len(wl))]] if on(o[x]) else o[x]
-        for x in range(r + 1, r + n): a[y, x] = o[wr[x % min(4, len(wr))]] if on(o[x]) else o[x]
-        a[y, l] = a[y, r] = edge; a[y, l + 1:l + 4] = skin; a[y, r - 3:r] = skin
-    return a
-def sauna():
-    """티셔츠를 맨어깨로. 색은 얼굴과 팔에서 뽑은 여섯 단계, 빛은 위에서"""
-    a = SS.scene(9)[0].copy(); h, w = a.shape[:2]; yy, xx, R, G, B, lum = grid(a); k = 6; T = BODY; c = Cv(w, h, k); cover = lambda z: z.reshape(h, k, w, k).mean((1, 3)) > .5
-    P = cover(c.poly([(18, 70), (30, 62), (38, 58), (48, 52), (56, 49), (64, 50), (74, 54), (81, 53), (84, 60), (92, 67), (97, 69), (104, 67), (110, 60), (112, 54), (120, 54), (130, 50), (140, 51), (152, 59), (170, 69), (170, 74), (150, 87), (40, 87)]))
-    shirt = ((G - B < 34) & (R - G > 38) & (R > 120)) | ((R < 150) & (R - G > 30) & (G - B < 22)); m = ndi.binary_fill_holes(P & (shirt | ndi.binary_closing(shirt & P, iterations=2)))
-    for x0, x1 in ((14, 44), (148, 176)): m |= ndi.binary_dilation(m & P, iterations=3) & (xx >= x0) & (xx <= x1) & (yy > 64) & ((G - B < 40) | (R < 215) | ((yy > 70) & (xx > 30) & (xx < 166)))
-    m |= (yy > 77) & (xx > 32) & (xx < 159); f = lambda s, p: [(96.5 + s * (x - 96.5), y) for x, y in p]; trap = np.zeros(c.X.shape, bool)
-    for s in (-1, 1): trap |= c.poly(f(s, [(85, 50), (85, 68), (58, 68), (56, 50.5), (62, 51.6), (70, 53.2), (78, 52.4)]))
-    m |= cover(trap) & ~((yy < 56) & (xx >= 82) & (xx <= 110)); collar = (xx >= 80) & (xx <= 114) & (yy >= 57) & (yy <= 72) & ((G - B < 36) | (lum < 150)) & (yy >= 66 - np.abs(xx - 96.5) * .62); m |= ndi.binary_dilation(collar) & (yy >= 60); m |= (xx >= 109) & (xx <= 113) & (yy >= 52) & (yy <= 70); m |= (yy >= 68) & (xx > 60) & (xx < 130)
-    F = np.kron(m, np.ones((k, k), bool)); c.fill(F, T[4]); g = lambda z: z & F
-    for s in (-1, 1):
-        for p, q in (([(86, 48), (86, 69), (79, 66), (72, 60), (68, 53), (77, 50)], 3), ([(86, 48), (86, 66), (81.5, 63), (79, 57), (79.5, 50)], 2), ([(60, 68), (63.4, 75), (64, 87), (47, 87), (50, 80), (56, 76)], 3), ([(61, 72), (63.2, 78), (63.2, 87), (57, 87), (59, 80)], 2)): c.fill(g(c.poly(f(s, p))), T[q])                    # 목덜미와 겨드랑이 그늘
-        c.fill(g(c.line(f(s, [(61.8, 76), (62.8, 81), (62.8, 87)]), 1.1)), T[1]); c.fill(g(c.poly(f(s, [(54, 51.6), (60, 52.2), (56, 57.5), (47, 62.5), (38, 66), (33, 67), (38, 61), (47, 55)]))), T[5])                                          # 어깨 위 빛
-        c.fill(g(c.line(f(s, [(91, 71.4), (84, 69.8), (76, 68.0), (69, 66.8)]), 2.0)), T[3]); c.fill(g(c.line(f(s, [(91.5, 70.0), (84, 68.2), (76, 66.4), (68, 65.2)]), 1.1)), T[5]); c.fill(g(c.poly(f(s, [(66, 81), (74, 84.4), (84, 85.4), (92, 84.6), (92, 87), (65, 87)]))), T[3])      # 쇄골과 가슴
-    c.fill(g(c.ell(96.5, 71.8, 2.6, 1.7)), T[3]); c.fill(g(c.line([(96.5, 78), (96.5, 87)], 1.6)), T[3]); b = c.out(); a[m] = b[m]; yy, xx, R, G, B, lum = grid(a); a[(yy > 60) & (yy < 76) & ((xx < 46) | (xx > 146)) & (G - B < 34) & (R - G > 52) & (R > 200) & P] = T[4]
-    shoulder(a, range(58, 73), (37, 35.5, 34, 32.5, 31, 29.5, 28, 26.6, 25.2, 23.8, 22.4, 21, 19.6, 18, 16.6), (148, 149.5, 151, 152.6, 154.2, 155.8, 157.4, 159, 160.6, 162.2, 163.8, 165.4, 167, 168.6, 170.2), T[3], T[4], lambda v: v[0] > 232 and v[1] > 150, 10)
-    yy, xx, R, G, B, lum = grid(a); z = (yy >= 69) & (yy <= 81) & (((xx >= 20) & (xx <= 34)) | ((xx >= 157) & (xx <= 167))) & (G < 182) & (R - B > 70); return heal(a, ndi.binary_dilation(z), G > 184)
-BODY_F = HS('a05a3c cf855c eca67a f8bb90 fdc79e fed2ae'); TOWEL = HS('9d93b8 bfb5d4 dad1e8 eee7f4 fcf7fc'); HEM = HS('d9706c ffb4a6')
-def sauna_f():
-    """여자 시장: 반팔 찜질복을 민소매로 바꾸고 흰 수건을 목에 둘러 앞으로 늘어뜨린다. 옷의 앞판과 목둘레는 원래 그림 그대로"""
-    a = SS.scene(9)[1].copy(); h, w = a.shape[:2]; yy, xx, R, G, B, lum = grid(a); k = 6; T = BODY_F; c = Cv(w, h, k); cover = lambda z: z.reshape(h, k, w, k).mean((1, 3)) > .5; f = lambda s, p: [(97 + s * (x - 97), y) for x, y in p]
-    hair = ((lum < 74) | ((R < 212) & (B < 104) & (R - G > 62) & (G - B > 8))) & (yy < 64) & (xx > 62) & (xx < 124); ARM = [(63.8, 54.6), (64.8, 60), (64.4, 67), (62.4, 75), (59.4, 87)]
-    m = cover(c.poly(ARM + [(33, 87), (33, 79), (29, 72.5), (24, 70.4), (20.6, 69.8), (24, 66.2), (36, 60.8), (45, 57), (52, 54.6), (57, 53.8)])) | cover(c.poly(f(-1, ARM) + [(153, 87), (153, 81), (154, 75), (157, 70.4), (164, 70), (160.4, 66.4), (153, 63.4), (145.6, 59), (137, 54.8), (133, 54)])); m &= ~hair
-    F = np.kron(m, np.ones((k, k), bool)); c.fill(F, T[4]); g = lambda z: z & F
-    for s in (-1, 1):
-        for p, q in (([(64, 58), (65, 68), (61, 87), (47, 87), (51, 79), (57, 69)], 3), ([(64.6, 64), (63.6, 74), (60, 87), (54, 87), (57.6, 78), (61, 69)], 2), ([(53, 54), (60, 55), (54, 60), (45, 65.5), (36, 70), (29, 71), (34, 65.5), (43, 59.5)], 5)): c.fill(g(c.poly(f(s, p))), T[q])
-    b = c.out(); a[m] = b[m]
-    for y in range(51, 57):                                                       # 어깨 위에 남은 소매 윗단
-        for x in (*range(46, 64), *range(130, 150)):
-            if not m[y, x] and a[y, x, 0] > 228 and a[y, x, 2] > 110: a[y, x] = a[y, 40 - x % 4] if x < 100 else a[y, 156 + x % 4]
-    Y = range(55, 74); X = lambda p: np.interp(Y, [v[1] for v in p], [v[0] for v in p]); L, Q = X([(52, 55), (43.5, 59), (34, 63.5), (25, 68), (19.4, 71), (15.2, 73.4)]), X([(137, 55), (143, 58.4), (152, 63.5), (160.6, 68), (166.2, 71), (170.6, 73.4)]); shoulder(a, Y, L, Q, T[3], T[4], lambda v: v[0] > 228 and v[1] > 120 and v[2] > 92, 13)
-    yy, xx, R, G, B, lum = grid(a); inn = (xx > np.interp(yy, Y, L) + 1) & (xx < np.interp(yy, Y, Q) - 1); z = (yy >= 70) & (yy <= 84) & (((xx >= 18) & (xx <= 40)) | ((xx >= 148) & (xx <= 168))) & (R - B > 78) & (G < 186) & inn; a = heal(a, ndi.binary_dilation(z) & (yy >= 70) & inn, (G > 186) & (R > 240)); c = Cv(w, h, k)
-    for s in (-1, 1): c.fill(c.line(f(s, ARM), 1.5), HEM[0]); c.fill(c.line(f(s, [(x + 1.5, y) for x, y in ARM]), 1.2), HEM[1])              # 진동 둘레 단
-    l, n = layer(c); put(a, l, n & ~hair & (yy > 54)); c = Cv(w, h, k)
-    for s, inner, outer, x0, x1 in ((1, [(83.5, 59), (85.4, 66), (84.6, 75), (83.4, 87)], [(66.4, 87), (66.6, 76), (67.2, 67), (68, 59)], 66.5, 85), (-1, [(111.4, 87), (110.2, 75), (109, 66), (108.6, 58)], [(121, 56.5), (126, 66), (127.6, 76), (128.4, 87)], 110, 128)):
-        q = c.poly(inner + outer); t = (c.X - x0) / (x1 - x0); c.fill(q, TOWEL, np.clip(.80 - .20 * np.abs(t - .36) * 2 - (c.Y - 60) / 110 + .13 * np.sin(t * 9.4 + c.Y * .05) + (c.noise(.9, 7 + s) - .5) * .14, 0, .99)); c.fill(c.line(inner, 1.2) & q, TOWEL[1]); c.fill(c.line(outer, 1.2) & q, TOWEL[1] if s < 0 else TOWEL[4]); [c.fill(q & (c.Y >= y) & (c.Y < y + 1.1), H('8fb4d8')) for y in (80.5, 83)]
-    l, n = layer(c); n &= ~hair & (yy > 57); d = np.zeros_like(n); d[1:, 1:] = n[:-1, :-1]; d &= ~n & (yy > 60) & ~hair & (xx > 64) & (xx < 131); a[d] = (a[d] * .80).astype(np.uint8); return put(a, l, n)
 # ── e_4 테마파크 사장 ──
 def maryong(h):
     """마룡이 원본(assets/iksan_ref/maryong_full.png)을 좌우로 뒤집어 도트 h 줄 높이로"""
@@ -299,15 +251,14 @@ def cuffs():
     base = c.i.copy(); a, b = steel(); m = c.i != base; c.i = base; k = c.k; o = np.zeros_like(m); o[3 * k:, 2 * k:] = m[:-3 * k, :-2 * k]; dark = {v: c.c(tuple(int(z * .42) for z in c.pal[v])) for v in np.unique(c.i[o])}; c.i[o] = np.vectorize(dark.get)(c.i[o])                          # 창살에 지는 그림자
     th = np.arctan2(b[1] - a[1], b[0] - a[0]); q = lambda f: (a[0] + (b[0] - a[0]) * f + np.sin(th) * .3, a[1] + (b[1] - a[1]) * f - np.cos(th) * .3); link(c, *q(.20), 5.6, 4.0, th, 1.7); link(c, *q(.80), 5.6, 4.0, th, 1.7); s, e = q(.34), q(.66); c.fill(c.line([s, e], 3.3), ST[1]); c.fill(c.line([s, e], 2.0), ST[4]); c.fill(c.line([(s[0] - .4, s[1] - .4), (e[0] - .4, e[1] - .4)], .8), ST[6]); steel(); return c.out()
 def both(back, fn): bg = back(); return {'m': fn(0, bg), 'f': fn(1, bg)}
-ALL = {'e_9': lambda: both(bench, idle), 'e_10': lambda: {'': altar()}, 'e_11': lambda: {'': cuffs()}, 'e_12': lambda: {'': rally()}, 'e_4': lambda: both(funpark, boss), 'e_5': lambda: both(river, minister), 'e9': lambda: {'m': sauna(), 'f': sauna_f()}}
+ALL = {'e_9': lambda: both(bench, idle), 'e_10': lambda: {'': altar()}, 'e_11': lambda: {'': cuffs()}, 'e_12': lambda: {'': rally()}, 'e_4': lambda: both(funpark, boss), 'e_5': lambda: both(river, minister)}
 def main(names):
     os.makedirs(OUT, exist_ok=True)
     for n in names or ALL:
         for k, a in ALL[n]().items(): Image.fromarray(a).save(f'{OUT}/{n}{"_" + k if k else ""}.png', optimize=True); print(n + ('_' + k if k else ''), a.shape[1::-1], '색', len(np.unique(a.reshape(-1, 3), axis=0)))
 def preview(out):
-    z = 4; W = Image.new('RGB', (112 * z * 4 + 36, 90 * z * 3 + 86 * z + 28), (40, 40, 60)); L = ('e_4_m', 'e_4_f', 'e_5_m', 'e_5_f', 'e_9_m', 'e_9_f', 'e_12', '', 'e_10', 'e_11')
+    z = 4; W = Image.new('RGB', (112 * z * 4 + 36, 90 * z * 3 + 28), (40, 40, 60)); L = ('e_4_m', 'e_4_f', 'e_5_m', 'e_5_f', 'e_9_m', 'e_9_f', 'e_12', '', 'e_10', 'e_11')
     for i, n in enumerate(L):
         if n: a = Image.open(f'{OUT}/{n}.png'); W.paste(a.resize((a.width * z, a.height * z), 0), (4 + i % 4 * (112 * z + 8), 4 + i // 4 * (90 * z + 8)))
-    for i, n in enumerate(('e9_m', 'e9_f')): a = Image.open(f'{OUT}/{n}.png'); W.paste(a.resize((a.width * z, a.height * z), 0), (4 + i * (196 * z + 8), 4 + 3 * (90 * z + 8)))
     W.save(out)
 if __name__ == '__main__': preview(sys.argv[2]) if sys.argv[1:2] == ['preview'] else main(sys.argv[1:])

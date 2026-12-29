@@ -1,6 +1,6 @@
 """원작의 작은 그림(시민·자동차·소품·장면 그림·알림창 장식)을 두 배 해상도로 다듬어 st2android/mod/ 에 쓴다.
 게임이 한 장을 여러 칸으로 잘라 쓰므로 칸마다 따로 키운다(옆 칸 색이 번지지 않게). 1배 그림은 원작 그대로 두고 그 뒤에 2배 그림을 이어 붙인다.
-새로 그리는 것: v1.d(알림창 아래 도시 그림자 → 익산), i7.d(이순신 동상 → 서동왕 동상). python3 -I tools/sprites_hd.py [미리보기.png 이름…]"""
+새로 그리는 것: v1.d(알림창 아래 도시 그림자 → 익산), i7.d(이순신 동상 → 서동왕 동상), i5a.d(전광판 글꼴의 N). python3 -I tools/sprites_hd.py [미리보기.png 이름…]"""
 import sys, os, io, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image, ImageDraw
@@ -162,18 +162,24 @@ def won():
     im = Image.open(io.BytesIO(first('e_2.d'))).convert('RGBA'); a = np.asarray(im).copy(); B, C = (73, 109, 171, 255), (109, 146, 171, 255); t = (a == C).all(-1) & (np.mgrid[:a.shape[0], :a.shape[1]][0] < 12); a[t] = B; o = np.asarray(pixup.up(Image.fromarray(a, 'RGBA'))).copy(); o[t.repeat(2, 0).repeat(2, 1)] = C; return Image.fromarray(o, 'RGBA'), im
 def king_sheet():
     base, fig = king(); a = np.asarray(load('i7.d')); top = Image.new('RGBA', (64, 114), (0, 0, 0, 0)); top.alpha_composite(base); top.alpha_composite(fig, (0, 0)); q = np.asarray(top).astype(np.float32); al = q[..., 3:] / 255; r = (q[..., :3] * al).reshape(57, 2, 32, 2, 3).sum((1, 3)); w = al.reshape(57, 2, 32, 2, 1).sum((1, 3)); o = np.zeros((57, 32, 4), np.uint8); m = w[..., 0] >= 2; o[..., :3] = np.clip(r / np.maximum(w, 1), 0, 255); o[..., 3] = m * 255; o[~m] = 0; return top, Image.fromarray(o, 'RGBA')
+def board_font():
+    """전광판 글꼴(기울어진 3x6 칸이 A 부터 차례로): N 은 가로줄이 H 보다 한 칸 위일 뿐이라 H 로 읽힌다 → N 한 글자만 새로 찍는다.
+    D 와 O 는 원작에서 같은 모양이지만 깎으면 더 알아보기 어려워져 그대로 둔다. 글자 시트라 두 배 그림은 붙이지 않는다"""
+    im = load('i5a.d'); none, ink, x = im.getpixel((0, 0)), im.getpixel((2, 0)), (ord('N') - ord('A')) * 3
+    for j, r in enumerate(('...', '###', '#.#', '#.#', '#.#', '#..')): [im.putpixel((x + i, j), ink if c == '#' else none) for i, c in enumerate(r)]
+    return im
 def main():
     n = 0
     for k in list(CELLS) + list(TILE):
         big, one = hd(k), fitted(k) if k in ('i4.d', 'i6.d') else None
         if k == 'i6.d': big, one = behind_hall(big, one)
         write(k, big, one); n += 1
-    a, b, e = skyline(); write('v1.d', a, b); a, b = king_sheet(); write('i7.d', a, b); a, b = hills(); write('7.m', a, b); a, b = ship(); write('i1.d', a, b); a, b = won(); write('e_2.d', a, b); write('fbg.d', hatch('fbg.d')); print(f'작은 그림 {n + 6}장(두 배 해상도)')
+    a, b, e = skyline(); write('v1.d', a, b); a, b = king_sheet(); write('i7.d', a, b); a, b = hills(); write('7.m', a, b); a, b = ship(); write('i1.d', a, b); a, b = won(); write('e_2.d', a, b); write('fbg.d', hatch('fbg.d')); board_font().save(f'{DST}/i5a.d', 'PNG'); print(f'작은 그림 {n + 6}장(두 배 해상도), 전광판 글꼴')
 if __name__ == '__main__':
     if len(sys.argv) < 2: main()
     else:
         L = []
-        for n in sys.argv[2:]: L.append({'v1.d': lambda: skyline()[0], 'i7.d': lambda: king_sheet()[0], '7.m': lambda: hills()[0], 'i1.d': lambda: ship()[0], 'e_2.d': lambda: won()[0], 'fbg.d': lambda: hatch('fbg.d')}.get(n, lambda: hd(n))())
+        for n in sys.argv[2:]: L.append({'v1.d': lambda: skyline()[0], 'i7.d': lambda: king_sheet()[0], '7.m': lambda: hills()[0], 'i1.d': lambda: ship()[0], 'e_2.d': lambda: won()[0], 'fbg.d': lambda: hatch('fbg.d'), 'i5a.d': board_font}.get(n, lambda: hd(n))())
         Z = int(os.environ.get("Z", 4)); W = Image.new('RGB', (1900, 1500), (110, 120, 104)); x = y = 6; h = 0
         for q in L:
             q = q.resize((q.width * Z, q.height * Z), 0)

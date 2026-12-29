@@ -208,10 +208,9 @@ internal sealed class VolleyGame : MiniGame
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 110, 200))) g.FillRectangle(b, NX - 4, NTOP, 8, GY - NTOP);
 		}
 		// 그림자
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 60, 40, 20)))
 		{
-			foreach (Pl p in new[] { me, cpu }) { float k = Math.Max(0.4f, 1f - (GY - p.Y) / 300f); g.FillEllipse(b, p.X - 30f * k, GY - 6f, 60f * k, 12f); }
-			if (fxKind != 0 || fxT <= 0f) { float k = Math.Max(0.3f, 1f - (GY - by) / 400f); g.FillEllipse(b, bx - 16f * k, GY - 5f, 32f * k, 10f); }
+			Color sc0 = Color.FromArgb(92, 70, 44, 20); foreach (Pl p in new[] { me, cpu }) { float k = Math.Max(0.4f, 1f - (GY - p.Y) / 300f); Art.Shade(g, sc0, p.X - 30f * k, GY - 6f, 60f * k, 12f); }
+			if (fxKind != 0 || fxT <= 0f) { float k = Math.Max(0.3f, 1f - (GY - by) / 400f); Art.Shade(g, sc0, bx - 16f * k, GY - 5f, 32f * k, 10f); }
 		}
 		DrawPl(g, me, "ms_vb_m", false, t);
 		DrawPl(g, cpu, "ms_vb_o", true, t);
@@ -220,7 +219,7 @@ internal sealed class VolleyGame : MiniGame
 		else
 		{
 			if (fxKind == 1 && fxT > 0f && Spr.Draw(g, "ms_vb_fx1", bx, by, 92f, 104f, 0f)) { }   // 스파이크 순간: 번쩍이는 공 그림
-			else if (!Spr.Draw(g, "ms_pet_toy_ball", bx, by, BR * 2.2f, BR * 2.2f, brot)) using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 170, 245))) g.FillEllipse(b, bx - BR, by - BR, BR * 2, BR * 2);
+			else if (!Balls.Side(g, "beach", bx, by, BR * 1.06f, brot) && !Spr.Draw(g, "ms_pet_toy_ball", bx, by, BR * 2.2f, BR * 2.2f, brot)) using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 170, 245))) g.FillEllipse(b, bx - BR, by - BR, BR * 2, BR * 2);
 		}
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 240, 210, 150))) foreach (Pt q in sand) g.FillEllipse(b, q.X - 3f, q.Y - 3f, 6f, 6f);
 		// 점수판

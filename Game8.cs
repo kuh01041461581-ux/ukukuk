@@ -884,7 +884,7 @@ internal sealed class SurvivalGame : MiniGame
 			{
 				float wx, wy; int kd; if (!Obst(tx, ty, out wx, out wy, out kd)) continue; float sx = wx - cx, sy = wy - cy;
 				Bitmap ob = Spr.Get(on[kd]); if (ob == null) continue; float oh2 = oht, ow2 = oh2 * ob.Width / ob.Height; if (ow2 > 60f) { ow2 = 60f; oh2 = ow2 * ob.Height / ob.Width; }
-				g.FillEllipse(Br(Color.FromArgb(70, 0, 0, 0)), sx - ow2 * 0.42f, sy + 10, ow2 * 0.84f, 14);
+				Art.Shade(g, 80, sx - ow2 * 0.42f, sy + 10, ow2 * 0.84f, 14);
 				Spr.Draw(g, on[kd], sx, sy + 20f - oh2 / 2f, ow2, oh2, 0f);
 			}
 		}
@@ -960,7 +960,7 @@ internal sealed class SurvivalGame : MiniGame
 		{
 			float sx = e.X - cx, sy = e.Y - cy; if (sx < -curOX - 60 || sx > W + curOX + 60 || sy < -60 || sy > H + 60) continue;
 			if (e.Sq > 0f) { sx += e.Rx * e.Sq; sy += e.Ry * e.Sq; }
-			g.FillEllipse(Br(Color.FromArgb(60, 0, 0, 0)), sx - e.R, sy + e.R * 0.5f, e.R * 2, e.R * 0.7f);
+			Art.Shade(g, 70, sx - e.R, sy + e.R * 0.5f, e.R * 2, e.R * 0.7f);
 			if (e.IsBoss) Vfx.Glow(g, sx, sy - e.R * 0.2f, e.R * 2.3f, e.R * 2.1f, BossCol[e.Bi], 0.55f + 0.2f * (float)Math.Sin(t * 4));
 			else if (e.Elite) Vfx.Glow(g, sx, sy - e.R * 0.2f, e.R * 1.8f, e.R * 1.6f, Color.FromArgb(255, 210, 60), 0.6f + 0.25f * (float)Math.Sin(t * 5));
 			if (stage == 1 && Spr.Get("ms_op0") != null) OpDraw(g, e, sx, sy, t);
@@ -1149,7 +1149,7 @@ internal sealed class SurvivalGame : MiniGame
 		g.Restore(hs); hs = HudS(g, -1);
 		Txt(g, StName[stage], 9f, 1, Color.FromArgb(200, 255, 255, 255), 14, 576, 120, 18, StringAlignment.Near);
 		g.Restore(hs);
-		if (msgT > 0) Txt(g, msg, 13f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 140), 0, 400, W, 26, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 13f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 140), W / 2f, 413f, 165);
 		if (hurtT > 0.3f) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 0, 0))) g.FillRectangle(b, -curOX, 0, curLW, H);
 		if (flashT > 0f) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(70 * Math.Min(1f, flashT)), 255, 30, 30))) g.FillRectangle(b, -curOX, 0, curLW, H);
 		foreach (En e in en) if (e.IsBoss)
@@ -1429,7 +1429,7 @@ internal sealed class SurvivalGame : MiniGame
 	private static void DrawChest(Graphics g, float x, float y, float s, float open, double t, bool world)
 	{
 		if (world) { float pul = 1f + 0.1f * (float)Math.Sin(t * 5); g.FillEllipse(Br(Color.FromArgb(60, 255, 214, 90)), x - 30 * pul, y - 30 * pul, 60 * pul, 60 * pul); for (int i = 0; i < 4; i++) { double a = t * 1.5 + i * Math.PI / 2; g.FillEllipse(Br(Color.FromArgb(220, 255, 246, 190)), x + (float)Math.Cos(a) * 24f - 2f, y + (float)Math.Sin(a) * 24f - 2f, 4, 4); } }
-		g.FillEllipse(Br(Color.FromArgb(70, 0, 0, 0)), x - 15 * s, y + 10 * s, 30 * s, 6 * s);
+		Art.Shade(g, 80, x - 15 * s, y + 10 * s, 30 * s, 6 * s);
 		if (Spr.Get("ms_svc0") != null) { Sv(g, "ms_svc" + (open < 0.12f ? 0 : (open < 0.75f ? 1 : 2)), x, y - 2f * s, 46f * s); return; }
 		if (open > 0f) g.FillEllipse(Br(Color.FromArgb((int)(220 * open), 255, 240, 170)), x - 12 * s, y - 8 * s, 24 * s, 9 * s);
 		Color wood = Color.FromArgb(142, 88, 50), dark = Color.FromArgb(98, 58, 32), gold = Color.FromArgb(246, 200, 70);
@@ -1687,10 +1687,10 @@ internal sealed class OfficeGame : MiniGame
 		{ Color rc = Color.FromArgb(ruleT > 0 ? 255 : 226, ComplaintGame.DCol[rule]); Art.Put(g, "rule" + rc.ToArgb(), 20, 73, 360, 43, (q, w, h) => Art.Gel(q, w, h, 14f, rc)); }
 		if (Spr.Get("ms_of_clip") != null) Spr.Draw(g, "ms_of_clip", 44f, 94f, 30f * 68f / 90f * 1.0f + 6f, 36f, -8f + (ruleT > 0 ? (float)Math.Sin(t * 20) * 8f : 0f));
 		Txt(g, "오늘의 결재 : " + ComplaintGame.Dept[rule] + " 서류만 결재!", 13f * pulse, 2, Color.FromArgb(40, 36, 50), 20, 74, 360, 40, StringAlignment.Center);
-		TxtP(g, classify ? "[분류]  알맞은 부서는?" : "[결재]  규칙에 맞으면 결재 →", 11.5f, 2, Color.FromArgb(255, 236, 150), W / 2f, 132f, 165);
+		TxtP(g, classify ? "[분류]  알맞은 부서는?" : "[결재]  규칙에 맞으면 결재 →", 11.5f, 2, Color.FromArgb(255, 236, 150), W / 2f, 129f, 165);
 		float ox = outT > 0f ? outDir * (1f - outT / 0.18f) * 260f : (1f - slideT) * -120f; float al = outT > 0f ? outT / 0.18f : slideT;
 		RectangleF dr = new RectangleF(50 + ox, 150, 300, 200);
-		Art.Put(g, "paper", dr.X - 4f, dr.Y - 14f, dr.Width + 14f, dr.Height + 26f, Art.Paper, outT > 0f ? outDir * 7f * (1f - outT / 0.18f) : 0f, al);
+		Art.Put(g, "paper", dr.X - 4f, dr.Y - 9f, dr.Width + 14f, dr.Height + 21f, Art.Paper, outT > 0f ? outDir * 7f * (1f - outT / 0.18f) : 0f, al);
 		string[] ln = ComplaintGame.Txts[cur].Split('\n');
 		for (int i = 0; i < ln.Length; i++) Txt(g, ln[i], 20f, 2, Color.FromArgb((int)(255 * al), 40, 48, 70), dr.X, dr.Y + 54 + i * 38 - (ln.Length - 1) * 8, dr.Width, 36, StringAlignment.Center);
 		if (flashT > 0f) { float pp = Math.Min(1f, 1f - flashT / (flashOk ? 0.25f : 0.3f)), pop = pp < 0.35f ? 1.9f - 0.9f * (pp / 0.35f) : 1f; float aa = Math.Min(1f, flashT * 6f);   // 결재 도장 / 반려 도장이 쾅 찍혀요
@@ -1711,8 +1711,8 @@ internal sealed class OfficeGame : MiniGame
 			Art.Button(g, Rej, 22f, Color.FromArgb(222, 84, 88), h1); Art.Button(g, App, 22f, Color.FromArgb(74, 184, 116), h2);
 			Txt(g, "← 반려", 20f, 2, Color.White, Rej.X, Rej.Y, Rej.Width, Rej.Height, StringAlignment.Center); Txt(g, "결재 →", 20f, 2, Color.White, App.X, App.Y, App.Width, App.Height, StringAlignment.Center);
 		}
-		if (combo >= 2) Txt(g, combo + "연속", 13f, 2, Color.FromArgb(255, 226, 120), 16, 44, 120, 24, StringAlignment.Near);
-		if (msgT > 0) Txt(g, msg, 14f, 2, flashOk ? Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2)), 255, 236, 130) : Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2)), 255, 130, 130), 0, 346, W, 26, StringAlignment.Center);
+		if (combo >= 2) TxtP(g, combo + "연속!", 12.5f, 2, Color.FromArgb(255, 226, 120), 46f, 56f, 150);
+		if (msgT > 0) { int ma = (int)(255 * Math.Min(1f, msgT * 2)); TxtP(g, msg, 13.5f, 2, flashOk ? Color.FromArgb(ma, 255, 236, 130) : Color.FromArgb(ma, 255, 160, 160), W / 2f, 361f, 170); }
 		if (flashT > 0) using (SolidBrush b = new SolidBrush(flashOk ? Color.FromArgb((int)(40 * flashT / 0.25f), 120, 255, 160) : Color.FromArgb((int)(60 * flashT / 0.3f), 255, 60, 60))) g.FillRectangle(b, 0, 0, W, H);
 	}
 }

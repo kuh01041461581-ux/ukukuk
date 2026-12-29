@@ -175,7 +175,7 @@ internal sealed class CurlGame : MiniGame
 	{
 		BgImg(g, "bg_ice", Color.FromArgb(40, 50, 90), Color.FromArgb(24, 30, 60)); Snow(g, Environment.TickCount / 1000.0, 12);
 		Art.Put(g, "sheet", 42, 44, 316, 540, (q, w, h) => Art.Sheet(q, w, h, BX - 42, BY - 44, HR, Hog - 44));
-		Txt(g, "힘 부족선", 8.5f, 1, Color.FromArgb(200, 160, 120, 20), 56, Hog + 2, 70, 14, StringAlignment.Near);
+		Txt(g, "힘 부족선", 8.5f, 1, Color.FromArgb(235, 206, 52, 56), 56, Hog + 3, 70, 14, StringAlignment.Near);
 		if (state == 0)
 		{
 			float ax = locked ? adx : mxx - BX, ay = locked ? ady : Math.Min(myy, 470f) - SY; float L = locked ? 1f : (float)Math.Sqrt(ax * ax + ay * ay); if (L < 1f) { ax = 0; ay = -1; L = 1; }
@@ -208,9 +208,9 @@ internal sealed class CurlGame : MiniGame
 			Txt(g, "← 왼쪽으로 휘어요   오른쪽으로 →", 8.5f, 1, Color.FromArgb(210, 40, 60, 100), sx0 - 40, sy0 + 14, sw + 80, 14, StringAlignment.Center);
 		}
 		string st2 = state == 7 ? "" : state == 0 ? (locked ? "좌우로 끌어 회전 → 힘이 알맞을 때 놓기" : "방향을 잡고 클릭해서 고정!") : (state == 1 ? "CPU가 생각 중…" : (state == 2 ? (cur != null && cur.Moving ? (sweeping ? (cur.Owner == 0 ? "문질문질! 멀리 가고, 옆을 문지르면 그쪽으로 살짝 밀려요" : "CPU 돌을 문질러 더 멀리 보내요!") : (cur.Owner == 0 ? "스톤 앞쪽(노란 영역)을 꾹 눌러 문질러요" : "CPU 돌도 앞쪽을 꾹 누르면 비질할 수 있어요")) : "") : ""));
-		if (!(state == 0 && locked)) Txt(g, st2, 12f, 2, Color.FromArgb(220, 40, 60, 100), 0, 580, W, 20, StringAlignment.Center);
+		if (!(state == 0 && locked) && st2.Length > 0) TxtP(g, st2, 11f, 2, Color.White, W / 2f + 14f, 587f, 190);
 		if (state != 7) { bool mine = cur != null && cur.Owner == 0; TxtP(g, Math.Min(8, thr + 1) + "/8번째 · " + (mine ? "내 차례" : "CPU 차례"), 12f, 2, mine ? Color.FromArgb(255, 236, 150) : Color.White, W / 2f, 52f, 150); }
-		if (msgT > 0) Txt(g, msg, 20f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 226, 120), 0, 290, W, 36, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 19f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 232, 140), W / 2f, 308f, 180);
 		if (state == 7)
 		{
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 10, 20, 50))) g.FillRectangle(b, 0, 0, W, H);
@@ -968,7 +968,7 @@ internal sealed class FlapGame : MiniGame
 		for (int i = 0; i < bombs; i++) BombIcon(g, LW - 24f - i * 24f, 84f, 18f, 0f, t);
 		Txt(g, "미사일 Lv." + power + "   애드온 " + opts + "/2   속도 " + (spd + 1) + "   필살기 " + bombs, 9.5f, 2, Color.FromArgb(230, 255, 255, 255), 10, 574, 380, 20, StringAlignment.Near);
 		foreach (Fo f in fos) if (f.Boss) { float fr = Math.Max(0.02f, f.Hp / f.MaxHp); Art.Gauge(g, 62, 75, 276, 8, fr, Color.FromArgb(236, 170, 255), Color.FromArgb(168, 70, 240), false, 0f, 0f, true, false); }
-		if (msgT > 0f) Txt(g, msg, 17f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), 0, 120, LW, 30, StringAlignment.Center);
+		if (msgT > 0f) TxtP(g, msg, 15.5f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), LW / 2f, 135f, 140);
 		if (el < 4f) Hint(g, "마우스로 움직이고 · 클릭=필살기", 520 + 15.0, 13f, false, 1f);
 	}
 }

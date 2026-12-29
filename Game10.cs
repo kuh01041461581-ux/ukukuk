@@ -328,7 +328,7 @@ internal sealed class FreeKickGame : MiniGame
 		{ GraphicsState hs = HudS(g, 1); for (int fi = 0; fi < 3; fi++) if (Spr.Get("ms_sc_flag") != null) DrawFx(g, "sc_flag", W - 22f - fi * 26f, 92f, 22f, fi < lives ? 1f : 0.25f); g.Restore(hs); }
 		if (st >= 3 && msg.Length > 0 && resT > 0f)
 		{
-			int al = (int)(255 * Math.Min(1f, resT)); bool good = scored; Txt(g, msg, 24f, 2, good ? Color.FromArgb(al, 255, 226, 100) : Color.FromArgb(al, 255, 150, 160), 0, 120, W, 42, StringAlignment.Center);
+			int al = (int)(255 * Math.Min(1f, resT)); bool good = scored; TxtP(g, msg, 22f, 2, good ? Color.FromArgb(al, 255, 226, 100) : Color.FromArgb(al, 255, 150, 160), W / 2f, 141f, 130);
 			if (sub.Length > 0) Txt(g, sub, 12f, 1, Color.FromArgb((int)(220 * Math.Min(1f, resT)), 255, 255, 255), 0, 166, W, 22, StringAlignment.Center);
 			{ float cal = Math.Min(1f, resT); string cn = scored ? "ms_sc_whis" : (lives <= 0 ? "ms_sc_red" : "ms_sc_yel"); if (Spr.Get(cn) != null) { float cs = 0.5f + 0.5f * Math.Min(1f, (1.7f - resT) * 6f); if (scored) Spr.Draw(g, cn, 46f, 138f, 44f * cs, 35f * cs, -12f); else Spr.Draw(g, cn, 352f, 142f, 26f * cs, 34f * cs, 10f); } }
 		}

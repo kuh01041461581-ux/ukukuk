@@ -719,9 +719,9 @@ internal sealed class KartGame : MiniGame
 		Panel(g, new RectangleF(10, 40, 120, 56)); Txt(g, place + "등", 22f, 2, place == 1 ? Color.FromArgb(255, 220, 90) : Color.White, 10, 40, 120, 56, StringAlignment.Center);
 		g.Restore(hs); hs = HudS(g, 1);
 		Panel(g, wd ? new RectangleF(206, 40, 184, 56) : new RectangleF(140, 40, 250, 56)); Txt(g, Math.Min(Laps, lap + 1) + " / " + Laps + " 바퀴", 11f, 2, Color.White, 214, 42, 164, 24, StringAlignment.Center); if (!wd) Dial(g, 176f, 87f, 31f, t);
-		float cf = bst >= 2 ? 1f : Math.Min(1f, gauge); Art.Gauge(g, 216, 71, 160, 9, cf, Color.FromArgb(80, 190, 255), Color.FromArgb(255, 150, 40), false, 0f, 0f, true, false);
-		if (driftDir != 0 && bst < 2) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(120 + 100 * Math.Sin(t * 20)), 255, 255, 255))) g.FillRectangle(b, 216 + 160 * cf - 3, 71, 3, 9);
-		Txt(g, bst >= 2 ? "부스터 가득 · X 키로 써요" : "드리프트하면 부스터 게이지가 차요", 7.5f, 1, Color.FromArgb(220, 255, 255, 255), 214, 82, 164, 12, StringAlignment.Center);
+		float cf = bst >= 2 ? 1f : Math.Min(1f, gauge); Art.Gauge(g, 216, 69, 160, 8, cf, Color.FromArgb(80, 190, 255), Color.FromArgb(255, 150, 40), false, 0f, 0f, true, false);
+		if (driftDir != 0 && bst < 2) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(120 + 100 * Math.Sin(t * 20)), 255, 255, 255))) g.FillRectangle(b, 216 + 160 * cf - 3, 69, 3, 8);
+		Txt(g, bst >= 2 ? "부스터 가득 · X 키로 써요" : "드리프트하면 부스터 게이지가 차요", 7.5f, 1, Color.FromArgb(230, 255, 255, 255), 214, 82.5f, 164, 12, StringAlignment.Center);
 		g.Restore(hs);
 		if (wd) { hs = HudS(g, -1); Panel(g, new RectangleF(10, 528, 80, 52)); g.TranslateTransform(-126f, 479f); Dial(g, 176f, 87f, 31f, t); g.Restore(hs); }
 		hs = HudS(g, wd ? -1 : 1); if (wd) g.TranslateTransform(-236f, -392f);

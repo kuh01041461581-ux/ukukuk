@@ -129,7 +129,7 @@ internal sealed class ArcheryGame : MiniGame
 			Color cc = i >= pts.Count ? Color.FromArgb(120, 226, 236, 246) : (pts[i] >= 9 ? Color.FromArgb(250, 200, 60) : (pts[i] >= 7 ? Color.FromArgb(226, 78, 78) : (pts[i] >= 5 ? Color.FromArgb(70, 140, 226) : (pts[i] >= 3 ? Color.FromArgb(74, 78, 96) : Color.FromArgb(232, 234, 240)))));   // 맞힌 고리 색
 			Art.Put(g, "arpt" + cc.ToArgb(), r.X, r.Y, r.Width, r.Height, (q, w, h) => Art.Gel(q, w, h, 10f, cc)); if (i < pts.Count) Txt(g, pts[i].ToString(), 15f, 2, pts[i] >= 9 || pts[i] < 3 ? Color.FromArgb(70, 50, 20) : Color.White, r.X, r.Y - 1, r.Width, r.Height, StringAlignment.Center);
 		}
-		if (msgT > 0) Txt(g, msg, 22f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 255, 255), 0, 150, W, 40, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 21f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 250, 220), W / 2f, 170f, 150);
 	}
 }
 
@@ -280,7 +280,7 @@ internal sealed class ClimbGame : MiniGame
 		if (popT > 0f && Spr.Get(popN) != null) { Bitmap pb = Spr.Get(popN); float ph = 120f, pw = ph * pb.Width / pb.Height; float pa = Math.Min(1f, popT * 3f); float pyy = 330f - (1.4f - popT) * 14f; Art.Shade(g, (int)(40 * pa), 20f, pyy + 56f, 100f, 12f); Spr.Draw(g, popN, 76f, pyy, pw, ph, 0f); }
 		if (falling && fT > 0.35f) Spr.Draw(g, "ms_dizzy", px, py - camY - 62f, 56f, 45f, 0f);
 		if (holds[cur].Type == 2 && !moving) Hint(g, "부서져요! 빨리 옮기세요", 80 + 13.0, 13f, true, 1f);
-		if (msgT > 0) Txt(g, msg, 15f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 255, 255), 0, 110, W, 28, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 14.5f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 250, 220), W / 2f, 124f, 160);
 		if (Score == 0 && !moving) Hint(g, "초록 테두리 손잡이를 클릭!", 130 + 12.0, 12f, false, 1f);
 	}
 }

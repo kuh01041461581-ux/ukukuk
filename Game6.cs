@@ -138,6 +138,6 @@ internal sealed class IceGame : MiniGame
 		// 버튼
 		Art.Button(g, new RectangleF(20, 516, 170, 52), 16f, Color.FromArgb(74, 122, 214), false, undo.Count > 0); Art.Button(g, new RectangleF(210, 516, 170, 52), 16f, Color.FromArgb(222, 104, 108), false);
 		Txt(g, "↩ 한 수 취소", 14f, 2, Color.White, 20, 516, 170, 52, StringAlignment.Center); Txt(g, "처음부터", 14f, 2, Color.White, 210, 516, 170, 52, StringAlignment.Center);
-		if (msgT > 0) Txt(g, msg, 22f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), 0, 50, W, 34, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 19f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), W / 2f, 60f, 190);
 	}
 }

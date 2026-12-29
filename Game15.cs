@@ -336,7 +336,6 @@ internal sealed class MatchPuzzleGame : MiniGame
 		if (hintR >= 0 && state == 0 && ((int)(t * 3) & 1) == 0) using (Pen p = new Pen(Color.FromArgb(200, 255, 255, 255), 2.5f) { DashStyle = DashStyle.Dash }) { g.DrawRectangle(p, GX + hintC * CELL + 3, GY + hintR * CELL + 3, CELL - 6, CELL - 6); g.DrawRectangle(p, GX + hintC2 * CELL + 3, GY + hintR2 * CELL + 3, CELL - 6, CELL - 6); }
 		g.Restore(st1); g.Restore(st0);
 		for (int k = 0; k < 3; k++) { RectangleF ir = new RectangleF(24 + k * 124, 486, 104, 40); bool has = inv[k] > 0, on = itemMode == k; Art.Button(g, ir, 12f, on ? Color.FromArgb(240, 158, 48) : Color.FromArgb(82, 92, 184), on, has || on); Txt(g, IName[k] + " ×" + inv[k], 11f, 2, has ? Color.White : Color.FromArgb(130, 255, 255, 255), ir.X, ir.Y + 3, ir.Width, 20, StringAlignment.Center); Txt(g, k == 0 ? "한 칸 없애기" : k == 1 ? "전부 섞기" : "폭탄 만들기", 8f, 1, Color.FromArgb(has ? 210 : 110, 255, 255, 255), ir.X, ir.Y + 22, ir.Width, 14, StringAlignment.Center); }
-		if (chain > 1 && state >= 2) Txt(g, chain + "연쇄!", 22f, 2, Color.FromArgb(255, 236, 110), 0, GY - 36, W, 32, StringAlignment.Center);
 		if (msgT > 0f) TxtP(g, msg, 14f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), W / 2f, GY + N * CELL * 0.45f + 14f, 205);
 		if (Score == 0 && state == 0 && selR < 0) Hint(g, "마룡이를 누르고 옆 칸으로 끌어 바꿔요", GY + N * CELL + 80.0, 12f, false, 1f);
 	}

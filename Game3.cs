@@ -427,7 +427,7 @@ internal sealed class BowlGame : MiniGame
 			Txt(g, "초록에서 클릭!", 9f, 1, Color.FromArgb(230, 255, 255, 255), gx - 60, gy0 - 24, 100, 16, StringAlignment.Center);
 		}
 		if (msgT > 0 && msg.StartsWith("스트라이크")) { float ma = Math.Min(1f, msgT); using (Pen rp = new Pen(Color.FromArgb((int)(60 * ma), 255, 214, 90), 14f)) for (int rk = 0; rk < 14; rk++) { double an = rk * Math.PI / 7 + tm * 0.8; g.DrawLine(rp, 200 + (float)Math.Cos(an) * 40, 248 + (float)Math.Sin(an) * 40, 200 + (float)Math.Cos(an) * 260, 248 + (float)Math.Sin(an) * 260); } }
-		if (msgT > 0) Txt(g, msg, 20f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 226, 120), 0, 430, W, 36, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 18f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 226, 120), W / 2f, 448f, 160);
 		if (state == 0 && frame == 1 && throwNo == 1 && cam < CamNear + 0.3f) Hint(g, "마우스로 위치 → 클릭 → 방향 → 클릭 → 힘 → 클릭", 478 + 11.0, 11f, false, 1f);
 	}
 }
@@ -696,7 +696,7 @@ internal sealed class SlingGame : MiniGame
 				if (i > 0) Txt(g, "x" + stock[i], 9f, 2, Color.White, ix - 4f, iy + 4f, 26f, 14f, StringAlignment.Center);
 			}
 		}
-		if (msgT > 0) Txt(g, msg, 15f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 60, 50, 110), 0, 200, LW, 30, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 15f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 240, 170), LW / 2f, 215f, 150);
 		if (!flying && shots == 5 && wave == 1) Hint(g, "공을 뒤로 당겼다 놓으세요 →", 300 + 11.0, 12f, false, 1f);
 		if (heavy > 0 || splitCharge > 0) Txt(g, (heavy > 0 ? "묵직한 공 " + heavy + "발  " : "") + (splitCharge > 0 ? "공중 클릭=분열 " + splitCharge : ""), 10f, 1, Color.FromArgb(230, 160, 70, 40), 0, 66, LW, 20, StringAlignment.Center);
 		Txt(g, "판 " + wave, 11f, 1, Color.FromArgb(220, 60, 50, 110), 14, 44, 100, 22, StringAlignment.Near);

@@ -390,8 +390,8 @@ internal sealed class TypeGame : MiniGame
 		for (int li = 0; li < tl.Length; li++)
 		{
 			float ly = tl.Length == 1 ? 222f : 204f + li * 40f; int cut = Math.Max(0, Math.Min(tl[li].Length, ok - off));
-			Txt(g, tl[li], 17f, 2, Color.FromArgb(235, 215, 225, 250), 23, ly, W - 46, 34, StringAlignment.Near);
-			if (cut > 0) Txt(g, tl[li].Substring(0, cut), 17f, 2, Color.FromArgb(255, 214, 90), 23, ly, W - 46, 34, StringAlignment.Near);
+			float lx0 = Math.Max(28f, (W - TxtW(tl[li], 17f, 2)) / 2f - 3f); Txt(g, tl[li], 17f, 2, Color.FromArgb(235, 215, 225, 250), lx0, ly, W - 24f - lx0, 34, StringAlignment.Near);
+			if (cut > 0) Txt(g, tl[li].Substring(0, cut), 17f, 2, Color.FromArgb(255, 214, 90), lx0, ly, W - 24f - lx0, 34, StringAlignment.Near);
 			off += tl[li].Length + (target.Length > off + tl[li].Length && target[off + tl[li].Length] == ' ' ? 1 : 0);
 		}
 		{ int kk = keys + Strokes(target.Substring(0, Math.Min(target.Length, ok))); double el2 = Math.Max(1.0, PlayT); int kpm = PlayT > 3 ? (int)(kk * 60.0 / el2) : 0; string stl = done + "개 완료 · " + kk + "타 · 분당 " + kpm + "타"; Txt(g, stl, 12f, 1, Color.FromArgb(255, 255, 255, 255), 0, 318, W, 22, StringAlignment.Center); statW = TxtW(stl, 12f, 1); }

@@ -394,7 +394,7 @@ internal sealed class CityHallGame : MiniGame
 		Color pa = phase == 1 ? Color.FromArgb(120, 226, 160) : Color.FromArgb(255, 196, 80), pb = phase == 1 ? Color.FromArgb(52, 168, 110) : Color.FromArgb(240, 74, 60); Art.Gauge(g, 70, 44, 260, 16, pc, pa, pb, false, 0f, 0f, true, false);
 		Txt(g, phase == 1 ? "신청사 건설 " + buildStep + " / 10층" : "구청사 철거율 " + Pct() + "%", 9f, 2, Color.White, 70, 44, 260, 16, StringAlignment.Center);
 		DrawMascot(g, 34f, 112f, 56f, 0f);
-		if (msgT > 0f) Txt(g, msg, 15f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), 0, 150, W, 28, StringAlignment.Center);
+		if (msgT > 0f) TxtP(g, msg, 14.5f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), W / 2f, 164f, 150);
 		// 화면 돌리기 버튼
 		for (int s2 = 0; s2 < 2; s2++) { float cx = s2 == 0 ? 26f : W - 26f; Art.Put(g, "turn", cx - 19f, 477f, 38f, 38f, (q, w, h) => Art.Disc(q, w, h, Color.FromArgb(225, 48, 78, 150))); PointF[] tri = s2 == 0 ? new[] { new PointF(cx + 5, 488), new PointF(cx + 5, 504), new PointF(cx - 7, 496) } : new[] { new PointF(cx - 5, 488), new PointF(cx - 5, 504), new PointF(cx + 7, 496) }; using (SolidBrush b = new SolidBrush(Color.White)) g.FillPolygon(b, tri); }
 		DrawCrane(g);

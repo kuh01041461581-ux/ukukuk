@@ -426,6 +426,7 @@ internal sealed class GolfGame : MiniGame
 	private void DrawHud(Graphics g, double t)
 	{
 		Hole h = H; bool putting = Surf(ball.X, ball.Y) == 2;
+		bool swg = !putting && (state == 1 || state == 2 || (state == 3 && swingT > 0f)); if (swg) SwingScene(g, t);   // 스윙 장면을 먼저 그리고 안내판을 그 위에 얹어요
 		Art.Panel(g, 8, 42, 160, 44, 12, Color.FromArgb(150, 10, 20, 30));
 		Txt(g, (hole + 1) + "번 홀 · 파 " + h.Par, 11f, 2, Color.White, 16, 44, 150, 20, StringAlignment.Near);
 		Txt(g, "핀까지 " + (int)(Dist(ball, h.Pin) * (putting ? 0.06f : 0.5f)) + "m · " + SName[Math.Min(5, Surf(ball.X, ball.Y))], 9.5f, 2, Color.FromArgb(235, 255, 255, 255), 16, 63, 150, 20, StringAlignment.Near);
@@ -436,7 +437,6 @@ internal sealed class GolfGame : MiniGame
 		Txt(g, "바람 " + ws.ToString("0.0") + "m/s", 9.5f, 2, Color.White, W - 88, 45, 78, 20, StringAlignment.Near); Txt(g, WindDir(wa), 9f, 1, Color.FromArgb(215, 255, 255, 255), W - 88, 63, 78, 18, StringAlignment.Near);
 		if (state == 0) { if (!putting) { RectangleF r = new RectangleF(10, 556, 380, 36); Art.Panel(g, r, 12, Color.FromArgb(170, 10, 20, 30)); Txt(g, "◀", 14f, 2, club > 0 ? Color.White : Color.FromArgb(90, 255, 255, 255), 14, 558, 50, 32, StringAlignment.Center); Txt(g, "▶", 14f, 2, club < CName.Length - 1 ? Color.White : Color.FromArgb(90, 255, 255, 255), 336, 558, 50, 32, StringAlignment.Center); Txt(g, (club + 1) + ". " + CName[club] + "  ·  최대 " + (int)(CMax[club] * LieP(Surf(ball.X, ball.Y)) * 0.5f) + "m", 11.5f, 2, Color.FromArgb(255, 230, 140), 64, 558, 272, 32, StringAlignment.Center); } else Txt(g, "퍼터 · 마우스로 방향, 클릭으로 세기", 11f, 2, Color.White, 0, 568, W, 22, StringAlignment.Center); if (msgT <= 0f) Hint(g, putting ? "방향을 잡고 클릭!" : "클럽을 고르고 방향을 잡은 뒤 클릭!", 520 + 15.0, 12f, false, 1f); }
 		float want = 0f;
-		if (!putting && (state == 1 || state == 2 || (state == 3 && swingT > 0f))) SwingScene(g, t);
 		if (state == 1 || state == 2)
 		{
 			PointF aw = ToWorld(aimW.X, aimW.Y); float d = Dist(ball, aw);
@@ -445,8 +445,8 @@ internal sealed class GolfGame : MiniGame
 			Txt(g, "힘", 9f, 2, Color.White, 14, 522, 40, 20, StringAlignment.Near);
 			if (!putting) { Art.Gauge(g, bx, 549, bw, 12, 0.5f + accV * 0.5f, Color.White, Color.White, false, 0.468f, 0.532f, false, state == 2); Txt(g, "정확도", 9f, 2, Color.White, 8, 546, 50, 20, StringAlignment.Near); }
 		}
-		if (msgT > 0f) Txt(g, msg, 17f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), 0, 100, W, 30, StringAlignment.Center);
-		if (state == 3 && perfect && flyT < 0.6f) Txt(g, "굿 샷!", 18f, 2, Color.FromArgb(255, 255, 230, 100), 0, 260, W, 30, StringAlignment.Center);
+		if (msgT > 0f) TxtP(g, msg, 16f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), W / 2f, swg ? 216f : 114f, 160);
+		if (state == 3 && perfect && flyT < 0.6f && !swg) TxtP(g, "굿 샷!", 18f, 2, Color.FromArgb(255, 255, 230, 100), W / 2f, 275f, 150);
 	}
 	// ── 스윙 장면: 거리·방향을 정한 뒤 마룡이가 나와서 백스윙(힘 게이지) → 다운스윙 → 임팩트 → 다시 홀 화면에서 공이 날아가요 ──
 	private const float SwingDur = 0.8f;
@@ -475,12 +475,12 @@ internal sealed class GolfGame : MiniGame
 			using (SolidBrush b = new SolidBrush(club == 0 || club == 1 ? Color.FromArgb(50, 50, 60) : Color.FromArgb(190, 196, 210))) g.FillEllipse(b, ex - (club <= 1 ? 9f : 6f), ey - 5f, club <= 1 ? 18f : 12f, 10f);
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 240, 240, 245))) g.FillEllipse(b, hx - 7, hy - 7, 14, 14);   // 장갑
 		}
-		if (state == 3 && u > 0.33f && u < 0.45f) { using (SolidBrush b = new SolidBrush(Color.FromArgb(200, 255, 245, 160))) g.FillEllipse(b, 196, 400, 50, 40); Txt(g, perfect ? "나이스 샷!" : "딱!", 18f, 2, Color.FromArgb(255, 120, 60, 20), 0, 200, W, 34, StringAlignment.Center); }
+		if (state == 3 && u > 0.33f && u < 0.45f) { using (SolidBrush b = new SolidBrush(Color.FromArgb(200, 255, 245, 160))) g.FillEllipse(b, 196, 400, 50, 40); TxtP(g, perfect ? "나이스 샷!" : "딱!", 18f, 2, Color.FromArgb(255, 236, 130), W / 2f, 230f, 150); }
 		// 거리 표시
 		float mx = CMax[club] * LieP(Surf(ball.X, ball.Y)); float pw = state == 1 ? gauge : pPow;
-		Art.Panel(g, 96f, 46f, 208f, 104f, 18f, Color.FromArgb(172, 14, 30, 66)); Txt(g, CName[club], 13f, 2, Color.FromArgb(255, 226, 130), 0, 52, W, 24, StringAlignment.Center);
-		Txt(g, (int)(mx * pw * 0.5f) + "m", 26f, 2, Color.White, 0, 78, W, 42, StringAlignment.Center);
-		Txt(g, "핀까지 " + (int)(Dist(ball, H.Pin) * 0.5f) + "m · 최대 " + (int)(mx * 0.5f) + "m", 10f, 1, Color.FromArgb(205, 226, 255), 0, 122, W, 20, StringAlignment.Center);
+		Art.Panel(g, 96f, 94f, 208f, 100f, 18f, Color.FromArgb(172, 14, 30, 66)); Txt(g, CName[club], 13f, 2, Color.FromArgb(255, 226, 130), 0, 98, W, 24, StringAlignment.Center);
+		Txt(g, (int)(mx * pw * 0.5f) + "m", 26f, 2, Color.White, 0, 122, W, 42, StringAlignment.Center);
+		Txt(g, "핀까지 " + (int)(Dist(ball, H.Pin) * 0.5f) + "m · 최대 " + (int)(mx * 0.5f) + "m", 10f, 1, Color.FromArgb(205, 226, 255), 0, 166, W, 20, StringAlignment.Center);
 	}
 	private static string WindDir(float a) { int i = (int)Math.Round(((a * 57.3f + 360f) % 360f) / 45f) % 8; string[] n = { "오른쪽으로", "앞·오른쪽", "앞쪽으로", "앞·왼쪽", "왼쪽으로", "뒤·왼쪽", "뒤에서 앞으로", "뒤·오른쪽" }; return n[i]; }
 }

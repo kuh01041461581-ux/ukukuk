@@ -71,7 +71,8 @@ internal abstract class MiniGame
 	public static void TxtP(Graphics g, string s, float pt, int wt, Color c, float cx, float cy, int dark = 135)
 	{
 		if (string.IsNullOrEmpty(s) || c.A < 6) return;
-		float tw = TxtW(s, pt, wt), ph = pt * 1.65f + 5f, pw = tw + pt * 1.4f;
+		float tw = TxtW(s, pt, wt), mw = curLW - 18f; if (tw + pt * 1.4f > mw) { pt = Math.Max(pt * 0.62f, (float)Math.Floor(pt * mw / (tw + pt * 1.4f) * 2f) / 2f); tw = TxtW(s, pt, wt); }   // 화면보다 길면 글씨를 조금 줄여 한 줄에 담아요
+		float ph = pt * 1.65f + 5f, pw = tw + pt * 1.4f;
 		Art.Panel(g, cx - pw / 2f, cy - ph / 2f, pw, ph, ph / 2f - 1.1f, Color.FromArgb(Math.Min(255, dark + 12), 12, 20, 50), c.A / 255f);
 		Txt(g, s, pt, wt, c, cx - tw / 2f - 6f, cy - ph / 2f, tw + 12f, ph, StringAlignment.Center);
 	}
@@ -1007,7 +1008,7 @@ internal sealed class BatGame : MiniGame
 		if (resT > 0 && res.Length > 0)
 		{
 			int al = (int)(255 * Math.Min(1f, resT)); Color c = resScore >= 100 ? Color.FromArgb(al, 255, 214, 90) : (resScore > 0 ? Color.FromArgb(al, 255, 255, 255) : Color.FromArgb(al, 255, 150, 160));
-			Txt(g, res, 22f, 2, c, 0, 150, W, 44, StringAlignment.Center); if (resScore > 0) Txt(g, "+" + resScore, 15f, 2, Color.FromArgb(al, 255, 226, 120), 0, 192, W, 26, StringAlignment.Center);
+			TxtP(g, res, 21f, 2, c, W / 2f, 172f, 130); if (resScore > 0) Txt(g, "+" + resScore, 15f, 2, Color.FromArgb(al, 255, 226, 120), 0, 192, W, 26, StringAlignment.Center);
 			{ float ta = Math.Min(1f, resT), tp = 0.8f + 0.2f * Math.Min(1f, (1.5f - resT) * 5f); if (resScore >= 100 && Spr.Get("ms_pr_trophy") != null) Spr.Draw(g, "ms_pr_trophy", 52f, 130f, 56f * tp, 69f * tp, (float)Math.Sin(Environment.TickCount / 120.0) * 6f); else if (resScore >= 40 && resScore < 100 && Spr.Get("ms_pr_helmet") != null) Spr.Draw(g, "ms_pr_helmet", 52f, 134f, 54f * tp, 49f * tp, 6f); else if (resScore == 0 && res.Contains("아웃") && Spr.Get("ms_pr_glove") != null) Spr.Draw(g, "ms_pr_glove", 52f, 134f, 58f * tp, 59f * tp, 10f); }
 			if (lastDtm < 1f) { float ta2 = Math.Min(1f, resT); RectangleF tb2 = new RectangleF(80, 284, 240, 10); Art.Gauge(g, tb2.X, tb2.Y, tb2.Width, tb2.Height, 0.5f + Clamp(lastDtm / 0.12f, -1f, 1f) * 0.5f, Color.White, Color.White, false, 0.458f, 0.542f, false, true, ta2); Txt(g, "빠름", 9f, 2, Color.FromArgb((int)(200 * ta2), 200, 220, 255), tb2.X - 44, tb2.Y - 5, 40, 20, StringAlignment.Far); Txt(g, "늦음", 9f, 2, Color.FromArgb((int)(200 * ta2), 255, 190, 190), tb2.Right + 4, tb2.Y - 5, 40, 20, StringAlignment.Near); }
 			if (timeMsg.Length > 0) Txt(g, timeMsg, 12f, 2, Color.FromArgb((int)(255 * Math.Min(1f, resT)), timeMsg.StartsWith("퍼펙트") ? Color.FromArgb(255, 226, 120) : Color.FromArgb(200, 220, 255)), 0, 258, W, 22, StringAlignment.Center);
@@ -1301,7 +1302,7 @@ internal sealed class TowerGame : MiniGame
 		// 바람 · 기회 · 안내
 		if (Math.Abs(windT) >= 20f && st.Count - 1 >= 6) Txt(g, windT < 0 ? (windT < -40f ? "◀◀ 바람 세게" : "◀ 바람") : (windT > 40f ? "바람 세게 ▶▶" : "바람 ▶"), 11f, 1, Color.FromArgb(255, 230, 160), 0, 74, W, 20, StringAlignment.Center);
 		for (int i = 0; i < 3; i++) { if (Spr.Get("ms_ui_heart") != null) DrawFx(g, "ui_heart", W - 22 - i * 24, 52, 22f, i < lives ? 1f : 0.22f); else Heart(g, W - 22 - i * 24, 52, 8f, i < lives ? Color.FromArgb(235, 90, 110) : Color.FromArgb(70, 255, 255, 255)); }
-		if (msgT > 0) Txt(g, msg, msg.StartsWith("무너") || msg.StartsWith("헛") ? 22f : 20f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), msg.StartsWith("무너") || msg.StartsWith("헛") ? 255 : 255, msg.StartsWith("무너") || msg.StartsWith("헛") ? 150 : 226, msg.StartsWith("무너") || msg.StartsWith("헛") ? 160 : 120), 0, 230, W, 34, StringAlignment.Center);
+		if (msgT > 0) { bool ng = msg.StartsWith("무너") || msg.StartsWith("헛"); int ma = (int)(255 * Math.Min(1f, msgT)); TxtP(g, msg, ng ? 21f : 19f, 2, ng ? Color.FromArgb(ma, 255, 150, 160) : Color.FromArgb(ma, 255, 226, 120), W / 2f, 247f, 130); }
 		Hint(g, "클릭 · 스페이스: 돌 떨어뜨리기", H - 22, 10f, false, 1f);
 	}
 }

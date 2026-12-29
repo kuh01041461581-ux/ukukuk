@@ -1361,9 +1361,9 @@ class GuiTests(unittest.TestCase):
         shown = self.dialogs()
         bad = os.path.join(registry.user_dir(), "forms", "u_bad")
         os.makedirs(bad)
-        with open(os.path.join(bad, "form.json"), "w") as f:
-            f.write("{깨짐")
-        with open(PR.week_file(__import__("datetime").date(2020, 1, 6)), "w") as f:
+        with open(os.path.join(bad, "form.json"), "wb") as f:
+            f.write("{깨짐".encode("cp949"))                              # utf-8 로 읽히지도 않는 파일
+        with open(PR.week_file(__import__("datetime").date(2020, 1, 6)), "w", encoding="utf-8") as f:
             f.write("{{")
         try:
             PR.load_week(__import__("datetime").date(2020, 1, 6))

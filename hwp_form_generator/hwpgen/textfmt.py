@@ -170,6 +170,9 @@ def _mkdate(m, base):
 _PUNCT = " \t\u3000\u00a0,.·ㆍ~-–"
 
 
+LIST_DAY_RE = re.compile(r"(?<![\d.])(?P<d>\d{1,2})\s*[.일]?\s*\(\s*[월화수목금토일]\s*\)")                 # '1. 5.(화), 7.(목)' 의 7.(목)
+
+
 def read_when(value, base=None):
     """일시 글 → {"date", "end_date", "time", "end_time", "split", "place", "note", "rest", "raw"} / 날짜가 없으면 None.
 
@@ -237,7 +240,7 @@ def read_when(value, base=None):
             left = left[:t[2]] + " " + left[t[3]:]
     pre = core[:m.start()].strip(_PUNCT + ":：()")
     out["rest"] = re.sub(r"\s+", " ", left).strip(_PUNCT) if re.search(r"[가-힣A-Za-z0-9]", left) else ""
-    if pre or DATE_RE.search(out["rest"]) or TIME_RE.search(out["rest"]):
+    if pre or DATE_RE.search(out["rest"]) or TIME_RE.search(out["rest"]) or LIST_DAY_RE.search(out["rest"]):
         whole = core
         if sl:
             whole = core[:pos + sl.start()]

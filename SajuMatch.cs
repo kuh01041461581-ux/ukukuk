@@ -62,16 +62,16 @@ internal sealed partial class FortuneForm
 	private readonly List<RectangleF> rkR = new List<RectangleF>(); private readonly List<Man> rkM = new List<Man>(); private RectangleF emR, rkMore; private bool rkAll;
 	private void DrawMatch(Graphics g, DateTime now)
 	{
-		rkR.Clear(); rkM.Clear(); emR = rkMore = RectangleF.Empty; if (mB == null) { DrawNoMatch(g); return; }
+		rkR.Clear(); rkM.Clear(); emR = rkMore = RectangleF.Empty; if (mB == null || NeedMe) { DrawNoMatch(g); return; }
 		Man X = mA, Y = mB; int kin = KinOf(X, Y); Mt R = MatchOf(X, Y, kin); int a = X.P.D % 10, b = Y.P.D % 10; string hs = kin <= 2 ? " ♥ " : " & ";
-		FUi.Text(g, X.Name + hs + Y.Name + " 궁합", FUi.F(11f, 1), PInk, new RectangleF(26, 146, 230, 22), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, KinNm[kin] + " 보기", FUi.F(8.5f, 1), PRed, new RectangleF(256, 146, 140, 22), StringAlignment.Far, StringAlignment.Center, false);
+		FUi.Text(g, X.Name + hs + Y.Name + " 궁합", FUi.F(11f, 1), PInk, new RectangleF(26, 146, 230, 22), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, KinNm[kin] + " 기준", FUi.F(8.5f, 1), PTx, new RectangleF(256, 146, 140, 22), StringAlignment.Far, StringAlignment.Center, false);
 		FUi.Text(g, SeatWhy[kin], FUi.F(8.5f, 0), PMut, new RectangleF(26, 168, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
 		MiniPil(g, 24, 190, X.P, X.Name + " · " + Saju.SK[a] + "(" + Saju.EN[Saju.SE(a)] + ") 일간", true); MiniPil(g, 214, 190, Y.P, Y.Name + " · " + Saju.SK[b] + "(" + Saju.EN[Saju.SE(b)] + ") 일간", false);
 		// 종합 점수 링
 		int li = R.Lv, score = R.Score; float cy = 296f; using (Pen pb = new Pen(PLine, 10f)) g.DrawEllipse(pb, 24 + 14, cy + 4, 72, 72);
 		using (Pen pa = new Pen(li >= 3 ? Theme.Green : (li <= 1 ? Theme.Amber : PRed), 10f)) { pa.StartCap = LineCap.Round; pa.EndCap = LineCap.Round; g.DrawArc(pa, 24 + 14, cy + 4, 72, 72, -90, 360f * score / 100f); }
 		FUi.Text(g, score + "", FUi.F(20f, 2), PInk, new RectangleF(38, cy + 18, 72, 30), StringAlignment.Center, StringAlignment.Center, false); FUi.Text(g, "점", FUi.F(9f, 1), PSub, new RectangleF(38, cy + 48, 72, 16), StringAlignment.Center, StringAlignment.Center, false);
-		FUi.Text(g, LvName(R), FUi.F(13f, 1), li >= 3 ? Theme.Green : (li <= 1 ? PRed : PInk), new RectangleF(130, cy + 6, 266, 26), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, LvName(R), FUi.F(13f, 1), li >= 3 ? Theme.Green : (li <= 1 ? PTx : PInk), new RectangleF(130, cy + 6, 266, 26), StringAlignment.Near, StringAlignment.Center, false);
 		string sumTx = li >= 4 ? "함께하면 서로의 운이 올라가는 사이예요. 고마움을 자주 표현해요!" : (li == 3 ? "대체로 편안하고 든든한 사이예요. 작은 배려가 큰 힘이 돼요." : (li == 2 ? "무난하게 이어지는 사이예요. 서로의 리듬을 존중하면 좋아져요." : "다른 점이 많아 맞춰 가야 하는 사이예요. 대화와 양보가 열쇠예요."));
 		FUi.Text(g, sumTx, FUi.F(9f, 0), PSub, new RectangleF(130, cy + 34, 266, 42), StringAlignment.Near, StringAlignment.Near, true);
 		float y = 388f; MatchBar(g, y, "성향 (일간)", R.S1, ""); y += 24f; MatchBar(g, y, SeatNm[kin], R.S2, ""); y += 24f; MatchBar(g, y, "띠 궁합", R.S3, Saju.AnA[X.P.Y % 12] + "×" + Saju.AnA[Y.P.Y % 12]); y += 24f; MatchBar(g, y, "필요한 기운", R.S4, ""); y += 24f; MatchBar(g, y, "네 기둥 어울림", R.S6, "");
@@ -80,14 +80,15 @@ internal sealed partial class FortuneForm
 		for (int i = 0; i < 5; i++) FUi.Text(g, "● " + nt[i], FUi.F(8.5f, 0), PInk, new RectangleF(34, y + 6 + i * 20, 356, 18), StringAlignment.Near, StringAlignment.Center, false); y += 120f;
 		FUi.Text(g, Nm("{B는} {A에게} '", X, Y) + Saju.TenGod(a, b) + "' · " + TGMean[Saju.TGIndex(a, b)], FUi.F(8.5f, 1), PSub, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false); y += 20f;
 		FUi.Text(g, Nm("{A는} {B에게} '", X, Y) + Saju.TenGod(b, a) + "' · " + TGMean[Saju.TGIndex(b, a)], FUi.F(8.5f, 1), PSub, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false); y += 20f;
-		if (!exporting) FUi.Text(g, "▼ 스크롤하면 자세한 궁합 풀이가 나와요", FUi.F(8f, 1), PRed, new RectangleF(26, Math.Max(y, 718f), 372, 18), StringAlignment.Near, StringAlignment.Center, false);
+		if (!exporting) FUi.Text(g, "▼ 스크롤하면 자세한 궁합 풀이가 나와요", FUi.F(8f, 1), PTx, new RectangleF(26, Math.Max(y, 718f), 372, 18), StringAlignment.Near, StringAlignment.Center, false);
 		contentH = MatchDetail(g, DrawRank(g, exporting ? y + 12f : 748f), R, X, Y);
 	}
+	private bool NeedMe { get { return noMe && mB != null && (mA.Kin == 0 || mB.Kin == 0); } }   // 내 생일을 아직 안 넣었으면 엉뚱한 점수를 보여 주지 않아요
 	private void DrawNoMatch(Graphics g)
 	{
-		contentH = 740f; Box(g, new RectangleF(174, 268, 72, 72), 36, PSoft, Color.Empty); FUi.Text(g, "♥", FUi.F(26f, 1), PRed, new RectangleF(174, 268, 72, 72), StringAlignment.Center, StringAlignment.Center, false);
-		FUi.Text(g, "궁합을 볼 사람을 추가해 주세요", FUi.F(13f, 1), PInk, new RectangleF(26, 356, 368, 28), StringAlignment.Center, StringAlignment.Center, false); FUi.Text(g, "생일만 넣으면 돼요. 한 번 저장하면 다음부터는 이름만 누르세요.", FUi.F(9f, 0), PSub, new RectangleF(26, 386, 368, 20), StringAlignment.Center, StringAlignment.Center, false);
-		if (exporting) return; emR = new RectangleF(140, 424, 140, 42); Box(g, emR, 21, PRed, PRed); FUi.Text(g, "+ 사람 추가", FUi.F(11f, 1), Color.White, emR, StringAlignment.Center, StringAlignment.Center, false);
+		bool me = NeedMe; contentH = 740f; Box(g, new RectangleF(174, 268, 72, 72), 36, PSoft, Color.Empty); FUi.Text(g, "♥", FUi.F(26f, 1), PTx, new RectangleF(174, 268, 72, 72), StringAlignment.Center, StringAlignment.Center, false);
+		FUi.Text(g, me ? "내 생일을 먼저 넣어 주세요" : "궁합을 볼 사람을 추가해 주세요", FUi.F(13f, 1), PInk, new RectangleF(26, 356, 368, 28), StringAlignment.Center, StringAlignment.Center, false); FUi.Text(g, me ? Nm("그래야 {A와} 얼마나 잘 맞는지 볼 수 있어요.", mA.Kin == 0 ? mB : mA) : "생일만 넣으면 돼요. 한 번 저장하면 다음부터는 이름만 누르세요.", FUi.F(9f, 0), PSub, new RectangleF(26, 386, 368, 20), StringAlignment.Center, StringAlignment.Center, false);
+		if (exporting) return; emR = new RectangleF(140, 424, 140, 42); Box(g, emR, 21, PRed, PRed); FUi.Text(g, me ? "내 생일 넣기" : "+ 사람 추가", FUi.F(11f, 1), Color.White, emR, StringAlignment.Center, StringAlignment.Center, false);
 	}
 	// 저장한 사람이 둘 이상이면 잘 맞는 순서로 늘어놔요 (누르면 그 사람과의 궁합으로). 저장한 그림을 누구에게 보여 줄 때 다른 사람 이름이 나가지 않게, 내보낼 때는 빼요
 	private float DrawRank(Graphics g, float y)
@@ -98,16 +99,16 @@ internal sealed partial class FortuneForm
 		{
 			Man m = L[i].Value; RectangleF r = new RectangleF(24, y, 372, 32); rkR.Add(r); rkM.Add(m); if (r.Bottom < 136f + ySc - 4f || r.Y > 740f + ySc + 4f) continue;   // 화면 밖은 그리지 않아요
 			int k = KinOf(mA, m); Mt R = MatchOf(mA, m, k); bool on = m == mB; Box(g, r, 9, on ? PSoft : PCard, on ? PRed : Color.Empty, 1.4f); float nw = Gfx.NeedL(m.Name, Theme.F(9.5f, 1)) + 2f, kw = Gfx.NeedL(KinDf[k], Theme.F(8f, 0)) + 2f;
-			FUi.Text(g, (i + 1).ToString(), FUi.F(9.5f, 1), i == 0 ? PRed : PMut, new RectangleF(28, y, 24, 32), StringAlignment.Center, StringAlignment.Center, false); FUi.Text(g, m.Name, FUi.F(9.5f, 1), PInk, new RectangleF(56, y, nw + 2f, 32), StringAlignment.Near, StringAlignment.Center, false);
+			FUi.Text(g, (i + 1).ToString(), FUi.F(9.5f, 1), i == 0 ? PTx : PMut, new RectangleF(28, y, 24, 32), StringAlignment.Center, StringAlignment.Center, false); FUi.Text(g, m.Name, FUi.F(9.5f, 1), PInk, new RectangleF(56, y, nw + 2f, 32), StringAlignment.Near, StringAlignment.Center, false);
 			if (56f + nw + 5f + kw < 178f) FUi.Text(g, KinDf[k], FUi.F(8f, 0), PMut, new RectangleF(56f + nw + 5f, y + 1f, kw + 2f, 32), StringAlignment.Near, StringAlignment.Center, false);
 			Bar(g, 180, y + 12, 64, 8, R.Score / 100f, R.Score >= 70 ? Theme.Green : (R.Score < 60 ? Theme.Amber : PRed)); FUi.Text(g, R.Score + "점", FUi.F(9f, 1), PInk, new RectangleF(251, y, 36, 32), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, LvName(R), FUi.F(8f, 0), PSub, new RectangleF(284, y, 106, 32), StringAlignment.Far, StringAlignment.Center, false);
 		}
-		if (sh < L.Count) { rkMore = new RectangleF(24, y, 372, 30); Box(g, rkMore, 9, PPage, PLine); FUi.Text(g, "나머지 " + (L.Count - sh) + "명도 보기", FUi.F(9f, 1), PRed, rkMore, StringAlignment.Center, StringAlignment.Center, false); y += 34f; }
+		if (sh < L.Count) { rkMore = new RectangleF(24, y, 372, 30); Box(g, rkMore, 9, PPage, PLine); FUi.Text(g, "나머지 " + (L.Count - sh) + "명도 보기", FUi.F(9f, 1), PTx, rkMore, StringAlignment.Center, StringAlignment.Center, false); y += 34f; }
 		return y + 10f;
 	}
 	private bool MatchDown(float x, float y)
 	{
-		if (tab != 8 || y < 174f || y > 778f) return false; float cy = y - 38f + ySc; if (emR.Contains(x, cy)) { Sfx.Play("tick"); EdOpen(null); return true; } if (rkMore.Contains(x, cy)) { Sfx.Play("tick"); rkAll = true; Invalidate(); return true; }
+		if (tab != 8 || y < 174f || y > 778f) return false; float cy = y - 38f + ySc; if (emR.Contains(x, cy)) { Sfx.Play("tick"); EdOpen(NeedMe ? men[0] : null); return true; } if (rkMore.Contains(x, cy)) { Sfx.Play("tick"); rkAll = true; Invalidate(); return true; }
 		for (int i = 0; i < rkR.Count; i++) if (rkR[i].Contains(x, cy)) { Sfx.Play("tick"); Choose(rkM[i]); return true; } return false;
 	}
 

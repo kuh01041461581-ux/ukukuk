@@ -1,4 +1,5 @@
 # 폴더  모드  인자
 new people x
 new dist big
-new fort one
+new fort all
+new wins

@@ -18,7 +18,7 @@ internal sealed partial class FortuneForm
 	{
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(24, y, 372, 66), 10)) using (SolidBrush b = new SolidBrush(PCard)) g.FillPath(b, gp);
 		FUi.Text(g, name, FUi.F(10f, 1), PInk, new RectangleF(34, y + 4, 70, 22), StringAlignment.Near, StringAlignment.Center, false); Star(g, 104, y + 6, s);
-		FUi.Text(g, tag, FUi.F(8.5f, 1), s >= 4 ? Theme.Green : (s <= 2 ? PRed : PSub), new RectangleF(220, y + 4, 168, 22), StringAlignment.Far, StringAlignment.Center, false);
+		FUi.Text(g, tag, FUi.F(8.5f, 1), s >= 4 ? Theme.Green : (s <= 2 ? PTx : PSub), new RectangleF(220, y + 4, 168, 22), StringAlignment.Far, StringAlignment.Center, false);
 		FUi.Text(g, text, FUi.F(9f, 0), PSub, new RectangleF(34, y + 28, 352, 34), StringAlignment.Near, StringAlignment.Near, true);
 	}
 	private static readonly string[] LoveTag = { "", "엇갈림 주의", "나를 가꿔요", "잔잔해요", "인연 가득", "사랑 폭발!" }, WealthTag = { "", "지갑 닫기", "아껴 쓰기", "무난해요", "돈이 붙어요", "대박 기운!" }, CareerTag = { "", "버티는 해", "실력 쌓기", "꾸준히", "인정받아요", "승진·합격운" }, HealthTag = { "", "검진 필수", "무리 금지", "보통이에요", "활기차요", "컨디션 최고" };
@@ -37,20 +37,20 @@ internal sealed partial class FortuneForm
 		DrawCatBlock(g, y, "건강운", r.S[3], HealthTx[r.S[3]][0], HealthTag[r.S[3]]); y += 74f;
 		for (int i = 0; i < r.Notes.Count && i < 3; i++) { FUi.Text(g, "● " + r.Notes[i], FUi.F(8.5f, 0), PSub, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false); y += 18f; }
 		int sj = Saju.Samjae(pil.Y % 12, idx % 12);
-		FUi.Text(g, sj == 0 ? "삼재: 이 해는 해당 없어요 (" + Saju.AnA[pil.Y % 12] + "띠)" : "삼재: " + SamName[sj] + " · " + SamTip[sj], FUi.F(8.5f, 1), sj == 0 ? PSub : PRed, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false); y += 20f;
+		FUi.Text(g, sj == 0 ? "삼재: 이 해는 해당 없어요 (" + Saju.AnA[pil.Y % 12] + "띠)" : "삼재: " + SamName[sj] + " · " + SamTip[sj], FUi.F(8.5f, 1), sj == 0 ? PSub : PTx, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false); y += 20f;
 		FUi.Text(g, "건강 포인트: " + r.Organs, FUi.F(8.5f, 0), PSub, new RectangleF(26, y, 372, 32), StringAlignment.Near, StringAlignment.Near, true);
 		// 월별 흐름
 		float by0 = 636f; int best = 1, worst = 1, bk = -1, wk = 99; int[] mt = new int[13];
 		for (int m = 1; m <= 12; m++) { Saju.LuckR mr = Saju.Luck(pil, bg, Saju.Calc(new DateTime(yr, m, 15, 12, 0, 0), false, true, 0).M); mt[m] = mr.Total; int k = mr.Total * 100 + mr.S[0] + mr.S[1] + mr.S[2] + mr.S[3]; if (k > bk) { bk = k; best = m; } if (k < wk) { wk = k; worst = m; } }
 		FUi.Text(g, "월별 흐름 (월주 기준)", FUi.F(9.5f, 1), PInk, new RectangleF(26, by0, 180, 18), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, "좋은 달 " + best + "월 · 조심할 달 " + worst + "월", FUi.F(8.5f, 1), PRed, new RectangleF(200, by0, 190, 18), StringAlignment.Far, StringAlignment.Center, false);
+		FUi.Text(g, "좋은 달 " + best + "월 · 조심할 달 " + worst + "월", FUi.F(8.5f, 1), PTx, new RectangleF(200, by0, 190, 18), StringAlignment.Far, StringAlignment.Center, false);
 		for (int m = 1; m <= 12; m++)
 		{
 			float x = 28f + (m - 1) * 30f, hgt = 6f + mt[m] * 7f; RectangleF br = new RectangleF(x, by0 + 24f + (42f - hgt), 22, hgt);
 			using (GraphicsPath gp = Gfx.Round(br, 4)) using (SolidBrush b = new SolidBrush(m == best ? Theme.Green : (m == worst ? Theme.Amber : (mt[m] >= 4 ? Color.FromArgb(150, 86, 168, 98) : Color.FromArgb(140, 190, 168, 136))))) g.FillPath(b, gp);
 			FUi.Text(g, m + "", FUi.F(7.5f, 0), PMut, new RectangleF(x - 4, by0 + 68f, 30, 12), StringAlignment.Center, StringAlignment.Center, false);
 		}
-		FUi.Text(g, "▼ 스크롤하면 분야별·분기별·월별 자세한 풀이가 나와요", FUi.F(8f, 1), PRed, new RectangleF(26, 718, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, "▼ 스크롤하면 분야별·분기별·월별 자세한 풀이가 나와요", FUi.F(8f, 1), PTx, new RectangleF(26, 718, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
 		contentH = YearDetail(g, 748f, yr, idx, r);
 	}
 
@@ -68,7 +68,7 @@ internal sealed partial class FortuneForm
 			int[] rw = rows[i]; Saju.LuckR r = LL[i]; S[i] = r.S; TT[i] = r.Total; bool now0 = age >= rw[0] && age <= rw[1]; int di = rw[2];
 			RectangleF rc = new RectangleF(24, y, 372, 34);
 			using (GraphicsPath gp = Gfx.Round(rc, 8)) { using (SolidBrush b = new SolidBrush(now0 ? PSoft : PCard)) g.FillPath(b, gp); using (Pen p = new Pen(now0 ? PRed : PLine, now0 ? 1.8f : 1f)) g.DrawPath(p, gp); }
-			FUi.Text(g, (i == 0 && pil.StartAge > 1 ? "초년 " : "") + rw[0] + "~" + rw[1] + "세", FUi.F(8.5f, 1), now0 ? PRed : PSub, new RectangleF(30, y + 2, 76, 16), StringAlignment.Near, StringAlignment.Center, false);
+			FUi.Text(g, (i == 0 && pil.StartAge > 1 ? "초년 " : "") + rw[0] + "~" + rw[1] + "세", FUi.F(8.5f, 1), now0 ? PTx : PSub, new RectangleF(30, y + 2, 76, 16), StringAlignment.Near, StringAlignment.Center, false);
 			FUi.Text(g, Saju.Hanja(di), FUi.F(11f, 1), EC[Saju.SE(di % 10)], new RectangleF(100, y + 1, 46, 18), StringAlignment.Center, StringAlignment.Center, false);
 			for (int c = 0; c < 4; c++)
 			{
@@ -85,7 +85,7 @@ internal sealed partial class FortuneForm
 			int bi = 0; for (int i = 1; i < rows.Count; i++) if (S[i][c] > S[bi][c]) bi = i;
 			FUi.Text(g, "● " + cn[c] + " 최고: " + rows[bi][0] + "~" + rows[bi][1] + "세", FUi.F(8.5f, 0), PSub, new RectangleF(26 + (c % 2) * 190, y + (c / 2) * 18, 186, 18), StringAlignment.Near, StringAlignment.Center, false);
 		}
-		{ int w0 = pil.StartAge > 1 ? 1 : 0, wi = w0; for (int i = w0 + 1; i < rows.Count; i++) if (S[i][3] < S[wi][3]) wi = i; FUi.Text(g, "● 건강 주의: " + rows[wi][0] + "~" + rows[wi][1] + "세", FUi.F(8.5f, 0), PRed, new RectangleF(216, y + 18, 186, 18), StringAlignment.Near, StringAlignment.Center, false); }
+		{ int w0 = pil.StartAge > 1 ? 1 : 0, wi = w0; for (int i = w0 + 1; i < rows.Count; i++) if (S[i][3] < S[wi][3]) wi = i; FUi.Text(g, "● 건강 주의: " + rows[wi][0] + "~" + rows[wi][1] + "세", FUi.F(8.5f, 0), PTx, new RectangleF(216, y + 18, 186, 18), StringAlignment.Near, StringAlignment.Center, false); }
 		y += 40f;
 		FUi.Text(g, "타고난 신살: " + Saju.NatalSin(pil), FUi.F(8.5f, 1), PSub, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false); y += 20f;
 		int tgi = Saju.TGIndex(dm, Saju.BMain[pil.M % 12]);
@@ -99,7 +99,7 @@ internal sealed partial class FortuneForm
 			if (n > 1) using (Pen lp = new Pen(PRed, 2f)) g.DrawLines(lp, pts);
 			for (int i = 0; i < n; i++) { bool cur = age >= rows[i][0] && age <= rows[i][1]; using (SolidBrush b = new SolidBrush(cur ? PRed : Theme.Gold)) g.FillEllipse(b, pts[i].X - (cur ? 5 : 3.5f), pts[i].Y - (cur ? 5 : 3.5f), cur ? 10 : 7, cur ? 10 : 7); FUi.Text(g, rows[i][0] + "", FUi.F(7f, 0), PMut, new RectangleF(pts[i].X - 14, gy0 + gh + 4, 28, 12), StringAlignment.Center, StringAlignment.Center, false); }
 		}
-		FUi.Text(g, "▼ 스크롤하면 대운별 자세한 풀이가 나와요", FUi.F(8f, 1), PRed, new RectangleF(26, 718, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, "▼ 스크롤하면 대운별 자세한 풀이가 나와요", FUi.F(8f, 1), PTx, new RectangleF(26, 718, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
 		contentH = LifeDetail(g, 748f);
 	}
 
@@ -107,7 +107,7 @@ internal sealed partial class FortuneForm
 	private void MiniPil(Graphics g, float x, float y, Saju.Pil p, string title, bool isMe)
 	{
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(x, y, 182, 84), 10)) { using (SolidBrush b = new SolidBrush(PCard)) g.FillPath(b, gp); using (Pen pn = new Pen(isMe ? PRed : PLine, isMe ? 1.8f : 1f)) g.DrawPath(pn, gp); }
-		FUi.Text(g, title, FUi.F(9f, 1), isMe ? PRed : PInk, new RectangleF(x + 8, y + 3, 166, 18), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, title, FUi.F(9f, 1), isMe ? PTx : PInk, new RectangleF(x + 8, y + 3, 166, 18), StringAlignment.Near, StringAlignment.Center, false);
 		int[] ix = { p.H, p.D, p.M, p.Y }; string[] lb = { "시", "일", "월", "연" };
 		for (int i = 0; i < 4; i++)
 		{

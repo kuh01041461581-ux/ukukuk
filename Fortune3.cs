@@ -20,7 +20,7 @@ internal partial class FortuneForm
 	}
 	private float SecHead(Graphics g, float y, string t, string sub)
 	{
-		FUi.Text(g, t, FUi.F(11f, 1), PRed, new RectangleF(26, y, 250, 22), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, t, FUi.F(11f, 1), PTx, new RectangleF(26, y, 250, 22), StringAlignment.Near, StringAlignment.Center, false);
 		if (sub != null) FUi.Text(g, sub, FUi.F(8.5f, 0), PMut, new RectangleF(200, y, 196, 22), StringAlignment.Far, StringAlignment.Center, false);
 		return y + 26f;
 	}
@@ -28,7 +28,7 @@ internal partial class FortuneForm
 	{
 		float bh = Est(body, 9f, 352f), h = 28f + bh + 10f; if (!exporting && (y + h < 136f + ySc - 4f || y > 740f + ySc + 4f)) return y + h + 6f;
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(24, y, 372, h), 10)) { using (SolidBrush b = new SolidBrush(hi ? PSoft : PCard)) g.FillPath(b, gp); if (hi) using (Pen p = new Pen(PRed, 1.2f)) g.DrawPath(p, gp); }
-		FUi.Text(g, title, FUi.F(9.5f, 1), hi ? PRed : PInk, new RectangleF(34, y + 4, 250, 20), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, title, FUi.F(9.5f, 1), hi ? PTx : PInk, new RectangleF(34, y + 4, 250, 20), StringAlignment.Near, StringAlignment.Center, false);
 		if (tag != null) FUi.Text(g, tag, FUi.F(8.5f, 1), PSub, new RectangleF(250, y + 4, 138, 20), StringAlignment.Far, StringAlignment.Center, false);
 		FUi.Text(g, body, FUi.F(9f, 0), PInk, new RectangleF(34, y + 26, 352, bh + 4), StringAlignment.Near, StringAlignment.Near, true);
 		return y + h + 6f;
@@ -232,7 +232,7 @@ internal partial class FortuneForm
 		for (int i = 0; i < 2; i++)
 		{
 			yR[i] = new RectangleF(i == 0 ? 298f : 372f, 146f, 24f, 24f); using (GraphicsPath gp = Gfx.Round(yR[i], 12)) { using (SolidBrush b = new SolidBrush(PCard)) g.FillPath(b, gp); using (Pen p = new Pen(PLine, 1f)) g.DrawPath(p, gp); }
-			FUi.Text(g, i == 0 ? "◀" : "▶", FUi.F(8.5f, 1), PRed, yR[i], StringAlignment.Center, StringAlignment.Center, false);
+			FUi.Text(g, i == 0 ? "◀" : "▶", FUi.F(8.5f, 1), PTx, yR[i], StringAlignment.Center, StringAlignment.Center, false);
 		}
 		string lb = tab == 0 ? (dOff == 0 ? "오늘" : (dOff == 1 ? "내일" : (dOff == 2 ? "모레" : (dOff == -1 ? "어제" : dOff + "일 뒤")))) : (tab == 2 ? DateTime.Now.AddMonths(mOff).Month + "월" : yr + "년"); FUi.Text(g, lb, FUi.F(9.5f, 1), PInk, new RectangleF(322, 146, 50, 24), StringAlignment.Center, StringAlignment.Center, false);
 	}

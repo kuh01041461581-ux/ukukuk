@@ -117,14 +117,17 @@ internal sealed partial class FortuneForm : Form
 		using (GraphicsPath gp = Gfx.Round(r, 12)) { using (SolidBrush b = new SolidBrush(Theme.Raised)) g.FillPath(b, gp); using (Pen p = new Pen(PRed, 1.8f)) g.DrawPath(p, gp); }
 		for (int row = 0; row < vr; row++)
 		{
-			int idx = row + pkScroll; RectangleF cr = new RectangleF(r.X + 5, r.Y + 6 + row * PkRh + 1, r.Width - (o.Length > vr ? 14 : 10), PkRh - 2); bool sel = idx == cur, hv = idx == pkHov;
+			int idx = row + pkScroll; RectangleF cr = new RectangleF(r.X + 5, r.Y + 6 + row * PkRh + 1, r.Width - (o.Length > vr ? 20 : 10), PkRh - 2); bool sel = idx == cur, hv = idx == pkHov;
 			using (GraphicsPath gp = Gfx.Round(cr, 9)) { if (sel || hv) using (SolidBrush b = new SolidBrush(sel ? PRed : Color.FromArgb(200, 238, 214, 176))) g.FillPath(b, gp); }
 			FUi.Text(g, o[idx], FUi.F(9.5f, sel ? 1 : 0), sel ? Color.White : PInk, cr, StringAlignment.Center, StringAlignment.Center, false);
 		}
-		if (o.Length > vr) { float th = Math.Max(16f, (r.Height - 12) * vr / o.Length), ty = r.Y + 6 + (r.Height - 12 - th) * pkScroll / (o.Length - vr); using (GraphicsPath gp = Gfx.Round(new RectangleF(r.Right - 8, ty, 4, th), 2)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, PRed))) g.FillPath(b, gp); }
+		if (o.Length > vr) { float th = Math.Max(16f, (r.Height - 12) * vr / o.Length), ty = r.Y + 6 + (r.Height - 12 - th) * pkScroll / (o.Length - vr); using (GraphicsPath gp = Gfx.Round(new RectangleF(r.Right - 12, ty, 7, th), 3.5f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(pkDrag ? 255 : 170, PRed))) g.FillPath(b, gp); }
 	}
 
 	private int tab; private readonly RectangleF[] tabR = new RectangleF[9]; private static readonly string[] Tabs = { "오늘", "주", "달", "올해", "연도", "사주", "평생", "토정", "궁합" }; private static readonly float[] TabW = { 40, 32, 32, 40, 40, 40, 40, 40, 40 };
+	// 목록이 길면(연도처럼) 오른쪽 막대를 잡고 끌어서 빨리 옮겨요
+	private bool pkDrag; private bool PkBar(float x, float y) { RectangleF r = PkRect(pk); return Opts(pk).Length > PkVis(pk) && x > r.Right - 18f && r.Contains(x, y); }
+	private void PkJump(float y) { RectangleF r = PkRect(pk); int n = Opts(pk).Length, v = PkVis(pk); pkScroll = Math.Max(0, Math.Min(n - v, (int)Math.Round((y - r.Y - 6f) / (r.Height - 12f) * n - v / 2f))); pkHov = -1; Invalidate(); }
 	private static string SavePath0 { get { return Path.Combine(Program.DataDir, "saju2.txt"); } }
 	private static readonly Color[] EC = { Color.FromArgb(86, 168, 98), Color.FromArgb(224, 92, 80), Color.FromArgb(206, 160, 66), Color.FromArgb(150, 160, 184), Color.FromArgb(70, 120, 212) };
 	private static readonly string[] ELuckColor = { "초록색", "빨간색", "노란색·갈색", "흰색·은색", "파란색·검정" }, EDir = { "동쪽", "남쪽", "가운데(제자리)", "서쪽", "북쪽" };
@@ -136,7 +139,7 @@ internal sealed partial class FortuneForm : Form
 		new[] { "올해는 나다움을 단단히 세우는 해예요. 동료·친구와 힘을 합치면 큰 일도 해내요.", "올해는 재능을 꽃피우는 해예요. 새 도전과 표현에 운이 붙어요.", "올해는 재물과 성과가 따라오는 해예요. 큰 지출만 신중하게!", "올해는 승진·책임 등 큰 변화의 해예요. 바른 태도가 곧 운이에요.", "올해는 배움과 안정의 해예요. 귀인과 문서(계약·자격) 운이 좋아요." } };
 	private static readonly string[] Advice = { "고집은 살짝만, 대화는 넉넉히!", "말을 뱉기 전에 한 번만 더 생각하면 완벽해요.", "쓰는 만큼 기록하면 돈이 새지 않아요.", "컨디션 관리가 곧 성과예요. 물 많이 마시기!", "고마운 사람에게 먼저 인사를 건네 보세요." };
 	private static readonly string[] DMText = { "큰 나무처럼 곧고 정직한 성향이에요. 자존심이 강하고 리더십이 있어요.", "덩굴·풀처럼 유연하고 섬세해요. 적응력이 뛰어나고 사람을 잘 챙겨요.", "태양처럼 밝고 열정적이에요. 솔직하고 에너지가 넘쳐요.", "촛불처럼 따뜻하고 세심해요. 집중력과 배려심이 좋아요.", "산처럼 듬직하고 믿음직해요. 책임감이 강하고 중심이 잡혀 있어요.", "논밭의 흙처럼 포용력이 있어요. 현실적이고 꼼꼼해요.", "바위·쇠처럼 결단력이 있어요. 의리 있고 추진력이 강해요.", "보석처럼 예민하고 섬세해요. 깔끔하고 완벽을 추구해요.", "큰 강·바다처럼 생각이 넓어요. 지혜롭고 자유로운 성향이에요.", "비·이슬처럼 차분하고 영리해요. 감수성이 풍부하고 직관이 좋아요." };
-	private static Color PInk { get { return Theme.Ink; } } private static Color PSub { get { return Theme.Sub; } } private static Color PMut { get { return Theme.Muted; } } private static Color PRed { get { return Theme.AccentBtn; } } private static Color PCard { get { return Theme.Raised; } } private static Color PLine { get { return Theme.LineStrong; } } private static Color PSoft { get { return Theme.AccentSoft; } } private static Color PPage { get { return Theme.Page; } } private static Color PBg { get { return Theme.Page; } }
+	private static Color PInk { get { return Theme.Ink; } } private static Color PSub { get { return Theme.Sub; } } private static Color PMut { get { return Theme.Muted; } } private static Color PRed { get { return Theme.AccentBtn; } } private static Color PTx { get { return Theme.Dark ? Theme.Accent : Theme.AccentBtn; } } private static Color PCard { get { return Theme.Raised; } } private static Color PLine { get { return Theme.LineStrong; } } private static Color PSoft { get { return Theme.AccentSoft; } } private static Color PPage { get { return Theme.Page; } } private static Color PBg { get { return Theme.Page; } }
 	private static Bitmap paper;
 	internal static Bitmap Paper(int w, int h)
 	{
@@ -158,17 +161,18 @@ internal sealed partial class FortuneForm : Form
 		MouseDown += delegate(object s, MouseEventArgs e)
 		{
 			if (e.Button != MouseButtons.Left) return; float x = e.X / sc, y = e.Y / sc; if (hist && ed == null) { if (FHist.ChipHit(x, y) == 1) { hist = false; Invalidate(); } return; }
-			if (pk >= 0) { int h = PkHit(pk, x, y), i = pk; if (h >= 0) { pk = -1; SetOpt(i, h); Sfx.Play("tick"); } else if (h == -2) pk = -1; Invalidate(); return; }
+			if (pk >= 0 && PkBar(x, y)) { pkDrag = true; PkJump(y); return; } if (pk >= 0) { int h = PkHit(pk, x, y), i = pk; if (h >= 0) { pk = -1; SetOpt(i, h); Sfx.Play("tick"); } else if (h == -2) pk = -1; Invalidate(); return; }
 			if (ed != null) { if (y < 56f) Chrome.Drag(this); else EdDown(x, y); return; }
 			int hc = FHist.ChipHit(x, y); if (hc == 1) { hist = true; hScroll = 0; FHist.Refresh(); Invalidate(); return; } if (hc == 2) { FHist.SaveFull(this, RenderFull, SaveTitle()); return; }
 			int hb = Chrome.HubHit(x, y); if (hb == 2) { TarotForm.Open(); Close(); return; } if (hb == 1) return; if (y < 56f) { Chrome.Drag(this); return; }
 			if (TopDown(x, y) || YearClick(x, y) || MatchDown(x, y)) return;
 			for (int i = 0; i < 9; i++) if (tabR[i].Contains(x, y - 38)) { tab = i; ySc = 0; dOff = mOff = 0; chShow = true; Invalidate(); }
 		};
-		MouseMove += delegate(object s, MouseEventArgs e) { if (pk < 0) return; int h = PkHit(pk, e.X / sc, e.Y / sc); if (h < 0) h = -1; if (h != pkHov) { pkHov = h; Invalidate(); } };
+		MouseUp += delegate { pkDrag = false; };
+		MouseMove += delegate(object s, MouseEventArgs e) { if (pk < 0) return; if (pkDrag) { PkJump(e.Y / sc); return; } int h = PkHit(pk, e.X / sc, e.Y / sc); if (h < 0) h = -1; if (h != pkHov) { pkHov = h; Invalidate(); } };
 		MouseWheel += delegate(object s, MouseEventArgs e)
 		{
-			if (pk >= 0) { pkScroll = Math.Max(0, Math.Min(Opts(pk).Length - PkVis(pk), pkScroll + (e.Delta > 0 ? -2 : 2))); Invalidate(); return; } if (ed != null) return; if (hist) { FHist.Wheel(ref hScroll, e.Delta, 790f, sc); Invalidate(); return; }
+			if (pk >= 0) { pkScroll = Math.Max(0, Math.Min(Opts(pk).Length - PkVis(pk), pkScroll + (e.Delta > 0 ? -1 : 1) * (Opts(pk).Length > 40 ? 4 : 2))); Invalidate(); return; } if (ed != null) return; if (hist) { FHist.Wheel(ref hScroll, e.Delta, 790f, sc); Invalidate(); return; }
 			if (chMax > 0 && e.Y / sc > 58f && e.Y / sc < 96f) { chSc -= e.Delta * 0.5f; Invalidate(); return; } float mxy = MaxY(); if (mxy > 0) { ySc = Math.Max(0, Math.Min(mxy, ySc - e.Delta * 0.5f / sc)); Invalidate(); }
 		};
 		KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode != Keys.Escape || (pk < 0 && ed == null)) return; if (pk >= 0) { pk = -1; Invalidate(); } else EdClose(); e.Handled = e.SuppressKeyPress = true; };
@@ -244,7 +248,7 @@ internal sealed partial class FortuneForm : Form
 			for (int k = 0; k < 5; k++) using (SolidBrush br = new SolidBrush(k < lv ? Theme.Gold : PLine)) g.FillEllipse(br, x + 48 + k * 13, y + 7, 9, 9);
 			FUi.Text(g, MPool[lv][Saju.Hash(seed + "p" + m) % 4], FUi.F(8f, 0), PSub, new RectangleF(x + 8, y + 20, 170, 18), StringAlignment.Near, StringAlignment.Center, false);
 		}
-		FUi.Text(g, "가장 좋은 달 " + best + "월 · 조심할 달 " + worst + "월", FUi.F(9.5f, 1), PRed, new RectangleF(26, 580, 370, 20), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, "가장 좋은 달 " + best + "월 · 조심할 달 " + worst + "월", FUi.F(9.5f, 1), PTx, new RectangleF(26, 580, 370, 20), StringAlignment.Near, StringAlignment.Center, false);
 		FUi.Text(g, "▼ 스크롤하면 자세한 풀이가 나와요 · 괘는 전통 작괘법으로 뽑았어요", FUi.F(8f, 0), PMut, new RectangleF(26, 602, 372, 20), StringAlignment.Near, StringAlignment.Center, false);
 		contentH = TojiDetail(g, 630f);
 	}

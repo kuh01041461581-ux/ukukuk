@@ -109,14 +109,14 @@ internal sealed partial class FortuneForm
 	{
 		fR[i] = r; bool on = pk == i; Box(g, r, r.Height / 2f, on ? PSoft : PCard, on ? PRed : PLine, on ? 1.8f : 1f);
 		FUi.Text(g, t, FUi.F(pt, 1), dis ? PMut : PInk, new RectangleF(r.X + 8, r.Y, r.Width - 26, r.Height), StringAlignment.Center, StringAlignment.Center, false);
-		float ax = r.Right - 13, ay = r.Y + r.Height / 2f; using (SolidBrush b = new SolidBrush(dis ? PMut : PRed)) g.FillPolygon(b, new[] { new PointF(ax - 4, ay - 2), new PointF(ax + 4, ay - 2), new PointF(ax, ay + 3) });
+		float ax = r.Right - 13, ay = r.Y + r.Height / 2f; using (SolidBrush b = new SolidBrush(dis ? PMut : PTx)) g.FillPolygon(b, new[] { new PointF(ax - 4, ay - 2), new PointF(ax + 4, ay - 2), new PointF(ax, ay + 3) });
 	}
 	private void DrawTop(Graphics g)
 	{
 		for (int i = 0; i < fR.Length; i++) fR[i] = RectangleF.Empty; edR = chAdd = chL = chN = RectangleF.Empty; if (exporting) { DrawTopCard(g); return; }
 		bool mt = tab == 8; chM.Clear(); chR.Clear(); foreach (Man m in men) if (!mt || m != mA) chM.Add(m); Man on = mt ? mB : man;
 		const float y = 64f, h = 28f; float aw = chM.Count < 2 ? 104f : 62f, x1 = 406f - aw - 6f, x0 = 14f, tot = 0; List<float> W = new List<float>(); List<string> S = new List<string>();
-		foreach (Man m in chM) { string s = mt ? MatchOf(mA, m, KinOf(mA, m)).Score.ToString() : null; float w = Math.Max(46f, Gfx.NeedL(m.Name, Theme.F(9.5f, 1)) + 24f + (s != null ? Gfx.NeedL(s, Theme.F(8.5f, 1)) + 5f : 0f)); S.Add(s); W.Add(w); tot += w + 6f; }
+		foreach (Man m in chM) { string s = mt && !(noMe && (mA.Kin == 0 || m.Kin == 0)) ? MatchOf(mA, m, KinOf(mA, m)).Score.ToString() : null; float w = Math.Max(46f, Gfx.NeedL(m.Name, Theme.F(9.5f, 1)) + 24f + (s != null ? Gfx.NeedL(s, Theme.F(8.5f, 1)) + 5f : 0f)); S.Add(s); W.Add(w); tot += w + 6f; }
 		tot -= 6f; bool more = chM.Count > 0 && tot > x1 - x0; if (more) { chL = new RectangleF(14, y, 22, h); chN = new RectangleF(x1 - 22f, y, 22, h); x0 = 40f; x1 -= 26f; }
 		chMax = more ? tot - (x1 - x0) : 0f; if (chShow) { float cx = 0; for (int i = 0; i < chM.Count; i++) { if (chM[i] == on) { if (cx < chSc) chSc = cx; if (cx + W[i] > chSc + x1 - x0) chSc = cx + W[i] - (x1 - x0); } cx += W[i] + 6f; } chShow = false; } chSc = Math.Max(0f, Math.Min(chMax, chSc));
 		GraphicsState gs = g.Save(); g.SetClip(new RectangleF(x0 - 1f, y - 2f, x1 - x0 + 2f, h + 4f)); float x = x0 - chSc;
@@ -128,16 +128,16 @@ internal sealed partial class FortuneForm
 		}
 		if (more) for (int i = 0; i < 2; i++) if (i == 0 ? chSc > 0.5f : chSc < chMax - 0.5f) { RectangleF q = new RectangleF(i == 0 ? x0 - 1f : x1 - 13f, y - 2f, 14f, h + 4f); using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(q.X - 0.5f, q.Y, q.Width + 1f, q.Height), i == 0 ? PBg : Color.FromArgb(0, PBg), i == 0 ? Color.FromArgb(0, PBg) : PBg, 0f)) g.FillRectangle(b, q); }
 		g.Restore(gs);
-		if (more) for (int i = 0; i < 2; i++) { RectangleF r = i == 0 ? chL : chN; bool can = i == 0 ? chSc > 0.5f : chSc < chMax - 0.5f; Box(g, r, 11, PCard, PLine); FUi.Text(g, i == 0 ? "◀" : "▶", FUi.F(8f, 1), can ? PRed : PLine, r, StringAlignment.Center, StringAlignment.Center, false); }
-		chAdd = chM.Count < 2 && !more ? new RectangleF(Math.Max(14f, x), y, aw, h) : new RectangleF(406f - aw, y, aw, h); Box(g, chAdd, 14, PSoft, PRed); FUi.Text(g, aw > 80f ? "+ 사람 추가" : "+ 추가", FUi.F(9.5f, 1), PRed, chAdd, StringAlignment.Center, StringAlignment.Center, false);
+		if (more) for (int i = 0; i < 2; i++) { RectangleF r = i == 0 ? chL : chN; bool can = i == 0 ? chSc > 0.5f : chSc < chMax - 0.5f; Box(g, r, 11, PCard, PLine); FUi.Text(g, i == 0 ? "◀" : "▶", FUi.F(8f, 1), can ? PTx : PLine, r, StringAlignment.Center, StringAlignment.Center, false); }
+		chAdd = chM.Count < 2 && !more ? new RectangleF(Math.Max(14f, x), y, aw, h) : new RectangleF(406f - aw, y, aw, h); Box(g, chAdd, 14, PSoft, PRed); FUi.Text(g, aw > 80f ? "+ 사람 추가" : "+ 추가", FUi.F(9.5f, 1), PTx, chAdd, StringAlignment.Center, StringAlignment.Center, false);
 		// 정보 줄
 		edR = new RectangleF(334, 98, 72, 28);
 		if (!mt)
 		{
-			bool ask = noMe && man.Kin == 0; FUi.Text(g, ask ? "생일을 넣으면 내 운세가 나와요" : InfoLine(man), FUi.F(9.5f, 1), ask ? PRed : PSub, new RectangleF(18, 98, 310, 28), StringAlignment.Near, StringAlignment.Center, false); Pill(g, edR, ask ? "입력하기" : "고치기", ask); return;
+			bool ask = noMe && man.Kin == 0; FUi.Text(g, ask ? "생일을 넣으면 내 운세가 나와요" : InfoLine(man), FUi.F(9.5f, 1), ask ? PTx : PSub, new RectangleF(18, 98, 310, 28), StringAlignment.Near, StringAlignment.Center, false); Pill(g, edR, ask ? "입력하기" : "고치기", ask); return;
 		}
 		if (mB == null) { edR = RectangleF.Empty; FUi.Text(g, "가족·친구·동료의 생일을 넣어 두면 골라 볼 수 있어요", FUi.F(9f, 0), PMut, new RectangleF(18, 98, 380, 28), StringAlignment.Near, StringAlignment.Center, false); return; }
-		int kn = KinOf(mA, mB); Drop(g, 10, new RectangleF(14, 98, 92, 28), mA.Name); FUi.Text(g, kn <= 2 ? "♥" : "&", FUi.F(11f, 1), PRed, new RectangleF(106, 98, 22, 28), StringAlignment.Center, StringAlignment.Center, false);
+		int kn = KinOf(mA, mB); Drop(g, 10, new RectangleF(14, 98, 92, 28), mA.Name); FUi.Text(g, kn <= 2 ? "♥" : "&", FUi.F(11f, 1), PTx, new RectangleF(106, 98, 22, 28), StringAlignment.Center, StringAlignment.Center, false);
 		FUi.Text(g, mB.Name, FUi.F(10.5f, 1), PInk, new RectangleF(128, 98, 100, 28), StringAlignment.Near, StringAlignment.Center, false); Drop(g, 11, new RectangleF(232, 98, 96, 28), KinNm[kn], 9f); Pill(g, edR, "고치기", false);
 	}
 	private static string InfoLine(Man m) { return (m.Cal == 0 ? "" : "음력 ") + m.Y + "." + m.M.ToString("00") + "." + m.D.ToString("00") + (m.Cal == 1 && m.Leap ? "(윤)" : "") + (m.H >= 0 ? " " + m.H.ToString("00") + ":" + m.Min.ToString("00") : " · 시간 모름") + " · " + (m.G == 0 ? "남성" : "여성") + (m.Mb != "" ? " · " + m.Mb : ""); }
@@ -145,8 +145,8 @@ internal sealed partial class FortuneForm
 	private void DrawTopCard(Graphics g)
 	{
 		Box(g, new RectangleF(14, 64, 392, 62), 14, PCard, PRed, 1.4f);
-		if (tab != 8 || mB == null) { FUi.Text(g, man.Kin == 0 ? "나의 정보" : man.Name, FUi.F(10.5f, 1), PRed, new RectangleF(26, 70, 368, 22), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, InfoLine(man) + (man.Reg > 0 ? " · " + Saju.Reg[man.Reg] : ""), FUi.F(9.5f, 1), PInk, new RectangleF(26, 95, 368, 22), StringAlignment.Near, StringAlignment.Center, false); return; }
-		for (int i = 0; i < 2; i++) { Man m = i == 0 ? mA : mB; FUi.Text(g, m.Name, FUi.F(10f, 1), i == 0 ? PRed : PInk, new RectangleF(26, 70 + i * 26, 92, 22), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, InfoLine(m), FUi.F(9f, 1), PSub, new RectangleF(118, 70 + i * 26, 280, 22), StringAlignment.Near, StringAlignment.Center, false); }
+		if (tab != 8 || mB == null) { FUi.Text(g, man.Kin == 0 ? "나의 정보" : man.Name, FUi.F(10.5f, 1), PTx, new RectangleF(26, 70, 368, 22), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, InfoLine(man) + (man.Reg > 0 ? " · " + Saju.Reg[man.Reg] : ""), FUi.F(9.5f, 1), PInk, new RectangleF(26, 95, 368, 22), StringAlignment.Near, StringAlignment.Center, false); return; }
+		for (int i = 0; i < 2; i++) { Man m = i == 0 ? mA : mB; FUi.Text(g, m.Name, FUi.F(10f, 1), i == 0 ? PTx : PInk, new RectangleF(26, 70 + i * 26, 92, 22), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, InfoLine(m), FUi.F(9f, 1), PSub, new RectangleF(118, 70 + i * 26, 280, 22), StringAlignment.Near, StringAlignment.Center, false); }
 	}
 	private bool TopDown(float x, float y)
 	{
@@ -182,7 +182,7 @@ internal sealed partial class FortuneForm
 	private void EdSync() { ed.Cal = cal; ed.Y = by; ed.M = bm; ed.D = bd; ed.H = bh; ed.Min = bmin; ed.G = bg; ed.Leap = leap; ed.Reg = reg; ed.Mb = mbti; ed.Calc(); solar = ed.Solar; pil = ed.P; delAsk = false; Invalidate(); }
 	private void EdSave()
 	{
-		if (ed.Kin > 0) { string n0 = edBox != null ? edBox.Text : ed.Name; ActiveControl = null; string n = edBox != null ? edBox.Text : ed.Name; n = CleanName(n.Length >= n0.Length ? n : n0); ed.Name = n.Length > 0 ? n : KinDf[ed.Kin]; }   // 한글은 포커스를 빼야 마지막 글자까지 끝맺어져요
+		if (ed.Kin > 0) { string n = CleanName(edBox != null ? edBox.Text : ed.Name); ed.Name = n.Length > 0 ? n : KinDf[ed.Kin]; }
 		Man m = edOf; if (m == null) { m = ed.Copy(); men.Add(m); } else m.Set(ed); m.Calc(); mc.Clear(); bool ok = m.Kin == 0 ? SaveMe() : SaveMen();
 		if (tab == 8) { if (m != mA) mB = m; } else { man = m; if (m != mA) mB = m; }
 		EdClose(); ySc = 0; Sfx.Play(ok ? "ok" : "no"); if (!ok) Toast("저장하지 못했어요");
@@ -194,6 +194,7 @@ internal sealed partial class FortuneForm
 	}
 	private void EdDown(float x, float y)
 	{
+		if (edBox != null && edBox.Focused) { string t0 = edBox.Text; ActiveControl = null; if (edBox.Text.Length < t0.Length) edBox.Text = t0; }   // 이름 칸 밖을 누르면 한글 마지막 글자를 끝맺고, 휠이 목록으로 가게 해요
 		for (int i = 0; i < 4; i++) if (edK[i].Contains(x, y)) { ed.Kin = i + 1; Sfx.Play("tick"); Invalidate(); return; }
 		for (int i = 0; i < 2; i++) if (edG[i].Contains(x, y)) { bg = i; EdSync(); Sfx.Play("tick"); return; }
 		if (fR[1].Contains(x, y)) { leap = !leap; EdSync(); Sfx.Play("tick"); return; }

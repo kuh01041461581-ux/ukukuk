@@ -204,4 +204,20 @@ await T('두 달에 걸친 주의 주휴수당', async mk => {
   await t.ym('2026-12'); ok(await joo() === 4, '아직 12월분을 만들기 전이면 12월에서 바로 빠진다', await joo());
   const u = await mk('2026-12'); await u.put('f1', one('주말')); D = await u.open1(); ok((await u.st())[0].joo === 0 && !/시작한 주|시작해/.test(await u.f.$eval(D + '[data-b="why"]', e => e.innerText)), '주말 근로자(주 14시간)에게는 나오지 않는다');
 });
+await T('계약이 주 중간에 끝나는 마지막 주', async mk => {
+  const list = (...a) => xl([[...H, '계약시작', '계약종료'], ...a.map(([n, s, e, k = '평일'], i) => [n, '90010' + (i + 1), '농협', '301-1111-2222-3' + i, k, s, e])], '명부.xlsx'), whyOf = async (t, n = 1) => t.f.$eval(await t.open1(n) + '[data-b="why"]', e => e.innerText.replace(/\s+/g, ' '));
+  const t = await mk('2026-12'); await t.put('f1', list(['홍길동', '2026-03-03', '2026-12-31'], ['이평일', '', '2026-12-31'], ['박계속', '2026-03-03', '2027-02-28'], ['김주말', '', '2026-12-31', '주말']));
+  let s = await t.st(); ok(s.map(w => w.joo).join() === '4,4,5,0' && s[0].gross === 1729120 && s[2].gross === 1789260, '12월 31일(목)에 끝나면 4주, 이어지면 5주', s.map(w => [w.n, w.joo, w.gross]));
+  ok(/12월 29일~31일 주는 계약이 12월 31일에 끝나 넣지 않았습니다\. 그 주 일요일까지 이어져야 생깁니다/.test(await whyOf(t)), '계산 근거에 까닭을 보여 준다', await whyOf(t));
+  let c = await t.checks(); ok(/마지막 주 주휴수당을 뺀 사람: 홍길동, 이평일\. 이어서 재계약했으면 계약 종료일을 고치세요/.test(c) && !/박계속|김주말/.test(c), '뺀 사람만 한 줄로 모아 알린다', c);
+  await t.f.locator('#checks li', { hasText: '마지막 주' }).locator('[data-fix]').click(); await t.p.waitForTimeout(150); ok(await t.f.evaluate(() => document.activeElement.getAttribute('data-f')) === 'end', '고치러 가기 → 계약 종료일 칸');
+  await t.f.evaluate(() => { const i = document.activeElement; i.value = '2027-12-31'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }); await t.p.waitForTimeout(150);
+  s = await t.st(); c = await t.checks(); ok(s[0].joo === 5 && /뺀 사람: 이평일\./.test(c), '재계약한 종료일로 고치면 다시 5주', [s[0], c]); await t.set(2, { joo: 4 }); ok(!/마지막 주/.test(await t.checks()), '주수를 적으면 알림이 없어진다', await t.checks());
+  const u = await mk('2026-10'); await u.put('f1', list(['홍길동', '2026-03-03', '2026-10-01'])); s = (await u.st())[0]; c = await u.checks();
+  ok(s.joo === 0 && s.days === 1 && /홍길동: 계약이 10월 1일에 끝나 9월에 시작한 주\(9월 29일~10월 1일\)를 다 채우지 못했습니다\. 9월분에 그 주 주휴수당을 넣었으면 이번 달 주휴 주수를 -1로 고치세요/.test(c), '지난달에 넣은 주가 퇴직으로 깨지면 얼마로 고칠지 알린다', [s, c]);
+  await u.set(1, { joo: -1, wolcha: 0 }); s = (await u.st())[0]; ok(s.gross === 75180 - 60140 && !/시작한 주/.test(await u.checks()), '-1주로 적으면 그만큼 빠진다', s);
+  const x = await u.save('#btnXlsx'), w = await readX(x), sh = w.worksheets[0]; let sum = null; sh.eachRow(r => r.eachCell(q => { if (V(q) === 15040) sum = q.address; })); ok(sum && !(await recalc(x)).length, '뺀 주도 명세서 합계와 수식에 맞게 들어간다', [sum, await recalc(x)]);
+  const v = await mk('2026-10'); await v.put('f1', list(['홍길동', '2026-08-01', '2026-10-31'], ['이평일', '2026-08-03', '2026-10-31'])); s = await v.st();
+  ok(s.map(w => w.joo).join() === '4,3' && /마지막 주는 10월 31일에 계약이 끝나지만, 시작일부터 7일씩 세면 한 주가 차서 넣었습니다/.test(await whyOf(v)) && !/7일씩/.test(await whyOf(v, 2)), '토요일에 시작한 계약은 7일씩 세어 마지막 주가 차면 넣는다', [s.map(w => w.joo), await whyOf(v)]);
+});
 await b.close(); console.log(fails ? 'WAGE MORE FAIL ' + fails : 'WAGE MORE OK'); process.exit(fails ? 1 : 0);

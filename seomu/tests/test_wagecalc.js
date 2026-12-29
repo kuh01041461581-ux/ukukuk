@@ -141,6 +141,24 @@ r = C({ '2026-10-08': 'A', '2026-10-13': 'A' }, { leaveMode: 'accrue' }, { leave
   assert.deepStrictEqual([M('2026-10', {}, { hire: '2026-10-01' }).joo, M('2026-10', {}, { hire: '2026-10-01' }).jooBack], [5, null]);                      // 10/1 에 들어온 사람의 첫 주는 10월에 시작한다
   assert.deepStrictEqual([M('2026-10', {}, {}, { closedDates: ['2026-10-01', '2026-10-02'] }).jooBack, M('2026-09', {}, {}, { closedDates: ['2026-10-01', '2026-10-02'] }).jooOver], [null, null]);   // 다음 달 날이 모두 휴관이면 걸친 주가 아니다
   assert.strictEqual(M('2026-12', {}, {}, { holidayMode: 'paid' }).joo, 5);                                                                                  // 1/1 을 쉬어도 12/29~31 을 채웠으면 12월
+  // 계약이 주 중간에 끝나면 그 주는 넣지 않는다: 1주간(일요일까지) 근로관계가 이어져야 한다 (고용노동부 임금근로시간과-1736, 2021.8.4. / 사용자가 정함)
+  const E = (ym, end, codes) => M(ym, codes, { end });
+  assert.deepStrictEqual([E('2026-12', '2026-12-31').joo, E('2026-12', '2027-01-02').joo, E('2026-12', '2027-01-03').joo, E('2026-12', '2027-06-30').joo], [4, 4, 5, 5]);   // 목요일·토요일에 끝나면 빼고, 일요일까지면 넣는다
+  m = E('2026-12', '2026-12-31'); assert.deepStrictEqual([m.jooCut, m.jooOver, m.days], [{ days: ['2026-12-29', '2026-12-30', '2026-12-31'], end: '2026-12-31', ok: true }, null, 19]);     // 근무일(기본급)은 그대로
+  m = E('2026-09', '2026-10-02'); assert.deepStrictEqual([m.joo, m.jooCut.days.length, m.jooOver], [4, 4, null]); m = E('2026-10', '2026-10-02'); assert.deepStrictEqual([m.joo, m.jooCut.days.length, m.jooBack], [0, 4, null]);   // 두 달에 걸친 마지막 주
+  assert.strictEqual(E('2026-10', '2026-10-02', { '2026-10-02': 'X' }).jooBack, null);                                                                        // 어차피 넣지 않은 주라 결근해도 알리지 않는다
+  assert.deepStrictEqual([E('2026-10', '2026-10-31').joo, E('2026-11', '2026-11-30').joo, E('2026-11', '2026-11-30').jooCut, E('2026-10', '2026-12-31').jooCut, M('2026-12').jooCut], [3, 4, null, null, null]);   // 10/31 은 토요일, 11/30 은 휴관인 월요일이라 뺄 주가 없다
+  assert.strictEqual(m.jooFill, null);
+  // 채용일부터 7일에 한 번보다 적으면 정산해 더 주어야 한다(고용노동부 빠른인터넷상담 202406101048170540429). 주말에 시작한 계약은 첫 주에 근무일이 없어, 채용일부터 7일씩 세어 마지막 주가 차면 넣는다
+  const H = (ym, hire, end, codes) => M(ym, codes, { hire, end }), sumOf = (hire, end, extraS, codes) => { let t = 0; for (let y = +hire.slice(0, 4), k = +hire.slice(5, 7); y * 12 + k <= +end.slice(0, 4) * 12 + +end.slice(5, 7); k === 12 ? (y++, k = 1) : k++) t += M(y + '-' + String(k).padStart(2, '0'), codes, { hire, end }, extraS).joo; return t; };
+  m = H('2026-10', '2026-08-01', '2026-10-31'); assert.deepStrictEqual([m.joo, m.jooCut, m.jooFill], [4, null, { days: ['2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30'], end: '2026-10-31', start: '2026-08-01' }]);   // 토요일 ~ 토요일 92일 = 13주
+  assert.deepStrictEqual([sumOf('2026-08-01', '2026-10-31'), sumOf('2027-05-01', '2027-12-31'), sumOf('2026-11-01', '2026-12-31'), sumOf('2026-08-01', '2026-10-29')], [13, 35, 8, 12]);
+  assert.deepStrictEqual([H('2026-10', '2026-08-01', '2026-10-31', { '2026-10-28': 'X' }).joo, H('2026-10', '2026-08-03', '2026-10-31').joo, H('2026-10', '', '2026-10-31').joo], [3, 3, 3]);   // 결근했거나, 첫 주를 넣었거나, 시작일을 모르면 마지막 주는 빠진다
+  // 시작일과 종료일을 하루씩 바꿔도 모두: 채용일부터 7일에 한 번보다 적지 않고, 한 번 넘게 더 주지도 않는다
+  const dstr = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  [[1, 2, 3, 4, 5], [2, 3, 4, 5], [0, 5, 6], [2, 3, 4]].forEach(dow => { for (let a = 0; a < 14; a++) for (let len = 7; len <= 75; len++) { const s = new Date(2026, 6, 1 + a), e = new Date(2026, 6, a + len); let t = 0;
+    for (let k = 7; k <= e.getMonth() + 1; k++) t += M('2026-' + String(k).padStart(2, '0'), {}, { kind: 'custom', dow, hire: dstr(s), end: dstr(e) }, { closedDow: [], holidayMode: 'work' }).joo;
+    const min = Math.floor(len / 7); assert.ok(t >= min && t <= min + 1, '요일 ' + dow + ' ' + dstr(s) + '~' + dstr(e) + ': ' + t + '주, 7일씩 ' + min + '주'); } });
   // 어느 근무 요일이든 한 주는 꼭 한 달에 한 번만 들어간다: 2026~2027년을 달마다 더한 주수 = 달력에서 직접 센 주수
   const count = (dows, from, to) => { let n = 0; for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 7)) { const k = dows.map(x => { const e = new Date(d); e.setDate(e.getDate() + (x + 6) % 7); return e; }).sort((p, q) => p - q)[0]; if (k.getFullYear() === 2026 || k.getFullYear() === 2027) n++; } return n; };
   [[1, 2, 3, 4, 5], [2, 3, 4, 5], [0, 5, 6], [1, 3, 5], [0, 1, 2, 3, 4, 5, 6]].forEach(dow => { let sum = 0; for (let y = 2026; y < 2028; y++) for (let k = 1; k <= 12; k++) sum += M(y + '-' + String(k).padStart(2, '0'), {}, { kind: 'custom', dow, hire: '' }, { closedDow: [] }).joo; assert.strictEqual(sum, count(dow, new Date(2025, 11, 29), new Date(2028, 0, 2)), '요일 ' + dow); }); }

@@ -3,7 +3,7 @@
    규칙은 사용자가 준 2026.10 지급명세서에서 그대로 읽어 냈다.
      일급        = 최저시급 × 1일 소정근로시간(7)                     75,180 = 10,740 × 7
      주휴수당    = 주 소정근로시간/40 × 8 × 시급 (10원 미만 절사)       28h/주 → 60,140
-                   · 주 15시간 이상이고 소정근로일을 개근한 주만 센다. 두 달에 걸친 주는 그 주가 시작한 달에 넣는다
+                   · 주 15시간 이상이고 소정근로일을 개근한 주만 센다. 두 달에 걸친 주는 그 주가 시작한 달에 넣고, 계약이 일요일 전에 끝나는 마지막 주는 넣지 않는다
      월차수당    = 주휴 대상자가 한 달 소정근로일을 모두 채우면 1일(단가는 주휴와 같음), 근속 1년 미만일 때만
      지방소득세  = 소득세의 10% (10원 미만 절사)                       12,020 → 1,200
    주 15시간 미만(예: 주말 이틀 14h)은 주휴·월차 없음.
@@ -135,22 +135,32 @@ var WAGE = (function () {
   function isAbsent(code) { return !code || codeKey(code) === 'X'; }
   /* 주휴수당 받는 주: 소정근로일을 결근 없이 채운 주(월~일). 두 달에 걸친 주는 첫 소정근로일이 있는 달에 한 번만 넣는다.
      다음 달 날짜는 아직 모르므로 기호를 적지 않았으면 출근으로 본다.
-     over = 다음 달로 넘어가는 주 {days, ok}, back = 지난달에 시작한 주 {days, absent: 이 달에 들어 처음 결근해 깨졌으면 그 날짜} */
+     마지막 주: 계약이 그 주 일요일 전에 끝나면 넣지 않는다. 1주간 근로관계가 이어져야 생긴다(고용노동부 임금근로시간과-1736, 2021.8.4.).
+     첫 주: 주 중간에 채용되어도 넣는다. 꼭 유급이어야 하는 것은 아니지만, 채용일부터 7일에 한 번보다 적으면 정산해 더 주어야 한다(고용노동부 빠른인터넷상담 202406101048170540429).
+     첫 주를 넣으면 마지막 주를 빼도 그보다 적어지지 않는다. 계약이 주말에 시작해 첫 주에 소정근로일이 없을 때만 한 주 모자랄 수 있어, 채용일부터 7일씩 세어 마지막 주가 차면 넣는다.
+     over = 다음 달로 넘어가는 주 {days, ok}, back = 지난달에 시작한 주 {days, absent: 이 달에 들어 처음 결근해 깨졌으면 그 날짜},
+     cut = 계약이 끝나 넣지 않은 주 {days, end, ok: 시작한 달에 결근이 없었는지}, fill = 주 중간에 끝나지만 7일을 채워 넣은 주 {days, end, start} */
   function jooWeeks(w, S) {
-    var dows = scheduledDow(w, S), rng = contractRange(w, S), ym = S.ym, r = { n: 0, over: null, back: null }; if (!dows.length) return r;
-    var p = parseYm(ym), first = new Date(p.y, p.m - 1, 1), last = new Date(p.y, p.m - 1, daysInMonth(p.y, p.m));
-    var ws = new Date(first); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));   // 그 주 월요일
-    for (; ws <= last; ws.setDate(ws.getDate() + 7)) {
-      var days = [], absent = [];
-      for (var k = 0; k < 7; k++) {
-        var t = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + k), d = { iso: isoOf(t), dow: t.getDay() }, dc = defaultCode(w, S, d, dows, rng);
-        if (!dc || dc === 'P') continue;
-        days.push(d.iso); if (isAbsent(codeOn(w, S, d, dows, rng))) absent.push(d.iso);
+    var dows = scheduledDow(w, S), rng = contractRange(w, S), ym = S.ym, r = { n: 0, over: null, back: null, cut: null, fill: null }; if (!dows.length) return r;
+    var at = function (d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }, wday = function (d) { return (d.getDay() + 6) % 7; };   // 월 0 ~ 일 6
+    var dateOf = function (s) { var a = s.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }, isos = function (a) { return a.map(function (d) { return d.iso; }); };
+    var daysOf = function (mon) {                                                    // 그 주의 소정근로일
+      var a = []; for (var k = 0; k < 7; k++) { var t = at(mon, k), d = { iso: isoOf(t), dow: t.getDay() }, dc = defaultCode(w, S, d, dows, rng); if (dc && dc !== 'P') a.push(d); } return a;
+    };
+    var seven = function () {                                                        // 첫 주에 소정근로일이 없던 계약: 채용일부터 7일씩 세면 마지막 주가 차는지
+      if (!rng.start) return false; var s = dateOf(rng.start); return wday(dateOf(rng.end)) >= wday(s) - 1 && !daysOf(at(s, -wday(s))).length;
+    };
+    var p = parseYm(ym), last = new Date(p.y, p.m - 1, daysInMonth(p.y, p.m)), ws = new Date(p.y, p.m - 1, 1);
+    for (ws = at(ws, -wday(ws)); ws <= last; ws = at(ws, 7)) {
+      var ds = daysOf(ws), days = isos(ds); if (!days.length) continue;
+      var absent = isos(ds.filter(function (d) { return isAbsent(codeOn(w, S, d, dows, rng)); })), from = days[0].slice(0, 7), to = days[days.length - 1].slice(0, 7);
+      if (from > ym || to < ym) continue;
+      if (rng.end && rng.end < isoOf(at(ws, 6))) {
+        if (!seven()) { r.cut = { days: days, end: rng.end, ok: !absent.some(function (d) { return d.slice(0, 7) === from; }) }; continue; }
+        if (from === ym && !absent.length) r.fill = { days: days, end: rng.end, start: rng.start };
       }
-      if (!days.length) continue;
-      var from = days[0].slice(0, 7), to = days[days.length - 1].slice(0, 7);
       if (from === ym) { if (!absent.length) r.n++; if (to !== ym) r.over = { days: days, ok: !absent.length }; }
-      else if (from < ym && to === ym) r.back = { days: days, absent: absent.length && absent[0].slice(0, 7) === ym ? absent : [] };
+      else r.back = { days: days, absent: absent.length && absent[0].slice(0, 7) === ym ? absent : [] };
     }
     return r;
   }
@@ -196,7 +206,7 @@ var WAGE = (function () {
     var wd = scheduledDow(w, S).length, weeklyHours = wd * hpd;
     var juEligible = weeklyHours >= 15;
     var juUnit = juEligible ? floor10(Math.min(weeklyHours, 40) / 40 * 8 * hourly) : 0;
-    var weeks = juEligible ? jooWeeks(w, S) : { n: 0, over: null, back: null }, joo = weeks.n;
+    var weeks = juEligible ? jooWeeks(w, S) : { n: 0 }, joo = weeks.n;
     var full = sched.length > 0 && sched.every(function (s) { return !isAbsent(codes[s]); });
     var p = parseYm(S.ym), monthEnd = iso(p.y, p.m, daysInMonth(p.y, p.m));
     var firstYear = !(w.hire) || yearsBetween(w.hire, monthEnd) < 1;
@@ -260,7 +270,7 @@ var WAGE = (function () {
     var erTotal = er.health + er.pension + er.employ + er.accident;
     var care = ins && ins.care != null ? Math.min(ins.care, ded.health) : null;
     return {
-      full: full, firstYear: firstYear, jooOver: weeks.over, jooBack: weeks.back, juRaw: Math.min(weeklyHours, 40) / 40 * 8 * hourly,
+      full: full, firstYear: firstYear, jooOver: weeks.over || null, jooBack: weeks.back || null, jooCut: weeks.cut || null, jooFill: weeks.fill || null, juRaw: Math.min(weeklyHours, 40) / 40 * 8 * hourly,
       hourly: hourly, hoursPerDay: hpd, dayRate: dayRate, worked: worked, days: days, weeklyDays: wd, weeklyHours: weeklyHours,
       juEligible: juEligible, juUnit: juUnit, joo: joo, wolcha: wolcha, wolchaPaidDays: wolchaPaidDays, extraHours: extraHours,
       basePay: basePay, juPay: juPay, wolchaPay: wolchaPay, extraPay: extraPay, gross: gross,
@@ -270,7 +280,7 @@ var WAGE = (function () {
       used: used, sickDays: sickDays, sickPaid: sickPaid, leaveMode: leaveMode, leaveBalance: leaveBalance,
       age: age, contractDays: contractDays, badDates: badDates, daily: daily, employEst: employEst, care: care,
       ded: ded, dedTotal: dedTotal, net: gross - dedTotal, er: er, erTotal: erTotal, total: gross + erTotal,
-      special: joo + wolchaPaidDays > 0 || juPay + wolchaPay + extraPay > 0 || extraHours > 0 || allow > 0,
+      special: [joo, wolchaPaidDays, juPay, wolchaPay, extraPay, extraHours, allow].some(function (v) { return v !== 0; }),   // 지난달 몫을 빼느라 음수일 때도 줄이 있어야 합계가 맞는다
       tax: { auto: taxAuto, manual: manual, row: st.row, fam: st.fam, known: st.known, pct: taxPct, base: taxable, daily: daily, table: st.tax, kids: kids, credit: Math.min(credit, st.tax) },
       edited: edited, autoDayRate: autoRate, autoJuUnit: autoJu, localAuto: localAuto, baseAuto: baseAuto
     };

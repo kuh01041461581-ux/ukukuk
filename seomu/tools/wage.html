@@ -63,7 +63,7 @@
 .previewbox{overflow:auto;max-height:70vh;padding:16px;border:1px solid var(--u-border);border-radius:var(--u-r-card);background:var(--u-press);} .previewbox .paper{zoom:.62;margin:0 auto 16px;box-shadow:0 2px 12px rgba(0,0,0,.18);}
 @media (max-width:960px){.steps .st{display:none;}}
 #printRoot{display:none;}
-.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
+.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
 .paper:last-child{page-break-after:auto;break-after:auto;}
 .paper table{border-collapse:collapse;width:100%;}
 .paper th,.paper td{border:1px solid #000;padding:3px 4px;text-align:center;vertical-align:middle;font-weight:normal;}
@@ -277,7 +277,7 @@
       <details class="fold"><summary>급여를 정하는 순서</summary><ol>
         <li>근무일은 근무 요일에서 휴관일을 빼고 공휴일 설정, 입사일과 종료일, 달력에서 고친 날을 반영합니다.</li>
         <li>기본급은 근무일에 하루 단가를 곱합니다. 하루 단가는 시급에 하루 근무시간을 곱한 값입니다.</li>
-        <li>주휴수당 1주는 (주 근무시간 ÷ 40) × 8시간 × 시급이고 10원 미만은 버립니다. 주 15시간 이상이고 결근이 없는 주만 셉니다. 두 달에 걸친 주는 그 주가 시작한 달에 넣습니다.</li>
+        <li>주휴수당 1주는 (주 근무시간 ÷ 40) × 8시간 × 시급이고 10원 미만은 버립니다. 주 15시간 이상이고 결근이 없는 주만 셉니다. 두 달에 걸친 주는 그 주가 시작한 달에 넣고, 계약이 일요일 전에 끝나는 마지막 주는 뺍니다.</li>
         <li>월차수당은 한 달을 개근했고 입사 1년 미만이면 1일분(주휴 1주 단가)입니다.</li>
         <li>산출액은 기본급, 주휴수당, 월차수당, 추가근무수당과 그 밖의 수당을 더한 청구금액입니다.</li>
         <li>4대보험은 고지서에서 이름과 생년월일이 같은 사람의 금액을 씁니다.</li>
@@ -897,7 +897,7 @@ function renderFix(){
       return '<tr class="fx" data-w="'+w.id+'"><td><div class="nm"><button class="tog" type="button" data-tog="'+w.id+'" aria-expanded="'+!!w.open+'" title="달력과 계산 근거" aria-label="'+esc(w.name)+' 달력과 계산 근거"></button><b>'+esc(w.name)+'</b><small>'+KIND[w.kind]+'</small></div><div class="tags" data-b="tags"></div></td>'
         +FX.map(function(k){return '<td class="n'+(k==='net'?' net':'')+'" data-b="'+k+'"></td>';}).join('')+'</tr>'
         +'<tr class="dt" data-w="'+w.id+'"'+(w.open?'':' hidden')+'><td colspan="13">'+(w.open?'<div class="dt-body"><div class="calbox" data-b="cal"></div><div class="adj"><div class="g">'+ADJ.map(function(g){
-          return '<h4>'+g[0]+'</h4>'+g[1].map(function(f){return '<label class="ap"'+(f[3]?' title="'+f[3]+'"':'')+'>'+f[1]+'<input '+(f[2]===10?'type="text" inputmode="numeric" autocomplete="off" data-won':'type="number" min="0" step="'+f[2]+'"')+' data-o="'+f[0]+'" data-id="'+w.id+'"></label>';}).join('');}).join('')
+          return '<h4>'+g[0]+'</h4>'+g[1].map(function(f){return '<label class="ap"'+(f[3]?' title="'+f[3]+'"':'')+'>'+f[1]+'<input '+(f[2]===10?'type="text" inputmode="numeric" autocomplete="off" data-won':'type="number" min="'+(f[0]==='joo'?-5:0)+'" step="'+f[2]+'"')+' data-o="'+f[0]+'" data-id="'+w.id+'"></label>';}).join('');}).join('')
           +'</div><div class="foot"><button class="btn outline sm" type="button" data-reset="'+w.id+'">모두 자동 계산으로</button><span>비운 칸은 자동으로 계산합니다.</span></div></div><div class="why"><h4>계산 근거</h4><ul data-b="why"></ul></div></div>':'')+'</td></tr>';
     }).join('')+'<tr class="sum"><td>합계</td>'+FX.map(function(k){return '<td class="n'+(k==='net'?' net':'')+'" data-t="'+k+'"></td>';}).join('')+'</tr>';
     if(back){var n=tb.querySelector(back);if(n)n.focus({preventScroll:true});}
@@ -915,12 +915,15 @@ function renderFix(){
   $('#tNet').textContent=won(tot.net)+'원';$('#tTotal').textContent=won(all)+'원';
   $('#fixNote').textContent='숫자를 누르면 고칠 수 있고, 고친 값은 주황색으로 보입니다. 소득세는 근로소득 간이세액표'+(typeof SEOMU_TAXTABLE!=='undefined'&&SEOMU_TAXTABLE.ver?'('+SEOMU_TAXTABLE.ver.replace(/ \((.*)\)$/,', $1')+')':'')+'로 계산합니다.';
 }
-/* 두 달에 걸친 주를 어느 달에 넣었는지 */
+/* 두 달에 걸친 주를 어느 달에 넣었는지, 계약이 끝나는 주를 넣었는지 */
+function dayOf(d){return +d.slice(5,7)+'월 '+ +d.slice(8)+'일';}
 function dayText(a){var f=a[0],l=a[a.length-1],t=function(d,m){return (m?+d.slice(5,7)+'월 ':'')+ +d.slice(8)+'일';};return t(f,1)+(l===f?'':'~'+t(l,l.slice(0,7)!==f.slice(0,7)));}
 function jooNote(c){
   var o=c.jooOver,b=c.jooBack,t='',mine=function(d){return d.slice(0,7)===S.ym;},m;
   if(o&&o.ok)t+='. '+dayText(o.days)+' 주는 '+ymParts().m+'월에 시작해 여기에 넣었습니다. '+dayText(o.days.filter(function(d){return !mine(d);}))+'에 결근하면 빼야 합니다.';
   if(b){m=+b.days[0].slice(5,7);t=(t||'.')+' '+dayText(b.days.filter(mine))+'은 '+m+'월에 시작한 주라 '+m+'월분에 넣습니다.';}
+  if(c.jooCut)t=(t||'.')+' '+dayText(c.jooCut.days)+' 주는 계약이 '+dayOf(c.jooCut.end)+'에 끝나 넣지 않았습니다. 그 주 일요일까지 이어져야 생깁니다.';
+  if(c.jooFill)t=(t||'.')+' 마지막 주는 '+dayOf(c.jooFill.end)+'에 계약이 끝나지만, 시작일부터 7일씩 세면 한 주가 차서 넣었습니다.';
   return t;
 }
 function whyHtml(w,c){
@@ -991,7 +994,7 @@ function checksOf(){
     if(insMissing().length)say('고지서에 '+insMissing().join(', ')+'이 없어 0원입니다.','files','#dz2');
     insTrouble().forEach(function(t){if(t.left.length)say(t.text+' '+t.left.slice(0,3).map(function(w){return w.name;}).join(', ')+(t.left.length>3?' 외 '+(t.left.length-3)+'명':'')+'의 금액을 적어 주세요.','files','#insT [data-w="'+t.left[0].id+'"][data-k="'+t.key+'"]');});
   }
-  var due={health:0,pension:0,employ:0,accident:0,incomeTax:0,localTax:0};
+  var due={health:0,pension:0,employ:0,accident:0,incomeTax:0,localTax:0},cut=[];
   list.forEach(function(w){
     var c=calc(w),R=function(f){return '#rosterT [data-w="'+w.id+'"][data-f="'+f+'"]';},n=w.name+': ';
     if(c.badDates)say(n+'계약 종료일이 시작일보다 빠릅니다.','files',R('end'));
@@ -1002,11 +1005,15 @@ function checksOf(){
     else if(!seomuBankCode(w.bank))say(n+'"'+w.bank+'"의 이호조 은행코드를 찾지 못했습니다.','files',R('bank'));
     if(!c.days)say(n+'근무일이 0일입니다.','fix','days',w);
     else if(c.days!==c.worked.length)say(n+'근무일수는 '+c.days+'일로 적었는데 달력은 '+c.worked.length+'일입니다. 일일점검부는 달력대로 나옵니다.','fix','days',w);
-    if(c.jooBack&&c.jooBack.absent.length&&w.ovr.joo==null&&w.ovr.juPay==null)say(n+ +c.jooBack.absent[0].slice(5,7)+'월 '+c.jooBack.absent.map(function(d){return +d.slice(8)+'일';}).join(', ')+' 결근으로 '+ +c.jooBack.days[0].slice(5,7)+'월에 시작한 주('+dayText(c.jooBack.days)+')를 다 채우지 못했습니다. '+ +c.jooBack.days[0].slice(5,7)+'월분에 그 주 주휴수당을 넣었으면 이번 달 주휴 주수에서 1을 빼세요.','fix','joo',w);
+    /* 지난달에 이미 지급했을 수 있는 주가 이번 달에 깨졌으면 알린다 */
+    var lost=w.ovr.joo!=null||w.ovr.juPay!=null?null:c.jooBack&&c.jooBack.absent.length?[c.jooBack.days,dayOf(c.jooBack.absent[0])+c.jooBack.absent.slice(1).map(function(d){return ', '+ +d.slice(8)+'일';}).join('')+' 결근으로']:c.jooCut&&c.jooCut.ok&&c.jooCut.days[0].slice(0,7)<S.ym?[c.jooCut.days,'계약이 '+dayOf(c.jooCut.end)+'에 끝나']:null,lm;
+    if(lost){lm=+lost[0][0].slice(5,7)+'월';say(n+lost[1]+' '+lm+'에 시작한 주('+dayText(lost[0])+')를 다 채우지 못했습니다. '+lm+'분에 그 주 주휴수당을 넣었으면 이번 달 주휴 주수를 '+(c.joo-1)+(/[036]$/.test(c.joo-1)?'으로':'로')+' 고치세요.','fix','joo',w);}
+    else if(c.jooCut&&c.jooCut.ok&&w.ovr.joo==null&&w.ovr.juPay==null)cut.push(w);
     if(c.net<=0&&(c.days||c.net))say(n+'실지급액이 '+won(c.net)+'원이라 이호조에 넣지 않습니다.','fix','basePay',w);
     if(!c.tax.known&&!c.tax.manual)say(n+'월급여가 간이세액표를 넘어 소득세를 직접 적어야 합니다.','fix','tax',w);
     ['health','pension','employ','accident'].forEach(function(k){due[k]+=(c.ded[k]||0)+c.er[k];});due.incomeTax+=c.ded.incomeTax;due.localTax+=c.ded.localTax;
   });
+  if(cut.length)say('계약이 주 중간에 끝나 마지막 주 주휴수당을 뺀 사람: '+cut.slice(0,3).map(function(w){return w.name;}).join(', ')+(cut.length>3?' 외 '+(cut.length-3)+'명':'')+'. 이어서 재계약했으면 계약 종료일을 고치세요.','files','#rosterT [data-w="'+cut[0].id+'"][data-f="end"]');
   scans.forEach(function(x){
     var w=x.wid&&findW(x.wid),d;if(!w||!ourMonth(x))return;
     if(x.type==='daily'){d=scanDiff(x,w);if(d.plus.length||d.minus.length)say(w.name+': 도장 찍힌 날과 근무일이 다릅니다.','files','[data-scan="'+x.id+'"]');}

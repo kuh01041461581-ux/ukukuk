@@ -1094,12 +1094,12 @@ class GuiTests(unittest.TestCase):
 
     def test_temp_names_never_collide(self):
         g = self.gui
-        a = g.tmp_hwpx('2026/11: "행사"?')
-        open(a, "w").close()
-        b = g.tmp_hwpx('2026/11: "행사"?')
-        self.assertNotEqual(a, b)
-        self.assertNotRegex(os.path.basename(a), r'[\\/:*?"<>|]')
-        os.remove(a)
+        got = [g.tmp_hwpx('2026/11: "행사"?') for _ in range(3)]                          # 아직 저장하지 않은 이름도 다른 프로그램이 고르지 않게 맡아 둔다
+        self.assertEqual(len(set(got)), 3)
+        self.assertNotRegex(os.path.basename(got[0]), r'[\\/:*?"<>|]')
+        for p in got:
+            os.remove(p)
+        self.assertFalse(os.path.exists(g.tmp_hwpx("convert", reserve=False)))            # 한글이 직접 저장할 파일은 이름만
 
     def test_collapsed_window_is_small(self):
         w = self.widget

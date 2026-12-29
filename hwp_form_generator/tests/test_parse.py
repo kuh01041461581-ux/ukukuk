@@ -574,8 +574,10 @@ class NothingIsLostTests(unittest.TestCase):
             self.assertEqual([v for _l, v in its[0]["lines"]], ["화요일 14:00 개막", "수요일 10:00 공연"])               # 내용에 적은 말은 바꾸지 않는다
 
     def rows(self, text, want):
-        for its in self.titles(text, [w[0] for w in want]):
+        both = self.titles(text, [w[0] for w in want])
+        for its in both:
             self.assertEqual([(i["title"], (i.get("date") or "")[5:], i.get("time") or "", i.get("place") or "") for i in its], want)
+        return both
 
     def test_times_listed_under_a_day(self):
         want = [("석탑 점검", "01-05", "10:00", "미륵사지"), ("간담회", "01-05", "14:00", "시청"), ("보고회", "01-06", "09:00", "회의실")]
@@ -1064,6 +1066,24 @@ class NothingIsLostTests(unittest.TestCase):
                         a, b, c = (ind + (m + " " + st.format(*e, i=ind)).strip() for m, e in zip(marks, (A, B, C)))
                         self.rows(head + "\n".join((a, b, c)), want)
                         self.rows(head + "\n".join((a, ind + "  - 내용 : 추진상황 보고", b, c, ind + "  - 내용 : 추진상황 보고")), want)
+
+    def test_attendance_and_request_lines(self):
+        """일정 끝에 적은 '참석 : 국장님' · '시장님 참석' · '공지 : 참석 요청' 은 묶음 이름도 장소도 아니다"""
+        want = [("석탑 점검", "01-05", "16:30", "미륵사지"), ("시민 간담회", "01-06", "13:00", "시청"), ("용역 보고회", "01-07", "10:00", "상황실")]
+        ev = [("석탑 점검", "1. 5.(화) 16:30", "미륵사지"), ("시민 간담회", "1. 6.(수) 13:00", "시청"), ("용역 보고회", "1. 7.(목) 10:00", "상황실")]
+        notes = ("참석 : 국장님", "참석 : 시장님, 부시장님", "기타 : 협조 사항", "공지 : 참석 요청", "내용 : 사업 추진계획", "시장님 참석", "국장님 참석 예정", "홍보 협조 요청")
+        for marks, body, sub in ((("❶", "❷", "❸"), "일시 : {1}\n장소 : {2}", ""), (("❶", "❷", "❸"), " ◦ 일시 : {1}\n ◦ 장소 : {2}", "   "), (("1.", "2.", "3."), " - 일시 : {1}\n - 장소 : {2}", " - "),
+                                 (("□",) * 3, "○ 일시 : {1}\n○ 장소 : {2}", "  "), (("가.", "나.", "다."), " - 일시 : {1}\n - 장소 : {2}", "  ")):
+            for head in ("", "다음 주 주요 일정\n", "문화유산과\n"):
+                for gap in ("\n", "\n\n"):
+                    for note in notes:
+                        for where in ((0,), (1,), (0, 1, 2)):
+                            text = head + gap.join(marks[k] + " " + ("{0}\n" + body).format(*e) + ("\n" + sub + note if k in where else "") for k, e in enumerate(ev))
+                            for items in self.rows(text, want):
+                                said = [note.split(" : ")[-1] in " ".join(v for _l, v in i["lines"]) for i in items]
+                                self.assertEqual(said, [k in where for k in range(3)], text)
+        items = W.parse_rough_plan("❶ 석탑 점검\n일시 : 1. 5.(화) 16:30\n장소 : 미륵사지\n참석 : 국장님\n\n❷ 시민 간담회\n일시 : 1. 6.(수) 13:00\n장소 : 시청", "", "", "", self.MON)
+        self.assertEqual([e["attend"] for e in W.week_events(items, self.MON)[0]], ["참석", ""])
 
     def test_lettered_lines_with_content(self):
         """'가. 1. 5.(화) 14:00 / 시청 / 위촉식' 아래에 내용 줄을 단 목록 — '나.' 도 따로 된 일정이다"""

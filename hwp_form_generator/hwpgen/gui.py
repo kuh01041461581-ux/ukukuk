@@ -39,16 +39,24 @@ def safe_name(text, default="양식"):
     return s[:60].strip(" .") or default
 
 
-def tmp_hwpx(prefix):
-    """아직 없는 임시 파일 이름(같은 이름을 쓰면 한글이 붙잡고 있는 앞 파일과 부딪힌다)"""
+def tmp_hwpx(prefix, reserve=True):
+    """아직 없는 임시 파일 이름(같은 이름을 쓰면 한글이 붙잡고 있는 앞 파일과 부딪힌다).
+    프로그램이 둘 떠 있어도 같은 이름을 고르지 않게 빈 파일을 만들어 맡아 둔다(reserve=False: 이름만 — 한글이 직접 저장할 파일)"""
     d = os.path.join(tempfile.gettempdir(), "HwpFormGenerator")
     os.makedirs(d, exist_ok=True)
     base = os.path.join(d, "%s_%s" % (safe_name(prefix), datetime.datetime.now().strftime("%H%M%S")))
     path, i = base + ".hwpx", 1
-    while os.path.exists(path):
+    while True:
+        try:
+            if reserve:
+                os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                return path
+            if not os.path.exists(path):
+                return path
+        except FileExistsError:
+            pass
         i += 1
         path = "%s_%d.hwpx" % (base, i)
-    return path
 
 
 def read_text_file(path):
@@ -72,7 +80,7 @@ def to_hwpx(app, path):
     try:
         if not app.bridge.connected:
             app.bridge.connect(launch=False)
-        return app.bridge.convert_to_hwpx(path, tmp_hwpx("convert"))
+        return app.bridge.convert_to_hwpx(path, tmp_hwpx("convert", reserve=False))
     except Exception as e:                               # noqa: BLE001
         write_error_log("convert", e)
         raise ValueError("%s\n\n한글을 열어 둔 상태에서 다시 하시거나, 한글에서 '다른 이름으로 저장 → HWPX' 로 저장한 파일을 고르세요." % e)
@@ -207,9 +215,9 @@ class Output:
                     messagebox.showerror("한글에서 열기", str(e2))
 
     def _insert_chunk(self, ch, prefix, br, keep_section):
-        path = ch.save(tmp_hwpx(prefix))
+        path = tmp_hwpx(prefix)
         try:
-            br.insert_file(path, keep_section=keep_section)
+            br.insert_file(ch.save(path), keep_section=keep_section)
         finally:
             try:
                 os.remove(path)

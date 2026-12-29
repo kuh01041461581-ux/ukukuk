@@ -392,12 +392,15 @@ var WAGE = (function () {
       var p = parsed.people[k]; if (norm(p.name) !== norm(w.name)) return;
       if (w.birth6 && p.birth6 === w.birth6) exact.push(p); else sameName.push(p);
     });
-    var hit = null, status = 'none', msg = '';
-    if (exact.length) { hit = exact.concat(sameName.every(function (p) { return !p.birth6; }) ? sameName : []); status = 'ok'; }   // 생년월일 칸이 없는 시트(산재 등)의 같은 이름도 같이
+    var hit = null, status = 'none', msg = '', bare = sameName.filter(function (p) { return !p.birth6; }), shared = {};
+    if (exact.length) {   // 생년월일 칸이 없는 시트(산재 등)의 같은 이름도 같이. 다만 같은 이름이 또 있으면 누구 것인지 알 수 없으므로 넣지 않고 shared 에 합계만 적는다
+      hit = exact.concat(bare.length === sameName.length ? bare : []); status = 'ok';
+      if (hit.length === exact.length) bare.forEach(function (p) { Object.keys(p.seen || {}).forEach(function (k) { var v = k === 'accident' ? p.accident : p[k][0] + p[k][1]; if (v) shared[k] = (shared[k] || 0) + v; }); });
+    }
     else if (!w.birth6 && sameName.length === 1) { hit = sameName; status = 'nameonly'; msg = '생년월일 없이 이름만으로 찾음'; }
     else if (sameName.length) { status = 'birthdiff'; msg = '이름은 같지만 생년월일이 달라 넣지 않음(' + sameName.map(function (p) { return p.birth6 || '-'; }).join(', ') + ')'; }
     else { msg = '고지서에 없음'; }
-    var ins = { found: !!hit, health: [0, 0], pension: [0, 0], employ: [0, 0], accident: 0, hire: '', sheets: {}, status: status, msg: msg };
+    var ins = { found: !!hit, health: [0, 0], pension: [0, 0], employ: [0, 0], accident: 0, hire: '', sheets: {}, status: status, msg: msg, shared: shared };
     if (hit) hit.forEach(function (p) {
       ins.health[0] += p.health[0]; ins.health[1] += p.health[1]; ins.pension[0] += p.pension[0]; ins.pension[1] += p.pension[1];
       ins.employ[0] += p.employ[0]; ins.employ[1] += p.employ[1]; ins.accident += p.accident;

@@ -7,6 +7,9 @@ const here = path.dirname(fileURLToPath(import.meta.url)), dist = process.env.DI
 const xl = (rows, name) => { const w = X.utils.book_new(); X.utils.book_append_sheet(w, X.utils.aoa_to_sheet(rows), '시트1'); return { name, mimeType: 'application/octet-stream', buffer: X.write(w, { type: 'buffer', bookType: 'xlsx' }) }; };
 const HEAD = ['연번', '소속/직급', '성명', '출장기간', '출장목적'];
 const trips = (rows, name = '9월.xlsx') => xl([HEAD, ...rows.map((r, i) => [i + 1, '문화과 7급', ...r])], name);
+/* 소속까지 줄마다 적는 파일. merge: [[시작 줄, 끝 줄]] 은 성명 칸을 위아래로 합친 것(0부터) */
+const free = (rows, merge = []) => { const w = X.utils.book_new(), s = X.utils.aoa_to_sheet([HEAD, ...rows.map((r, i) => [i + 1, ...r])]); s['!merges'] = merge.map(([a, z]) => ({ s: { r: a + 1, c: 2 }, e: { r: z + 1, c: 2 } })); X.utils.book_append_sheet(w, s, '시트1'); return { name: '9월.xlsx', mimeType: 'application/octet-stream', buffer: X.write(w, { type: 'buffer', bookType: 'xlsx' }) }; };
+const on = (d, a = '09:00', z = '14:00') => `2026-09-${d} ${a} ~ 2026-09-${d} ${z}`;
 let bad = 0; const eq = (n, a, e) => { const ok = JSON.stringify(a) === JSON.stringify(e); if (!ok) bad++; console.log(ok ? 'ok ' : 'NG ', n, ok ? '' : JSON.stringify(a) + ' ≠ ' + JSON.stringify(e)); };
 const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Seoul', acceptDownloads: true });
 async function open() {
@@ -45,9 +48,21 @@ await Promise.all([
     await t.f.locator('#searchBox').fill('박하나'); await t.f.locator('#toggleAll').click(); await t.f.locator('#searchBox').fill(''); eq('찾은 사람만 바뀐다', [(await t.row('홍길동')).on, (await t.row('김영희')).on], [true, false]); }),
   run('기준 입력', async () => { const t = await open(); await t.put('#fileInput', trips(Array.from({ length: 20 }, (_, i) => ['홍길동(h1)', `2026-09-${String(i + 1).padStart(2, '0')} 09:00 ~ 2026-09-${String(i + 1).padStart(2, '0')} 14:00`, '점검'])));
     const set = async v => { await t.f.evaluate(v => { const r = document.getElementById('ruleMonthlyCap'); r.value = v; r.dispatchEvent(new Event('change', { bubbles: true })); }, v); await t.p.waitForTimeout(150); return [(await t.row('홍길동')).amt, await t.f.locator('#ruleMonthlyCap').inputValue()]; };
-    eq('30만원을 넘기면 칸에도 30만원', await set('500000'), [300000, '300000']); eq('한도 칸을 비우면 기본 14만원', await set(''), [140000, '140000']); }),
+    eq('30만원을 넘기면 칸에도 30만원', await set('500000'), [300000, '300,000']); eq('한도 칸을 비우면 기본 14만원', await set(''), [140000, '140,000']); }),
   run('못 읽은 줄', async () => { const t = await open(); await t.put('#fileInput', trips([...A, ['최두리(c1)', '9월 5일 오후', '점검'], ['정세종(j1)', '2026-09-05(토) 13:00 ~ 18:00', '점검']]));
     eq('끝 날짜가 없는 표기도 읽는다', (await t.row('정세종') || {}).amt, 20000); eq('못 읽은 줄을 알려 준다', /최두리/.test(await t.f.locator('body').innerText()), true); }),
+  run('성명을 적는 여러 모양', async () => { const t = await open(), who = ['박 하나', '최두리 주무관', '김영희\n문화유산과', '홍길동(h1)\n문화유산과', 'John Kim', '남궁 민', '황보 석', '7급 오나라', '이몽룡(행정7급)', '성춘향(행정7급)', '독고영재(dokgo)', '김태군'];
+    await t.put('#fileInput', free([...who.map(n => ['문화유산과 7급', n, on('01'), '점검']), ['문화유산과 7급', '윤슬기 외 1명', on('02'), '점검'], ['문화유산과 7급', '', on('03'), '점검'], ['', '합계', '14건', '']]));
+    const names = await t.f.evaluate(() => [...document.querySelectorAll('#empTableBody tr[data-id]')].map(r => r.querySelector('.who b').textContent + ' ' + r.querySelector('[data-amt]').textContent));
+    eq('빠지는 사람이 없고 이름만 남는다', names, ['박하나', '최두리', '김영희', '홍길동', 'John Kim', '남궁민', '황보석', '오나라', '이몽룡', '성춘향', '독고영재', '김태군'].map(n => n + ' 20,000'));
+    const say = await t.f.locator('#checks').innerText(); eq('누구인지 모르는 줄은 알려 준다', [/윤슬기 외 1명/.test(say), /성명이 빈/.test(say), /합계/.test(say)], [true, true, false]); }),
+  run('성명 칸을 합친 파일', async () => { const t = await open(); await t.put('#fileInput', free([['문화유산과 7급', '홍길동', on('01'), '점검'], ['문화유산과 7급', '', on('02'), '점검'], ['문화유산과 7급', '', on('03'), '점검'], ['문화유산과 8급', '김영희', on('01'), '점검']], [[0, 2]]));
+    eq('합친 칸의 아랫줄도 같은 사람', [(await t.row('홍길동')).amt, (await t.row('김영희')).amt, await t.f.locator('#checks').innerText()], [60000, 20000, '']); }),
+  run('이름은 같고 소속이 다른 사람', async () => { const t = await open(), F = free([['문화유산과 행정7급', '김민수', on('01'), '점검'], ['문화유산과 행정7급', '김민수', on('02'), '점검'], ['건설과 시설8급', '김민수', on('01'), '측량'], ['건설과 시설8급', '김민수', on('03'), '측량'], ['', '김영희', on('01'), '점검'], ['문화유산과 8급', '김영희', on('02'), '점검']]);
+    const all = () => t.f.evaluate(() => [...document.querySelectorAll('#empTableBody tr[data-id]')].map(r => r.querySelector('.who').innerText.replace(/\s+/g, ' ') + ' ' + r.querySelector('[data-amt]').textContent));
+    await t.put('#fileInput', F); eq('두 사람으로 나눈다', await all(), ['김민수 문화유산과 행정7급 40,000', '김민수 건설과 시설8급 40,000', '김영희 문화유산과 8급 40,000']); eq('나누었다고 알린다', /김민수/.test(await t.f.locator('#checks').innerText()), true);
+    await t.f.locator('#checks [data-join]').click(); await t.p.waitForTimeout(200); eq('한 사람이면 합칠 수 있다', await all(), ['김민수 문화유산과 행정7급 60,000', '김영희 문화유산과 8급 40,000']);
+    await t.put('#fileInput', F); eq('같은 파일을 다시 넣어도 합친 채로', (await all()).length, 2); await t.f.locator('#checks [data-split]').click(); await t.p.waitForTimeout(200); eq('다시 나눌 수 있다', (await all()).length, 3); }),
   run('같은 이름', async () => { const t = await open(); await t.put('#fileInput', trips([['김민수(a)', '2026-09-01 09:00 ~ 2026-09-01 14:00', '점검'], ['김민수(b)', '2026-09-02 09:00 ~ 2026-09-02 14:00', '점검']])); await t.put('#orderFileInput', xl([['연번', '성명', '은행명', '계좌번호'], [1, '김민수', '농협', '1']], '목록.xlsx'));
     eq('같은 이름을 알려 준다', /같은 이름/.test(await t.f.locator('#step2').innerText()), true); }),
   run('같은 날 여러 건', async () => { const t = await open(), d = (n, day, ...hs) => hs.map(h => { const [a, z] = h.split('-'); return [n, `2026-09-0${day} ${a} ~ 2026-09-0${day} ${z}`, '점검']; });

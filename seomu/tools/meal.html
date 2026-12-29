@@ -49,7 +49,7 @@
       <colgroup><col style="width:44px"><col><col style="width:110px"><col style="width:130px"><col style="width:44px"></colgroup>
       <thead><tr><th>연번</th><th>급식처</th><th class="n">인원(명)</th><th class="n">지급액(원)</th><th></th></tr></thead>
       <tbody id="vendorBody"></tbody></table></div>
-    <div class="under"><button type="button" class="btn outline sm" id="addVendorBtn">급식처 추가</button><label class="price">한 끼 단가 <input type="number" id="unitPrice" value="9000" min="100" step="100"> 원</label></div>
+    <div class="under"><button type="button" class="btn outline sm" id="addVendorBtn">급식처 추가</button><label class="price">한 끼 단가 <input type="text" inputmode="numeric" autocomplete="off" data-won id="unitPrice" value="9000" min="100" step="100"> 원</label></div>
     <div class="used" id="used"><div class="prog"><i></i></div><p id="usedSay"></p></div>
     <datalist id="vendorNames"></datalist>
   </div>
@@ -90,6 +90,8 @@ const state = {
   vendors: [{name:'', count:0}],
   templateEmployees: null, // 지난달 엑셀에서 읽은 직원 명단(순서 포함)
   left: new Set(),         // 그 명단에서 뺀 사람(전출 등)
+  joined: new Set(),       // 부서가 달라도 한 사람으로 합치기로 한 이름
+  book: null,              // 지금 넣은 초과근무 엑셀 (사람을 합치거나 나눌 때 다시 읽는다)
   masterEmployees: [],     // 상세내역 시트에 실제로 적을 명단
 };
 
@@ -101,6 +103,7 @@ async function handleFile(file){
   let wb; try{ wb = await openBook(file); }catch(err){ return cannotOpen(file, err); }
   const why = parseOvertimeWorkbook(wb);
   if (why) return alert(`"${file.name}"\n${why}`);
+  state.book = wb;
   seomuChip($('fileChip'), file.name, `${state.month}월, ${won(state.records.length)}건`, ()=>{ Object.assign(state, {records:[], allEmployees:[], mealQualify:{}, year:null, month:null, maxMealCount:0}); updateMasterEmployees(); seomuChip($('fileChip'), ''); show(false); });
   show(true); renderAll();
 }
@@ -167,7 +170,7 @@ function updateMasterEmployees(){
 }
 
 /* 엑셀 시간 칸(하루의 비율 숫자)을 "19:30" 글자로 */
-function clockText(v){ if(typeof v!=='number') return v; const m = Math.floor((v%1)*1440+0.01); return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+function clockText(v){ if(typeof v!=='number') return v; const m = parseTimeMinutes(v); return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
 /* 열 제목: 띄어쓰기·줄바꿈("성  명")을 무시하고, 이름·근무일 같은 다른 말도 알아본다 */
 const MEAL_ALIAS = {'이름':'성명','근무일':'근무일자','일자':'근무일자','날짜':'근무일자','구분':'휴일구분','휴일여부':'휴일구분','퇴근시간(실제)':'퇴근(실제)','실제퇴근':'퇴근(실제)','퇴근시간':'퇴근(실제)','출근시간(실제)':'출근(실제)','실제출근':'출근(실제)','출근시간':'출근(실제)','No':'No.','소속':'부서'};
 /* "홍 길 동" 과 "홍길동" 을 같은 사람으로 */
@@ -187,7 +190,7 @@ function parseDate(v){
   return null;
 }
 function parseTimeMinutes(v){
-  if (typeof v === 'number'){ const frac = v % 1; return Math.floor(frac*24*60 + 0.01); }
+  if (typeof v === 'number') return v >= 100 && v <= 2400 && v%1 === 0 && v%100 < 60 ? Math.floor(v/100)*60 + v%100 : Math.floor((v%1)*24*60 + 0.01); // 2010 은 20:10, 0.8125 는 19:30
   const s = String(v).trim();
   const pm = /오후|PM/i.test(s), am = /오전|AM/i.test(s), hour = h => pm && h < 12 ? h+12 : am && h === 12 ? 0 : h; // 오후 6:30
   const mm = s.match(/(?:^|[^\d])(\d{1,2}):(\d{2})/); // "2026-09-01 19:30" 도 읽는다
@@ -225,10 +228,10 @@ function parseOvertimeWorkbook(wb){
   };
   if (col.checkout < 0) return "'퇴근(실제)' 열을 찾지 못했습니다. 실제 퇴근 시각이 있어야 급식 대상을 가려낼 수 있습니다.";
 
-  const at = (r, i) => i > -1 ? r[i] : '', all = []; let noDate = 0;
+  const at = (r, i) => i > -1 ? r[i] : '', all = []; let noDate = 0, noName = 0;
   rows.slice(headerRowIdx+1).forEach(r => {
     const name = seomuNameText(at(r, col.name)), d = name && parseDate(at(r, col.date));
-    if (!d){ if (name && String(at(r, col.date)).trim()) noDate++; return; }
+    if (!d){ if (name && String(at(r, col.date)).trim()) noDate++; else if (!name && parseDate(at(r, col.date))) noName++; return; }
     all.push({ no: at(r, col.no), y:d.y, m:d.m, d:d.d, dateStr: `${d.y}-${pad(d.m)}-${pad(d.d)}`,
       dept: at(r, col.dept), rank: at(r, col.rank), name, holiday: String(at(r, col.holiday)).trim(),
       checkin: at(r, col.checkin), checkout: at(r, col.checkout), checkoutMin: parseTimeMinutes(at(r, col.checkout)),
@@ -241,6 +244,14 @@ function parseOvertimeWorkbook(wb){
   const months = Object.keys(freq).sort((a,b)=>freq[b]-freq[a]), [year, month] = months[0].split('-').map(Number);
   const records = all.filter(r => r.y===year && r.m===month);
   const notes = months.slice(1).map(k => `${+k.split('-')[1]}월 기록 ${freq[k]}건은 ${month}월 정산에서 뺐습니다.`);
+
+  // 이름이 같아도 부서가 다르면 다른 사람이다. 이름 뒤에 부서를 붙여 따로 센다(who). 초과근무 내역에는 적힌 이름 그대로 나간다
+  const flat = s => String(s||'').replace(/\s+/g,''), deptOf = {}; records.forEach(r => { const k = flat(r.dept); if (k) (deptOf[r.name] = deptOf[r.name] || new Set()).add(k); });
+  const twin = Object.keys(deptOf).filter(n => deptOf[n].size > 1), apart = twin.filter(n => !state.joined.has(n)), joined = twin.filter(n => state.joined.has(n));
+  records.forEach(r => { r.who = apart.includes(r.name) ? `${r.name}(${flat(r.dept) || '부서 없음'})` : r.name; });
+  const each = (a, k, say) => a.map(n => `${esc(n)} <button type="button" class="link" data-${k}="${esc(n)}">${say}</button>`).join(', ');
+  if (apart.length) notes.push({html:`이름은 같고 부서가 달라 다른 사람으로 나누었습니다. ${each(apart, 'join', '한 사람으로 합치기')}`});
+  if (joined.length) notes.push({html:`부서가 다른 기록을 한 사람으로 합쳤습니다. ${each(joined, 'split', '다시 나누기')}`});
 
   const WEEKDAY_MEAL_MIN = 19*60 + 30, HOLIDAY_MEAL_MIN_WORK = 60, mealQualify = {}, rawHolidaySet = new Set();
   let noOut = 0;
@@ -255,16 +266,17 @@ function parseOvertimeWorkbook(wb){
       ok = co!==null && (co >= WEEKDAY_MEAL_MIN || (ci!==null && co < ci));
     }
     if (co===null) noOut++;
-    if (ok) (mealQualify[rec.name] = mealQualify[rec.name] || new Set()).add(rec.dateStr);
+    if (ok) (mealQualify[rec.who] = mealQualify[rec.who] || new Set()).add(rec.dateStr);
   });
   if (noDate) notes.push(`날짜를 읽지 못해 뺀 기록이 ${noDate}건 있습니다. 근무일자를 2026-09-01처럼 적어 주세요.`);
-  const rankOf = {}; records.forEach(r => { const k = String(r.rank||'').trim(); if (k) (rankOf[r.name] = rankOf[r.name] || new Set()).add(k); });
+  if (noName) notes.push(`성명이 비어 있어 뺀 기록이 ${noName}건 있습니다. 파일에서 성명을 적고 다시 넣어 주세요.`);
+  const rankOf = {}; records.forEach(r => { const k = String(r.rank||'').trim(); if (k) (rankOf[r.who] = rankOf[r.who] || new Set()).add(k); });
   const twins = Object.keys(rankOf).filter(n => rankOf[n].size > 1);
   if (twins.length) notes.push(`이름은 같은데 직급이 다른 기록이 있습니다: ${twins.map(n => `${n}(${[...rankOf[n]].join(', ')})`).join(', ')}. 같은 이름은 한 사람으로 계산합니다.`);
   if (noOut) notes.push(`퇴근 시각이 없는 기록이 ${noOut}건 있습니다. 평일이면 급식 대상에서 빠집니다.`);
 
   Object.assign(state, { records, mealQualify, rawHolidaySet, year, month, notes, daysInMonth: new Date(year, month, 0).getDate(),
-    allEmployees: [...new Set(records.map(r => r.name))], maxMealCount: Object.values(mealQualify).reduce((a,s)=>a+s.size, 0) });
+    allEmployees: [...new Set(records.map(r => r.who))], maxMealCount: Object.values(mealQualify).reduce((a,s)=>a+s.size, 0) });
   updateMasterEmployees();
   return '';
 }
@@ -346,8 +358,9 @@ const unitPrice = () => +$('unitPrice').value > 0 ? Math.round(+$('unitPrice').v
 function renderPreview(){
   const picked = allocateMealSlots(currentVendorTotal()), cell = (k,v,c) => `<div${c?` class="${c}"`:''}><dt>${k}</dt><dd>${v}</dd></div>`;
   $('statsRow').innerHTML = cell('정산할 달', `${state.year}년 ${state.month}월`) + cell('급식 대상', won(state.maxMealCount)+'끼','main') + cell('직원', state.masterEmployees.length+'명') + cell('초과근무 기록', won(state.records.length)+'건');
-  $('notes').innerHTML = state.notes.length ? `<div class="callout warn" style="margin:0 0 14px">${state.notes.map(esc).join('<br>')}</div>` : '';
-  let html = `<table style="width:${146+state.daysInMonth*26}px"><colgroup><col style="width:34px"><col style="width:78px"><col style="width:34px">${'<col style="width:26px">'.repeat(state.daysInMonth)}</colgroup><thead><tr><th>연번</th><th>성명</th><th>계</th>`;
+  $('notes').innerHTML = state.notes.length ? `<div class="callout warn" style="margin:0 0 14px">${state.notes.map(n => n.html || esc(n)).join('<br>')}</div>` : '';
+  const nameW = state.masterEmployees.some(n => n.includes('(')) ? 112 : 78;
+  let html = `<table style="width:${68+nameW+state.daysInMonth*26}px"><colgroup><col style="width:34px"><col style="width:${nameW}px"><col style="width:34px">${'<col style="width:26px">'.repeat(state.daysInMonth)}</colgroup><thead><tr><th>연번</th><th>성명</th><th>계</th>`;
   for (let d=1; d<=state.daysInMonth; d++) html += `<th class="${isRedDay(d)?'sun':isBlueDay(d)?'sat':''}">${d}</th>`;
   html += '</tr></thead><tbody>';
   state.masterEmployees.forEach((emp, i) => {
@@ -360,6 +373,11 @@ function renderPreview(){
   $('previewWrap').innerHTML = html + '</tbody></table>';
 }
 
+$('notes').addEventListener('click', e=>{
+  const b = e.target.closest('[data-join],[data-split]'); if (!b) return;
+  if (b.dataset.join) state.joined.add(b.dataset.join); else state.joined.delete(b.dataset.split);
+  parseOvertimeWorkbook(state.book); renderAll();
+});
 $('previewWrap').addEventListener('click', e=>{ const b = e.target.closest('[data-out]'); if (!b) return; state.left.add(b.dataset.out); updateMasterEmployees(); renderPreview(); seomuToast(`${b.dataset.out} 님을 명단에서 뺐습니다. 지난달 엑셀을 다시 넣으면 돌아옵니다.`); });
 
 /* ---------- 급식처 ---------- */
@@ -383,7 +401,7 @@ function updateTotalBar(){
   $('vendorBody').querySelectorAll('.vendor-amount').forEach((td,i)=>{ td.textContent = won((state.vendors[i].count||0)*p); });
   $('used').classList.toggle('over', left<0); $('used').querySelector('.prog').classList.toggle('bad', left<0);
   $('used').querySelector('i').style.width = state.maxMealCount ? Math.min(100, n/state.maxMealCount*100)+'%' : '0';
-  $('usedSay').textContent = left<0 ? `급식 대상은 ${won(state.maxMealCount)}끼인데 ${won(n)}명을 적었습니다. ${won(-left)}명을 줄여 주세요.` : `급식 대상 ${won(state.maxMealCount)}끼 가운데 ${won(n)}끼를 적었습니다. ${won(left)}끼가 남습니다.`;
+  $('usedSay').textContent = left<0 ? `급식 대상은 ${won(state.maxMealCount)}끼인데 ${won(n)}명을 적었습니다. ${won(-left)}명을 줄여 주세요.` : !left ? `급식 대상 ${won(n)}끼를 모두 적었습니다.` : `급식 대상 ${won(state.maxMealCount)}끼 가운데 ${won(n)}끼를 적었습니다. ${won(left)}끼가 남습니다.`;
   $('outSay').textContent = n ? `${state.vendors.filter(v=>v.count>0).length}곳, ${won(n)}명, ${won(n*p)}원` : '급식처와 인원을 적으면 내려받을 수 있습니다.';
   $('generateBtn').disabled = !n;
 }
@@ -532,7 +550,8 @@ async function buildWorkbook(vendors){
   const totalCol = lastDayCol + 1, checkCol = totalCol + 1;
 
   ws2.getColumn(1).width = 3.76;
-  ws2.getColumn(2).width = 8.5;
+  const longest = Math.max(4, ...state.masterEmployees.map(n => n.length)); // "김민수(문화유산과)"처럼 부서가 붙은 이름도 잘리지 않게
+  ws2.getColumn(2).width = longest > 4 ? longest*1.75+1 : 8.5;
   ws2.getColumn(3).width = 5.2;
   for (let c=firstDayCol; c<=lastDayCol; c++) ws2.getColumn(c).width = 3.3;
   ws2.getColumn(totalCol).width = 5.2;

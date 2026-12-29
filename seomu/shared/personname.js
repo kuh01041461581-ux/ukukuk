@@ -44,10 +44,10 @@ function seomuPersonInLine(line, knownOrgs) {
   if (seomuLooksLikePerson(line, knownOrgs)) return seomuNormName(line);
   var s = seomuNormName(String(line).replace(/^\s*\d+\s*[.)]\s*/, '').replace(/[.。]\s*$/, ''))
     .replace(/(^|\s)[가-힣](?:\s+[가-힣]){1,3}(?=\s|$)/, function (m) { return ' ' + m.replace(/\s+/g, ''); }) /* 김 철 수 팀장 */
-    .replace(/(^|\s)([가-힣])\s+([가-힣]{2})(?=\s|$)/, function (m, a, b, c) { return SEOMU_TITLES.indexOf(c) >= 0 ? m : a + b + c; }); /* 홍 길동 주무관 */
+    .replace(/(^|\s)([가-힣]|남궁|황보|제갈|선우|독고|사공|서문|동방)\s+([가-힣]{1,2})(?=\s|$)/, function (m, a, b, c) { return SEOMU_TITLES.indexOf(c) >= 0 || (b + c).length < 3 ? m : a + b + c; }); /* 홍 길동 주무관, 남궁 민 */
   var toks = s.trim().split(/\s+/), who = '';
   for (var i = 0; i < toks.length; i++) {
-    if (SEOMU_TITLES.indexOf(toks[i]) >= 0 || (toks[i].length > 2 && SEOMU_TITLE_TAIL.test(toks[i]) && toks.length > 1)) continue;
+    if (SEOMU_TITLES.indexOf(toks[i]) >= 0 || ((toks[i].length > 2 || /^\d급$/.test(toks[i])) && SEOMU_TITLE_TAIL.test(toks[i]) && toks.length > 1)) continue;
     if (who || !seomuLooksLikePerson(toks[i], knownOrgs)) return '';
     who = toks[i];
   }

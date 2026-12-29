@@ -25,6 +25,7 @@
 .dow{display:flex;gap:4px;} .dow label{position:relative;cursor:pointer;} .dow input{position:absolute;opacity:0;inset:0;}
 .dow span{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid var(--u-border2);border-radius:50%;background:var(--u-card);font-size:13.5px;color:var(--u-text2);} .dow label:hover span{border-color:var(--u-text3);}
 .dow input:checked + span{border-color:var(--u-primary);background:var(--u-primary);color:var(--u-on);font-weight:600;} .dow input:focus-visible + span{outline:2px solid var(--u-primary);outline-offset:2px;}
+.fields .pair{display:flex;gap:14px 16px;width:auto;max-width:100%;} .pair > .field{flex:0 1 var(--w);}
 .closedbox{display:flex;flex-wrap:wrap;gap:18px 36px;} .closedbox > div:last-child{flex:1 1 270px;display:flex;flex-direction:column;gap:14px;}
 .val{height:34px;font-size:15.5px;font-weight:600;line-height:34px;font-variant-numeric:tabular-nums;}
 /* 급여 확정표 */
@@ -37,12 +38,16 @@
 #fixT tr.fx td[data-b]:not([data-b=net]){cursor:pointer;} #fixT tr.fx td[data-b]:not([data-b=net]):hover{background:var(--u-tint);}
 #fixT .net{font-weight:600;color:var(--u-primary);} #fixT td.ed{font-weight:600;color:var(--u-warn);}
 #fixT tr.dt > td{padding:0;background:var(--u-sub);}
-.dt-body{position:sticky;left:0;display:flex;flex-wrap:wrap;gap:20px 28px;width:100cqw;padding:16px 16px 20px;}
-.dt-body h4{margin:0 0 6px;font-size:13px;} .calbox{flex:none;width:298px;}
-.adj{flex:none;width:min(100%,410px);} .adj .g{display:grid;grid-template-columns:repeat(2,196px);gap:0 18px;} .adj h4{grid-column:1/-1;margin:10px 0 2px;} .adj .g > h4:first-child{margin-top:0;}
+/* 펼친 자리: 넓으면 달력, 고칠 값, 근거가 나란히. 좁아지면 근거가 달력 밑으로, 더 좁으면 달력 옆으로 간다 */
+.dt-body{position:sticky;left:0;display:grid;grid-template-columns:298px 410px minmax(0,1fr);align-items:start;gap:20px 28px;width:100cqw;padding:16px 16px 20px;}
+@container (max-width:1070px){.dt-body{grid-template-columns:298px minmax(0,1fr);grid-template-rows:auto 1fr;} .dt-body > .adj{grid-area:1/2/3/3;} .dt-body > .why{grid-area:2/1;}}
+@container (max-width:767px){.tbl.more .dt-body{padding-right:52px;} .dt-body > .adj{grid-area:2/1/3/3;} .dt-body > .why{grid-area:1/2;}}
+@container (max-width:560px){.dt-body{grid-template-columns:minmax(0,1fr);} .dt-body > :is(.adj,.why){grid-area:auto;}}
+.dt-body h4{margin:0 0 6px;font-size:13px;} .calbox{width:298px;}
+.adj{width:min(100%,410px);} .adj .g{display:grid;grid-template-columns:repeat(2,196px);gap:0 18px;} .adj h4{grid-column:1/-1;margin:10px 0 2px;} .adj .g > h4:first-child{margin-top:0;}
 .adj .ap{display:flex;align-items:center;justify-content:space-between;gap:8px;height:34px;font-size:13px;color:var(--u-text2);} .tbl .adj input{width:102px;height:28px;border-color:var(--u-border2);background:var(--u-card);text-align:right;} .tbl .adj input.ed{border-color:var(--u-warn);color:var(--u-warn);font-weight:600;}
 .adj .foot{display:flex;align-items:center;gap:10px;height:34px;margin-top:8px;font-size:13px;color:var(--u-text2);}
-.why{flex:1 1 290px;min-width:0;font-size:13px;line-height:1.65;} .why ul{margin:0;padding:0;list-style:none;} .why li{padding:3px 0;color:var(--u-text2);} .why li b:first-child{display:block;font-weight:600;color:var(--u-text);} .why b{color:var(--u-text);}
+.why{min-width:0;font-size:13px;line-height:1.65;} .why ul{margin:0;padding:0;list-style:none;} .why li{padding:3px 0;color:var(--u-text2);} .why li b:first-child{display:block;font-weight:600;color:var(--u-text);} .why b{color:var(--u-text);}
 @media (max-width:560px){.adj .g{grid-template-columns:196px;}}
 /* 스캔 대조 */
 .thumb{width:56px;border:1px solid var(--u-border);border-radius:4px;display:block;} #scanT td{vertical-align:top;line-height:1.65;} #scanT select{height:32px;border-color:var(--u-border2);background-color:var(--u-card);}
@@ -58,7 +63,7 @@
 .previewbox{overflow:auto;max-height:70vh;padding:16px;border:1px solid var(--u-border);border-radius:var(--u-r-card);background:var(--u-press);} .previewbox .paper{zoom:.62;margin:0 auto 16px;box-shadow:0 2px 12px rgba(0,0,0,.18);}
 @media (max-width:960px){.steps .st{display:none;}}
 #printRoot{display:none;}
-.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
+.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
 .paper:last-child{page-break-after:auto;break-after:auto;}
 .paper table{border-collapse:collapse;width:100%;}
 .paper th,.paper td{border:1px solid #000;padding:3px 4px;text-align:center;vertical-align:middle;font-weight:normal;}
@@ -119,7 +124,7 @@
     <div class="sec-b">
       <div class="fields">
         <div class="field" style="--w:156px"><label for="ym">지급하는 달</label><input type="month" id="ym"></div>
-        <div class="field" style="--w:130px"><label for="hourly" id="hourlyLabel">시급(원)</label><input type="number" id="hourly" min="0" step="10"></div>
+        <div class="field" style="--w:130px"><label for="hourly" id="hourlyLabel">시급(원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="hourly" min="0" step="10"></div>
         <div class="field" style="--w:130px"><label for="hpd">하루 근무시간</label><input type="number" id="hpd" min="1" max="12" step="0.5"></div>
         <div class="field" style="--w:120px"><span class="lab">하루 단가</span><span class="val" id="dayRate"></span></div>
         <div class="field" style="--w:170px"><label for="taxPct">소득세 떼는 비율</label><select id="taxPct"><option value="100">간이세액표 그대로</option><option value="80">80%만</option><option value="120">120%</option></select></div>
@@ -146,8 +151,8 @@
       <div class="fields">
         <div class="field" style="--w:210px"><label for="leaveMode">매달 생기는 연차(월차)</label><select id="leaveMode"><option value="pay">그 달 수당으로 지급</option><option value="accrue">모아 두고 쉴 때 쓰기</option></select></div>
         <div class="field" style="--w:140px"><label for="sickPaidDays">유급 병가(1년, 일)</label><input type="number" id="sickPaidDays" min="0" step="1"></div>
-        <div class="field" style="--w:140px"><label for="snackPerDay">간식비(하루, 원)</label><input type="number" id="snackPerDay" min="0" step="100"></div>
-        <div class="field" style="--w:140px"><label for="transportPerDay">교통비(하루, 원)</label><input type="number" id="transportPerDay" min="0" step="100"></div>
+        <div class="field" style="--w:140px"><label for="snackPerDay">간식비(하루, 원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="snackPerDay" min="0" step="100"></div>
+        <div class="field" style="--w:140px"><label for="transportPerDay">교통비(하루, 원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="transportPerDay" min="0" step="100"></div>
       </div>
       <div class="row" style="margin-top:12px;gap:8px 22px">
         <label class="chk"><input type="checkbox" id="snackTaxFree"><span>간식비 비과세(월 20만원까지)</span></label>
@@ -168,10 +173,10 @@
       <div class="field" style="--w:240px"><label for="site">현장(사업) 이름</label><input type="text" id="site" placeholder="예: 익산 구 춘포역사"></div>
       <div class="field" style="--w:150px"><label for="org">기관</label><input type="text" id="org" placeholder="예: 익산시청"></div>
       <div class="field" style="--w:150px"><label for="dept">부서</label><input type="text" id="dept" placeholder="예: 문화유산과"></div>
-      <div class="field" style="--w:150px"><label for="staffTitle">담당자 직책</label><input type="text" id="staffTitle" placeholder="예: 주무관"></div>
-      <div class="field" style="--w:120px"><label for="staffName">담당자 성명</label><input type="text" id="staffName"></div>
-      <div class="field" style="--w:180px"><label for="confTitle">확인자 직책</label><input type="text" id="confTitle" placeholder="예: 문화유산보존계장"></div>
-      <div class="field" style="--w:120px"><label for="confName">확인자 성명</label><input type="text" id="confName"></div>
+      <div class="pair"><div class="field" style="--w:150px"><label for="staffTitle">담당자 직책</label><input type="text" id="staffTitle" placeholder="예: 주무관"></div>
+      <div class="field" style="--w:120px"><label for="staffName">담당자 성명</label><input type="text" id="staffName"></div></div>
+      <div class="pair"><div class="field" style="--w:180px"><label for="confTitle">확인자 직책</label><input type="text" id="confTitle" placeholder="예: 문화유산보존계장"></div>
+      <div class="field" style="--w:120px"><label for="confName">확인자 성명</label><input type="text" id="confName"></div></div>
     </div></div>
   </section>
 
@@ -371,12 +376,14 @@ document.addEventListener('focusout',function(){setTimeout(function(){if(late.le
 /* 그 달에만 맞는 값(직접 고친 금액, 소득세, 추가근무, 보험료)은 달마다 따로 둔다 */
 var MONTHLY={ovr:{},tax:null,extraHours:0,insO:{}};
 function setMonth(v){
-  var p=WAGE.parseYm(v);if(!p||p.y<2000||p.m<1||p.m>12||v===S.ym)return;
+  var p=WAGE.parseYm(v),was=S.ym,left=[];if(!p||p.y<2000||p.m<1||p.m>12||v===S.ym)return;
   workers.forEach(function(w){
+    if(!w.saved[v]&&(w.tax!=null||w.extraHours||Object.keys(w.ovr).length||Object.keys(w.insO).length))left.push(w.name);
     var old={},next=w.saved[v]||clone(MONTHLY);Object.keys(MONTHLY).forEach(function(k){old[k]=w[k];w[k]=next[k];});
     w.saved[S.ym]=old;w._pick=null;
   });
   S.ym=v;scans.forEach(stampScan);assignScans();applyScans();
+  if(left.length)seomuToast(some(left)+': '+ymParts(was).m+'월에 직접 적은 금액이나 명부의 소득세는 '+ymParts(was).m+'월에만 씁니다. '+p.m+'월은 자동으로 계산합니다.');
 }
 function initSettings(){
   var on=function(id,ev,fn){$('#'+id).addEventListener(ev,function(){fn($('#'+id));saveS();refresh();});};
@@ -416,13 +423,14 @@ function syncHourly(){
 }
 
 /* ---------- 2. 근로자 명부 ---------- */
+var HIRE_TIP='4대보험 고지서에 적힌 취득일입니다. 다르면 고쳐 주세요.';
 function newWorker(o){return Object.assign({id:uid++,name:'',birth6:'',birth8:'',bank:'',account:'',kind:'weekday',dow:[],hire:'',end:'',fam:1,kids:0,note:'',leaveBefore:0,sickUsedBefore:0,codes:{},off:[],on:[],saved:{},ins:null,open:false},clone(MONTHLY),o||{});}
 function renderRoster(){
   var F=function(w,f,type,v,more){return '<td><input type="'+type+'" data-w="'+w.id+'" data-f="'+f+'" value="'+esc(v)+'"'+(more||'')+'></td>';};
   paint($('#rosterT tbody'),workers.map(function(w){
     return '<tr data-w="'+w.id+'">'+F(w,'name','text',w.name)+F(w,'birth','text',w.birth8||w.birth6,' placeholder="1951-02-03"')+F(w,'bank','text',w.bank)+F(w,'account','text',w.account)
       +'<td><select data-w="'+w.id+'" data-f="kind">'+Object.keys(KIND).map(function(k){return '<option value="'+k+'"'+(w.kind===k?' selected':'')+'>'+KIND[k]+'</option>';}).join('')+'</select></td>'
-      +F(w,'fam','number',w.fam||1,' min="1" max="20"')+F(w,'kids','number',w.kids||0,' min="0" max="20"')+F(w,'hire','date',w.hire)+F(w,'end','date',w.end)
+      +F(w,'fam','number',w.fam||1,' min="1" max="20"')+F(w,'kids','number',w.kids||0,' min="0" max="20"')+F(w,'hire','date',w.hire,w.hireIns?' title="'+HIRE_TIP+'"':'')+F(w,'end','date',w.end)
       +'<td><button class="icon-btn danger" type="button" data-del="'+w.id+'" title="'+esc(w.name||'이 줄')+' 빼기" aria-label="빼기"><svg class="ic" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></td></tr>'
       +(w.kind==='custom'?'<tr data-w="'+w.id+'"><td colspan="10"><div class="row" style="padding:2px 6px"><span class="muted">'+esc(w.name||'이 근로자')+' 근무 요일</span><div class="dow">'+DOWK.map(function(t,d){return '<label><input type="checkbox" data-w="'+w.id+'" data-wd="'+d+'"'+(w.dow.indexOf(d)>=0?' checked':'')+'><span>'+t+'</span></label>';}).join('')+'</div></div></td></tr>':'');
   }).join(''),true);
@@ -434,7 +442,7 @@ $('#rosterT').addEventListener('input',function(e){
   else if(f==='birth'){var r=WAGE.parseRrn(v);w.birth6=r.birth6;w.birth8=r.birth8;rematch(w);}
   else if(f==='name'){w.name=v.trim();rematch(w);assignScans();}
   else if(f==='kind'){w.kind=v;if(v==='custom'&&!w.dow.length)w.dow=[1,2,3,4,5];renderRoster();}
-  else if(f==='hire'||f==='end')w[f]=v&&+v.slice(0,4)>=1950?v:'';
+  else if(f==='hire'||f==='end'){w[f]=v&&+v.slice(0,4)>=1950?v:'';if(f==='hire')w.hireIns=false;}
   else if(f==='fam'||f==='kids')w[f]=Math.max(f==='fam'?1:0,Math.floor(+v||0));
   else w[f]=v;
   refresh();
@@ -477,7 +485,7 @@ async function putRoster(list){
   var pool=workers.slice(),next=rows.map(function(x){
     var r=x[0],c=x[1],alone=rows.filter(function(y){return y[0].name===r.name;}).length===1,o=samePerson(r,pool,alone);if(!o)return newWorker(Object.assign({},r,r.tax==null?{tax:null}:{}));
     pool.splice(pool.indexOf(o),1); /* 고쳐 둔 근무일·금액·요일 지정은 그대로 두고 명부에 적힌 것만 새로 쓴다 */
-    if(r.birth6){o.birth6=r.birth6;o.birth8=r.birth8;}['bank','account','hire','end','note'].forEach(function(k){if(r[k])o[k]=r[k];});
+    if(r.birth6){o.birth6=r.birth6;o.birth8=r.birth8;}['bank','account','hire','end','note'].forEach(function(k){if(r[k])o[k]=r[k];});if(r.hire)o.hireIns=false;
     if(c.kind!=null&&o.kind!=='custom')o.kind=r.kind;['fam','kids'].forEach(function(k){if(c[k]!=null)o[k]=r[k];});if(r.tax!=null)o.tax=r.tax;
     return o;
   });
@@ -487,7 +495,7 @@ async function putRoster(list){
 /* 기억하기: 이름·생년월일·계좌·근무 요일·계약 기간만. 주민등록번호 뒷자리와 금액은 저장하지 않는다 */
 function saveRoster(){
   if(!S.keepRoster){try{localStorage.removeItem(RKEY);}catch(e){}return true;}
-  return keep(RKEY,JSON.stringify(named().map(function(w){var o={};['name','birth6','birth8','bank','account','kind','dow','hire','end','fam','kids','leaveBefore','sickUsedBefore'].forEach(function(k){o[k]=w[k];});return o;})));
+  return keep(RKEY,JSON.stringify(named().map(function(w){var o={};['name','birth6','birth8','bank','account','kind','dow','hire','end','fam','kids','leaveBefore','sickUsedBefore'].forEach(function(k){o[k]=w[k];});if(w.hireIns)o.hire='';return o;})));
 }
 function restoreRoster(){
   if(!S.keepRoster)return 0;
@@ -510,9 +518,18 @@ function renderContract(){
 }
 
 /* ---------- 3. 4대보험 고지서 ---------- */
-function readIns(wb){var sh={};wb.SheetNames.forEach(function(n){sh[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true});});return WAGE.parseInsurance(sh);}
+function readIns(wb){var sh={};wb.SheetNames.forEach(function(n){sh[n]=seomuRows(wb.Sheets[n],'',true);});return WAGE.parseInsurance(sh);}
+/* 채용일이 비어 있으면 고지서의 취득일을 쓴다(hireIns). 그 고지서를 빼거나 바꾸면 그 날짜도 함께 바뀐다 */
 function rematch(one){
-  (one?[one]:workers).forEach(function(w){w.ins=parsedIns&&w.name?WAGE.matchInsurance(w,parsedIns):null;if(w.ins&&w.ins.hire&&!w.hire)w.hire=w.ins.hire;});
+  (one?[one]:workers).forEach(function(w){
+    var was=w.hire;if(w.hireIns){w.hire='';w.hireIns=false;}
+    w.ins=parsedIns&&w.name?WAGE.matchInsurance(w,parsedIns):null;if(w.ins&&w.ins.hire&&!w.hire){w.hire=w.ins.hire;w.hireIns=true;}
+    var el=w.hire!==was&&$('#rosterT [data-w="'+w.id+'"][data-f="hire"]');if(el){el.value=w.hire;el.title=w.hireIns?HIRE_TIP:'';} /* 이름을 적는 중일 수 있어 표를 다시 그리지 않는다 */
+  });
+}
+/* 같은 이름이 둘 이상인데 고지서에 생년월일이 없어 넣지 못한 보험: '산재보험 19,000원' (직접 적은 것은 뺀다) */
+function unshared(w){
+  var s=w.ins&&w.ins.shared||{};return INS.filter(function(k){return s[k[0]]&&!Object.keys(w.insO).some(function(o){return o.indexOf(k[0])===0;});}).map(function(k){return k[1]+' '+won(s[k[0]])+'원';}).join(', ');
 }
 function insKinds(has){return INS.filter(function(k){return !!parsedIns.found[k[0]]===has;}).map(function(k){return k[1];});}
 function renderIns(){
@@ -526,8 +543,8 @@ function renderIns(){
   $('#insWrap').hidden=!list.length;
   paint($('#insT tbody'),list.map(function(w){
     var i=w.ins||{status:'none'},t=i.status==='ok'?'<span class="tag ok">찾음</span>'+(i.dup?'<br><small>두 줄을 더함</small>':''):i.status==='nameonly'?'<span class="tag warn">이름만 같음</span>':i.status==='birthdiff'?'<span class="tag bad">생년월일 다름</span>':'<span class="tag bad">고지서에 없음</span>';
-    return '<tr><td><b>'+esc(w.name)+'</b></td><td>'+t+(i.msg&&i.status!=='ok'?'<br><small>'+esc(i.msg)+'</small>':'')+'</td>'+['health0','health1','pension0','pension1','employ0','employ1','accident'].map(function(k){
-      var o=w.insO[k],b=billOf(w,k);return '<td class="n"><input type="number" min="0" step="10" data-w="'+w.id+'" data-k="'+k+'" value="'+(o!=null&&o!==''?o:b)+'" placeholder="'+b+'"'+(o!=null&&o!==''?' class="ed" title="고지서 값은 '+won(b)+'원"':'')+'></td>';}).join('')+'</tr>';
+    return '<tr><td><b>'+esc(w.name)+'</b></td><td>'+t+(i.msg&&i.status!=='ok'?'<br><small>'+esc(i.msg)+'</small>':unshared(w)?'<br><small>같은 이름이 있어 '+unshared(w)+seomuJosa('원','을/를')+' 넣지 않음</small>':'')+'</td>'+['health0','health1','pension0','pension1','employ0','employ1','accident'].map(function(k){
+      var o=w.insO[k],b=billOf(w,k);return '<td class="n"><input type="text" inputmode="numeric" autocomplete="off" data-won data-w="'+w.id+'" data-k="'+k+'" value="'+(o!=null&&o!==''?o:b)+'" placeholder="'+won(b)+'"'+(o!=null&&o!==''?' class="ed" title="고지서 값은 '+won(b)+'원"':'')+'></td>';}).join('')+'</tr>';
   }).join(''));
 }
 function billOf(w,k){var i=w.ins;return !i?0:k==='accident'?i.accident||0:(i[k.slice(0,-1)]||[0,0])[+k.slice(-1)]||0;}
@@ -871,7 +888,7 @@ function renderFix(){
       return '<tr class="fx" data-w="'+w.id+'"><td><div class="nm"><button class="tog" type="button" data-tog="'+w.id+'" aria-expanded="'+!!w.open+'" title="달력과 계산 근거" aria-label="'+esc(w.name)+' 달력과 계산 근거"></button><b>'+esc(w.name)+'</b><small>'+KIND[w.kind]+'</small></div><div class="tags" data-b="tags"></div></td>'
         +FX.map(function(k){return '<td class="n'+(k==='net'?' net':'')+'" data-b="'+k+'"></td>';}).join('')+'</tr>'
         +'<tr class="dt" data-w="'+w.id+'"'+(w.open?'':' hidden')+'><td colspan="13">'+(w.open?'<div class="dt-body"><div class="calbox" data-b="cal"></div><div class="adj"><div class="g">'+ADJ.map(function(g){
-          return '<h4>'+g[0]+'</h4>'+g[1].map(function(f){return '<label class="ap"'+(f[3]?' title="'+f[3]+'"':'')+'>'+f[1]+'<input type="number" min="0" step="'+f[2]+'" data-o="'+f[0]+'" data-id="'+w.id+'"></label>';}).join('');}).join('')
+          return '<h4>'+g[0]+'</h4>'+g[1].map(function(f){return '<label class="ap"'+(f[3]?' title="'+f[3]+'"':'')+'>'+f[1]+'<input '+(f[2]===10?'type="text" inputmode="numeric" autocomplete="off" data-won':'type="number" min="0" step="'+f[2]+'"')+' data-o="'+f[0]+'" data-id="'+w.id+'"></label>';}).join('');}).join('')
           +'</div><div class="foot"><button class="btn outline sm" type="button" data-reset="'+w.id+'">모두 자동 계산으로</button><span>비운 칸은 자동으로 계산합니다.</span></div></div><div class="why"><h4>계산 근거</h4><ul data-b="why"></ul></div></div>':'')+'</td></tr>';
     }).join('')+'<tr class="sum"><td>합계</td>'+FX.map(function(k){return '<td class="n'+(k==='net'?' net':'')+'" data-t="'+k+'"></td>';}).join('')+'</tr>';
     if(back){var n=tb.querySelector(back);if(n)n.focus({preventScroll:true});}
@@ -891,6 +908,7 @@ function renderFix(){
 }
 function whyHtml(w,c){
   var L=[],t=c.tax,n=c.counts,o=w.ovr,h=c.hoursPerDay,add=function(a,b){L.push('<li><b>'+a+'</b>'+b+'</li>');},typed=function(k){return o[k]!=null&&o[k]!=='';},own='직접 적은 금액 ';
+  if(w.hireIns&&w.hire.slice(0,7)===S.ym)add('채용일','명부에 없어 고지서의 취득일을 썼습니다. <b>'+ymParts().m+'월 '+ +w.hire.slice(8)+'일</b>부터 셉니다.');
   add('근무 기호',[['O','○ 정상'],['L','▼ 지각'],['E','△ 조퇴'],['H','◐ 반차'],['A','★ 연차'],['S','병가'],['X','Ｘ 결근'],['P','◈ 유급휴일'],['W','■ 휴일근무'],['w','□ 휴일 4시간']].filter(function(x){return n[x[0]];}).map(function(x){return x[1]+' '+n[x[0]];}).join(', ')+(n.S?' (유급 병가 '+c.sickPaid+'일)':'')||'없음');
   add('하루 단가',(typed('dayRate')?own+'<b>'+won(c.dayRate)+'원</b> (자동 '+won(c.autoDayRate)+'원)':'시급 '+won(c.hourly)+'원 × '+h+'시간 = <b>'+won(c.dayRate)+'원</b>'));
   var paid=c.paidHours+(c.days-c.worked.length)*h;
@@ -961,6 +979,7 @@ function checksOf(){
     if(c.badDates)say(n+'계약 종료일이 시작일보다 빠릅니다.','files',R('end'));
     if(!w.birth6)say(n+'생년월일이 없어 고지서를 이름으로만 찾습니다.','files',R('birth'));
     if(parsedIns&&!(w.ins&&w.ins.found)&&!Object.keys(w.insO).length)say(n+'고지서에서 찾지 못해 보험료가 0원입니다.','files','#insT [data-w="'+w.id+'"]');
+    if(unshared(w))say(n+'고지서에 같은 이름이 둘 이상인데 생년월일이 없어 '+unshared(w)+'(합계)을 나누지 못했습니다. 이 사람 몫을 적어 주세요.','files','#insT [data-w="'+w.id+'"][data-k^="'+Object.keys(w.ins.shared)[0]+'"]');
     if(!w.bank||!w.account)say(n+(!w.bank&&!w.account?'은행과 계좌번호가':!w.bank?'은행이':'계좌번호가')+' 비어 있습니다.','files',R(w.bank?'account':'bank'));
     else if(!seomuBankCode(w.bank))say(n+'"'+w.bank+'"의 이호조 은행코드를 찾지 못했습니다.','files',R('bank'));
     if(!c.days)say(n+'근무일이 0일입니다.','fix','days',w);

@@ -153,4 +153,9 @@ assert.deepStrictEqual(['평일', '주말', '토,일', '토~일', '일요일', '
   const A2 = W.parseInsurance(H('건강보험', '2026년 10월', [['성명', '생년월일', '근로자총부담금', '사업장부담금'], ['김새벽', '700101', 100, 100]])); assert.strictEqual(W.matchInsurance({ name: '홍평일', birth6: '510203' }, W.mergeInsurance(M, A2)).health[0], 0);
   assert.deepStrictEqual(W.parseInsurance({ '고용 근로자 명부': [['고용 근로자 명부'], ['성명', '생년월일', '은행', '계좌번호'], ['홍길동', '900101', '농협', '352']] }).found, {});
 }
+{ // 같은 이름이 둘이고 산재에는 생년월일이 없을 때: 넣지 않고 합계를 알려 준다. 한 사람뿐이면 전처럼 넣는다
+  const mk = names => W.parseInsurance({ '건강보험': [['2026년 10월 건강보험'], ['성명', '생년월일', '근로자총부담금', '사업장부담금'], ...names.map(([n, b]) => [n, b, 100, 100])], '산재보험료': [['2026년 10월 산재보험'], ['근로자명', '보험료합계'], ...names.map(([n], i) => [n, 1000 * (i + 1)])] });
+  const two = mk([['홍길동', '800101'], ['홍길동', '900202'], ['김영희', '850505']]), at = (n, b) => { const i = W.matchInsurance({ name: n, birth6: b }, two); return [i.status, i.health[0], i.accident, i.shared]; };
+  assert.deepStrictEqual(at('홍길동', '800101'), ['ok', 100, 0, { accident: 3000 }]); assert.deepStrictEqual(at('김영희', '850505'), ['ok', 100, 3000, {}]);
+}
 console.log('wagecalc OK');

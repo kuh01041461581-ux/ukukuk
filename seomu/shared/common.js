@@ -95,6 +95,24 @@
     if(a&&a===e.target&&(a.type==='number'||a.tagName==='SELECT'))a.blur();
   },{passive:true,capture:true});
 
+  /* 금액 칸 <input type="text" inputmode="numeric" data-won>: 화면에는 12,000 으로 보이고, 프로그램이 읽는 value 는 숫자만이다.
+     적는 동안에는 건드리지 않고(되돌리기가 살아 있게) 칸을 떠날 때 쉼표를 붙인다 */
+  var RAW=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  function plain(v){
+    v=String(v==null?'':v).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248);}).replace(/[^\d.-]/g,'');
+    return v===''||isNaN(+v)?'':v;
+  }
+  function comma(v){v=plain(v);return v===''?'':(+v).toLocaleString('ko-KR');}
+  function money(e){
+    if(e._won)return;e._won=1;var v=RAW.get.call(e);
+    Object.defineProperty(e,'value',{configurable:true,get:function(){return plain(RAW.get.call(e));},set:function(v){RAW.set.call(e,comma(v));}});
+    e.value=v;
+  }
+  function moneys(n){if(n.nodeType!==1)return;if(n.matches('input[data-won]'))money(n);[].forEach.call(n.querySelectorAll('input[data-won]'),money);}
+  moneys(document.documentElement);
+  new MutationObserver(function(l){l.forEach(function(m){[].forEach.call(m.addedNodes,moneys);});}).observe(document.documentElement,{childList:true,subtree:true});
+  ['change','focusout'].forEach(function(t){document.addEventListener(t,function(e){var x=e.target;if(x._won){var v=RAW.get.call(x),c=comma(v);if(v!==c)RAW.set.call(x,c);}},true);});
+
   /* 2) 큰 라이브러리는 필요할 때만 내려받는다. 같은 주소는 도구끼리 브라우저 캐시를 같이 쓴다 */
   var CD='https://cdnjs.cloudflare.com/ajax/libs/';
   var LIBS={
@@ -158,17 +176,18 @@
     try{return XLSX.read(buf,{type:'array',cellNF:true});}
     catch(e){throw new Error(/password|encrypt/i.test(e.message)?'암호가 걸린 엑셀입니다. 암호를 풀어 저장한 뒤 넣어 주세요.':'엑셀을 열지 못했습니다. 엑셀에서 열어 .xlsx 로 다시 저장한 뒤 넣어 주세요.');}
   };
-  /* 시트 → 글자 표. 날짜로 저장된 칸은 '2026-09-01 09:00' 꼴로, 계좌처럼 긴 숫자는 3.0E+12 가 아니라 그대로 읽는다 */
-  window.seomuRows=function(ws,empty){
+  /* 시트 → 글자 표. 날짜로 저장된 칸은 '2026-09-01 09:00' 꼴로, 계좌처럼 긴 숫자는 3.0E+12 가 아니라 그대로 읽는다. raw: 금액은 숫자 그대로 두고 날짜만 글자로 */
+  window.seomuRows=function(ws,empty,raw){
     var p2=function(n){return ('0'+n).slice(-2);};
     for(var k in ws){
       var c=ws[k];if(k.charAt(0)==='!'||!c||c.t!=='n')continue;
       if(c.z&&XLSX.SSF.is_date(c.z)){
         var d=XLSX.SSF.parse_date_code(c.v);if(!d||d.y<1901)continue;
         c.w=d.y+'-'+p2(d.m)+'-'+p2(d.d)+(d.H||d.M?' '+p2(d.H)+':'+p2(d.M):'');
+        if(raw){c.t='s';c.v=c.w;}
       }else if(/\d[eE][+-]?\d/.test(c.w||''))c.w=String(c.v);
     }
-    return XLSX.utils.sheet_to_json(ws,{header:1,defval:empty===undefined?'':empty,raw:false});
+    return XLSX.utils.sheet_to_json(ws,{header:1,defval:empty===undefined?'':empty,raw:!!raw});
   };
 
   /* 3) 파일 넣기 */
@@ -269,20 +288,36 @@
 
   /* 창 크기를 바꾸면 줄이 접히고 펴지면서 보던 줄이 밀려난다. 적고 있던 칸이나 화면 가운데 줄을 기억해 두었다가 같은 높이에 붙잡아 둔다.
      (resize 는 이미 밀려난 뒤에 오므로 스크롤을 멈췄을 때, 칸을 옮겼을 때, 마우스가 화면 밖으로 나갈 때 미리 적어 둔다) */
-  var held=null,sizing=false,calm=0,due=0;
-  function loose(e){for(;e&&e!==document.body;e=e.parentElement)if(/fixed|sticky/.test(getComputedStyle(e).position))return true;return false;} /* 스크롤과 따로 노는 것 */
-  function hold(){
-    if(sizing||!innerHeight)return;held=null;if(scrollY<8)return;
-    var a=document.activeElement,r=a&&a!==document.body&&a.getBoundingClientRect(),L=r&&r.height&&r.top>=0&&r.bottom<=innerHeight?[a]:document.elementsFromPoint(innerWidth/2,innerHeight*.4);
-    for(var i=0;i<L.length;i++){var x=L[i].closest('tr,li,p,summary,.field,.drop,.sec-h');if(x&&!loose(L[i])){held={e:x,at:x.getBoundingClientRect().top/innerHeight};return;}}
+  var held=null,sizing=false,calm=0,due=0,size='',moved=0;
+  function now(){return innerWidth+'x'+innerHeight;}
+  function isBox(e){return e.scrollHeight>e.clientHeight+1&&/auto|scroll/.test(getComputedStyle(e).overflowY);} /* 표처럼 안에서 따로 스크롤되는 상자 */
+  function boxes(e){var a=[];for(e=e.parentElement;e&&e!==document.body;e=e.parentElement)if(isBox(e))a.push(e);return a;}
+  function loose(e){for(var c;e&&e!==document.body&&!isBox(e);e=e.parentElement){c=getComputedStyle(e);if(c.position==='fixed'||c.position==='sticky'&&(c.top!=='auto'||c.bottom!=='auto'))return true;}return false;} /* 위아래 스크롤과 따로 노는 것 */
+  function road(e){var a=[];for(;e&&e!==document.body&&!e.id;e=e.parentElement)a.unshift([].indexOf.call(e.parentElement.children,e));return {id:e&&e.id,a:a};} /* 표를 새로 그려도 같은 자리를 다시 찾게 */
+  function walkTo(r){var e=r.id?document.getElementById(r.id):document.body;r.a.forEach(function(i){e=e&&e.children[i];});return e;}
+  function rowOf(e){ /* e 가 든 줄. 줄이 화면 절반보다 크면(펼쳐 둔 줄) e 만 */
+    if(!e||loose(e))return null;var big=function(x){return x.getBoundingClientRect().height>innerHeight*.5;},x=e.closest('tr,li,p,summary,.field,.drop,.sec-h');
+    return x&&!big(x)?x:x&&!big(e)?e:null;
   }
-  function soon(){clearTimeout(due);due=setTimeout(hold,120);}
-  ['scroll','focusin','pointerup','keyup'].forEach(function(t){window.addEventListener(t,soon,{passive:true});});
+  function hold(){
+    if(sizing||!innerHeight||size&&size!==now())return; /* 크기가 막 바뀌어 이미 밀려난 뒤면 적지 않는다 */
+    held=null;size=now();
+    var a=document.activeElement,r=a&&a!==document.body&&a.getBoundingClientRect(),x=r&&r.height&&r.top>=0&&r.bottom<=innerHeight?rowOf(a):null;
+    for(var j=0;j<9&&!x;j++){ /* 가운데가 빈 곳이면 조금씩 옮겨 본다 */
+      var L=document.elementsFromPoint(innerWidth*[.5,.3,.7][j%3],innerHeight*[.4,.46,.52][j/3|0]);for(var i=0;i<L.length&&!x;i++)x=rowOf(L[i]);
+    }
+    if(x&&(scrollY>8||boxes(x).some(function(b){return b.scrollTop>8;})))held={e:x,road:road(x),at:x.getBoundingClientRect().top/innerHeight};
+  }
+  function soon(e){if(e.type==='scroll'&&Date.now()-moved<150)return;clearTimeout(due);due=setTimeout(hold,120);} /* 아래 keep 이 옮긴 것은 사용자가 스크롤한 것이 아니다 */
+  ['scroll','focusin','pointerup','keyup'].forEach(function(t){window.addEventListener(t,soon,{passive:true,capture:true});});
   document.documentElement.addEventListener('mouseleave',hold);
-  function keep(){if(!held||!held.e.isConnected||!innerHeight)return;var r=held.e.getBoundingClientRect();if(r.height)scrollBy(0,r.top-held.at*innerHeight);}
+  function keep(){if(!held||!innerHeight)return;if(!held.e.isConnected)held.e=walkTo(held.road)||held.e;
+    var r=held.e.getBoundingClientRect(),d=r.top-held.at*innerHeight;if(!r.height)return;
+    boxes(held.e).forEach(function(b){var y=b.scrollTop;if(Math.abs(d)>1){b.scrollTop+=d;d-=b.scrollTop-y;}});if(Math.abs(d)>.5)scrollBy(0,d);moved=Date.now();
+  }
   window.addEventListener('resize',function(){
-    if(!held||!innerHeight)return;
-    sizing=true;clearTimeout(calm);calm=setTimeout(function(){keep();sizing=false;hold();},300);
+    if(!innerHeight)return;if(!held){size=now();return;}
+    sizing=true;clearTimeout(calm);calm=setTimeout(function(){keep();sizing=false;size=now();},300); /* 처음 자리를 그대로 기억해 두어야 창을 되돌렸을 때 똑같다 */
     keep();requestAnimationFrame(keep); /* 표가 옆으로 넘기는 모양으로 바뀌고 나서 한 번 더 */
   });
 
@@ -311,7 +346,7 @@
       var q=v.replace(/\s/g,''),o=[].filter.call(x.options,function(o){return o.value===v||o.text.replace(/\s/g,'')===q;})[0]||
         [].filter.call(x.options,function(o){var t=o.text.replace(/\s/g,'');return q&&t&&(t.indexOf(q)>=0||q.indexOf(t)>=0);})[0];
       if(!o)return false;x.value=o.value;
-    }else if(x.type==='number'){var n=v.replace(/[^\d.-]/g,'');if(v&&(n===''||isNaN(+n)))return false;x.value=n;}
+    }else if(x.type==='number'||x._won){var n=v.replace(/[^\d.-]/g,'');if(v&&(n===''||isNaN(+n)))return false;x.value=n;}
     else if(x.type==='date'){var m=/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(v);if(v&&!m)return false;x.value=m?m[1]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2):'';}
     else x.value=v;
     x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));return true;

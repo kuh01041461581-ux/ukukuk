@@ -25,6 +25,7 @@
 <script>
 /*@include common.js*/
 /*@include ihojo.js*/
+/*@include personname.js*/
 </script>
 </head>
 <body>
@@ -55,11 +56,11 @@
     <p class="say-rule" id="ruleSay"></p>
     <details class="fold" id="ruleFold"><summary>기준 고치기</summary>
       <div class="fields">
-        <div class="field"><label for="ruleMonthlyCap">한 사람 한 달 최대 (원)</label><input type="number" id="ruleMonthlyCap" value="140000" step="10000" min="10000" max="300000"></div>
-        <div class="field"><label for="ruleDailyCap">하루 최대 (원)</label><input type="number" id="ruleDailyCap" value="20000" step="1000" min="1000"></div>
+        <div class="field"><label for="ruleMonthlyCap">한 사람 한 달 최대 (원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="ruleMonthlyCap" value="140000" step="10000" min="10000" max="300000"></div>
+        <div class="field"><label for="ruleDailyCap">하루 최대 (원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="ruleDailyCap" value="20000" step="1000" min="1000"></div>
         <div class="field"><label for="ruleFullHours">전액을 주는 출장 시간 (시간)</label><input type="number" id="ruleFullHours" value="4" step="0.5" min="0.5"></div>
         <div class="field"><label for="ruleSplitHours">절반을 주는 출장 시간 (시간)</label><input type="number" id="ruleSplitHours" value="1" step="0.5" min="0"></div>
-        <div class="field" style="--w:232px"><label for="ruleVehicleDeduction">공용차량을 탄 날 빼는 금액 (원)</label><input type="number" id="ruleVehicleDeduction" value="10000" step="1000" min="0"></div>
+        <div class="field" style="--w:232px"><label for="ruleVehicleDeduction">공용차량을 탄 날 빼는 금액 (원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="ruleVehicleDeduction" value="10000" step="1000" min="0"></div>
         <div class="field" style="--w:232px"><label for="ruleOutsideKeywords">관외로 볼 목적지 글자 (쉼표로 구분)</label><input type="text" id="ruleOutsideKeywords" value="관외"></div>
       </div>
       <ul class="note">
@@ -115,7 +116,9 @@
   let results = {};     // id -> {total, includedDays, allDays, capped, …}
   let selection = {};   // id -> 명세서에 넣을지
   let overrides = {};   // id -> {bank,account,holder,purpose,typed}  (다음 달 파일을 넣어도 계좌는 남는다)
-  let info = null;      // 지금 파일에서 알아낸 것 {month, months, skipped, multi}
+  let info = null;      // 지금 파일에서 알아낸 것 {month, months, skipped, noName, multi, split, joined}
+  let last = null;      // 지금 파일의 줄 {rows, cols, file}  (사람을 합치거나 나눌 때 다시 읽는다)
+  const joined = new Set(); // 소속이 달라도 한 사람으로 합치기로 한 이름
   let ref = null;       // 지급대상자 목록 {names, bank:{성명:{bank,account}}}
   let vehicles = null;  // 배차 현황 {map:'성명|날짜' -> [목적지], n}
   let template = null;  // 이호조 양식 파일 (ArrayBuffer)
@@ -137,7 +140,7 @@
     $('ruleSay').innerHTML = `한 번에 ${r.fullHours}시간 이상이면 <b>${won(r.dailyCap)}원</b>, ${r.splitHours?r.splitHours+'시간 이상이면':'그보다 짧으면'} <b>${won(r.dailyCap/2)}원</b>입니다. 같은 날은 2건까지 인정해 하루 <b>${won(r.dailyCap)}원</b>, 한 달 <b>${won(r.monthlyCap)}원</b>까지 줍니다.`;
   }
   function rulesChanged(save){
-    RULES.forEach(id=>{ if($(id).type==='number') $(id).value = num(id); else if(!$(id).value.trim()) $(id).value = $(id).defaultValue; });
+    RULES.forEach(id=>{ if(id!=='ruleOutsideKeywords') $(id).value = num(id); else if(!$(id).value.trim()) $(id).value = $(id).defaultValue; });
     if(save) try{ const o = {}; RULES.forEach(id=>o[id]=$(id).value); localStorage.setItem('travel_rules', JSON.stringify(o)); }catch(e){}
     sayRules(); if(empOrder.length) refresh();
   }
@@ -152,15 +155,18 @@
   async function handleFile(file){
     let wb; try{ wb = await openBook(file); }catch(err){ return cannotOpen(file, err); }
     let rows, cols = null;
-    for(const n of wb.SheetNames){ rows = rowsOf(wb.Sheets[n]); cols = detectColumns(rows); if(cols) break; }
+    for(const n of wb.SheetNames){ rows = rowsOf(wb.Sheets[n]); cols = detectColumns(rows); if(cols){ fillDown(wb.Sheets[n], rows, [cols.name, cols.dept]); break; } }
     if(!cols) return alert(`"${file.name}"에서 '성명'과 '출장기간' 열을 찾지 못했습니다.\n새올에서 받은 출장 월별집계 엑셀이 맞는지 확인해 주세요.`);
     const got = parseTrips(rows, cols);
-    if(!got.order.length) return alert(`"${file.name}"에서 읽을 수 있는 출장 기록이 없습니다.\n'출장기간' 칸이 "2026-09-01 09:00 ~ 2026-09-01 13:00"처럼 시작과 끝으로 적혀 있어야 합니다.`);
-
-    const sameMonth = info && info.month===got.month, before = overrides, was = selection; // 같은 달 파일을 다시 넣은 것이면 고쳐 둔 것을 살린다
+    if(!got.order.length) return alert(`"${file.name}"에서 읽을 수 있는 출장 기록이 없습니다.\n${got.noName.length?"'성명' 칸에서 사람 이름을 찾지 못했습니다.":"'출장기간' 칸이 \"2026-09-01 09:00 ~ 2026-09-01 13:00\"처럼 시작과 끝으로 적혀 있어야 합니다."}`);
+    last = {rows, cols, file}; take(got);
+  }
+  // 읽은 기록을 화면에 옮긴다
+  function take(got){
+    const file = last.file, sameMonth = info && info.month===got.month, before = overrides, was = selection; // 같은 달 파일을 다시 넣은 것이면 고쳐 둔 것을 살린다
     employees = got.employees; empOrder = got.order; info = got; overrides = Object.assign({}, before); selection = {};
     empOrder.forEach(id=>{
-      const o = before[id] || {}, keep = sameMonth && o.typed;
+      const o = before[id] || before[Object.keys(before).find(k=>k.startsWith(id+'|'))] || {}, keep = sameMonth && o.typed; // 나눴던 사람을 합치면 먼저 나온 사람의 계좌를 쓴다
       overrides[id] = {bank:o.bank||'', account:o.account||'', holder:o.holder||employees[id].name, purpose:keep?o.purpose:mostCommonPurpose(employees[id]), typed:keep};
       selection[id] = sameMonth && id in was ? was[id] : true;
     });
@@ -224,7 +230,7 @@
     const names = [], bank = {}, twice = new Set(), text = (row,i)=>i>=0 && row[i]!=null ? String(row[i]).trim() : '';
     rows.slice(h+1).forEach(row=>{
       if(!row || row[at.name]==null) return;
-      const id = parseName(row[at.name]), name = id ? id.name : normPerson(row[at.name]);
+      const who = readWho(row[at.name]), name = who ? who.name : normPerson(row[at.name]);
       if(!name || /^(계|합계|소계|총계|성명)$/.test(name.replace(/\s/g,''))) return;
       if(names.includes(name)) twice.add(name);
       names.push(name); bank[name] = {bank:text(row,at.bank), account:text(row,at.acc)};
@@ -353,8 +359,8 @@
     if(cell == null) return [];
     const out = [];
     String(cell).replace(/_x000D_/g,'\n').split(/[\r\n,·\/、;]+|-/).forEach(s=>{
-      const t = s.trim(), withId = parseName(t);
-      if(withId) return out.push(withId.name);
+      const t = s.trim(), one = readWho(t);
+      if(one) return out.push(one.name);
       const p = normPerson(t.replace(/외\s*\d+\s*(명|인)?\s*$/,'')); // 한 글자씩 띄어 쓴 이름은 붙는다
       p.split(' ').forEach(w=>{ if(w && w!=='.' && !TITLES.test(w)) out.push(w); });
     });
@@ -395,11 +401,20 @@
   }
 
   // ---------- 출장 집계 ----------
-  function parseName(cell){
-    if(!cell) return null;
-    const m = String(cell).trim().match(/^(.+?)\(([^)]+)\)\s*$/);
-    if(!m) return null;
-    return {name:normPerson(m[1]), id:m[2].trim()};
+  // 성명 칸에서 이름과 구분값을 읽는다: "홍길동(h1)", "홍길동", "최두리 주무관", 이름 밑에 과 이름을 적은 칸.
+  // 괄호 안이 한글이면 직급이나 부서이므로 구분값으로 쓰지 않는다. 누구인지 모르겠으면 null
+  function readWho(cell, orgs){
+    const raw = String(cell==null?'':cell).replace(/_x000D_/g,'\n').trim(), box = (raw.match(/[(（]\s*([^()（）]+?)\s*[)）]/)||[])[1] || '';
+    const id = /[가-힣]/.test(box) ? '' : box, hint = id ? '' : box, plain = normPerson(raw.replace(/[(（][^()（）]*[)）]/g,' '));
+    if(!plain || /^(성명|이름|계|합계|소계|총계|누계)$/.test(plain.replace(/\s/g,''))) return null;
+    if(/^[가-힣]{2,5}$/.test(plain) && !SEOMU_TITLES.includes(plain) && !(orgs && orgs.has(plain)) && !/(과|팀|담당관|센터|사업소)$/.test(plain)) return {name:plain, id, hint};
+    const name = seomuExtractPerson(raw, orgs).name || (id || /^[A-Za-z][A-Za-z.' -]+$/.test(plain) ? plain : '');
+    return name ? {name, id, hint} : null;
+  }
+  // 성명과 소속을 위아래로 합쳐 둔 파일: 아랫줄에도 같은 사람을 적는다
+  function fillDown(ws, rows, cols){
+    const o = XLSX.utils.decode_range(ws['!ref']||'A1').s;
+    (ws['!merges']||[]).forEach(m=>{ const c = m.s.c-o.c, top = rows[m.s.r-o.r]; if(top && cols.includes(c)) for(let r=m.s.r+1; r<=m.e.r; r++) if(rows[r-o.r]) rows[r-o.r][c] = top[c]; });
   }
 
   // "2026-09-01 09:00", "2026. 9. 1. 9:00", "2026-09-01(화) 09:00", "2026년 9월 1일 9시 30분". 끝에는 날짜가 없어도 된다
@@ -442,25 +457,31 @@
   }
 
   function parseTrips(rows, cols){
-    const people = {}, order = [], skipped = [], multi = [], months = {}; let count = 0;
-    const text = v => v==null ? '' : String(v).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim();
+    const people = {}, order = [], skipped = [], noName = [], multi = [], months = {}, got = [], depts = {}, idOf = {}; let count = 0;
+    const text = v => v==null ? '' : String(v).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim(), flat = s => s.replace(/[\s\/·]/g,'');
+    const orgs = seomuCollectOrgs(cols.dept>=0 ? rows.map(r=>[r && r[cols.dept]]) : []);
     rows.slice(cols.headerRow+1).forEach(row=>{
       if(!row) return;
-      // 이름 뒤에 (식별번호)가 없는 파일은 이름을 구분값으로 쓴다
-      const bare = normPerson(row[cols.name]);
-      const who = parseName(row[cols.name]) || (/^[가-힣]{2,5}$/.test(bare) && !/^(성명|합계|소계|총계)$/.test(bare) ? {name:bare, id:bare} : null);
-      if(!who) return;
-      const cell = text(row[cols.period]), p = cell && parsePeriod(cell);
+      const who = readWho(row[cols.name], orgs), cell = text(row[cols.period]), p = cell && parsePeriod(cell);
+      if(!who){ if(p) noName.push(`${text(row[cols.name]) || '성명이 빈 줄'} (${cell})`); return; } // 합계 줄에는 기간이 없다
       if(!p){ if(cell) skipped.push(`${who.name} (${cell})`); return; }
+      const x = {who, cell, p, row, dept:cols.dept>=0 ? text(row[cols.dept]) : who.hint}; got.push(x);
+      if(who.id) (idOf[who.id] = idOf[who.id]||new Set()).add(who.name); else if(x.dept) (depts[who.name] = depts[who.name]||new Set()).add(flat(x.dept));
+    });
+    // 이름 뒤에 (식별번호)가 없는 파일은 이름으로 가른다. 이름이 같아도 소속이나 직급이 다르면 다른 사람으로 본다
+    const twins = Object.keys(depts).filter(n=>depts[n].size>1), apart = new Set(twins.filter(n=>!joined.has(n)));
+    const keyOf = x => x.who.id ? (idOf[x.who.id].size>1 ? x.who.name+'|'+x.who.id : x.who.id) : x.who.name+(apart.has(x.who.name) ? '|'+flat(x.dept) : '');
+    got.forEach(x=>{
+      const {who, cell, p, row} = x, id = keyOf(x);
       const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), date = ymd(p.start);
       if(ymd(p.end)!==date) multi.push(`${who.name} (${cell})`);
-      if(!people[who.id]){ people[who.id] = {id:who.id, name:who.name, dept:cols.dept>=0?text(row[cols.dept]):'', purposeCounts:{}, records:[], allCount:0}; order.push(who.id); }
-      const e = people[who.id], why = cols.purpose>=0 ? text(row[cols.purpose]) : '';
-      e.allCount++; count++; months[date.slice(0,7)] = (months[date.slice(0,7)]||0)+1;
+      if(!people[id]){ people[id] = {id, name:who.name, dept:'', purposeCounts:{}, records:[], allCount:0}; order.push(id); }
+      const e = people[id], why = cols.purpose>=0 ? text(row[cols.purpose]) : '';
+      e.dept = e.dept || x.dept; e.allCount++; count++; months[date.slice(0,7)] = (months[date.slice(0,7)]||0)+1;
       e.records.push({date, day:p.start.getDate(), hours:(p.end-p.start)/3600000});
       if(why) e.purposeCounts[why] = (e.purposeCounts[why]||0)+1;
     });
-    return {employees:people, order, count, skipped, multi, months, month:Object.keys(months).sort((a,b)=>months[b]-months[a])[0]};
+    return {employees:people, order, count, skipped, noName, multi, split:[...apart], joined:twins.filter(n=>joined.has(n)), months, month:Object.keys(months).sort((a,b)=>months[b]-months[a])[0]};
   }
   function mostCommonPurpose(emp){
     let best=null, bestN=-1;
@@ -509,10 +530,14 @@
   function renderChecks(){
     const warn = [], tell = [], months = Object.keys(info.months).sort();
     if(info.skipped.length) warn.push(`<b>출장기간을 읽지 못해 뺀 기록 ${info.skipped.length}건</b> ${list(info.skipped,4)}`);
+    if(info.noName.length) warn.push(`<b>성명을 읽지 못해 뺀 기록 ${info.noName.length}건</b> ${list(info.noName,4)}. 파일에서 성명을 고쳐 다시 넣어 주세요.`);
     if(info.multi.length) warn.push(`<b>여러 날에 걸친 출장 ${info.multi.length}건은 첫날 하루로 계산했습니다</b> ${list(info.multi,4)}`);
     if(months.length>1) warn.push(`<b>여러 달 기록이 섞여 있습니다</b> ${months.map(m=>`${+m.slice(5)}월 ${info.months[m]}건`).join(', ')}. 한 달 최대 금액은 합쳐서 한 번만 적용됩니다.`);
     const same = sameNames().concat(ref ? [...ref.twice] : []);
     if(same.length) warn.push(`<b>같은 이름이 둘 이상입니다: ${[...new Set(same)].map(esc).join(', ')}</b> 누구의 계좌인지 알 수 없어 비워 두었습니다. 직접 넣어 주세요.`);
+    const each = (a, k, say) => a.map(n=>`${esc(n)} <button type="button" class="link" data-${k}="${esc(n)}">${say}</button>`).join(', ');
+    if(info.split.length) warn.push(`<b>이름은 같고 소속이나 직급이 달라 다른 사람으로 나누었습니다.</b> ${each(info.split,'join','한 사람으로 합치기')}`);
+    if(info.joined.length) tell.push(`소속이나 직급이 다른 기록을 한 사람으로 합쳤습니다. ${each(info.joined,'split','다시 나누기')}`);
     if(ref){
       const here = new Set(empOrder.map(id=>employees[id].name)), listed = new Set(ref.names);
       const gone = [...listed].filter(n=>!here.has(n)), extra = [...here].filter(n=>!listed.has(n));
@@ -551,6 +576,11 @@
       + ids.map((id,i)=>{ const o = overrides[id], r = results[id]; return `<tr><td>${i+1}</td><td style="white-space:nowrap">${esc(employees[id].name)}</td><td class="r">${won(r.total)}</td><td>${esc(o.bank)}</td><td>${esc(o.account)}</td><td>${day(r)}</td><td>${esc(o.purpose)}</td></tr>`; }).join('') + '</table>';
   }
 
+  $('checks').addEventListener('click', e=>{
+    const b = e.target.closest('[data-join],[data-split]'); if(!b) return;
+    if(b.dataset.join) joined.add(b.dataset.join); else joined.delete(b.dataset.split);
+    take(parseTrips(last.rows, last.cols));
+  });
   $('empTableBody').addEventListener('change', e=>{
     const tr = e.target.closest('tr'); if(!e.target.matches('.chkSel')) return;
     selection[tr.dataset.id] = e.target.checked; tr.classList.toggle('off', !e.target.checked); renderSum();

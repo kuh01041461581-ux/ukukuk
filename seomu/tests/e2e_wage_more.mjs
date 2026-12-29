@@ -162,4 +162,29 @@ await T('그 밖의 서류', async mk => {
   await t.pick(1, '2026-10-13', 'H'); await t.pick(1, '2026-10-14', 'L'); await t.pick(1, '2026-10-10', 'W'); await t.set(1, { ins_health0: 0 }); const r = X.utils.sheet_to_json(X.read(await t.save('#btnInsangse')).Sheets['인건비상세'], { header: 1 })[1]; ok(r[7] === 0 && r[8] === 0, '인건비상세: 건강보험이 음수가 되지 않음', r);
   const xml = await (await JSZip.loadAsync(await t.save('#btnHwpxDaily'))).file('Contents/section0.xml').async('string'); ok(['반차', '휴일근무', '지각'].every(k => xml.includes(k)), '한글 일일점검부에 반차, 휴일근무, 지각'); const cl = await t.f.evaluate(() => __wage.claimHtml(__wage.state().workers[0])); ok(/10\.1\. ~ 10\.28\./.test(cl), '청구서의 사역기간', cl.match(/10\.1\. ~[^<]*/)?.[0]); ok(/print-color-adjust:\s*exact/.test(await t.f.evaluate(() => [...document.querySelectorAll('style')].map(s => s.textContent).join(''))), '인쇄할 때 빗금과 바탕색을 남김');
 });
+await T('고지서의 취득일', async mk => {
+  const ins = (hire, name) => book({ '건강보험': [['2026. 10. 건강보험 고지내역'], [], ['연번', '성명', '생년월일', '취득일자', '근로자총부담금', '사업장부담금'], [1, '홍길동', '900101', hire, 50000, 50000]] }, name), see = async t => { const w = (await t.st())[0]; await t.tab('files'); return [w.hire, w.days, await t.f.inputValue('#rosterT [data-f="hire"]')]; };
+  const t = await mk(); await t.put('f1', one()); const plain = (await t.st())[0].days; await t.put('f2', ins('2026-10-19', '잘못 넣은 고지서.xlsx')); let s = await see(t); ok(s[0] === '2026-10-19' && s[1] < plain && s[2] === '2026-10-19', '채용일이 비어 있으면 고지서의 취득일을 쓴다', s);
+  ok(/취득일/.test(await t.f.$eval('#rosterT [data-f="hire"]', e => e.title)), '고지서에서 왔다고 알려 준다');
+  await t.f.click('#chip2 button'); await t.p.waitForTimeout(200); s = await see(t); ok(s[0] === '' && s[1] === plain && s[2] === '', '그 고지서를 빼면 채용일도 비운다', s);
+  await t.put('f2', ins('2026-10-19', 'a.xlsx')); await t.put('f2', ins('2026-10-05', 'b.xlsx')); s = await see(t); ok(s[0] === '2026-10-05', '고지서를 바꾸면 새 취득일로', s);
+  await t.p.waitForTimeout(500); ok(!/2026-10-05/.test(await t.f.evaluate(() => JSON.stringify({ ...localStorage }))), '기억하는 명부에는 넣지 않는다');
+  await t.f.fill('#rosterT [data-f="hire"]', '2026-10-12'); await t.f.click('#chip2 button'); await t.p.waitForTimeout(200); s = await see(t); ok(s[0] === '2026-10-12', '직접 적은 채용일은 고지서를 빼도 그대로', s);
+});
+await T('같은 이름인데 산재 고지서에 생년월일이 없을 때', async mk => {
+  const t = await mk(), ins = book({ '건강보험': [['2026. 10. 건강보험 고지내역'], [], ['연번', '성명', '생년월일', '근로자총부담금', '사업장부담금'], [1, '홍길동', '800101', 50000, 50000], [2, '홍길동', '900202', 20000, 20000], [3, '김영희', '850505', 30000, 30000]], '산재보험료': [['2026. 10. 산재보험료 고지내역'], [], ['연번', '근로자명', '보험료합계'], [1, '홍길동', 14000], [2, '홍길동', 5000], [3, '김영희', 7000]] });
+  await t.put('f1', xl([H, ['홍길동', '800101', '농협', '301-1', '평일'], ['홍길동', '900202', '국민', '402-2', '주말'], ['김영희', '850505', '국민', '5', '평일']], '명부.xlsx')); await t.put('f2', ins);
+  const row = i => t.f.$eval(`#insT tbody tr:nth-child(${i})`, e => e.innerText.replace(/\s+/g, ' ')), er = () => t.f.evaluate(() => __wage.state().workers.map(w => __wage.calc(w).er.accident));
+  ok(J(await er()) === '[0,0,7000]', '누구 것인지 모르는 금액은 넣지 않는다', await er()); ok(/산재/.test(await row(1)) && /19,000/.test(await row(1)) && !/산재/.test(await row(3)), '고지서 표에 까닭과 합계를 적는다', await row(1));
+  let c = await t.checks(); ok((c.match(/산재보험/g) || []).length >= 2 && /19,000/.test(c), '확인할 것에 나온다', c); await t.tab('files'); const box = i => t.f.locator('#insT tbody tr').nth(i).locator('[data-k="accident"]'); await box(0).fill('14000'); await box(1).fill('5000'); c = await t.checks();
+  ok(!/19,000/.test(c) && J(await er()) === '[14000,5000,7000]', '직접 적으면 사라진다', c);
+});
+await T('엑셀 날짜로 저장된 고지서', async mk => {
+  const D = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5, ws = X.utils.aoa_to_sheet([['2026. 10. 건강보험 고지내역'], [], ['연번', '성명', '생년월일', '취득일자', '근로자총부담금', '사업장부담금'], [1, '홍길동', D(1990, 1, 1), D(2026, 10, 5), 50000, 50000]]); ws.C4.z = 'yyyy-mm-dd'; ws.D4.z = 'm/d/yy';
+  const w = X.utils.book_new(); X.utils.book_append_sheet(w, ws, '건강보험'); const t = await mk(); await t.put('f1', one()); await t.put('f2', { name: '고지서.xlsx', mimeType: 'application/octet-stream', buffer: X.write(w, { type: 'buffer', bookType: 'xlsx' }) }); const s = (await t.st())[0]; ok(s.ins === 'ok' && s.health === 50000 && s.hire === '2026-10-05', '생년월일과 취득일을 읽는다', s);
+});
+await T('달을 바꾸면 그 달에만 쓰는 값', async mk => {
+  const t = await mk(); await t.put('f1', one('평일', { '소득세': 12340 })); ok((await t.st())[0].tax === 12340, '명부의 소득세를 쓴다'); await t.ym('2026-11'); const say = await t.toast(); ok((await t.st())[0].tax !== 12340 && /홍길동/.test(say) && /10월/.test(say), '다음 달에는 쓰지 않고, 그렇다고 알려 준다', say);
+  await t.ym('2026-10'); ok((await t.st())[0].tax === 12340, '달을 되돌리면 그대로 있다'); const u = await mk(); await u.put('f1', one()); await u.ym('2026-11'); ok(!/홍길동/.test(await u.toast()), '고친 값이 없으면 알리지 않는다', await u.toast());
+});
 await b.close(); console.log(fails ? 'WAGE MORE FAIL ' + fails : 'WAGE MORE OK'); process.exit(fails ? 1 : 0);

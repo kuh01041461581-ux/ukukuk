@@ -21,6 +21,7 @@ await Promise.all(tools.map(async tab => {
     const t = {}; for (const w of W) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(220); const r = await probe(f); if (r.over > 1) msg.push(`${s} 폭${w} 옆으로 ${r.over}px 넘침`); if (r.hit) msg.push(`${s} 폭${w} 칸 겹침 ${r.hit}`); if (r.cut.length && w >= 820) msg.push(`${s} 폭${w} 잘림 ${r.cut.slice(0, 3)}`); for (const k in r.o) (t[k] = t[k] || []).push([w, r.o[k]]); }
     for (const k in t) { const v = t[k].map(x => x[1]), wide = t[k].filter(x => x[0] >= 1040).map(x => x[1]); if (Math.min(...v) < 40) msg.push(`${s} ${k} 너무 좁음 ${Math.min(...v)}`); if (wide.length && Math.max(...wide) > Math.min(...wide) * 1.05 && !(await f.evaluate(k => !!document.getElementById(k)?.closest('[data-flex]') || !!document.getElementById(k.split('/')[0])?.closest('.tbl'), k))) msg.push(`${s} ${k} 폭이 변함 ${Math.max(...wide)}~${Math.min(...wide)}`); }
     await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(150);
+    for (const y of [0, 99999]) { const d = await f.evaluate(async y => { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); const e = [...document.querySelectorAll('.bar')].find(e => e.offsetWidth); return e ? Math.round(innerHeight - e.getBoundingClientRect().bottom) : null; }, y); if (d) msg.push(`${s} 단추 줄이 바닥에서 ${d}px 떠 있음 (${y ? '맨 아래' : '맨 위'})`); } await f.evaluate(() => scrollTo(0, 0));
   }
   ok(tab + ' 창 크기를 바꿔도 칸이 그대로다', !msg.length, '\n      ' + msg.slice(0, 14).join('\n      ')); await close();
 }));

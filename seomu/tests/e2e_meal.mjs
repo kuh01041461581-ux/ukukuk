@@ -32,6 +32,17 @@ await Promise.all([
     await t.f.locator('#generateBtn').click(); const m = await t.msg(false); await t.p.waitForTimeout(800); eq('대상보다 많으면 묻는다', [/8/.test(m) && /20/.test(m), got], [true, false]); }),
   run('다른 달·휴일 표기', async () => { const t = await open(); await t.put('#fileInput', ot([...ROWS, day('2026-08-31', '홍길동'), day('2026-09-05', '홍길동', '토요일', '12:00'), day('2026-09-06', '김영희', '공휴일', '09:30'), day('2026-09-25', '박하나', '', '11:00')]));
     eq('다른 달은 빼고, 토요일·공휴일·빈 칸(추석)은 휴일로', await t.f.evaluate(() => state.maxMealCount), 10); eq('다른 달 기록을 알린다', /8월/.test(await t.f.locator('body').innerText()), true); }),
+  run('이름이 같은 사람', async () => { const t = await open(), k = (d, dept, rank, out = '21:00') => [1, d, dept, rank, '김민수', '평일', '09:00', out, 90, '정리'];
+    await t.put('#fileInput', ot([k('2026-09-01', '문화유산과', '행정7급'), k('2026-09-01', '건설과', '행정7급', '21:30'), k('2026-09-02', '건설과', '행정7급', '21:30')]));
+    eq('부서가 다르면 두 사람으로', await t.f.evaluate(() => [state.maxMealCount, state.masterEmployees]), [3, ['김민수(문화유산과)', '김민수(건설과)']]); eq('나누었다고 알린다', /김민수/.test(await t.f.locator('#notes').innerText()), true);
+    await t.name(0).fill('가식당'); await t.count(0).fill('3'); await t.p.waitForTimeout(300); const w = await t.book(), c = w.getWorksheet('급식지급 상세내역'), o = w.worksheets.find(s => /초과/.test(s.name)), col = (s, i) => { const a = []; s.eachRow(r => a.push(String(r.getCell(i).value || ''))); return a; };
+    eq('상세내역에도 두 줄', col(c, 2).filter(v => /김민수/.test(v)), ['김민수(문화유산과)', '김민수(건설과)']); eq('초과근무 내역의 성명은 파일에 적힌 그대로', col(o, 5).filter(v => /김민수/.test(v)), ['김민수', '김민수', '김민수']);
+    await t.f.locator('#notes [data-join]').click(); await t.p.waitForTimeout(200); eq('한 사람이면 합칠 수 있다', await t.f.evaluate(() => [state.maxMealCount, state.masterEmployees]), [2, ['김민수']]);
+    await t.f.locator('#notes [data-split]').click(); await t.p.waitForTimeout(200); eq('다시 나눌 수 있다', await t.f.evaluate(() => state.maxMealCount), 3);
+    await t.put('#fileInput', ot([k('2026-09-01', '문화유산과', '행정7급'), k('2026-09-02', '문화유산과', '행정6급')])); eq('부서는 같고 직급만 다르면 한 사람으로 세고 알린다', [await t.f.evaluate(() => state.maxMealCount), /직급이 다른/.test(await t.f.locator('#notes').innerText())], [2, true]); }),
+  run('숫자로 적은 시각', async () => { const t = await open(); await t.put('#fileInput', ot([day('2026-09-01', '홍길동', '평일', 2010, 850), day('2026-09-02', '홍길동', '평일', 1900, 900), day('2026-09-03', '홍길동', '평일', 30, 900), day('2026-09-05', '홍길동', '휴일', 1130, 1000), day('2026-09-04', ''), day('2026-09-07', '김영희', '평일', 0.8125, 0.375)]));
+    eq('2010 은 20:10, 0.8125 는 19:30', await t.f.evaluate(() => Object.entries(state.mealQualify).map(([n, s]) => [n, [...s].map(d => +d.slice(-2))])), [['홍길동', [1, 3, 5]], ['김영희', [7]]]);
+    eq('성명이 빈 줄을 알린다', /성명/.test(await t.f.locator('#notes').innerText()), true); }),
   run('엑셀', async () => { const t = await open(); await t.put('#fileInput', ot(ROWS)); await t.name(0).fill('가식당'); await t.count(0).fill('3'); await t.f.locator('#unitPrice').fill('10000', { timeout: 1500 }).catch(() => {});
     const w = await t.book(), a = w.getWorksheet('급식확인서'), c = w.getWorksheet('급식지급 상세내역');
     eq('글자가 칸 가운데에 온다', [a.getCell('A2').alignment.vertical, a.getCell('C6').alignment.vertical, c.getCell('B5').alignment.vertical], ['middle', 'middle', 'middle']);

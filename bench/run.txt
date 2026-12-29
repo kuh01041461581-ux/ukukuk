@@ -1,5 +1,4 @@
 # 폴더  모드  인자
 new lotto long
 base lotto
-new tarot
-new fort all
+new shots scale=1.6,only=hoop+volley+kick+golf

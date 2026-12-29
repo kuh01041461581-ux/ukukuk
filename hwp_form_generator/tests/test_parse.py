@@ -550,6 +550,33 @@ class NothingIsLostTests(unittest.TestCase):
             self.assertEqual(its[0]["place"], "시청")
         self.titles("정비공사 (관광과)\n○ 일시:1. 7.(목) 10:00\n제3회 답사", ["정비공사", "제3회 답사"])
 
+    def test_weekday_or_day_only(self):
+        """'화요일 14:00' · '5일(화) 14:00' 은 작성하는 주의 그날"""
+        for v, d, t, e in (("화요일 14:00", "2027-01-05", "14:00", ""), ("화요일 오후 2시 ~ 4시", "2027-01-05", "14:00", "16:00"), ("(목) 10:00", "2027-01-07", "10:00", ""),
+                           ("5일(화) 14:00", "2027-01-05", "14:00", ""), ("10일 14:00", "2027-01-10", "14:00", "")):
+            for its in self.both("❶ 석탑 점검\n◦ 일시 : %s\n◦ 장소 : 미륵사지" % v):
+                self.assertEqual((its[0].get("date"), its[0].get("time") or "", its[0].get("end_time") or ""), (d, t, e), v)
+        for its in self.both("❶ 석탑 점검\n◦ 점검기간 : 월요일 ~ 수요일\n❷ 회의\n◦ 일시 : 화요일, 목요일 10:00"):
+            self.assertEqual((its[0]["date"], its[0]["end_date"]), ("2027-01-04", "2027-01-06"))
+            self.assertEqual([e["date"] for e in W.extract_events(its) if e["title"] == "회의"], ["2027-01-05", "2027-01-07"])
+        for v in ("매주 화요일 14:00", "다음주 화요일 14:00", "20일 14:00", "3일간", "추후 통보"):                      # 그 주의 날이 또렷하지 않으면 적은 그대로
+            for its in self.both("❶ 석탑 점검\n◦ 일시 : %s\n◦ 장소 : 미륵사지" % v):
+                self.assertFalse(its[0].get("date"), v)
+                self.assertIn(("일시", v), its[0]["lines"])
+        for its in self.titles("화요일 14:00 간담회 / 시청\n6일(수) 10:00 현장 점검 / 미륵사지", ["간담회", "현장 점검"]):
+            self.assertEqual([(i["date"], i["time"], i["place"]) for i in its], [("2027-01-05", "14:00", "시청"), ("2027-01-06", "10:00", "미륵사지")])
+        for its in self.titles("석탑 점검\n화요일 14:00\n미륵사지", ["석탑 점검"]):
+            self.assertEqual((its[0]["date"], its[0]["time"], its[0]["place"]), ("2027-01-05", "14:00", "미륵사지"))
+        self.titles("토요일 상설공연\n수요일은 문화가 있는 날", ["토요일 상설공연", "수요일은 문화가 있는 날"])                 # 시각이 없으면 이름의 일부
+        for its in self.both("❶ 축제\n◦ 일시 : 1. 5.(화)\n◦ 내용 : 화요일 14:00 개막\n - 수요일 10:00 공연"):
+            self.assertEqual([v for _l, v in its[0]["lines"]], ["화요일 14:00 개막", "수요일 10:00 공연"])               # 내용에 적은 말은 바꾸지 않는다
+
+    def test_greetings_and_headers_are_not_events(self):
+        for head in ("다음주 일정입니다", "안녕하세요. 문화유산과입니다.\n다음 주 일정 보내드립니다.", "다음 주 주요 일정", "[이번주 업무계획]", "금주 행사 안내"):
+            self.titles(head + "\n1. 5.(화) 14:00 석탑 점검 / 미륵사지\n1. 6.(수) 10:00 간담회 / 시청", ["석탑 점검", "간담회"])
+            self.titles(head + "\n\n석탑 점검\n◦ 일시 : 1. 5.(화) 14:00\n◦ 장소 : 미륵사지", ["석탑 점검"])
+        self.assertEqual([i["title"] for i in W.parse_rough_plan("가을 축제를 개최합니다", "", "", "", self.MON)], ["가을 축제를 개최합니다"])     # 그것뿐이면 남긴다
+
     def test_title_with_nothing_under_it(self):
         for its in self.titles("축제 준비\n  ◦ 주최: 국립기관\n\n시민 보고회 (관광과)\n\n제3회 음악회\n  ◦ 내용:부스 운영\n  ◦ 일시: 1/7 14:00", ["축제 준비", "시민 보고회", "제3회 음악회"]):
             self.assertEqual([i.get("date") or "" for i in its], ["", "", "2027-01-07"])

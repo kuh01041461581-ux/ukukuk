@@ -596,6 +596,21 @@ _DOC_TITLE = re.compile(r"^(?:[가-힣]{2,12}?(?:시|국|과|소|단|실|원|관
 _PERIOD_LINE = re.compile(r"^[\[【〔].*[~∼～].*[\]】〕]$")                                                               # 주요일정 표 위의 【2026. 11. 9.(월) ~ 11. 15.(일)】
 
 
+_CLOSING = re.compile(r"^(?:끝|이상|이상입니다|감사합니다|고맙습니다|수고하세요|수고하십시오)[\s.!~]*$")                                # 글 끝의 인사·'끝.'
+_GREETING = re.compile(r"(?:니다|세요|십시오|드려요|할게요|[예에]요)[\s.!~^)]*$")                                            # 맨 앞의 '다음 주 일정 보내드립니다.'
+_WEEK_HEAD = re.compile(r"^[\s\[【<〈《(]*(?:(?:다음|이번|지난)\s*주|[금차내]주|주간)\s*(?:간|의)?\s*(?:(?:주요|행사|업무|추진)\s*)*(?:일정|업무|계획|행사|사항)\s*"
+                        r"(?:안내|보고|공유|목록|알림)?[\s\]】>〉》):]*$")                                                    # '다음 주 주요 일정' · '[이번주 업무계획]'
+
+
+def _drop_lead(lines):
+    """첫 일정보다 앞에 적은 인사말·머리글 줄을 뺀다. 그것 말고 아무것도 없으면 그대로"""
+    k = 0
+    while k < len(lines) and (not lines[k].strip() or _bare(lines[k]) and not _head(lines[k]) and not T.DATE_RE.search(lines[k])
+                              and bool(_GREETING.search(lines[k].strip()) or _WEEK_HEAD.match(lines[k]))):
+        k += 1
+    return lines[k:] if any(x.strip() for x in lines[k:]) else lines
+
+
 def clean_plan_lines(lines):
     """표지·목차에서 딸려 온 찌꺼기 줄('ㅍ', '□', '……', '1', '순 서' 같은 글자 없는 줄·표지 글)을 뺀다.
     날짜만 적은 줄(일시 줄)과 글자가 있는 줄은 그대로 둔다."""
@@ -608,7 +623,7 @@ def clean_plan_lines(lines):
         flat = re.sub(r"[\s·ㆍ]", "", t)
         if flat.upper() == "MEMO":                                           # 메모 쪽(M E M O) 이후는 일정이 아니다
             break
-        if flat in _COVER_WORDS or len(flat) > 3 and _DOC_TITLE.match(flat) or _PERIOD_LINE.match(t) and T.DATE_RE.search(t):
+        if _CLOSING.match(t) or flat in _COVER_WORDS or len(flat) > 3 and _DOC_TITLE.match(flat) or _PERIOD_LINE.match(t) and T.DATE_RE.search(t):
             continue
         if not re.search(r"[가-힣A-Za-z]", re.sub(r"[ㄱ-ㅣ]", "", t)):      # 한글 완성 글자·영문이 하나도 없다
             if T.DATE_RE.search(t) or T.TIME_RE.search(t):
@@ -763,7 +778,7 @@ def _set_who(cur, dept, name, phone):
 def _apply_label(cur, kind, val, key, base=None):
     """이름 붙은 줄을 항목에 넣는다 → 다음 줄이 이어 쓸 자리("place" · "line" · None)"""
     if kind in ("when", "whenplace"):
-        if _put_when(cur, key, val, base) and kind == "whenplace" and not cur.get("place") and cur.get("when_note", "*")[:1] != "*":
+        if _put_when(cur, key, in_week(val, base), base) and kind == "whenplace" and not cur.get("place") and cur.get("when_note", "*")[:1] != "*":
             cur["place"] = re.sub(r"^\(([^()]*)\)$", r"\1", cur.pop("when_note"))      # '일시/장소 : 11. 21. 10:00 회의실' — 시각 뒤의 글이 장소
         return None
     if kind == "place" and not cur.get("place"):
@@ -891,6 +906,31 @@ def parse_plan_lines(lines, year=None, left=None):
         it.setdefault("place", "")
         it.pop("_when", None)
     return items
+
+
+# 연·월 없이 적은 날: '화요일' · '(화)' · '5일' · '5일(화)'
+_DAY_WORD = re.compile(r"(?<![가-힣])([월화수목금토일])요일(?=부터|까지|에|[^가-힣]|$)|\(\s*([월화수목금토일])\s*\)|"
+                       r"(?<![\d.\-/~∼～])(\d{1,2})일(?!\s*(?:간|차|째|동안))(?:\s*\(\s*([월화수목금토일])(?:요일)?\s*\))?(?=부터|까지|에|[^가-힣]|$)")
+_OTHER_WEEK = re.compile(r"매\s*[주월년일달]|격주|(?:다다음|다음|지난|저번)\s*주|[차전]주|[첫둘셋넷]째|마지막")
+_DAY_FIRST = re.compile(r"^\s*(?:[◦○ㅇ▸‣\-·•*]\s*)?(?:[월화수목금토일]요일|\([월화수목금토일]\)|\d{1,2}일(?:\s*\(\s*[월화수목금토일](?:요일)?\s*\))?)\s")
+
+
+def in_week(text, monday):
+    """'화요일 14:00' · '5일(화) 14:00' → '1. 5.(화) 14:00': 작성하는 주(월~일)의 날로 바꾼다. 날짜를 이미 적었거나 그 주의 날인지 또렷하지 않으면 그대로"""
+    if not isinstance(monday, datetime.date) or T.DATE_RE.search(text) or _OTHER_WEEK.search(text):
+        return text
+    first = T.week_monday(monday)
+    week = [first + datetime.timedelta(days=i) for i in range(7)]
+    lost = []
+
+    def day(m):
+        d = next((x for x in week if x.day == int(m[3])), None) if m[3] else week[_DAYS.index(m[1] or m[2])]
+        if d is None or m[4] and _DAYS[d.weekday()] != m[4]:
+            lost.append(m[0])
+            return m[0]
+        return T.fmt_date_short(d)
+    out = _DAY_WORD.sub(day, text)
+    return text if lost else out
 
 
 def _sure_date(text):
@@ -1255,7 +1295,7 @@ def _label_parts(line):
             kind = "when"
         else:
             kind = _LABEL_MAP.get(key)
-        if kind in ("when", "whenplace") and val and not re.match(r"\s*[:：]", s[m.end(1):]) and not (T.DATE_RE.search(val) or T.TIME_RE.search(val)):
+        if kind in ("when", "whenplace") and val and not re.match(r"\s*[:：]", s[m.end(1):]) and not (T.DATE_RE.search(val) or T.TIME_RE.search(val) or _DAY_WORD.match(val)):
             return None                                                            # 쌍점 없이 '시간 여행 축제' 처럼 쓴 글은 항목 이름이 아니다
         return (kind, val, key) if kind else None
     return None
@@ -1347,6 +1387,9 @@ def parse_loose_plan(lines, dept="", staff="", phone="", year=None):
     라벨은 '일시 : …' 처럼 쌍점이 있어도 없어도, 라벨 없이 날짜만 적어도 알아본다.
     제목은 ❶ 제목(부서 담당자) 꼴·'제목 :' 라벨·빈 줄 뒤 새로 시작하는 줄·라벨 없는 첫 줄."""
     items, cur = [], None
+    lines = _drop_lead(lines)
+    if not any(_field(x) for x in lines):                                 # 이름표 없이 '화요일 14:00 간담회' 처럼 적은 글
+        lines = [in_week(x, year) if _DAY_FIRST.match(x) and T.TIME_RE.search(x) else x for x in lines]
     any_field = any(_label_of(ln) or _date_line(ln, year) for ln in lines if ln.strip())
     blank_before = True
     fields = [x for x in lines if _field(x)]

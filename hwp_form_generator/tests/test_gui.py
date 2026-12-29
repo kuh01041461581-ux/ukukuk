@@ -946,6 +946,11 @@ class GuiTests(unittest.TestCase):
         d.ok()
         self.assertEqual((d.result["date"], d.result["time"], d.result["end_time"]), ("2027-01-02", "14:00", "16:00"))
         d = self.gui.ItemDialog(self.app, None, mon)
+        d.v["title"].set("현장 점검")
+        d.v["date"].set("금요일 14:00")                                                      # 요일만 적으면 작성하는 주의 그날
+        d.ok()
+        self.assertEqual((d.result["date"], d.result["time"]), ("2027-01-01", "14:00"))
+        d = self.gui.ItemDialog(self.app, None, mon)
         d.v["title"].set("전시")
         d.v["date"].set("2026-12-29")
         d.v["end_date"].set("1. 3.")

@@ -430,7 +430,7 @@ class ItemDialog(tk.Toplevel):
             try:
                 d0 = T.parse_date(d["date"], self.base)
             except ValueError:
-                w = T.read_when(d["date"], self.base)
+                w = T.read_when(weekly.in_week(d["date"], self.base), self.base)      # '화요일 14:00' 도 그 주의 날로
                 if w is None or w["raw"]:
                     raise ValueError("날짜를 읽을 수 없어요: %s\n\n'2026-11-09' 나 '11. 9.' 처럼 적어 주세요" % d["date"])
                 d0 = w["date"]

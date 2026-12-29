@@ -31,4 +31,20 @@ for a, b in json.load(open(mod + '/text_map.json', encoding='utf-8')).get('image
     if len(a) != len(b): sys.exit(f'이미지 치환은 같은 글자 수만: {a} -> {b}')
     ea, eb = a.encode('utf-16le'), b.encode('utf-16le'); c = img.count(ea)
     img = img.replace(ea, eb); total += c; print(f'  {a} -> {b}: {c}곳')
-open(mod + '/client.bin1116', 'wb').write(img); print('이미지 패치', total, '곳 → client.bin1116')
+
+# ---- 게임 코드 고치기: (자리, 원래 바이트, 새 바이트). 원래 바이트가 다르면 멈춘다 ----
+# 물건 가게의 유료 전용 조형물 셋(7 에픽, 8 크아, 9 푸키)을 게임 돈 500억으로 살 수 있게 한다. 값은 원작의 짝(영구 500원 = 일반 500억)을 따랐다.
+CODE = (
+    (0x84068, 'd201fbffd201fbffd201fbff', 'd401fbffd401fbffd401fbff'),   # 살 수 있는지 따지는 표(ag.F): 7~9번을 "늘 안 됨" 에서 "돈만 있으면 됨" 으로
+    # 조건·값 화면(ag.s): 7~9번을 "유료 구입" 에서 "없음 · 500억" 으로. 10번(아이템세트)은 원작대로 유료
+    (0x311c8, '109a9121c90053181c682a4a2a4b059204932a492d4a2b4b01270791039206937f42dfe710998f22d2008b181c682249204bfa2705930491204a244b21497f00079203930691cde7',
+     '109afa277f00fb2189000a280fd101277f429121c9000ae0c046c046c046c046c046c046109a8f21c900fa277f0053181c6821491f4b05930491204a234b2149079203930691cde7'),
+    (0x30d10, '1c3c', '1f3c'),   # 값 글자 자리: "비용 " 을 3칸 왼쪽으로 (숫자와 "억" 이 겹쳐 보이던 것)
+    (0x30da8, '013c', '043c'),   # 값 글자 자리: 숫자를 3칸 왼쪽으로
+    (0x30de0, '1234', '1334'),   # 값 글자 자리: "억" 을 1칸 오른쪽으로
+)
+for at, was, now in CODE:
+    was, now = bytes.fromhex(was), bytes.fromhex(now)
+    if len(was) != len(now) or img[at:at + len(was)] != was: sys.exit(f'코드 고칠 자리가 다름: {at:#x}')
+    img[at:at + len(now)] = now
+open(mod + '/client.bin1116', 'wb').write(img); print('글', total, '곳, 코드', len(CODE), '곳 고침 → client.bin1116')

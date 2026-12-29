@@ -28,6 +28,8 @@ internal static class FHist
 		try { if (File.Exists(P)) foreach (string l in File.ReadAllLines(P)) { string[] p = l.Split(new[] { '|' }, 4); if (p.Length == 4) r.Add(p); } } catch { }
 		r.Reverse(); return r;
 	}
+	// 최근 며칠 안의 기록 (날짜, 내용) · 새것부터
+	public static List<string[]> Recent(string kind, int days) { List<string[]> r = new List<string[]>(); string from = DateTime.Now.AddDays(-days).ToString("yyyy-MM-dd"); foreach (string[] p in Load()) if (p[1] == kind && string.CompareOrdinal(p[0], from) >= 0) r.Add(new[] { p[0], p[3] }); return r; }
 	private static int cnt = -1; private static List<string[]> cache;
 	public static void Refresh() { cache = Load(); cnt = cache.Count; }
 	public static float MaxScroll(float h) { if (cache == null) Refresh(); return Math.Max(0f, cache.Count * 62f - (h - 80f)); }

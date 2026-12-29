@@ -11,11 +11,12 @@ internal partial class FortuneForm
 	private static readonly string[] TGN = { "비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인" };
 	private static readonly string[] CatN = { "애정", "재물", "출세", "건강" };
 
+	// 글이 실제로 몇 줄이 되는지 그리는 방식 그대로 재서, 칸 높이가 글에 딱 맞아요
+	private static readonly Dictionary<string, float> estC = new Dictionary<string, float>();
 	private static float Est(string t, float pt, float w)
 	{
-		float cw = pt * 1.42f, line = 0, lim = w * 0.94f; int n = 1;
-		foreach (char c in t) { if (c == '\n') { n++; line = 0; continue; } float cwid = c >= 0x1100 ? cw : cw * 0.55f; if (line + cwid > lim) { n++; line = 0; } line += cwid; }
-		return n * pt * 1.8f;
+		string k = pt + "/" + (int)w + "/" + t; float v; if (estC.TryGetValue(k, out v)) return v; if (estC.Count > 400) estC.Clear();
+		v = Gfx.WrapWords(t, Theme.F(pt, 0), w - 2f).Count * ((pt < 10f ? pt + 0.5f : pt) * 1.72f + 1f) + 1f; estC[k] = v; return v;
 	}
 	private float SecHead(Graphics g, float y, string t, string sub)
 	{
@@ -25,7 +26,7 @@ internal partial class FortuneForm
 	}
 	private float Para(Graphics g, float y, string title, string body, bool hi, string tag)
 	{
-		float bh = Est(body, 9f, 346f), h = 30f + bh + 6f; if (!exporting && (y + h < 136f + ySc - 4f || y > 740f + ySc + 4f)) return y + h + 6f;
+		float bh = Est(body, 9f, 352f), h = 28f + bh + 10f; if (!exporting && (y + h < 136f + ySc - 4f || y > 740f + ySc + 4f)) return y + h + 6f;
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(24, y, 372, h), 10)) { using (SolidBrush b = new SolidBrush(hi ? PSoft : PCard)) g.FillPath(b, gp); if (hi) using (Pen p = new Pen(PRed, 1.2f)) g.DrawPath(p, gp); }
 		FUi.Text(g, title, FUi.F(9.5f, 1), hi ? PRed : PInk, new RectangleF(34, y + 4, 250, 20), StringAlignment.Near, StringAlignment.Center, false);
 		if (tag != null) FUi.Text(g, tag, FUi.F(8.5f, 1), PSub, new RectangleF(250, y + 4, 138, 20), StringAlignment.Far, StringAlignment.Center, false);

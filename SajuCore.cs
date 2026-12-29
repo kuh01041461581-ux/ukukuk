@@ -279,6 +279,13 @@ internal static partial class Saju
 		if (tb < 0) return; An a = Look(p); double[] e = (double[])a.E.Clone(); e[SE(ts)] += 8; e[BE(tb)] += 12; int mn = 0, mx = 0; for (int i = 0; i < 5; i++) { if (e[i] < e[mn]) mn = i; if (e[i] > e[mx]) mx = i; }
 		r.Organs = "약한 " + EN[mn] + " 기운 → " + Organ[mn] + " 관리" + (e[mx] >= 38 && mx != mn ? " · 넘치는 " + EN[mx] + " 기운 → " + Organ[mx] + " 과로 주의" : "");
 	}
+	// 좋은 때에는 좋은 까닭을, 조심할 때에는 조심할 까닭을 골라 한 줄로 알려 줘요
+	private static bool BadNote(string n) { return n.IndexOf("와 충") >= 0 || n.IndexOf("과 충") >= 0 || n.IndexOf("와 형") >= 0 || n.IndexOf("원진") >= 0 || n.IndexOf("공망") >= 0; }
+	public static string Reason(Pil p, LuckR q, int target, bool good, bool full)
+	{
+		foreach (string n in q.Notes) if (BadNote(n) != good) return full ? n : n.Split('·')[0].Trim(); An a = Look(p); int s = SE(target % 10), b = BE(target % 12), e = good ? (a.Fav[b] >= a.Fav[s] ? b : s) : (a.Fav[b] <= a.Fav[s] ? b : s); double f = a.Fav[e];
+		if (good) return f > 0 ? EN[e] + " 기운이 들어와 " + (full ? "내 편이 돼 줘요. 중요한 연락과 결정을 이때 해 보세요" : "힘이 돼요") : "무난하게 흘러가요"; return f < 0 ? EN[e] + " 기운이 많아 " + (full ? "힘이 빠지기 쉬워요. 단순한 일이나 휴식으로 채워요" : "부담이 돼요") : "힘이 평소보다 옅어요";
+	}
 	// 여러 기운을 비중대로 섞어요 (오늘 = 날 65 · 달 20 · 해 15 처럼)
 	public static LuckR Blend(Pil p, int gender, int[] target, double[] weight)
 	{

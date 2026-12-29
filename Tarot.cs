@@ -39,7 +39,7 @@ internal sealed partial class TarotForm : Form
 		"{d}에서 서툰 실수가 보여요. 차분히 배워요.", "{d}에서 성급하거나 멈춰 있어요. 방향부터 점검해요.", "{d}에서 감정 기복과 지나친 간섭을 조심해요.", "{d}에서 고집이나 독단을 조심해요. 한 발 물러서요." };
 	private static string CardName(int id) { if (id < 22) return KR[id]; int m = id - 22, s = m / 14, r = m % 14; return r >= 10 ? Suit[s] + " " + RankName[r] : Suit[s] + " " + RankName[r]; }
 	private static string CardKw(int id) { return id < 22 ? KW[id] : RankKw[(id - 22) % 14]; }
-	private static string Meaning(int id, bool rev) { if (id < 22) return rev ? RV[id] : UP[id]; return MinorUp[id - 22]; }
+	private static string Meaning(int id, bool rev) { if (id < 22) return rev ? RV[id] : UP[id]; return rev ? MinorRv[id - 22] : MinorUp[id - 22]; }
 	private static readonly string[] MajAct = {
 		"계획을 완벽히 짜기 전에 작은 첫걸음부터 떼 보세요.", "가진 재료를 적고 오늘 하나를 실제로 시작하세요.", "결정 전에 하루 비우고 직감을 메모해 두세요.", "몸과 마음을 먼저 돌보고 가까운 사람에게 애정을 표현하세요.",
 		"일정과 규칙을 정해 우선순위 세 가지만 지키세요.", "믿을 만한 조언자나 검증된 방법에 물어보세요.", "선택 앞에서 내 가치관 기준을 먼저 적어 보세요.", "목표 하나를 정해 방해 요소를 줄이고 밀고 나가세요.",
@@ -52,7 +52,7 @@ internal sealed partial class TarotForm : Form
 	{
 		if (topic == 0) return Meaning(id, rev) + Act(id);
 		if (id < 22) return Meaning(id, rev) + " ▶ " + MajTopic[id][topic - 1] + Act(id) + (rev ? " 다만 역방향이라 서두르지 말고 점검하며 가세요." : "");
-		int m = id - 22, sidx = m / 14; bool rel = Array.IndexOf(TopicSuits[topic], sidx) >= 0;
+		int m = id - 22, sidx = m / 14; if (rev) return MinorRv[m] + Act(id); bool rel = Array.IndexOf(TopicSuits[topic], sidx) >= 0;
 		return (rel ? "● 이 주제와 직접 맞닿은 카드예요. " : "") + MinorUp[m] + " ▶ " + SuitTopic[sidx][topic - 1] + Act(id);
 	}
 
@@ -66,8 +66,7 @@ internal sealed partial class TarotForm : Form
 	private St st = St.Idle; private int mode = 1, topic; private bool full = true, spOpen; private string[] posN = PosNames(1, 0); private readonly RectangleF[] tR = new RectangleF[5], spRows = new RectangleF[12]; private RectangleF spR;
 	private readonly List<int> rest = new List<int>(); private readonly bool[] revAll = new bool[78]; private Slot[] slots = new Slot[3]; private int nPick;
 	private float scroll, spreadT, shufT, rscroll; private int hover = -1, zoom = -1; private float zoomT;
-	private readonly RectangleF[] dR = new RectangleF[2], sR = new RectangleF[12]; private RectangleF btn;
-	private Random R = new Random(Guid.NewGuid().GetHashCode());
+	private readonly RectangleF[] dR = new RectangleF[3], sR = new RectangleF[12]; private RectangleF btn;
 	private readonly Stopwatch clock = Stopwatch.StartNew(); private double lastT; private readonly System.Windows.Forms.Timer tm = new System.Windows.Forms.Timer { Interval = 16 };
 	private Bitmap back, backSm; private readonly Bitmap[] pip = new Bitmap[4]; private readonly Dictionary<int, Bitmap> faces = new Dictionary<int, Bitmap>();
 	private int edgeDir; private bool down, dragging; private float downX, downScroll;
@@ -89,7 +88,7 @@ internal sealed partial class TarotForm : Form
 
 	private TarotForm()
 	{
-		Text = "타로 카드"; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size((int)(LW * sc), (int)(LH * sc)); DoubleBuffered = true; Chrome.Attach(this); MinimumSize = new Size((int)(LW * sc * 0.62f), (int)(LH * sc * 0.62f)); Resize += delegate { Relayout(); }; LoadTextMul();
+		Text = "타로 카드"; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size((int)(LW * sc), (int)(LH * sc)); DoubleBuffered = true; Chrome.Attach(this); MinimumSize = new Size((int)(LW * sc * 0.62f), (int)(LH * sc * 0.62f)); Resize += delegate { Relayout(); }; LoadTextMul(); LoadRev();
 		back = LoadRes("back.jpg"); if (back == null) { back = new Bitmap(176, 252); using (Graphics g = Graphics.FromImage(back)) g.Clear(Color.FromArgb(140, 40, 40)); }
 		backSm = RoundedScaled(back, (int)(FW * sc * 1.2f), (int)(FH * sc * 1.2f));
 		for (int i = 0; i < 4; i++) pip[i] = LoadRes("p_" + SuitRes[i] + ".png");
@@ -105,15 +104,15 @@ internal sealed partial class TarotForm : Form
 	// ───────── 흐름 ─────────
 	private void StartShuffle()
 	{
-		ResetSlots(); rest.Clear(); for (int i = 0; i < DeckN; i++) rest.Add(i); for (int i = rest.Count - 1; i > 0; i--) { int j = R.Next(i + 1); int t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
-		for (int i = 0; i < 78; i++) revAll[i] = mode != 8 && i < 22 && R.Next(100) < 38; foreach (Bitmap b in faces.Values) b.Dispose(); faces.Clear();
+		ResetSlots(); rest.Clear(); for (int i = 0; i < DeckN; i++) rest.Add(i); Fair.Shuffle(rest); handMix = 0; mixDist = mixSpin = mixHold = 0f; mixX = -1f; mixIdle = 9f;
+		for (int i = 0; i < 78; i++) revAll[i] = mode != 8 && useRev && Fair.Next(100) < 35; foreach (Bitmap b in faces.Values) b.Dispose(); faces.Clear();
 		Array.Clear(taken, 0, taken.Length); entsCache = null; FxReset(); st = St.Shuffle; shufT = 0f; spreadT = 0f; scroll = 0f; Sfx.Play("tick"); Wake(); Invalidate();
 	}
 	private void Step()
 	{
 		double now = clock.Elapsed.TotalSeconds; float dt = (float)Math.Min(0.05, now - lastT); lastT = now; bool busy = false;
 		{ float tg = st == St.Read ? 0.72f : 1f; if (Math.Abs(cmp - tg) > 0.004f) { cmp += (tg - cmp) * Math.Min(1f, dt * 9f); busy = true; } else cmp = tg; }
-		if (st == St.Shuffle) { shufT += dt / 2.0f; if (shufT >= 1f) { st = St.Pick; spreadT = 0f; Sfx.Play("ok"); } busy = true; }
+		if (st == St.Shuffle) { mixIdle += dt; mixHold += dt; shufT += dt / 2.0f; if (mixIdle < 0.45f && mixHold < 8f) shufT = Math.Min(shufT, 0.66f);   /* 직접 섞는 동안은 기다려 줘요 */ if (shufT >= 1f) { st = St.Pick; spreadT = 0f; Sfx.Play("ok"); } busy = true; }
 		if (st == St.Pick && spreadT < 1f) { spreadT = Math.Min(1f, spreadT + dt / 0.5f); busy = true; }
 				bool allDone = true;
 		for (int i = 0; i < slots.Length; i++)
@@ -122,7 +121,7 @@ internal sealed partial class TarotForm : Form
 			else if (s.State == 2) { s.T += dt / 0.55f; if (s.T >= 1f) { s.State = 3; s.T = 1f; } busy = true; }
 			if (s.State != 3) allDone = false;
 		}
-		if (st == St.Pick && nPick == slots.Length && allDone) { entsCache = null; st = St.Read; rscroll = 0; rsTarget = 0; Sfx.Play("ok"); busy = true; RecordRead(); }
+		if (st == St.Pick && nPick == slots.Length && allDone) { entsCache = null; st = St.Read; rscroll = 0; rsTarget = 0; Sfx.Play("ok"); busy = true; FindRepeat(); RecordRead(); }
 		if (zoom >= 0 && zoomT < 1f) { zoomT = Math.Min(1f, zoomT + dt / 0.2f); busy = true; }
 		if (FxStep(dt)) busy = true;
 		if (Math.Abs(rsTarget - rscroll) > 0.3f) { rscroll += (rsTarget - rscroll) * Math.Min(1f, dt * 14f); busy = true; } else rscroll = rsTarget;
@@ -144,7 +143,7 @@ internal sealed partial class TarotForm : Form
 	}
 	private void OnMove(object s, MouseEventArgs e)
 	{
-		float rx = (e.X - ox) / sc, ry = (e.Y - oy) / sc; if (UiMove(rx, ry)) return; PointF cp = ColPt(rx, ry); float x = cp.X, y = cp.Y; int h = HitGrid(x, y);
+		float rx = (e.X - ox) / sc, ry = (e.Y - oy) / sc; if (st == St.Shuffle) HandMix(rx, ry); if (UiMove(rx, ry)) return; PointF cp = ColPt(rx, ry); float x = cp.X, y = cp.Y; int h = HitGrid(x, y);
 		if (h != hover) { hover = h; Invalidate(); }
 		int hs = HitSlot(x, y); if (hs != hoverSlot) { hoverSlot = hs; Wake(); Invalidate(); }
 		Cursor = (h >= 0 || hs >= 0 || uiHand || btn.Contains(x, y) || spR.Contains(x, y)) ? Cursors.Hand : Cursors.Default;
@@ -156,6 +155,7 @@ internal sealed partial class TarotForm : Form
 		if (spR.Contains(x, y)) { spOpen = true; Sfx.Play("tick"); Invalidate(); down = false; return; }
 		for (int i = 0; i < 5; i++) if (tR[i].Contains(x, y)) { topic = i; Sfx.Play("tick"); Invalidate(); down = false; return; }
 		for (int i = 0; i < 2; i++) if (dR[i].Contains(x, y)) { if (mode == 0) { Sfx.Play("tick"); down = false; return; } full = i == 1; st = St.Idle; ResetSlots(); Sfx.Play("tick"); Invalidate(); down = false; return; }
+		if (dR[2].Contains(x, y)) { if (mode != 8 && st != St.Shuffle) ToggleRev(); Sfx.Play("tick"); Invalidate(); down = false; return; }
 		if (btn.Contains(x, y) && st != St.Shuffle) { StartShuffle(); down = false; }
 	}
 	private void OnUp(object s, MouseEventArgs e)
@@ -289,7 +289,7 @@ internal sealed partial class TarotForm : Form
 		FUi.Text(g, SpreadName[mode] + " · " + SlotN + "장", FUi.F(9.5f, 1), PInk, new RectangleF(24, 58, 220, 28), StringAlignment.Near, StringAlignment.Center, false);
 		using (SolidBrush b = new SolidBrush(PRed)) g.FillPolygon(b, new[] { new PointF(254, 69), new PointF(264, 69), new PointF(259, 75) });
 		btn = new RectangleF(284, 58, 122, 28); Chip(g, btn, st == St.Idle ? "카드 섞기" : (st == St.Shuffle ? "섞는 중" : "다시 섞기"), false, true);
-		dR[0] = new RectangleF(14, 92, 118, 26); dR[1] = new RectangleF(138, 92, 160, 26); if (mode == 0) { Chip(g, dR[0], "메이저 22장", true, false); Chip(g, dR[1], "한 장은 메이저만 써요", false, false); } else { Chip(g, dR[0], "메이저 22장", !full, false); Chip(g, dR[1], "메이저+마이너 78장", full, false); }
+		dR[0] = new RectangleF(14, 92, 118, 26); dR[1] = new RectangleF(138, 92, 160, 26); if (mode == 0) { Chip(g, dR[0], "메이저 22장", true, false); Chip(g, dR[1], "한 장은 메이저만 써요", false, false); } else { Chip(g, dR[0], "메이저 22장", !full, false); Chip(g, dR[1], "메이저+마이너 78장", full, false); } dR[2] = new RectangleF(304, 92, 102, 26); Chip(g, dR[2], mode == 8 ? "역방향 없음" : (useRev ? "역방향 켜짐" : "역방향 꺼짐"), useRev && mode != 8, false);
 		float tx = 14f; float[] tw = { 48, 48, 66, 48, 48 }; for (int i = 0; i < 5; i++) { tR[i] = new RectangleF(tx, 124, tw[i], 26); Chip(g, tR[i], TopicName[i], i == topic, false); tx += tw[i] + 6f; }
 		LayoutSlots();
 		for (int i = 0; i < slots.Length; i++) DrawSlot(g, i);
@@ -337,7 +337,7 @@ internal sealed partial class TarotForm : Form
 		string[] ln = { "① 위에서 보기 방식·덱·주제를 골라요", "② 「카드 섞기」를 누르면 카드가 섞여 펼쳐져요", "③ 마음이 끌리는 카드 " + SlotN + "장을 눌러요 (마우스를 올리면 커져요)", "④ 카드가 뒤집히면 풀이가 나와요 · 카드를 누르면 크게 봐요" };
 		for (int i = 0; i < 4; i++) FUi.Text(g, ln[i], FUi.F(9f, 0), PInk, new RectangleF(26, y + 30 + i * 20, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
 		FUi.Text(g, full ? "메이저 22장은 인생의 큰 흐름을, 마이너 56장은 일상의 구체적인 일을 보여줘요." : "메이저 22장만 써서 큰 흐름과 전환점 위주로 가볍게 봐요.", FUi.F(8.5f, 0), PSub, new RectangleF(26, y + 114, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, "메이저의 역방향은 점검할 부분을, 마이너는 정방향으로만 풀어요.", FUi.F(8.5f, 0), PSub, new RectangleF(26, y + 134, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, "거꾸로 나온 카드(역방향)는 기운이 막히거나 안으로 향한 모습으로 풀어요.", FUi.F(8.5f, 0), PSub, new RectangleF(26, y + 134, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
 		if (y + h + 120 < LH) for (int i = 4; i >= 0; i--) DrawBackSmallBig(g, new PointF(210 - 42 + i * 1.5f, y + h + 24 - i * 2f), 84f, 120f);
 	}
 	private void DrawBackSmallBig(Graphics g, PointF p, float w, float h) { GraphicsState gs = g.Save(); using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 30, 20, 10))) g.FillRectangle(b, p.X + 2, p.Y + 3, w, h); g.SetClip(Gfx.Round(new RectangleF(p.X, p.Y, w, h), 7), CombineMode.Replace); g.DrawImage(back, p.X, p.Y, w, h); g.Restore(gs); }
@@ -400,14 +400,14 @@ internal sealed partial class TarotForm : Form
 		float tm = textMul; Ent e = new Ent { Title = title, Frame = frame, Body = body, Red = red, Hi = hi };
 		e.FL = Wrap(frame, 8.5f * tm, WrapW); e.BL = Wrap(body, 9f * tm, WrapW); e.FH = LinesH(e.FL, 8.5f * tm); e.H = 26f * tm + e.FH + LinesH(e.BL, 9f * tm) + 10f; return e;
 	}
-	private static string Dir(Slot s) { return s.Card < 22 ? (s.Rev ? " (역방향)" : " (정방향)") : ""; }
+	private static string Dir(Slot s) { return s.Rev ? " (역방향)" : ""; }
 	private static float MH(string t, float pt, float w) { if (string.IsNullOrEmpty(t)) return 0f; return Gfx.MeasureHL(t, Theme.F(pt, 0), w) + 6f; }
 	private static float EstH(string t, float cpl) { int n = 0; foreach (string ln in t.Split('\n')) n += Math.Max(1, (int)Math.Ceiling(ln.Length / cpl)); return n * 14.5f; }
 	private List<Ent> Ents { get { if (entsCache == null) entsCache = BuildEnts(); return entsCache; } }
 	private List<Ent> BuildEnts()
 	{
 		List<Ent> L = new List<Ent>(); int N = slots.Length; float tm = textMul;
-		{ string story = null; try { story = Story(); } catch (Exception ex) { Program.LogErr(ex); } if (story != null) L.Add(MkEnt("흐름으로 읽는 풀이", null, story, false, true)); }
+		{ string story = null; try { story = Story(); } catch (Exception ex) { Program.LogErr(ex); } if (story != null) L.Add(MkEnt("흐름으로 읽는 풀이", null, story, false, true)); string bal = Balance(); if (bal != null) L.Add(MkEnt("카드들의 힘의 균형", null, bal, false, false)); }
 		for (int i = 0; i < N; i++)
 		{
 			Slot s = slots[i]; string frame = mode == 7 ? "이 달의 흐름을 비추는 카드예요." : Frames[mode][i]; string body; string title;
@@ -419,10 +419,10 @@ internal sealed partial class TarotForm : Form
 			}
 			else if (mode == 4)
 			{
-				int y = YesScore(s.Card, s.Rev); title = Verdict(y) + " · " + CardName(s.Card) + (s.Rev ? " (역)" : "");
+				int y = YesScore(s.Card, s.Rev); title = Verdict(y) + " (예 쪽 " + YesPct(y) + "%) · " + CardName(s.Card) + (s.Rev ? " (역)" : "");
 				body = VerdictText(y) + "\n" + Meaning(s.Card, s.Rev);
 			}
-			else { title = (mode >= 3 && mode != 8 ? (i + 1) + ". " : "") + posN[i] + " · " + CardName(s.Card) + Dir(s) + " · " + CardKw(s.Card); body = Body(s.Card, s.Rev, topic); }
+			else { title = (mode >= 3 && mode != 8 ? (i + 1) + ". " : "") + posN[i] + " · " + CardName(s.Card) + Dir(s) + " · " + CardKw(s.Card); body = Body(s.Card, s.Rev, topic); string rl = RoleLine(i); if (rl != "") body += "\n▶ 이 자리에서는 · " + rl; }
 			L.Add(MkEnt(title, frame, body, s.Rev, (mode == 6 && i == 9) || (mode == 3 && i == 4) || (mode == 10 && i == 6)));
 		}
 		string syn = Synth(); if (syn != null) L.Add(MkEnt("카드 조합 세부 포인트", null, syn, false, false));
@@ -436,7 +436,12 @@ internal sealed partial class TarotForm : Form
 		foreach (Slot s in slots) { if (s.Rev) rc++; if (s.Card < 22) mj++; else { int m = s.Card - 22; su[m / 14]++; if (m % 14 >= 10) courts++; if (m % 14 == 0) aces++; } }
 		if (mode == 4) return Verdict(YesScore(slots[0].Card, slots[0].Rev)) + ". " + VerdictText(YesScore(slots[0].Card, slots[0].Rev));
 		if (mode == 8) return "오늘은 " + posN[0] + "처럼 가볍게, 카드가 건넨 '해볼 일' 하나만 실천해 보세요.";
-		if (mode == 5) { int a = YesScore(slots[1].Card, slots[1].Rev), b = YesScore(slots[2].Card, slots[2].Rev); string w = a > b ? "A쪽이 더 힘을 받아요." : (b > a ? "B쪽이 더 힘을 받아요." : "두 선택의 기운이 비슷해요. 마음이 더 끌리는 쪽을 고르세요."); return "A " + a + "점 · B " + b + "점 — " + w + " 선택 후의 태도는 마지막 카드가 알려줘요."; }
+		if (mode == 5)
+		{
+			// 두 선택지: 카드의 기운 + 지금 상황 카드와의 원소 어울림 + 고른 주제와의 관련으로 점수를 매겨요
+			int[] v = new int[2]; for (int k = 0; k < 2; k++) { Slot s = slots[k + 1]; double p = 50 + YesScore(s.Card, s.Rev) * 17 + ElPairV(El(s.Card), El(slots[0].Card)) * 6; if (topic > 0 && s.Card >= 22 && Array.IndexOf(TopicSuits[topic], (s.Card - 22) / 14) >= 0) p += 5; if (s.Card < 22) p += 3; v[k] = Math.Max(6, Math.Min(95, (int)Math.Round(p))); }
+			string w = Math.Abs(v[0] - v[1]) < 6 ? "두 선택의 기운이 비슷해요. 마음이 더 끌리는 쪽을 고르세요." : (v[0] > v[1] ? "A쪽" : "B쪽") + (Math.Abs(v[0] - v[1]) >= 25 ? "으로 뚜렷하게 기울어요." : "이 조금 더 힘을 받아요."); return "A " + v[0] + "점 · B " + v[1] + "점 — " + w + " 선택한 뒤의 태도는 마지막 카드가 알려 줘요.";
+		}
 		if (mode == 7)
 		{
 			int best = 0, worst = 0; int[] sc = new int[N]; for (int i = 0; i < N; i++) { sc[i] = YesScore(slots[i].Card, slots[i].Rev); if (sc[i] > sc[best]) best = i; if (sc[i] < sc[worst]) worst = i; }

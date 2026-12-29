@@ -95,6 +95,7 @@ internal sealed partial class FortuneForm
 			int n = rows.Count; float gx0 = 44f, gw = 332f, gy0 = y + 22f, gh = 28f; PointF[] pts = new PointF[n];
 			for (int i = 0; i < n; i++) pts[i] = new PointF(gx0 + gw * i / Math.Max(1, n - 1), gy0 + gh * (1f - Math.Max(0f, Math.Min(1f, (LL[i].P100 - 25) / 65f))));
 			using (Pen gl = new Pen(PLine, 1f)) { g.DrawLine(gl, gx0 - 8, gy0 + gh / 2, gx0 + gw + 8, gy0 + gh / 2); }
+			int lo = 100, hi = 0; foreach (Saju.LuckR q in LL) { lo = Math.Min(lo, q.P100); hi = Math.Max(hi, q.P100); } if (hi - lo < 24) { int mid = (hi + lo) / 2; lo = mid - 12; hi = mid + 12; } for (int i = 0; i < n; i++) pts[i].Y = gy0 + gh * (1f - (LL[i].P100 - lo) / (float)(hi - lo));
 			if (n > 1) using (Pen lp = new Pen(PRed, 2f)) g.DrawLines(lp, pts);
 			for (int i = 0; i < n; i++) { bool cur = age >= rows[i][0] && age <= rows[i][1]; using (SolidBrush b = new SolidBrush(cur ? PRed : Theme.Gold)) g.FillEllipse(b, pts[i].X - (cur ? 5 : 3.5f), pts[i].Y - (cur ? 5 : 3.5f), cur ? 10 : 7, cur ? 10 : 7); FUi.Text(g, rows[i][0] + "", FUi.F(7f, 0), PMut, new RectangleF(pts[i].X - 14, gy0 + gh + 4, 28, 12), StringAlignment.Center, StringAlignment.Center, false); }
 		}
@@ -134,7 +135,7 @@ internal sealed partial class FortuneForm
 			if (Math.Abs(p - q) == 5) add(4, "● " + at + "간 " + Saju.SK[p] + " + " + bt + "간 " + Saju.SK[q] + " 합: 생각이 자연스럽게 맞아떨어져요."); else if (Math.Abs(p - q) == 6) add(-2, "● " + at + "간 " + Saju.SK[p] + " ↔ " + bt + "간 " + Saju.SK[q] + " 충: 의견이 갈릴 때 한 걸음씩 물러나요.");
 			if (Saju.Yuk(x, y)) add(4, "● " + at + "지 " + Saju.BK[x] + " + " + bt + "지 " + Saju.BK[y] + " 육합: 함께 있으면 마음이 놓여요."); else if (Saju.Chung(x, y)) add(-4, "● " + at + "지 " + Saju.BK[x] + " ↔ " + bt + "지 " + Saju.BK[y] + " 충: 생활 방식이 부딪히기 쉬워요."); else if (x % 4 == y % 4 && x != y) add(2.5, "● " + at + "지 " + Saju.BK[x] + " + " + bt + "지 " + Saju.BK[y] + " 삼합: 같은 목표를 볼 때 힘이 나요."); else if (Saju.Wonjin(x, y)) add(-2.5, "● " + at + "지 " + Saju.BK[x] + " ↔ " + bt + "지 " + Saju.BK[y] + " 원진: 서운함이 쌓이기 전에 말해요."); else if (Saju.Hyeong(x, y)) add(-2, "● " + at + "지 " + Saju.BK[x] + " ↔ " + bt + "지 " + Saju.BK[y] + " 형: 약속과 규칙을 분명히 해요.");
 		}
-		R.Sort((u, v) => v.Key.CompareTo(u.Key)); for (int i = 0; i < R.Count && i < 5; i++) L.Add(R[i].Value); return Math.Max(35, Math.Min(97, (int)Math.Round(66 + s * 2.1)));
+		R.Sort((u, v) => v.Key.CompareTo(u.Key)); for (int i = 0; i < R.Count && i < 5; i++) L.Add(R[i].Value); return Math.Max(35, Math.Min(97, (int)Math.Round(66 + (s - 6.3) * 1.35)));
 	}
 	private void DrawMatch(Graphics g, DateTime now)
 	{

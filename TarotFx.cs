@@ -109,12 +109,12 @@ internal sealed partial class TarotForm
 	private void DrawShuffleMagic(Graphics g)
 	{
 		float t = shufT, cx = 210f, cy = ShufCy;
-		FUi.Text(g, t < 0.75f ? "카드를 섞는 중이에요… 마음속 고민을 떠올려 보세요" : "카드가 당신의 질문을 들었어요", FUi.F(10f, 1), PSub, new RectangleF(20, SlotsBottom + 6, 380, 22), StringAlignment.Center, StringAlignment.Center, false);
+		FUi.Text(g, t < 0.75f ? (handMix > 0 ? "내 손으로 " + handMix + "번 더 섞었어요 · 멈추면 카드가 펼쳐져요" : "마음속 고민을 떠올리며 마우스를 저어 직접 섞어 보세요") : "카드가 당신의 질문을 들었어요", FUi.F(10f, 1), PSub, new RectangleF(20, SlotsBottom + 6, 380, 22), StringAlignment.Center, StringAlignment.Center, false);
 		float ca = Math.Min(1f, t * 3f) * (t > 0.85f ? Math.Max(0f, (1f - t) / 0.15f) : 1f); MagicCircle(g, cx, cy + 18f, 132f, 56f, fxClock * 40f, ca);
 		int n = 14; float gather = t < 0.7f ? 0f : (t - 0.7f) / 0.3f; float ge = gather * gather * (3 - 2 * gather);
 		for (int i = 0; i < n; i++)
 		{
-			float ang = fxClock * 2.4f + i * 6.283f / n, rad = (1f - ge) * (1f - (float)Math.Pow(1f - Math.Min(1f, t * 2.2f), 2)); float x = cx + (float)Math.Cos(ang) * 118f * rad, y = cy + (float)Math.Sin(ang) * 44f * rad - 6f;
+			float ang = fxClock * 2.4f + mixSpin + i * 6.283f / n, rad = (1f - ge) * (1f - (float)Math.Pow(1f - Math.Min(1f, t * 2.2f), 2)); float x = cx + (float)Math.Cos(ang) * 118f * rad, y = cy + (float)Math.Sin(ang) * 44f * rad - 6f;
 			float rot = (float)Math.Sin(ang) * 14f * (1f - ge), lift = (float)Math.Sin(fxClock * 3 + i) * 3f;
 			DrawBackSmall(g, new PointF(x - FW / 2f, y - FH / 2f), rot, lift, 0.95f + 0.25f * (float)Math.Max(0, Math.Sin(ang)));
 		}

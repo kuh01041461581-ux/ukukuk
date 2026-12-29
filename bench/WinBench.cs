@@ -26,6 +26,7 @@ internal static class WinBench
 			else if (mode == "shots") Shots(arg);
 			else if (mode == "scene") Scenes(arg);
 			else if (mode == "fort") Fort(arg);
+			else if (mode == "tarot") Tarot(arg);
 			else if (mode == "wins") Wins(arg);
 		}
 		catch (Exception ex) { W("FATAL " + ex); }
@@ -225,6 +226,26 @@ internal static class WinBench
 		}
 		if (File.Exists(LogPath)) W("error.log " + File.ReadAllText(LogPath)); else W("== error.log 없음");
 	}
+	private static void Tarot(string arg)
+	{
+		Directory.CreateDirectory(Program.DataDir); Type t = typeof(MaryongGame).Assembly.GetType("TarotForm"); object f = Activator.CreateInstance(t, true); Form fm = (Form)f; fm.Show(); Application.DoEvents(); int[][] run = { new[] { 1, 1 }, new[] { 3, 2 }, new[] { 6, 0 }, new[] { 5, 3 }, new[] { 4, 0 }, new[] { 9, 1 }, new[] { 10, 4 }, new[] { 7, 0 }, new[] { 8, 0 } };
+		using (Bitmap b = new Bitmap(fm.ClientSize.Width, fm.ClientSize.Height)) { fm.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(outDir, "t_idle.png"), ImageFormat.Png); }
+		foreach (int[] q in run)
+		{
+			try
+			{
+				Call(f, "SetMode", q[0]); Set(f, "topic", q[1]); Call(f, "StartShuffle"); if (Fld2(f, "handMix")) for (int k = 0; k < 30; k++) Call(f, "HandMix", 100f + (k % 2) * 60f, 300f + k * 5f);
+				Pump(f, 0.6); if (q[0] == 1) Shot(fm, "t_shuffle"); for (int k = 0; k < 900 && Get(f, "st").ToString() == "Shuffle"; k++) Pump(f, 0.02); for (int k = 0; k < 300 && (float)Get(f, "spreadT") < 1f; k++) Pump(f, 0.02); if (q[0] == 1) Shot(fm, "t_pick");
+				int n = ((Array)Get(f, "slots")).Length; for (int k = 0; k < n; k++) Call(f, "Pick", 3 + k * 5); for (int k = 0; k < 600 && Get(f, "st").ToString() != "Read"; k++) Pump(f, 0.02); Pump(f, 0.9); if (q[0] == 6 || q[0] == 1) Shot(fm, "t_read" + q[0]);
+				using (Bitmap b = (Bitmap)Call(f, "RenderFull")) { b.Save(Path.Combine(outDir, "t" + q[0] + ".png"), ImageFormat.Png); W("보기 " + q[0] + " " + b.Width + "x" + b.Height); }
+			}
+			catch (Exception ex) { W("보기 " + q[0] + " 오류 " + (ex.InnerException ?? ex)); }
+		}
+		fm.Close(); if (File.Exists(LogPath)) W("error.log " + File.ReadAllText(LogPath)); else W("== error.log 없음");
+	}
+	private static bool Fld2(object o, string n) { try { Fld(o.GetType(), n); return true; } catch { return false; } }
+	private static void Pump(object f, double sec) { Stopwatch w = Stopwatch.StartNew(); while (w.Elapsed.TotalSeconds < sec) { Application.DoEvents(); System.Threading.Thread.Sleep(4); } }
+	private static void Shot(Form fm, string name) { using (Bitmap b = new Bitmap(fm.ClientSize.Width, fm.ClientSize.Height)) { fm.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(outDir, name + ".png"), ImageFormat.Png); } }
 	private static object Call0(string type, string m) { return typeof(MaryongGame).Assembly.GetType(type).GetMethod(m, BF).Invoke(null, null); }
 	private static string Mem0() { using (Process p = Process.GetCurrentProcess()) { p.Refresh(); return "전용 " + p.PrivateMemorySize64 / 1048576 + "MB · 작업집합 " + p.WorkingSet64 / 1048576 + "MB · GDI " + GetGuiResources(p.Handle, 0) + " · USER " + GetGuiResources(p.Handle, 1); } }
 	[System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetGuiResources(IntPtr h, int f);

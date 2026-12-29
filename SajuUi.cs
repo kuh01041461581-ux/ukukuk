@@ -54,7 +54,7 @@ internal sealed partial class FortuneForm
 		FUi.Text(g, "총운", FUi.F(11f, 1), PInk, new RectangleF(26, y, 60, 24), StringAlignment.Near, StringAlignment.Center, false); Star(g, 76, y + 1, L.Total);
 		FUi.Text(g, TotNm[L.Total] + " · " + L.P100 + "점", FUi.F(10f, 1), Lv(L.Total), new RectangleF(200, y, 190, 24), StringAlignment.Far, StringAlignment.Center, false); y += 34f;
 		Box(g, new RectangleF(24, y, 372, 78), 12, PSoft, Color.Empty);
-		FUi.Text(g, Head[period][rel], FUi.F(9.5f, 1), PInk, new RectangleF(34, y + 6, 352, 42), StringAlignment.Near, StringAlignment.Near, true); FUi.Text(g, "▶ " + Advice[rel], FUi.F(9f, 0), PSub, new RectangleF(34, y + 52, 352, 20), StringAlignment.Near, StringAlignment.Center, false); y += 88f;
+		FUi.Text(g, Saju.HeadLine(period, rel, period == 1 ? L.F : Saju.FavOf(pil, R.RefIdx), Head[period][rel]), FUi.F(9.5f, 1), PInk, new RectangleF(34, y + 6, 352, 42), StringAlignment.Near, StringAlignment.Near, true); FUi.Text(g, "▶ " + Advice[rel], FUi.F(9f, 0), PSub, new RectangleF(34, y + 52, 352, 20), StringAlignment.Near, StringAlignment.Center, false); y += 88f;
 		for (int i = 0; i < 4; i++)
 		{
 			FUi.Text(g, CatNm[i], FUi.F(9.5f, 1), PInk, new RectangleF(26, y, 80, 22), StringAlignment.Near, StringAlignment.Center, false);
@@ -70,7 +70,7 @@ internal sealed partial class FortuneForm
 		y = SecHead(g, y, period == 0 ? "왜 이런 하루일까요" : (period == 1 ? "왜 이런 한 주일까요" : (period == 2 ? "왜 이런 한 달일까요" : "왜 이런 한 해일까요")), null);
 		double f = Saju.FavOf(pil, R.RefIdx); string why = Saju.FavText(rel, f); if (period != 1) foreach (string n in L.Notes) why += "\n● " + n;
 		y = Para(g, y, (period == 1 ? "가운데 날 " : "") + Saju.Name(R.RefIdx) + "의 기운 × 내 사주", why, true, f >= 0.25 ? "힘이 돼요" : (f > -0.35 ? "무난해요" : "조심해요"));
-		string ct = ""; for (int i = 0; i < 4; i++) ct += (i > 0 ? "\n" : "") + "● " + CatNm[i].Replace("·학업", "") + " " + StarS(L.S[i]) + "\n" + Saju.CatDo[i][L.S[i] - 1]; y = Para(g, y, "분야별 한마디", ct, false, null);
+		string ct = ""; for (int i = 0; i < 4; i++) ct += (i > 0 ? "\n" : "") + "▶ " + CatNm[i].Replace("·학업", "") + " " + StarS(L.S[i]) + "\n" + Saju.CatDo[i][L.S[i] - 1]; y = Para(g, y, "분야별 한마디", ct, false, null);
 		if (period == 0) y = HourFlow(g, y + 4, day); else if (period == 1) y = WeekFlow(g, y + 4, day, now); else if (period == 2) y = MonthCal(g, y + 4, day, now); else y = YearFlow(g, y + 4, day);
 		FUi.Text(g, "※ 재미로 보는 풀이예요 · 중요한 결정은 상황을 살펴 스스로 정하세요", FUi.F(8f, 0), PMut, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false); contentH = Math.Max(740f, y + 26f);
 	}
@@ -78,8 +78,8 @@ internal sealed partial class FortuneForm
 	private string HourSpan(int hb) { int m = (hb * 2 + 23) % 24 * 60 - (reg > 0 ? (int)Math.Round(Saju.RegMin(reg) / 10.0) * 10 : 0), e = (m + 120) % 1440; m %= 1440; return (m / 60) + ":" + (m % 60).ToString("00") + "~" + (e / 60) + ":" + (e % 60).ToString("00"); }
 	private float HourFlow(Graphics g, float y, DateTime day)
 	{
-		y = SecHead(g, y, "시간대별 흐름", "열두 시진 기준"); int di = Saju.DayIdx(day); int[] P = new int[12]; int best = 3, worst = 3; string[] nt = new string[12];
-		for (int b = 0; b < 12; b++) { Saju.LuckR q = Saju.Luck(pil, bg, Saju.HourIdx(di, b)); P[b] = q.P100; nt[b] = q.Notes.Count > 0 ? q.Notes[0] : ""; }
+		y = SecHead(g, y, "시간대별 흐름", "열두 시진 기준"); int di = Saju.DayIdx(day); int[] P = new int[12]; int best = 3, worst = 3; Saju.LuckR[] hq = new Saju.LuckR[12];
+		for (int b = 0; b < 12; b++) { hq[b] = Saju.Luck(pil, bg, Saju.HourIdx(di, b)); P[b] = hq[b].P100; }
 		for (int b = 3; b <= 10; b++) { if (P[b] > P[best]) best = b; if (P[b] < P[worst]) worst = b; }   // 깨어 있는 시간(묘시~술시) 안에서 골라요
 		Box(g, new RectangleF(24, y, 372, 118), 10, PCard, Color.Empty);
 		for (int b = 0; b < 12; b++)
@@ -88,7 +88,7 @@ internal sealed partial class FortuneForm
 			FUi.Text(g, Saju.BK[b] + "시", FUi.F(8f, b == best || b == worst ? 1 : 0), b == best ? Theme.Green : (b == worst ? Theme.Amber : PMut), new RectangleF(x - 6, y + 79, 32, 14), StringAlignment.Center, StringAlignment.Center, false);
 		}
 		FUi.Text(g, "가장 좋은 때 " + HourSpan(best) + " · 조심할 때 " + HourSpan(worst), FUi.F(9f, 1), PInk, new RectangleF(34, y + 96, 352, 18), StringAlignment.Near, StringAlignment.Center, false); y += 124f;
-		string t = "▶ " + Saju.BK[best] + "시(" + HourSpan(best) + "): " + (nt[best] != "" ? nt[best] : "기운이 내 편이에요. 중요한 연락과 결정을 이때 해 보세요.") + "\n▶ " + Saju.BK[worst] + "시(" + HourSpan(worst) + "): " + (nt[worst] != "" ? nt[worst] : "힘이 빠지기 쉬워요. 단순한 일이나 휴식으로 채워요."); return Para(g, y, "시간 활용", t, false, null);
+		string t = "▶ " + Saju.BK[best] + "시(" + HourSpan(best) + "): " + Saju.Reason(pil, hq[best], Saju.HourIdx(di, best), true, true) + "\n▶ " + Saju.BK[worst] + "시(" + HourSpan(worst) + "): " + Saju.Reason(pil, hq[worst], Saju.HourIdx(di, worst), false, true); return Para(g, y, "시간 활용", t, false, null);
 	}
 	private float WeekFlow(Graphics g, float y, DateTime day, DateTime now)
 	{
@@ -97,7 +97,7 @@ internal sealed partial class FortuneForm
 		{
 			DateTime d = m.AddDays(k); bool td = d == now.Date; int di = Saju.DayIdx(d); Box(g, new RectangleF(24, y, 372, 30), 8, td ? PSoft : PCard, td ? PRed : Color.Empty, 1.4f);
 			FUi.Text(g, "월화수목금토일"[k] + " " + d.Day, FUi.F(9f, 1), k >= 5 ? PRed : PInk, new RectangleF(32, y, 44, 30), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, Saju.Name(di), FUi.F(9f, 1), EC[Saju.SE(di % 10)], new RectangleF(74, y, 36, 30), StringAlignment.Center, StringAlignment.Center, false);
-			Bar(g, 116, y + 11, 74, 8, q[k].P100 / 100f, Lv(q[k].Total)); string n = q[k].Notes.Count > 0 ? q[k].Notes[0] : Dsc[Saju.Rel(Saju.SE(pil.D % 10), Saju.SE(di % 10))].Replace("시기", "날"); FUi.Text(g, (k == best ? "★ " : (k == worst ? "주의 · " : "")) + n, FUi.F(8f, k == best || k == worst ? 1 : 0), k == best ? Theme.Green : PSub, new RectangleF(198, y, 192, 30), StringAlignment.Near, StringAlignment.Center, false); y += 33f;
+			Bar(g, 116, y + 11, 74, 8, q[k].P100 / 100f, Lv(q[k].Total)); string n = Saju.Reason(pil, q[k], di, q[k].P100 >= 50, false); FUi.Text(g, (k == best ? "★ " : (k == worst ? "주의 · " : "")) + n, FUi.F(8f, k == best || k == worst ? 1 : 0), k == best ? Theme.Green : PSub, new RectangleF(198, y, 192, 30), StringAlignment.Near, StringAlignment.Center, false); y += 33f;
 		}
 		return Para(g, y + 3f, "이번 주 쓰는 법", "중요한 약속은 " + "월화수목금토일"[best] + "요일(" + m.AddDays(best).Day + "일)에 잡고, " + "월화수목금토일"[worst] + "요일(" + m.AddDays(worst).Day + "일)은 일정을 비워 두면 한 주가 편해요.", false, null);
 	}
@@ -114,7 +114,7 @@ internal sealed partial class FortuneForm
 			FUi.Text(g, Saju.Name(di), FUi.F(8.5f, 0), PSub, new RectangleF(r.X, r.Y + 19, r.Width, 16), StringAlignment.Center, StringAlignment.Center, false);
 		}
 		y += ((off + dn + 6) / 7) * 42f + 4f; List<int> o = new List<int>(); for (int d = 0; d < dn; d++) o.Add(d); o.Sort((a, b) => mcL[b].P100 != mcL[a].P100 ? mcL[b].P100.CompareTo(mcL[a].P100) : a.CompareTo(b)); string gd = "", bdn = "";
-		for (int i = 0; i < 3; i++) { gd += "\n● " + f.Month + "월 " + (o[i] + 1) + "일 " + Saju.Name(Saju.DayIdx(f.AddDays(o[i]))) + (mcL[o[i]].Notes.Count > 0 ? " · " + mcL[o[i]].Notes[0].Split('·')[0].Trim() : ""); int w = o[dn - 1 - i]; bdn += "\n● " + f.Month + "월 " + (w + 1) + "일 " + Saju.Name(Saju.DayIdx(f.AddDays(w))) + (mcL[w].Notes.Count > 0 ? " · " + mcL[w].Notes[0].Split('·')[0].Trim() : ""); }
+		for (int i = 0; i < 3; i++) { gd += "\n● " + f.Month + "월 " + (o[i] + 1) + "일 " + Saju.Name(Saju.DayIdx(f.AddDays(o[i]))) + " · " + Saju.Reason(pil, mcL[o[i]], Saju.DayIdx(f.AddDays(o[i])), true, false); int w = o[dn - 1 - i]; bdn += "\n● " + f.Month + "월 " + (w + 1) + "일 " + Saju.Name(Saju.DayIdx(f.AddDays(w))) + " · " + Saju.Reason(pil, mcL[w], Saju.DayIdx(f.AddDays(w)), false, false); }
 		y = Para(g, y, "이런 일은 이날에", "약속·계약·고백처럼 중요한 일을 잡기 좋은 날" + gd, false, null); y = Para(g, y, "이날은 여유 있게", "무리한 일정과 큰 지출을 피하면 좋은 날" + bdn, false, null); return Para(g, y, "손 없는 날", "달력에 '손'이라고 적힌 날은 음력 끝자리가 9·0인 날이에요. 예부터 이사와 개업에 좋다고 여겼어요.", false, null);
 	}
 	private float YearFlow(Graphics g, float y, DateTime day)
@@ -151,12 +151,12 @@ internal sealed partial class FortuneForm
 		for (int i = 0; i < 5; i++) { float yy = y + i * 22f; FUi.Text(g, Saju.EH[i] + " " + Saju.EN[i], FUi.F(9f, 1), EC[i], new RectangleF(26, yy, 44, 20), StringAlignment.Near, StringAlignment.Center, false); Bar(g, 70, yy + 5, 116, 10, (float)an.E[i] / 50f, EC[i]); FUi.Text(g, Math.Round(an.E[i]) + "% · " + cnt[i] + "자", FUi.F(8f, 0), PSub, new RectangleF(190, yy, 52, 20), StringAlignment.Near, StringAlignment.Center, false); }
 		Box(g, new RectangleF(246, y - 2, 150, 114), 10, PSoft, Color.Empty); FUi.Text(g, "일간의 힘 · " + StrName[an.Grade], FUi.F(9.5f, 1), PInk, new RectangleF(254, y + 1, 138, 18), StringAlignment.Near, StringAlignment.Center, false);
 		{ float gx = 254f, gy = y + 24f, gw = 134f; for (int i = 0; i < 5; i++) Box(g, new RectangleF(gx + i * gw / 5f, gy, gw / 5f - 2, 7), 3, i == an.Grade ? PRed : PLine, Color.Empty); }
-		FUi.Text(g, "득령 " + (an.Ryeong ? "○" : "×") + " · 득지 " + (an.Ji ? "○" : "×") + " · 득세 " + (an.Se ? "○" : "×"), FUi.F(8.5f, 0), PSub, new RectangleF(254, y + 36, 138, 18), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, "득령 " + (an.Ryeong ? "○" : "×") + " · 득지 " + (an.Ji ? "○" : "×") + " · 득세 " + (an.Se ? "○" : "×"), FUi.F(8f, 0), PSub, new RectangleF(254, y + 36, 140, 18), StringAlignment.Near, StringAlignment.Center, false);
 		FUi.Text(g, "용신 " + Saju.EN[an.Yong] + " · 희신 " + Saju.EN[an.Hui], FUi.F(9f, 1), EC[an.Yong], new RectangleF(254, y + 55, 138, 18), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, "부담 되는 기운 " + Saju.EN[an.Gi], FUi.F(8.5f, 0), PSub, new RectangleF(254, y + 74, 138, 18), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, "공망 " + Saju.BK[an.V1] + "·" + Saju.BK[an.V2], FUi.F(8.5f, 0), PSub, new RectangleF(254, y + 92, 138, 18), StringAlignment.Near, StringAlignment.Center, false);
 		y += 120f; FUi.Text(g, "대운 · " + (pil.StartY > 0 ? pil.StartY + "년 " : "") + (pil.StartM > 0 ? pil.StartM + "개월 " : "") + "무렵부터 10년씩 (" + (pil.Fwd ? "순행" : "역행") + ")", FUi.F(9.5f, 1), PInk, new RectangleF(26, y, 370, 18), StringAlignment.Near, StringAlignment.Center, false); y += 21f; int age = Age(solar, DateTime.Now);
 		for (int k = 0; k < 8; k++) { float x = 24f + k * 46.7f; int di = pil.Dae[k], a0 = pil.StartAge + k * 10; bool cur = age >= a0 && age < a0 + 10; Box(g, new RectangleF(x, y, 44, 48), 8, cur ? PSoft : PCard, cur ? PRed : PLine, cur ? 1.8f : 1f); FUi.Text(g, a0 + "세", FUi.F(8f, cur ? 1 : 0), cur ? PRed : PMut, new RectangleF(x, y + 2, 44, 14), StringAlignment.Center, StringAlignment.Center, false); FUi.Text(g, Saju.Name(di), FUi.F(10.5f, 1), EC[Saju.SE(di % 10)], new RectangleF(x, y + 16, 44, 18), StringAlignment.Center, StringAlignment.Center, false); Bar(g, x + 7, y + 38, 30, 5, Saju.Luck(pil, bg, di).P100 / 100f, Lv(Saju.Luck(pil, bg, di).Total)); }
 		y += 56f; string mt = mbti == "" ? "MBTI를 고르면 사주와 함께 풀어 드려요 (위쪽 MBTI 칸)" : mbti + " (" + MBT[Array.IndexOf(MB, mbti)] + ") × " + Saju.EN[me] + " 일간 → " + ELine[me] + "이 돋보이는 조합이에요."; Box(g, new RectangleF(24, y, 372, 34), 10, PSoft, Color.Empty); FUi.Text(g, mt, FUi.F(8.5f, 0), PInk, new RectangleF(32, y + 2, 358, 30), StringAlignment.Near, StringAlignment.Center, true); y += 40f;
-		string tn = "※ 절기는 태양의 위치로 계산했어요 (오차 1분 안팎)."; foreach (string s in Saju.TimeNotes(pil)) tn += "\n※ " + s; float th = Est(tn, 8f, 366f); FUi.Text(g, tn, FUi.F(8f, 0), PMut, new RectangleF(26, y, 372, th + 4), StringAlignment.Near, StringAlignment.Near, true); y += th + 8f;
+		string tn = "※ 절기는 태양의 위치로 계산했어요 (오차 1분 안팎)."; foreach (string s in Saju.TimeNotes(pil)) tn += "\n※ " + s; float th = Est(tn, 8f, 372f); FUi.Text(g, tn, FUi.F(8f, 0), PMut, new RectangleF(26, y, 372, th + 4), StringAlignment.Near, StringAlignment.Near, true); y += th + 8f;
 		contentH = SajuDetail(g, y, me, an);
 	}
 	private float SajuDetail(Graphics g, float y, int me, Saju.An an)
@@ -205,7 +205,7 @@ internal sealed partial class FortuneForm
 		for (int i = 0; i < 10; i++)
 		{
 			float yy = y + 26 + i * 24; int yi = Saju.YearIdx(new DateTime(yr + i, 6, 1)), sj = Saju.Samjae(pil.Y % 12, yi % 12); FUi.Text(g, (yr + i) + "", FUi.F(9f, i == best ? 1 : 0), i == best ? Theme.Green : PInk, new RectangleF(34, yy, 36, 22), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, Age(solar, new DateTime(yr + i, 6, 1)) + "세", FUi.F(8f, 0), PMut, new RectangleF(70, yy, 34, 22), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, Saju.Name(yi), FUi.F(9f, 1), EC[Saju.SE(yi % 10)], new RectangleF(100, yy, 34, 22), StringAlignment.Center, StringAlignment.Center, false);
-			Bar(g, 140, yy + 7, 70, 8, P[i] / 100f, Lv(q[i].Total)); string n = q[i].Notes.Count > 0 ? q[i].Notes[0].Split('·')[0].Trim() : q[i].G1 + "운"; FUi.Text(g, (sj > 0 ? SamName[sj] + " · " : "") + n, FUi.F(8f, 0), PSub, new RectangleF(218, yy, 172, 22), StringAlignment.Near, StringAlignment.Center, false);
+			Bar(g, 140, yy + 7, 70, 8, P[i] / 100f, Lv(q[i].Total)); string n = q[i].G1 + "운 · " + Saju.Reason(pil, q[i], yi, P[i] >= 50, false); FUi.Text(g, (sj > 0 ? SamName[sj] + " · " : "") + n, FUi.F(8f, 0), PSub, new RectangleF(218, yy, 172, 22), StringAlignment.Near, StringAlignment.Center, false);
 		}
 		return y + 28 + 10 * 24 + 6f;
 	}

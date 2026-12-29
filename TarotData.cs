@@ -82,18 +82,6 @@ internal sealed partial class TarotForm
 			default: return new[] { "오늘의 메시지" };
 		}
 	}
-	private static readonly int[] MajYes = { 1, 1, 0, 1, 1, 0, 1, 2, 1, 0, 1, 0, 0, -1, 1, -1, -2, 2, -1, 2, 1, 2 };
-	private static readonly int[] RankYes = { 2, 0, 1, 0, -1, 1, 0, 1, 1, 1, 1, 1, 1, 1 };
-	private static int YesScore(int id, bool rev)
-	{
-		int y; if (id < 22) y = MajYes[id]; else
-		{
-			int m = id - 22, s = m / 14, r = m % 14; y = RankYes[r];
-			if (s == 2) { if (r == 0) y = 1; else if (r == 2 || r == 4 || r == 8 || r == 9) y = -2; else if (r == 7) y = -1; else if (r < 10) y = 0; }
-			if (s == 0 && r == 9) y = -1; if (s == 3 && r == 8) y = 2; if (s == 1 && r == 4) y = -1; if (s == 1 && (r == 8 || r == 9)) y = 2; if (s == 1 && r == 6) y = -1;
-		}
-		return rev ? -y : y;
-	}
 	private static string Verdict(int y) { return y >= 2 ? "예! 확실히 긍정이에요" : (y == 1 ? "아마도 예예요" : (y == 0 ? "보류 · 조건부예요" : (y == -1 ? "아마도 아니오예요" : "아니오, 지금은 아니에요"))); }
 	private static string VerdictText(int y) { return y >= 2 ? "흐름이 강하게 받쳐 줘요. 자신 있게 진행하세요." : (y == 1 ? "조건이 맞으면 잘 풀려요. 세부만 점검하세요." : (y == 0 ? "아직 답이 정해지지 않았어요. 정보를 더 모으고 시기를 보세요." : (y == -1 ? "걸림돌이 있어요. 계획을 보완하면 달라질 수 있어요." : "지금은 흐름이 막혀 있어요. 시기를 늦추거나 방향을 바꿔 보세요."))); }
 
@@ -153,7 +141,6 @@ internal sealed partial class TarotForm
 		int[] sc = new int[N]; int best = 0, worst = 0; for (int i = 0; i < N; i++) { sc[i] = YesScore(slots[i].Card, slots[i].Rev); if (sc[i] > sc[best]) best = i; if (sc[i] < sc[worst]) worst = i; }
 		List<string> L = new List<string>(); int h = Math.Max(1, N / 2); double a0 = 0, a1 = 0; for (int i = 0; i < h; i++) a0 += sc[i]; for (int i = N - h; i < N; i++) a1 += sc[i]; a0 /= h; a1 /= h;
 		string fn = CardName(slots[0].Card), ln = CardName(slots[N - 1].Card);
-		L.Add("● 흐름: 처음 '" + fn + "' → 마지막 '" + ln + "'. " + (a1 - a0 >= 1 ? "뒤로 갈수록 기운이 올라가요. 지금의 답답함은 지나가는 구간이에요." : (a0 - a1 >= 1 ? "뒤로 갈수록 힘이 빠져요. 초반의 좋은 기운이 있을 때 중요한 일을 먼저 끝내 두세요." : "큰 오르내림 없이 비슷한 흐름이에요. 꾸준함이 열쇠예요.")));
 		if (sc[best] > sc[worst]) L.Add("● " + TopicLine[topic].Replace("{B}", CardName(slots[best].Card)).Replace("{bk}", CardKw(slots[best].Card)).Replace("{W}", CardName(slots[worst].Card)).Replace("{wk}", CardKw(slots[worst].Card)) + " (" + posN[best] + " ↔ " + posN[worst] + ")");
 		int shown = 0; for (int p = 0; p < PairMaj.Length && shown < 3; p++) { int ia = -1, ib = -1; for (int i = 0; i < N; i++) { if (slots[i].Card == PairMaj[p][0]) ia = i; if (slots[i].Card == PairMaj[p][1]) ib = i; } if (ia >= 0 && ib >= 0) { L.Add("● " + PairTx[p]); shown++; } }
 		int[] su = new int[4]; foreach (Slot s in slots) if (s.Card >= 22) su[(s.Card - 22) / 14]++;
@@ -164,10 +151,7 @@ internal sealed partial class TarotForm
 		for (int i = 0; i < N; i++) if (slots[i].Card >= 22 && (slots[i].Card - 22) % 14 >= 10) { L.Add("● 궁정 카드 '" + CardName(slots[i].Card) + "'(" + posN[i] + ") → " + CourtTx[(slots[i].Card - 22) % 14 - 10] + "예요."); break; }
 		List<string> rv = new List<string>(); for (int i = 0; i < N; i++) if (slots[i].Rev) rv.Add(CardName(slots[i].Card)); if (rv.Count > 0) L.Add("● 역방향(" + string.Join(", ", rv.ToArray()) + "): 그 에너지가 막혀 있거나 안으로 향해 있어요. 밖의 탓보다 내 안의 준비와 속도를 먼저 점검하세요.");
 		int mj = 0; double ar = 0; int nm = 0; foreach (Slot s in slots) { if (s.Card < 22) mj++; else { ar += (s.Card - 22) % 14; nm++; } }
-		L.Add("● 메이저 " + mj + "장: " + (mj * 2 >= N ? "개인의 노력보다 큰 시기와 운명의 흐름이 이번 질문을 좌우해요. 흐름을 거스르지 말고 올라타세요." : (mj == 0 ? "모두 일상의 카드예요. 내 선택과 노력으로 바꿀 수 있는 영역이라 행동이 곧 답이에요." : "큰 흐름과 일상의 노력이 함께 작용해요. 흐름은 받아들이고 디테일은 내가 정해요.")));
 		if (nm > 0) L.Add("● 시기: " + (ar / nm < 4 ? "숫자가 작은 카드가 많아 이제 막 시작된 일이에요. 며칠~몇 주 안에 신호가 보여요." : (ar / nm < 8 ? "중간 단계의 카드가 많아 몇 주~몇 달에 걸쳐 진행돼요." : "숫자가 큰 카드가 많아 끝이 가까운 일이에요. 마무리 후 다음 국면이 와요.")));
-		for (int k = 0; k < 4 && N >= 3; k++) if (su[k] == 0 && su[0] + su[1] + su[2] + su[3] >= 2) { L.Add("● 빈 기운: " + SuitDom[k].Replace(" 쪽", "") + " 쪽 카드가 없어요. 사주의 빈 오행처럼 이 영역은 의식해서 채워야 균형이 맞아요 → " + SuitLucky[k] + "."); break; }
-		if (N >= 3) L.Add("● 한 줄 줄거리: 뿌리 '" + CardKw(slots[0].Card) + "' → 현재 '" + CardKw(slots[N / 2].Card) + "' → 앞으로 '" + CardKw(slots[N - 1].Card) + "' 순서로 이어져요.");
 		List<string> S = new List<string>();
 		if ((mode == 2 || mode == 9) && N >= 3)
 		{
@@ -185,7 +169,6 @@ internal sealed partial class TarotForm
 		}
 		double av = 0; for (int i = 0; i < N; i++) av += sc[i]; av /= N;
 		int nr = 0, nc = 0; for (int i = 0; i < N; i++) { if (slots[i].Rev) nr++; if (slots[i].Card >= 22 && (slots[i].Card - 22) % 14 >= 10) nc++; }
-		if (N >= 3 && nr == 0) S.Add("● 방향: 모두 정방향이라 기운이 밖으로 시원하게 흘러요. 겉으로 드러나는 일이에요."); else if (N >= 3 && nr == N) S.Add("● 방향: 모두 역방향이라 막힌 기운이거나 겉으로 드러나지 않은 내면의 이야기예요. 속마음부터 돌보세요.");
 		if (nc >= 2) S.Add("● 궁정 카드 " + nc + "장: 이번 이야기에는 여러 사람이 등장해요. 각자의 성숙도(시종·기사·여왕·왕)에 따라 힘의 균형이 달라져요.");
 		S.Add("— 세부 포인트 —"); S.AddRange(L);
 		return string.Join("\n", S.ToArray());

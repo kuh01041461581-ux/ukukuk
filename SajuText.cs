@@ -77,6 +77,8 @@ internal static partial class Saju
 		new[] { "손에 잡히는 결과를 만드는 기운이 들어와요. 계산하고 마무리하는 일이 잘 풀려요.", "돈과 일이 함께 움직여요. 들어온 만큼 적어 두면 남아요.", "욕심이 힘보다 앞서기 쉬운 기운이에요. 큰 지출과 무리한 약속은 하루 미뤄요." },
 		new[] { "힘을 쓸 자리가 생기는 기운이에요. 맡은 일을 반듯하게 해내면 인정이 따라와요.", "규칙과 책임이 조금 늘어요. 순서를 정해 두면 어렵지 않아요.", "부담이 몰리기 쉬운 기운이에요. 다 떠안지 말고 기한과 범위를 먼저 조율해요." },
 		new[] { "채워 주고 도와주는 기운이 들어와요. 묻고 배우고 쉬는 일이 모두 약이 돼요.", "생각할 거리가 늘어요. 배운 것을 하나만 바로 써 보세요.", "생각이 많아 발이 느려지기 쉬운 기운이에요. 작은 것부터 먼저 시작해요." } };
+	private static readonly string[] HeadBad = { "내 고집이 커지기 쉬운 {0}. 한 걸음 물러서면 오히려 편해져요.", "말과 힘이 새기 쉬운 {0}. 할 일을 줄일수록 남는 게 많아요.", "욕심이 앞서기 쉬운 {0}. 지킬 것부터 챙기면 손해가 없어요.", "부담이 몰리기 쉬운 {0}. 순서를 정해 하나씩 덜어 내요.", "생각이 꼬리를 물기 쉬운 {0}. 작은 것부터 손을 움직여요." };
+	public static string HeadLine(int period, int rel, double f, string usual) { return f > -0.35 ? usual : string.Format(HeadBad[rel], new[] { "날이에요", "한 주예요", "달이에요", "해예요" }[period]); }
 	public static string FavText(int rel, double f) { return RelFav[rel][f >= 0.25 ? 0 : (f > -0.35 ? 1 : 2)]; }
 	// [애정 재물 일 건강][별 1~5]
 	public static readonly string[][] CatDo = {

@@ -1087,6 +1087,8 @@ Tarot.cs
 TarotData.cs
 TarotMinor.cs
 TarotStory.cs
+TarotRead.cs
+Fair.cs
 Palm.cs
 Face.cs
 Daily.cs

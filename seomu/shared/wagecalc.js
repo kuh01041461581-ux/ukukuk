@@ -18,6 +18,7 @@ var WAGE = (function () {
   function parseYm(ym) { var m = /^(\d{4})-(\d{1,2})$/.exec(String(ym || '')); return m ? { y: +m[1], m: +m[2] } : null; }
   function iso(y, m, d) { return y + '-' + P2(m) + '-' + P2(d); }
   function isoOf(dt) { return iso(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()); }
+  function dateOf(s) { var a = s.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
   function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
   function monthDates(ym) {
     var p = parseYm(ym), out = [];
@@ -143,7 +144,7 @@ var WAGE = (function () {
   function jooWeeks(w, S) {
     var dows = scheduledDow(w, S), rng = contractRange(w, S), ym = S.ym, r = { n: 0, over: null, back: null, cut: null, fill: null }; if (!dows.length) return r;
     var at = function (d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }, wday = function (d) { return (d.getDay() + 6) % 7; };   // 월 0 ~ 일 6
-    var dateOf = function (s) { var a = s.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }, isos = function (a) { return a.map(function (d) { return d.iso; }); };
+    var isos = function (a) { return a.map(function (d) { return d.iso; }); };
     var daysOf = function (mon) {                                                    // 그 주의 소정근로일
       var a = []; for (var k = 0; k < 7; k++) { var t = at(mon, k), d = { iso: isoOf(t), dow: t.getDay() }, dc = defaultCode(w, S, d, dows, rng); if (dc && dc !== 'P') a.push(d); } return a;
     };
@@ -163,6 +164,38 @@ var WAGE = (function () {
       else r.back = { days: days, absent: absent.length && absent[0].slice(0, 7) === ym ? absent : [] };
     }
     return r;
+  }
+  /* 표시해 둔 결근한 날(소정근로일만) */
+  function missed(w, S) {
+    var dows = scheduledDow(w, S), rng = contractRange(w, S), marks = Object.assign({}, w.codes); (w.off || []).forEach(function (x) { marks[x] = 'X'; });
+    return Object.keys(marks).sort().filter(function (x) { var d = { iso: x, dow: dateOf(x).getDay() }, dc = defaultCode(w, S, d, dows, rng); return dc && dc !== 'P' && isAbsent(codeOn(w, S, d, dows, rng)); });
+  }
+  /* s 부터 k달 뒤. 같은 날이 없는 달은 말일까지 채운다(민법 제160조) */
+  function addMonths(s, k) { var h = s.split('-').map(Number), t = new Date(h[0], h[1] - 1 + k, 1), y = t.getFullYear(), m = t.getMonth() + 1; return isoOf(new Date(y, m - 1, Math.min(h[2], daysInMonth(y, m) + 1))); }
+  /* 계약 기간을 모두 개근하면 생기는 월차 일수 */
+  function leaveDays(hire, end) { var n = 0; while (n < 11 && addMonths(hire, n + 1) <= end) n++; return n; }
+  /* 월차(입사 1년 미만 연차): 채용일부터 한 달을 채우고 그다음 날에도 계약이 이어질 때마다 1일, 1년에 11일까지
+     (근로기준법 제60조제2항, 고용노동부 임금근로시간과-2885, 2021.12.20. / 사용자가 정함). 한 달을 채우는 날이 든 달에 넣고, 채용일을 모르면 1일에 채용한 것으로 본다.
+     결근은 출근부와 맞게 그 달 월차에서 뺀다. 한 달을 채운 뒤에 결근했으면 다음 한 달 것이지만 이 달에서 미리 빼고, 다음 달에는 또 빼지 않는다.
+     이 달에 뺄 월차가 이미 없으면(채용 첫 달이거나 그 전 결근으로 빠짐) 다음 달에서 뺀다. 그래서 다 더하면 채용일부터 한 달씩 센 것과 같다.
+     why = '' 생김 | first 아직 한 달이 안 됨 | year 11일을 다 줌 | none 소정근로일 없음 | absent 결근 | end 계약이 끝남, nth = 채용 뒤 몇 번째 한 달(from~to)인지
+     absent = 이 달 월차를 뺀 결근, was = 지난달에 미리 뺀 결근, next = 다음 달에서 뺄 결근, free = 이 달 결근인데 월차와 상관없는 날 */
+  function monthLeave(w, S) {
+    var p = parseYm(S.ym), rng = contractRange(w, S), dows = scheduledDow(w, S), h = rng.start ? rng.start.split('-').map(Number) : [p.y, p.m, 1], mid = h[2] > 1 ? 1 : 0;
+    var after = function (k) { return addMonths(iso(h[0], h[1], h[2]), k); };
+    var n = (p.y - h[0]) * 12 + p.m - h[1] + 1 - mid, r = { n: 0, why: '', nth: n, from: '', to: '', absent: [], was: [], next: [], free: [] };
+    if (n < 0 || n > 11) { r.why = n < 0 ? 'first' : 'year'; return r; }
+    var all = missed(w, S), cut = function (a, b) { return all.filter(function (d) { return d >= a && d < b; }); }, own, rest = [], ahead = false;
+    for (var k = 1 - mid; k <= n; k++) {                                             // k번째 한 달 안의 결근(own)과, 그 달 말일까지 남은 날의 결근(rest)
+      r.was = ahead ? rest : []; own = k && !ahead ? cut(after(k - 1), after(k)) : [];
+      rest = k < 11 && (!rng.end || after(k + 1) <= rng.end) ? cut(after(k), isoOf(new Date(h[0], h[1] - 1 + k + mid, 1))) : []; ahead = k > 0 && !own.length && rest.length > 0;
+    }
+    r.absent = ahead ? rest : own; r.next = ahead ? [] : rest;
+    r.free = cut(iso(p.y, p.m, 1), isoOf(new Date(p.y, p.m, 1))).filter(function (d) { return r.absent.indexOf(d) < 0 && r.next.indexOf(d) < 0; });
+    if (!n) { r.why = 'first'; return r; }
+    var next = after(n), t = dateOf(r.from = after(n - 1)), x = dateOf(next), some = false; r.to = isoOf(new Date(x.getFullYear(), x.getMonth(), x.getDate() - 1));
+    for (; !some && t < x; t.setDate(t.getDate() + 1)) { var dc = defaultCode(w, S, { iso: isoOf(t), dow: t.getDay() }, dows, rng); some = !!dc && dc !== 'P'; }
+    r.why = !some ? 'none' : r.absent.length ? 'absent' : rng.end && rng.end < next ? 'end' : ''; r.n = r.why ? 0 : 1; return r;
   }
   function yearsBetween(fromIso, toIso) {
     var a = new Date(fromIso), b = new Date(toIso); var y = b.getFullYear() - a.getFullYear();
@@ -200,17 +233,16 @@ var WAGE = (function () {
   function calcWorker(w, S) {
     var hourly = hourlyOf(S), hpd = +S.hoursPerDay || 7;
     var dayRate = Math.round(hourly * hpd);
-    var codes = dayCodes(w, S), sched = scheduledDatesInMonth(w, S), dates = Object.keys(codes);
+    var codes = dayCodes(w, S), dates = Object.keys(codes);
     var cnt = function (k) { return dates.filter(function (d) { return codeKey(codes[d]) === k; }).length; };
     var worked = workDates(w, S);
     var wd = scheduledDow(w, S).length, weeklyHours = wd * hpd;
     var juEligible = weeklyHours >= 15;
     var juUnit = juEligible ? floor10(Math.min(weeklyHours, 40) / 40 * 8 * hourly) : 0;
     var weeks = juEligible ? jooWeeks(w, S) : { n: 0 }, joo = weeks.n;
-    var full = sched.length > 0 && sched.every(function (s) { return !isAbsent(codes[s]); });
     var p = parseYm(S.ym), monthEnd = iso(p.y, p.m, daysInMonth(p.y, p.m));
     var firstYear = !(w.hire) || yearsBetween(w.hire, monthEnd) < 1;
-    var wolcha = (juEligible && full && firstYear) ? 1 : 0;
+    var leave = juEligible ? monthLeave(w, S) : { n: 0, why: 'none', absent: [], was: [], next: [], free: [] }, wolcha = leave.n;
     // 연차(월차) 사용 · 병가
     var used = cnt('A') + 0.5 * cnt('H'), sickDays = cnt('S');
     var sickLeft = Math.max(0, (+S.sickPaidDays || 0) - (+w.sickUsedBefore || 0)), sickPaid = Math.min(sickDays, sickLeft);
@@ -270,7 +302,7 @@ var WAGE = (function () {
     var erTotal = er.health + er.pension + er.employ + er.accident;
     var care = ins && ins.care != null ? Math.min(ins.care, ded.health) : null;
     return {
-      full: full, firstYear: firstYear, jooOver: weeks.over || null, jooBack: weeks.back || null, jooCut: weeks.cut || null, jooFill: weeks.fill || null, juRaw: Math.min(weeklyHours, 40) / 40 * 8 * hourly,
+      leave: leave, firstYear: firstYear, jooOver: weeks.over || null, jooBack: weeks.back || null, jooCut: weeks.cut || null, jooFill: weeks.fill || null, juRaw: Math.min(weeklyHours, 40) / 40 * 8 * hourly,
       hourly: hourly, hoursPerDay: hpd, dayRate: dayRate, worked: worked, days: days, weeklyDays: wd, weeklyHours: weeklyHours,
       juEligible: juEligible, juUnit: juUnit, joo: joo, wolcha: wolcha, wolchaPaidDays: wolchaPaidDays, extraHours: extraHours,
       basePay: basePay, juPay: juPay, wolchaPay: wolchaPay, extraPay: extraPay, gross: gross,
@@ -520,7 +552,7 @@ var WAGE = (function () {
 
   var api = {
     floor10: floor10, DOW_KO: DOW_KO, parseYm: parseYm, monthDates: monthDates, holidayName: holidayName, isoOf: isoOf, iso: iso,
-    parseRrn: parseRrn, birth6Of: birth6Of, scheduledDow: scheduledDow, workDates: workDates, scheduledDatesInMonth: scheduledDatesInMonth,
+    parseRrn: parseRrn, birth6Of: birth6Of, scheduledDow: scheduledDow, workDates: workDates, scheduledDatesInMonth: scheduledDatesInMonth, missed: missed, leaveDays: leaveDays,
     calcWorker: calcWorker, calcAll: calcAll, simpleTax: simpleTax, dayCodes: dayCodes, CODE_INFO: CODE_INFO, codeKey: codeKey, codeSym: codeSym, ageAt: ageAt, hourlyOf: hourlyOf, parseInsurance: parseInsurance, matchInsurance: matchInsurance, mergeInsurance: mergeInsurance, childCredit: childCredit,
     parseRoster: parseRoster, parsePayNotice: parsePayNotice, splitBankAccount: splitBankAccount
   };

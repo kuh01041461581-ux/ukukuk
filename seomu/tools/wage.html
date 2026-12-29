@@ -63,7 +63,7 @@
 .previewbox{overflow:auto;max-height:70vh;padding:16px;border:1px solid var(--u-border);border-radius:var(--u-r-card);background:var(--u-press);} .previewbox .paper{zoom:.62;margin:0 auto 16px;box-shadow:0 2px 12px rgba(0,0,0,.18);}
 @media (max-width:960px){.steps .st{display:none;}}
 #printRoot{display:none;}
-.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
+.paper{width:210mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:297mm;box-sizing:border-box;padding:16mm 15mm;background:#fff;color:#000;font-family:'바탕','Batang','함초롬바탕','Noto Serif KR','Malgun Gothic',serif;font-size:11pt;line-height:1.5;page-break-after:always;break-after:page;position:relative;}
 .paper:last-child{page-break-after:auto;break-after:auto;}
 .paper table{border-collapse:collapse;width:100%;}
 .paper th,.paper td{border:1px solid #000;padding:3px 4px;text-align:center;vertical-align:middle;font-weight:normal;}
@@ -236,7 +236,7 @@
       <div class="empty" id="rosterEmpty">명부 엑셀을 넣거나 근로자를 추가하면 여기에 보입니다.</div>
       <p class="callout warn" id="skipped" hidden></p>
       <p class="note">가족은 본인을 포함한 공제대상 가족 수, 자녀는 그 가운데 8~20세인 자녀 수입니다. 소득세를 정할 때 씁니다.</p>
-      <div class="row" style="margin-top:10px;gap:8px 18px"><label class="chk"><input type="checkbox" id="keepRoster"><span>이 컴퓨터에 명부 기억하기<small>다음 달에 다시 넣지 않아도 됩니다. 주민등록번호 뒷자리는 읽자마자 버립니다.</small></span></label><button class="btn ghost sm" type="button" id="forgetRoster">기억한 명부 지우기</button></div>
+      <div class="row" style="margin-top:10px;gap:8px 18px"><label class="chk"><input type="checkbox" id="keepRoster"><span>이 컴퓨터에 명부 기억하기<small>다음 달에 다시 넣지 않아도 됩니다. 결근한 날도 다음 달 월차 계산에 쓰려고 기억합니다. 주민등록번호 뒷자리는 읽자마자 버립니다.</small></span></label><button class="btn ghost sm" type="button" id="forgetRoster">기억한 명부 지우기</button></div>
     </div>
   </section>
 
@@ -278,7 +278,7 @@
         <li>근무일은 근무 요일에서 휴관일을 빼고 공휴일 설정, 입사일과 종료일, 달력에서 고친 날을 반영합니다.</li>
         <li>기본급은 근무일에 하루 단가를 곱합니다. 하루 단가는 시급에 하루 근무시간을 곱한 값입니다.</li>
         <li>주휴수당 1주는 (주 근무시간 ÷ 40) × 8시간 × 시급이고 10원 미만은 버립니다. 주 15시간 이상이고 결근이 없는 주만 셉니다. 두 달에 걸친 주는 그 주가 시작한 달에 넣고, 계약이 일요일 전에 끝나는 마지막 주는 뺍니다.</li>
-        <li>월차수당은 한 달을 개근했고 입사 1년 미만이면 1일분(주휴 1주 단가)입니다.</li>
+        <li>월차수당은 계약 시작일부터 한 달을 개근하고 그다음 날에도 계약이 이어지면 1일분(주휴 1주 단가)이고, 입사 1년까지 11일입니다. 채용한 달이나 계약 마지막 달에는 없을 수 있습니다.</li>
         <li>산출액은 기본급, 주휴수당, 월차수당, 추가근무수당과 그 밖의 수당을 더한 청구금액입니다.</li>
         <li>4대보험은 고지서에서 이름과 생년월일이 같은 사람의 금액을 씁니다.</li>
         <li>소득세는 간이세액표에서 월급여와 가족 수로 찾고, 8~20세 자녀가 있으면 그만큼 뺍니다. 지방소득세는 소득세의 10%이며 10원 미만은 버립니다.</li>
@@ -492,10 +492,17 @@ async function putRoster(list){
   workers=add?workers.concat(next):next;skipped=[];list.forEach(function(x){skipped=skipped.concat(x.skipped);});
   rematch();assignScans();applyScans();renderRoster();return next.length;
 }
-/* 기억하기: 이름·생년월일·계좌·근무 요일·계약 기간만. 주민등록번호 뒷자리와 금액은 저장하지 않는다 */
+/* 기억하기: 이름·생년월일·계좌·근무 요일·계약 기간과 결근한 날(miss)만. 주민등록번호 뒷자리와 금액은 저장하지 않는다.
+   결근한 날은 채용일부터 센 한 달이 지난달과 이번 달에 걸칠 때 월차를 맞게 세는 데 쓴다. 달력에는 지난달까지의 것만 되살린다:
+   이번 달은 기억하지 않는 연차·병가 표시와 섞여 헷갈리므로, 다시 표시하기 전까지 miss 에 그대로 둔다 */
+function recallMiss(w){
+  var had={},ago=(+S.ym.slice(0,4)-1)+S.ym.slice(4);Object.keys(w.codes).forEach(function(d){had[d.slice(0,7)]=1;});
+  w.miss=(w.miss||[]).filter(function(d){if(had[d.slice(0,7)])return false;if(d>=S.ym)return true;w.codes[d]='X';return false;});
+  return WAGE.missed(w,S).concat(w.miss).filter(function(d){return d>ago;});
+}
 function saveRoster(){
   if(!S.keepRoster){try{localStorage.removeItem(RKEY);}catch(e){}return true;}
-  return keep(RKEY,JSON.stringify(named().map(function(w){var o={};['name','birth6','birth8','bank','account','kind','dow','hire','end','fam','kids','leaveBefore','sickUsedBefore'].forEach(function(k){o[k]=w[k];});if(w.hireIns)o.hire='';return o;})));
+  return keep(RKEY,JSON.stringify(named().map(function(w){var o={};['name','birth6','birth8','bank','account','kind','dow','hire','end','fam','kids','leaveBefore','sickUsedBefore'].forEach(function(k){o[k]=w[k];});if(w.hireIns)o.hire='';var m=recallMiss(w);if(m.length)o.miss=m;return o;})));
 }
 function restoreRoster(){
   if(!S.keepRoster)return 0;
@@ -507,9 +514,9 @@ function renderContract(){
   paint($('#contractT tbody'),list.map(function(w){
     var c=calc(w),bad=[],warn=[],ins=[];
     if(c.badDates)bad.push('계약 종료일이 시작일보다 빠름');if(!w.birth6)bad.push('생년월일 없음');if(!w.account)bad.push('계좌 없음');
-    if(!w.end)warn.push('계약 종료일 없음');if(c.contractDays>=730)warn.push('2년 초과, 무기계약 전환 대상(기간제법)');if(c.contractDays>=364)warn.push('1년 이상, 퇴직금과 연차 15일 대상');
+    if(!w.hire)warn.push('계약 시작일 없음');if(!w.end)warn.push('계약 종료일 없음');if(c.contractDays>=730)warn.push('2년 초과, 무기계약 전환 대상(기간제법)');if(c.contractDays>=364)warn.push('1년 이상, 퇴직금과 연차 15일 대상');
     if(c.age>=60)ins.push('국민연금 없음(만 60세 이상)');if(c.age>=65)ins.push('고용보험 실업급여 없음(65세 이상)');
-    var leave=!c.juEligible?'주 15시간 미만이라 없음':'주휴 있음<br><small>'+(!c.firstYear?'1년 이상, 연차 15일':'한 달 개근하면 연차 1일, '+(c.leaveMode==='pay'?'수당으로 지급':'모아 둠'))+'</small>';
+    var leave=!c.juEligible?'주 15시간 미만이라 없음':'주휴 있음<br><small>'+(!c.firstYear?'1년 이상, 연차 15일':'한 달 개근하면 연차 1일<br>'+(w.hire&&w.end&&!c.badDates?'계약 동안 '+WAGE.leaveDays(w.hire,w.end)+'일, ':'')+(c.leaveMode==='pay'?'수당 지급':'모아 둠'))+'</small>';
     return '<tr><td><b>'+esc(w.name)+'</b>'+(c.age!=null?'<br><small>만 '+c.age+'세</small>':'')+'</td><td class="num">'+(w.hire&&w.end?w.hire+' ~<br>'+w.end+(c.contractDays!=null?' <small>('+(c.contractDays+1)+'일)</small>':''):w.hire?w.hire+'부터':w.end?w.end+'까지':'<span class="muted">적지 않음</span>')+'</td>'
       +'<td>'+KIND[w.kind]+' '+WAGE.scheduledDow(w,S).map(function(d){return DOWK[d];}).join('')+'<br><small>하루 '+c.hoursPerDay+'시간, 주 '+c.weeklyDays+'일 '+c.weeklyHours+'시간</small></td><td>'+leave+'</td>'
       +'<td>'+(c.daily?'일용<br><small>92일 이하, 떼지 않음</small>':'간이세액표<br><small>가족 '+c.tax.fam+'명'+(c.tax.kids?', 자녀 '+c.tax.kids+'명':'')+'</small>')+'</td><td>'+(ins.length?'<small>'+ins.join('<br>')+'</small>':'고지서대로')+'</td>'
@@ -926,6 +933,14 @@ function jooNote(c){
   if(c.jooFill)t=(t||'.')+' 마지막 주는 '+dayOf(c.jooFill.end)+'에 계약이 끝나지만, 시작일부터 7일씩 세면 한 주가 차서 넣었습니다.';
   return t;
 }
+/* 월차가 생긴 까닭, 생기지 않은 까닭 */
+function leaveNote(w,c){
+  var l=c.leave,o=w.ovr.wolcha,days=function(a){return dayOf(a[0])+(a.length>1?' 등 '+a.length+'일':'');},span=function(){return dayOf(l.from)+'~'+dayOf(l.to);},then=l.next.length?'. '+days(l.next)+' 결근으로 다음 달에도 없음':'';
+  if(o!=null&&o!=='')return '직접 적은 '+c.wolcha+'일';
+  if(c.wolcha)return l.was.length?days(l.was)+' 결근은 지난달 월차에서 이미 빼서 이번 달은 1일':(w.hire?'채용 뒤 '+l.nth+'번째 달'+(l.free.length?'('+span()+')':'')+'을':'한 달을')+' 개근해 1일';
+  if(l.why==='absent')return (l.absent.some(function(d){return d>=S.ym;})?'이 달에 결근이 있음':span()+' 중 '+days(l.absent)+'에 결근이 있음')+then;
+  return {first:'채용한 지 아직 한 달이 안 됨'+then,year:c.firstYear?'입사 1년까지 11일을 다 채움':'입사 1년 이상이라 연차 15일을 따로 씀',end:'계약이 '+dayOf(w.end||S.ym+'-01')+'에 끝남. 한 달을 채운 다음 날에도 계약이 이어져야 생김'+(w.hire?'':'. 계약 시작일이 비어 있어 매달 1일부터 셈'),none:'근무일이 없음'}[l.why]||'없음';
+}
 function whyHtml(w,c){
   var L=[],t=c.tax,n=c.counts,o=w.ovr,h=c.hoursPerDay,add=function(a,b){L.push('<li><b>'+a+'</b>'+b+'</li>');},typed=function(k){return o[k]!=null&&o[k]!=='';},own='직접 적은 금액 ';
   if(w.hireIns&&w.hire.slice(0,7)===S.ym)add('채용일','명부에 없어 고지서의 취득일을 썼습니다. <b>'+ymParts().m+'월 '+ +w.hire.slice(8)+'일</b>부터 셉니다.');
@@ -937,8 +952,8 @@ function whyHtml(w,c){
   else{
     add('주휴수당',typed('juPay')?own+'<b>'+won(c.juPay)+'원</b>':'1주 단가는 '+(typed('juUnit')?'직접 적은 '+won(c.juUnit)+'원':'주 '+c.weeklyHours+'시간 ÷ 40 × 8시간 × '+won(c.hourly)+'원 = '+won(c.juRaw)+'원에서 10원 미만을 버린 '+won(c.juUnit)+'원')+'. '+(typed('joo')?'직접 적은 ':'결근 없는 ')+c.joo+'주 = <b>'+won(c.juPay)+'원</b>'+(typed('joo')?'':jooNote(c)));
     if(typed('wolchaPay'))add('월차수당',own+'<b>'+won(c.wolchaPay)+'원</b>');
-    else if(c.leaveMode==='pay')add('월차수당',c.wolcha?(typed('wolcha')?'직접 적은 '+c.wolcha+'일':'한 달을 개근했고 입사 1년 미만이라 1일')+(c.used?'에서 이 달에 쓴 연차 '+c.used+'일을 뺀 '+c.wolchaPaidDays+'일':'')+' × '+won(c.juUnit)+'원 = <b>'+won(c.wolchaPay)+'원</b>':'없음('+(!c.full?'이 달에 결근이 있음':!c.firstYear?'입사 1년 이상이라 연차 15일을 따로 씀':'직접 0일로 적음')+')');
-    else add('연차','이번 달 '+c.wolcha+'일이 생기고 '+c.used+'일을 써서 <b>'+c.leaveBalance+'일</b> 남음');
+    else if(c.leaveMode==='pay')add('월차수당',c.wolcha?leaveNote(w,c)+(c.used?'에서 이 달에 쓴 연차 '+c.used+'일을 뺀 '+c.wolchaPaidDays+'일':'')+' × '+won(c.juUnit)+'원 = <b>'+won(c.wolchaPay)+'원</b>':typed('wolcha')?'없음(직접 0일로 적음)':'없음('+leaveNote(w,c)+')');
+    else add('연차',(c.wolcha||typed('wolcha')?'이번 달 '+c.wolcha+'일이 생기고 ':'이번 달에 생긴 연차는 없고('+leaveNote(w,c)+') ')+c.used+'일을 써서 <b>'+c.leaveBalance+'일</b> 남음');
   }
   if(c.extraPay)add('추가근무수당',typed('extraPay')?own+'<b>'+won(c.extraPay)+'원</b>':c.extraHours+'시간 × '+won(c.hourly)+'원 = <b>'+won(c.extraPay)+'원</b>');
   if(c.holidayPay)add('휴일수당',typed('holidayPay')?own+'<b>'+won(c.holidayPay)+'원</b>':(n.W?'휴일근무 '+n.W+'일 × '+won(c.dayRate)+'원 × 1.5':'')+(n.W&&n.w?' + ':'')+(n.w?'4시간 근무 '+n.w+'일 × '+won(c.hourly*4)+'원 × 1.5':'')+' = <b>'+won(c.holidayPay)+'원</b>');
@@ -994,7 +1009,7 @@ function checksOf(){
     if(insMissing().length)say('고지서에 '+insMissing().join(', ')+'이 없어 0원입니다.','files','#dz2');
     insTrouble().forEach(function(t){if(t.left.length)say(t.text+' '+t.left.slice(0,3).map(function(w){return w.name;}).join(', ')+(t.left.length>3?' 외 '+(t.left.length-3)+'명':'')+'의 금액을 적어 주세요.','files','#insT [data-w="'+t.left[0].id+'"][data-k="'+t.key+'"]');});
   }
-  var due={health:0,pension:0,employ:0,accident:0,incomeTax:0,localTax:0},cut=[];
+  var due={health:0,pension:0,employ:0,accident:0,incomeTax:0,localTax:0},cut=[],blank=[],who=function(a){return some(a.map(function(w){return w.name;}),3);};
   list.forEach(function(w){
     var c=calc(w),R=function(f){return '#rosterT [data-w="'+w.id+'"][data-f="'+f+'"]';},n=w.name+': ';
     if(c.badDates)say(n+'계약 종료일이 시작일보다 빠릅니다.','files',R('end'));
@@ -1008,12 +1023,16 @@ function checksOf(){
     /* 지난달에 이미 지급했을 수 있는 주가 이번 달에 깨졌으면 알린다 */
     var lost=w.ovr.joo!=null||w.ovr.juPay!=null?null:c.jooBack&&c.jooBack.absent.length?[c.jooBack.days,dayOf(c.jooBack.absent[0])+c.jooBack.absent.slice(1).map(function(d){return ', '+ +d.slice(8)+'일';}).join('')+' 결근으로']:c.jooCut&&c.jooCut.ok&&c.jooCut.days[0].slice(0,7)<S.ym?[c.jooCut.days,'계약이 '+dayOf(c.jooCut.end)+'에 끝나']:null,lm;
     if(lost){lm=+lost[0][0].slice(5,7)+'월';say(n+lost[1]+' '+lm+'에 시작한 주('+dayText(lost[0])+')를 다 채우지 못했습니다. '+lm+'분에 그 주 주휴수당을 넣었으면 이번 달 주휴 주수를 '+(c.joo-1)+(/[036]$/.test(c.joo-1)?'으로':'로')+' 고치세요.','fix','joo',w);}
-    else if(c.jooCut&&c.jooCut.ok&&w.ovr.joo==null&&w.ovr.juPay==null)cut.push(w);
+    var cj=!lost&&c.jooCut&&c.jooCut.ok&&w.ovr.joo==null&&w.ovr.juPay==null,cl=c.leave.why==='end'&&c.worked.length&&w.ovr.wolcha==null&&w.ovr.wolchaPay==null;
+    if(c.juEligible&&c.worked.length&&!(w.hire&&w.end))blank.push(w);
+    if(cj||cl){cut.push(w);if(cj)cut.joo=true;if(cl)cut.leave=true;}
+    if(c.leaveMode==='pay'&&c.firstYear&&c.leaveBalance<0)say(n+'이번 달에 생기는 월차보다 연차를 '+(-c.leaveBalance)+'일 더 썼습니다. 남은 연차가 있으면 적고, 없으면 달력에서 그날을 고치세요.','fix','leaveBefore',w);
     if(c.net<=0&&(c.days||c.net))say(n+'실지급액이 '+won(c.net)+'원이라 이호조에 넣지 않습니다.','fix','basePay',w);
     if(!c.tax.known&&!c.tax.manual)say(n+'월급여가 간이세액표를 넘어 소득세를 직접 적어야 합니다.','fix','tax',w);
     ['health','pension','employ','accident'].forEach(function(k){due[k]+=(c.ded[k]||0)+c.er[k];});due.incomeTax+=c.ded.incomeTax;due.localTax+=c.ded.localTax;
   });
-  if(cut.length)say('계약이 주 중간에 끝나 마지막 주 주휴수당을 뺀 사람: '+cut.slice(0,3).map(function(w){return w.name;}).join(', ')+(cut.length>3?' 외 '+(cut.length-3)+'명':'')+'. 이어서 재계약했으면 계약 종료일을 고치세요.','files','#rosterT [data-w="'+cut[0].id+'"][data-f="end"]');
+  if(cut.length)say('계약이 끝나 '+(cut.joo?'마지막 주 주휴수당'+(cut.leave?'이나 ':'을'):'')+(cut.leave?'이번 달 월차를':'')+' 뺀 사람: '+who(cut)+'. 이어서 재계약했으면 계약 종료일을 고치세요.','files','#rosterT [data-w="'+cut[0].id+'"][data-f="end"]');
+  if(blank.length)say('계약 시작일이나 종료일이 비어 있는 사람: '+who(blank)+'. 두 날짜가 있어야 월차와 마지막 주 주휴수당을 맞게 셉니다.','files','#rosterT [data-w="'+blank[0].id+'"][data-f="'+(blank[0].hire?'end':'hire')+'"]');
   scans.forEach(function(x){
     var w=x.wid&&findW(x.wid),d;if(!w||!ourMonth(x))return;
     if(x.type==='daily'){d=scanDiff(x,w);if(d.plus.length||d.minus.length)say(w.name+': 도장 찍힌 날과 근무일이 다릅니다.','files','[data-scan="'+x.id+'"]');}

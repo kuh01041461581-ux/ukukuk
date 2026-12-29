@@ -206,7 +206,7 @@ await T('두 달에 걸친 주의 주휴수당', async mk => {
 });
 await T('계약이 주 중간에 끝나는 마지막 주', async mk => {
   const list = (...a) => xl([[...H, '계약시작', '계약종료'], ...a.map(([n, s, e, k = '평일'], i) => [n, '90010' + (i + 1), '농협', '301-1111-2222-3' + i, k, s, e])], '명부.xlsx'), whyOf = async (t, n = 1) => t.f.$eval(await t.open1(n) + '[data-b="why"]', e => e.innerText.replace(/\s+/g, ' '));
-  const t = await mk('2026-12'); await t.put('f1', list(['홍길동', '2026-03-03', '2026-12-31'], ['이평일', '', '2026-12-31'], ['박계속', '2026-03-03', '2027-02-28'], ['김주말', '', '2026-12-31', '주말']));
+  const t = await mk('2026-12'); await t.put('f1', list(['홍길동', '2026-03-03', '2026-12-31'], ['이평일', '2026-10-05', '2026-12-31'], ['박계속', '2026-03-03', '2027-02-28'], ['김주말', '', '2026-12-31', '주말']));
   let s = await t.st(); ok(s.map(w => w.joo).join() === '4,4,5,0' && s[0].gross === 1729120 && s[2].gross === 1789260, '12월 31일(목)에 끝나면 4주, 이어지면 5주', s.map(w => [w.n, w.joo, w.gross]));
   ok(/12월 29일~31일 주는 계약이 12월 31일에 끝나 넣지 않았습니다\. 그 주 일요일까지 이어져야 생깁니다/.test(await whyOf(t)), '계산 근거에 까닭을 보여 준다', await whyOf(t));
   let c = await t.checks(); ok(/마지막 주 주휴수당을 뺀 사람: 홍길동, 이평일\. 이어서 재계약했으면 계약 종료일을 고치세요/.test(c) && !/박계속|김주말/.test(c), '뺀 사람만 한 줄로 모아 알린다', c);
@@ -219,5 +219,39 @@ await T('계약이 주 중간에 끝나는 마지막 주', async mk => {
   const x = await u.save('#btnXlsx'), w = await readX(x), sh = w.worksheets[0]; let sum = null; sh.eachRow(r => r.eachCell(q => { if (V(q) === 15040) sum = q.address; })); ok(sum && !(await recalc(x)).length, '뺀 주도 명세서 합계와 수식에 맞게 들어간다', [sum, await recalc(x)]);
   const v = await mk('2026-10'); await v.put('f1', list(['홍길동', '2026-08-01', '2026-10-31'], ['이평일', '2026-08-03', '2026-10-31'])); s = await v.st();
   ok(s.map(w => w.joo).join() === '4,3' && /마지막 주는 10월 31일에 계약이 끝나지만, 시작일부터 7일씩 세면 한 주가 차서 넣었습니다/.test(await whyOf(v)) && !/7일씩/.test(await whyOf(v, 2)), '토요일에 시작한 계약은 7일씩 세어 마지막 주가 차면 넣는다', [s.map(w => w.joo), await whyOf(v)]);
+});
+await T('월차는 한 달을 채운 다음 날에도 계약이 이어질 때만', async mk => {
+  const list = (...a) => xl([[...H, '계약시작', '계약종료'], ...a.map(([n, s, e, k = '평일'], i) => [n, '90010' + (i + 1), '농협', '301-1111-2222-3' + i, k, s, e])], '명부.xlsx'), whyOf = async (t, n = 1) => t.f.$eval(await t.open1(n) + '[data-b="why"]', e => e.innerText.replace(/\s+/g, ' '));
+  const again = async (t, ym) => { await t.p.reload(); await t.p.waitForSelector('#panel-wage.ready', { state: 'attached' }); t.f = await (await t.p.locator('#frame-wage').elementHandle()).contentFrame(); await t.f.waitForFunction(() => window.__wage && __wage.state().workers.length); await t.p.waitForTimeout(300); if (ym) await t.ym(ym); };
+  const at = { clock: '2026-12-26T10:00:00+09:00' }, wol = async t => (await t.st()).map(w => w.wol).join();
+  const t = await mk('2026-12', at); await t.put('f1', list(['홍길동', '2026-10-01', '2026-12-31'], ['이평일', '2026-10-15', '2026-12-31'], ['박계속', '2026-10-01', '2027-02-28'], ['최신규', '2026-12-08', '2027-03-31'], ['정일년', '2026-01-01', '2027-12-31'], ['김주말', '2026-10-01', '2026-12-31', '주말']));
+  ok(await wol(t) === '0,1,1,0,0,0', '12월 31일에 끝나는 계약은 12월 월차가 없고, 이어지거나 달 중간에 채용했으면 있다', await wol(t));
+  const say = []; for (const n of [1, 2, 3, 4, 5]) say.push((await whyOf(t, n)).match(/월차수당(.*?)(?=[가-힣]*보험|소득세|$)/)[1]);
+  ok(/없음\(계약이 12월 31일에 끝남\. 한 달을 채운 다음 날에도 계약이 이어져야 생김\)/.test(say[0]) && /채용 뒤 2번째 달을 개근해 1일 × 60,140원/.test(say[1]) && /채용 뒤 3번째 달을 개근해 1일/.test(say[2]) && /없음\(채용한 지 아직 한 달이 안 됨\)/.test(say[3]) && /입사 1년까지 11일을 다 채움/.test(say[4]), '있고 없는 까닭을 계산 근거에 보여 준다', say);
+  await t.tab('files'); const deal = await t.f.$$eval('#contractT tbody tr', a => a.map(r => (r.innerText.match(/계약 동안 (\d+)일/) || [])[1])); ok(J(deal) === J(['2', '2', '4', '3', '11', null]), '계약 표에 계약 기간 동안의 월차 일수를 보여 준다', deal);
+  let c = await t.checks(); ok(/이번 달 월차를 뺀 사람: 홍길동, 이평일\. 이어서/.test(c) && !/비어 있는 사람/.test(c), '뺀 사람을 한 줄로 알린다', c);
+  await t.pick(1, '2026-12-10', 'A'); c = await t.checks(); ok(/홍길동: 이번 달에 생기는 월차보다 연차를 1일 더 썼습니다/.test(c), '월차가 없는 달에 연차를 쓰면 알린다', c);
+  await t.f.locator('#checks li', { hasText: '더 썼습니다' }).locator('[data-fix]').click(); await t.p.waitForTimeout(150); ok(await t.f.evaluate(() => document.activeElement.getAttribute('data-o')) === 'leaveBefore', '고치러 가기 → 남은 연차 칸');
+  await t.set(1, { leaveBefore: 1 }); ok(!/더 썼습니다/.test(await t.checks()), '남은 연차를 적으면 알림이 없어진다', await t.checks());
+  await t.set(1, { wolcha: 1 }); c = await t.checks(); ok((await t.st())[0].wol === 1 && /마지막 주 주휴수당을 뺀 사람/.test(c) && !/월차를 뺀/.test(c), '일수를 직접 적으면 그대로 쓰고 알림에서 뺀다', c);
+  const x = await t.save('#btnXlsx'), bad = await recalc(x); ok(!bad.length, '명세서 엑셀을 다시 계산해도 같다', bad);
+  await t.tab('prep'); await t.f.selectOption('#leaveMode', 'accrue'); ok(/이번 달에 생긴 연차는 없고\(채용한 지 아직 한 달이 안 됨\) 0일을 써서 0일 남음/.test(await whyOf(t, 4)), '모아 두는 방식에서도 까닭을 보여 준다', await whyOf(t, 4));
+  /* 지난달 결근: 채용일이 1일이 아니면 한 달이 두 달력에 걸친다 */
+  const u = await mk('2026-11', at); await u.put('f1', list(['홍길동', '2026-10-15', '2027-03-31'], ['이평일', '2026-10-15', '2027-03-31'], ['박계속', '2026-10-15', '2027-03-31']));
+  await u.pick(1, '2026-11-10', 'X'); await u.pick(1, '2026-11-20', 'X'); await u.pick(2, '2026-11-20', 'X'); await u.pick(3, '2026-11-20', 'A'); ok(await wol(u) === '0,0,1', '11월에 결근하면 11월 월차에서 뺀다', await wol(u));
+  ok(/이 달에 결근이 있음\. 11월 20일 결근으로 다음 달에도 없음/.test(await whyOf(u, 1)) && /이 달에 결근이 있음\)/.test(await whyOf(u, 2)), '다음 달에서도 빠질 결근이면 미리 알린다', [await whyOf(u, 1), await whyOf(u, 2)]);
+  const mem = () => u.f.evaluate(() => JSON.parse(localStorage.getItem('seomu_wage_roster_v1')).map(o => (o.miss || []).join()).join('/')); await u.p.waitForTimeout(80);
+  ok(await mem() === '2026-11-10,2026-11-20/2026-11-20/', '결근한 날짜만 명부와 함께 기억한다(연차는 아니다)', await mem());
+  await again(u); ok(await wol(u) === '0,1,1', '다시 열어 12월을 만들어도 지난달 결근을 안다', [await wol(u), await u.st()]);
+  ok(/11월 15일~12월 14일 중 11월 20일에 결근이 있음/.test(await whyOf(u, 1)) && /11월 20일 결근은 지난달 월차에서 이미 빼서 이번 달은 1일/.test(await whyOf(u, 2)), '12월 계산 근거에 지난달 결근을 보여 준다', [await whyOf(u, 1), await whyOf(u, 2)]);
+  await u.pick(3, '2026-12-22', 'X'); ok(await wol(u) === '0,1,0', '한 달을 채운 뒤에 결근해도 그 달에서 뺀다', await wol(u)); await again(u);
+  ok((await u.st())[2].codes['2026-12-22'] === undefined && /\/2026-12-22$/.test(await mem()) && await wol(u) === '0,1,1', '이번 달 달력에는 되살리지 않고 기억만 한다', [await mem(), (await u.st())[2]]);
+  await u.ym('2027-01'); ok(await wol(u) === '1,1,1' && /12월 22일 결근은 지난달 월차에서 이미 빼서/.test(await whyOf(u, 3)), '달을 넘기면 그 결근을 쓴다', [await wol(u), await whyOf(u, 3)]);
+  await u.ym('2026-11'); await u.tab('fix'); const D = await u.open1(1); await u.f.click(D + '[data-calreset]'); await u.p.waitForTimeout(80); ok(await mem() === '/2026-11-20/2026-12-22' && await wol(u) === '1,0,1', '결근을 지우면 기억에서도 지운다', [await mem(), await wol(u)]);
+  await u.tab('files'); await u.f.click('#keepRoster'); await u.p.waitForTimeout(80); ok(await u.f.evaluate(() => localStorage.getItem('seomu_wage_roster_v1')) === null, '기억하기를 끄면 모두 지운다');
+  /* 날짜가 비어 있으면 알린다 */
+  const v = await mk('2026-12', at); await v.put('f1', list(['홍길동', '', '2026-12-31'], ['이평일', '2026-10-15', ''], ['김주말', '', '', '주말'])); c = await v.checks();
+  ok(/계약 시작일이나 종료일이 비어 있는 사람: 홍길동, 이평일\. 두 날짜가 있어야/.test(c), '날짜가 비어 있으면 확인 목록에 올린다', c); ok(await wol(v) === '0,1,0' && /계약 시작일이 비어 있어 매달 1일부터 셈/.test(await whyOf(v)), '채용일이 없으면 1일에 채용한 것으로 세고 그렇다고 적는다', [await wol(v), await whyOf(v)]);
+  await v.checks(); await v.f.locator('#checks li', { hasText: '비어 있는 사람' }).locator('[data-fix]').click(); await v.p.waitForTimeout(150); ok(await v.f.evaluate(() => document.activeElement.getAttribute('data-f')) === 'hire', '고치러 가기 → 채용일 칸');
 });
 await b.close(); console.log(fails ? 'WAGE MORE FAIL ' + fails : 'WAGE MORE OK'); process.exit(fails ? 1 : 0);

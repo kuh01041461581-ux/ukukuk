@@ -1,5 +1,5 @@
 /* ===== 결산 점검: e-호조에서 받은 자료끼리 맞춰 보고 어긋난 곳을 찾는다 =====
-   ① 통계목별 조회(S.biz)  ② 지급명령 목록(S.tx)  ③ 재원별 금액(S.fund — 엑셀 또는 직접 입력) */
+   ① 통계목별 조회(S.biz)  ② 지급명령 목록(S.tx)  ③ 재원별 예산(S.fund — 합본예산서·엑셀·직접 입력). 재원 확인은 24_fundwalk.js */
 UI.st = { k: '', q: '', open: {} };
 const FUNDS = ['국비', '균특', '기금', '특교세', '도비', '조정교부금', '시비', '지방채', '기타'];
 const FUND_M = { b: '예산현액', r: '교부받은 금액', p: '집행액', c: '다음연도 이월' };
@@ -32,13 +32,20 @@ function stLedger(biz, car) {
   const L = S.biz ? (car ? S.biz.carry : S.biz.entries) : null; if (!L) return []; let m = ST_NB.get(L);
   if (!m) { m = new Map(); L.forEach(e => { const k = normName(e.biz); if (!m.has(k)) m.set(k, []); m.get(k).push(e); }); ST_NB.set(L, m); } return m.get(normName(biz)) || [];
 }
-/* 금액 하나를 재원으로 나누기: 예산서에 그 편성목의 재원이 있으면 그 비율, 없으면 사업 전체 비율 */
-function fundSplit(F, ks, code, v) {
-  const cd = String(code).slice(0, 3), r = ks.map(k => (F[k].m || {})[cd] || 0), T = sum(r, x => x), q = T > 0 ? r : ks.map(k => F[k].b || 0), Q = sum(q, x => x);
-  return q.map(x => Q > 0 ? v * x / Q : 0);
+/* 통계목 하나의 재원 비율: 예산서에 적힌 세목(5자리) → 편성목(3자리) → 예산서에 안 실린 나머지('*', 추경 예산서) → 사업 전체 순으로 찾는다 */
+function fundW(F, ks, code) {
+  const c = String(code); return [c.slice(0, 5), c.slice(0, 3), '*'].map(n => ks.map(k => (F[k].m || {})[n] || 0)).find(L => L.some(x => x > 0)) || ks.map(k => F[k].b || 0);
+}
+/* v원을 비율 q 대로 원 단위로 나눈다. 반올림하고 남는 끝수는 가장 큰 재원에 넣어 합계가 늘 v 가 되게 한다 */
+function fundCut(q, v) { const Q = sum(q, x => x), r = q.map(x => Q > 0 ? Math.round(v * x / Q) : 0); if (Q > 0) r[q.indexOf(Math.max(...q))] += v - sum(r, x => x); return r; }
+/* 통계목별 조회 한 줄의 집행액을 재원으로 나눈다. 산출내역마다 재원이 다른 통계목이면 지급마다 따져서 더한다 */
+function fundLine(biz, F, ks, e) {
+  const q = fundW(F, ks, e.code), v = e.paid || 0; if (e.kind || !fundIts(biz, e.code)) return fundCut(q, v);
+  const L = fundTx(biz).filter(t => t.code === e.code && t.d <= S.biz.asOf), A = sum(L, stAmt), w = ks.map(() => 0); if (!(A > 0)) return fundCut(q, v);
+  L.forEach(t => fundTxCut(biz, F, ks, t).forEach((x, i) => { w[i] += x; })); return A > v ? fundCut(w.map(x => Math.max(0, x)), v) : fundCut(q, v - A).map((x, i) => x + w[i]);
 }
 /* 한 사업의 재원별 계산. 재원마다 b 예산현액, r 교부받은 금액, p 집행액, c 이월, 그리고
-   w = 통계목별 재원표에서 온 「비율대로 나눈 집행+이월」, m = 예산서의 편성목별 재원 예산 {'401': 원} */
+   w = 통계목별 재원표에서 온 「비율대로 나눈 집행+이월」, m = 예산서의 편성목·세목별 재원 예산 {'401': 원, '40101': 원, '*': 안 실린 나머지} */
 function fundCalc(biz) {
   const F = (S.fund || {})[biz] || {}, ks = FUNDS.filter(k => F[k]), v = (k, m) => F[k][m] || 0, has = m => ks.some(k => F[k][m] != null);
   const c = { ks, B: sum(ks, k => v(k, 'b')), R: sum(ks, k => v(k, 'r')), P: sum(ks, k => v(k, 'p')), C: sum(ks, k => v(k, 'c')), hasB: has('b'), hasR: has('r'), hasP: has('p'), hasC: has('c'), doc: ks.some(k => F[k].m) };
@@ -49,9 +56,10 @@ function fundCalc(biz) {
   // 비율대로면 얼마를 집행해야 하나. 집행액을 아직 안 적었으면(est) 통계목별 조회의 집행액을 나눈다
   const ok = c.hasB && c.B > 0; c.can = ok && c.hasP; c.est = ok && !c.hasP && !!c.led;
   const use = c.hasP ? c.P + c.C : c.led ? c.led.p + c.C : 0, W = ks.map(k => F[k].w || 0), byW = ks.length > 0 && ks.every(k => F[k].w != null);
-  if (!byW && c.doc && c.led) c.led.L.forEach(e => fundSplit(F, ks, e.code, e.paid || 0).forEach((x, i) => { W[i] += x; }));   // 통계목마다 그 편성목의 재원 비율로
+  if (c.led) c.codes = c.led.L.map(e => ({ e, v: fundLine(biz, F, ks, e), multi: !!fundIts(biz, e.code) || fundW(F, ks, e.code).filter(x => x > 0).length > 1 }));   // 통계목마다 그 통계목의 재원 비율로
+  if (!byW && c.led && (c.doc || !c.hasP)) c.codes.forEach(x => x.v.forEach((y, i) => { W[i] += y; }));
   const T = sum(W, x => x), even = k => use * v(k, 'b') / c.B, by = ok && T > 0 ? ks.map((k, i) => W[i] * use / T) : null;
-  c.byCode = !!by && ks.some((k, i) => Math.abs(by[i] - even(k)) >= 1);   // 통계목마다 비율이 달라 사업 전체 비율과 다른 경우
+  c.byCode = !!by && ks.some((k, i) => Math.abs(by[i] - even(k)) >= 3 * (c.led ? c.led.L.length : 1));   // 통계목마다 비율이 달라 사업 전체 비율과 다른 경우
   c.rows = ks.map((k, i) => ({ k, ...F[k], left: v(k, 'b') - v(k, 'p') - v(k, 'c'), want: c.can || c.est ? Math.round(by ? by[i] : even(k)) : null }));
   if (c.can || c.est) { const big = c.rows.reduce((a, r) => (r.b || 0) > (a.b || 0) ? r : a); big.want += use - sum(c.rows, r => r.want); }   // 반올림 끝수는 가장 큰 재원에
   c.rows.forEach(r => { r.gap = c.can ? v(r.k, 'p') + v(r.k, 'c') - r.want : 0; });
@@ -63,8 +71,9 @@ function fundCalc(biz) {
 }
 const fundRatio = c => c.B > 0 ? c.rows.filter(r => r.b).map(r => `${r.k} ${+(r.b / c.B * 100).toFixed(1)}%`).join(' : ') : '';
 function fundIssues(biz, c0) {
-  const c = c0 || fundCalc(biz), out = [], w = { k: 'fund', biz, code: '', name: '', tag: '' };
-  const neg = c.hasB ? c.rows.filter(r => r.left < 0).map(r => ({ k: r.k, v: -r.left })) : [], short = c.hasB ? c.P + c.C - c.B : 0, off = short <= 0 && c.move >= ST_MIN;
+  const c = c0 || fundCalc(biz), out = [], w = { k: 'fund', biz, code: '', name: '', tag: '' }, o = (S.fundOk || {})[biz] || {}, keep = o.keep && c.rows.every(r => (r.p || 0) === (o.keep[r.k] || 0));
+  if ((o.fix || []).length) out.push({ ...w, sub: 'fix', v: sum(o.fix, x => Math.abs(x.amt)), t: `재원을 고칠 지출 ${cnt(o.fix.length)}`, d: '', fix: o.fix.map(x => ({ ...x, r: fundWhat(c.ks, fundTxCut(biz, S.fund[biz], c.ks, x)) })) });
+  const neg = c.hasB ? c.rows.filter(r => r.left < 0).map(r => ({ k: r.k, v: -r.left })) : [], short = c.hasB ? c.P + c.C - c.B : 0, off = short <= 0 && c.move >= ST_MIN && !keep;
   if (neg.length || off) {
     const f = { ...w, sub: 'ratio', v: off ? Math.max(c.move, ...neg.map(x => x.v)) : sum(neg, x => x.v), d: '' };
     if (neg.length) { f.neg = neg; f.t = neg.map(x => `${x.k}를 예산보다 ${won(x.v)}원`).join(', ') + ' 더 집행했습니다'; }
@@ -76,7 +85,7 @@ function fundIssues(biz, c0) {
     Object.assign(f, pk); out.push(f);
   }
   c.rows.filter(r => r.r != null && (r.p || 0) > r.r).forEach(r => out.push({ ...w, sub: 'recv', src: r.k, v: r.p - r.r, t: `${r.k}는 ${won(r.r)}원을 교부받았는데 ${won(r.p)}원을 집행했습니다`, d: '아직 교부될 금액이 있는지, 재원을 잘못 고른 지출이 있는지 확인하세요.' }));
-  if (c.led) [['b', c.hasB, c.B], ['p', c.hasP, c.P]].forEach(([m, has, x]) => { const d = x - c.led[m]; if (has && d && !(m === 'b' && c.doc)) out.push({ ...w, sub: 'sum', what: FUND_M[m], v: Math.abs(d), t: `재원별 ${FUND_M[m]} 합계가 통계목별 조회보다 ${won(Math.abs(d))}원 ${d > 0 ? '많습니다' : '적습니다'}`, d: `재원별 합계 ${won(x)}원 · 통계목별 조회 ${won(c.led[m])}원. ${m === 'p' && d < 0 ? '집행액을 적은 뒤에 지출이 더 있었으면 새 금액으로 고치고, 아니면 빠진 재원이 있는지 확인하세요.' : '빠졌거나 두 번 들어간 재원이 있는지 확인하세요.'}` }); });
+  if (c.led) [['b', c.hasB, c.B], ['p', c.hasP, c.P]].forEach(([m, has, x]) => { const d = x - c.led[m]; if (has && d && !(m === 'b' && c.doc)) out.push({ ...w, sub: 'sum', what: FUND_M[m], v: Math.abs(d), t: `재원별 ${FUND_M[m]} 합계가 통계목별 조회보다 ${won(Math.abs(d))}원 ${d > 0 ? '많습니다' : '적습니다'}`, d: `재원별 합계 ${won(x)}원 · 통계목별 조회 ${won(c.led[m])}원. ${m === 'p' && d < 0 ? '집행액을 적은 뒤에 지출이 더 있었으면 새 금액으로 고치고, 아니면 빠진 재원이 있는지 확인하세요.' : `${c.rows.some(r => r.x) && m === 'b' ? '엑셀을 받은 뒤에 추경·변경이 있었으면 새 엑셀을 넣고, 아니면 ' : ''}빠졌거나 두 번 들어간 재원이 있는지 확인하세요.`}` }); });
   return out;
 }
 function settleCheck() {
@@ -135,26 +144,22 @@ const stCutText = R => R.cut ? `통계목별 조회가 ${stDay(R.cut)}까지의 
 /* 예산서에서 자동으로 온 사업은 통계목별 조회에 있는 것만 보여 준다(다른 과 사업까지 담긴 예산서가 있어서) */
 const fundAutoOnly = b => { const L = Object.values(S.fund[b]); return L.some(r => r.m) && !L.some(r => r.p != null || r.r != null || r.c != null); };
 const fundNames = () => Object.keys(S.fund || {}).filter(stIsMine()).filter(b => !fundAutoOnly(b) || stLedger(b).length || stLedger(b, true).length).sort((a, b) => a.localeCompare(b, 'ko'));
-/* 어긋난 사업 → 집행액을 적은 사업 → 나머지. 적는 동안 줄이 움직이지 않게 순서를 기억하고, 나머지는 10개까지만 먼저 보여 준다 */
-function fundView() {
-  const names = fundNames(), key = names.join('\n'), q = String(UI.st.q || '').split(/\s+/).map(normQ).filter(Boolean);
-  if (!UI.st.ord || UI.st.ordKey !== key) { const g = new Map(names.map(b => { const c = fundCalc(b); return [b, fundIssues(b, c).length ? 0 : c.hasP ? 1 : 2]; })); UI.st.ord = names.slice().sort((a, b) => g.get(a) - g.get(b)); UI.st.ordKey = key; UI.st.top = Math.max(10, names.filter(b => g.get(b) < 2).length); }
-  const hit = !q.length ? UI.st.ord : UI.st.ord.filter(b => { const c = fundCalc(b), h = [b, c.P, c.led && c.led.p, ...c.rows.flatMap(r => [r.k, r.b, r.r, r.p, r.c, r.want])].map(normQ).join('|'); return q.every(s => h.includes(s)); }), show = UI.st.all || q.length ? hit : hit.filter((b, i) => i < UI.st.top || UI.st.open[b]);
-  return { all: hit, show };
-}
 
 /* ---- 화면 ---- */
 const stDay = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
 const stNo = t => (t.no || '').split('/').pop();
 const stRowsText = x => !x.rows || !x.rows.length ? '' : (x.how === 'sum' ? `합하면 이 금액이 되는 지급 ${x.rows.length}건: ` : '금액이 같은 지급: ') + x.rows.map(t => `${stDay(t.d)} ${esc(t.memo || t.vendor || '(내용 없음)')} ${won(stAmt(t))}원${stNo(t) ? ` (지급번호 ${esc(stNo(t))})` : ''}`).join(x.how === 'sum' ? ' + ' : ' / ') + (x.n > x.rows.length ? ` 외 ${x.n - x.rows.length}건` : '');
 const stName = x => `${esc(x.biz)}${x.name || x.tag ? `<span class="hint">${esc(x.name)}${x.code ? ' ' + esc(x.code) : ''}${x.tag ? ` · <b>${esc(x.tag)}</b>` : ''}</span>` : ''}`;
-function stFind(L) { const q = String(UI.st.q || '').split(/\s+/).map(normQ).filter(Boolean); return L.filter(x => { const h = normQ([x.biz, x.name, x.code, x.tag, x.t, x.v, ...(x.rows || []).map(t => t.memo + ' ' + stNo(t))].join(' ')); return q.every(s => h.includes(s)); }); }
+function stFind(L) { const q = String(UI.st.q || '').split(/\s+/).map(normQ).filter(Boolean); return L.filter(x => { const h = normQ([x.biz, x.name, x.code, x.tag, x.t, x.v, ...(x.rows || []).map(t => t.memo + ' ' + stNo(t)), ...(x.fix || []).map(t => t.memo + ' ' + t.amt)].join(' ')); return q.every(s => h.includes(s)); }); }
 function stBtn(x) {
+  if (x.sub === 'fix') return `<button class="btn sm" data-act="fundgo" data-b="${esc(x.biz)}">재원 확인</button>`;
   if (x.k === 'fund') return `<button class="btn sm" data-act="stfund" data-b="${esc(x.biz)}">재원표</button>`;
   if (x.k === 'input' && x.id) return `<button class="btn sm" data-act="stfix" data-id="${x.id}">e-호조 값으로</button>`;
   const k = stKey(x.biz, x.code), r = ST_TX.get(k);
   return r ? `<button class="btn sm" data-act="sttx" data-k="${esc(k)}" data-ids="${(x.rows || []).map(t => t.id).join(' ')}">지급 ${cnt(r.rows.length)}</button>` : '';
 }
+/* 재원을 고칠 지출: 건마다 맞는 금액 */
+const stFixText = (x, br) => (x.fix || []).map(t => `${t.d ? stDay(t.d) + ' ' : ''}${esc(t.memo)}${t.d ? '' : ` (${esc(t.name)})`} ${won(t.amt)}원 → <b>${t.r}</b>`).join(br);
 /* 그 과목의 지급 목록: 차이 금액과 같은 지급을 맨 위에 색칠 */
 function stTxDlg(k, ids) {
   const r = ST_TX.get(k); if (!r) return; const hit = new Set(ids), no = r.rows.some(stNo), L = r.rows.slice().reverse().sort((a, b) => hit.has(b.id) - hit.has(a.id));
@@ -166,7 +171,7 @@ function stTxDlg(k, ids) {
 function stListHTML(R) {
   const all = stFind(R.bad), L = UI.st.k ? all.filter(x => x.k === UI.st.k) : all;
   const chip = (k, n, c) => `<button class="txchip ${UI.st.k === k ? 'on' : ''}" data-act="stkind" data-k="${k}" aria-pressed="${UI.st.k === k}">${n} <b>${c}</b></button>`;
-  const body = L.map(x => `<tr><td><span class="st-k ${x.k}">${ST_KIND[x.k]}</span></td><td class="st-b">${stName(x)}</td><td class="st-t"><b>${esc(x.t)}</b>${x.d ? `<div>${esc(x.d)}</div>` : ''}${x.rows && x.rows.length ? `<div class="st-r">${stRowsText(x)}</div>` : ''}</td><td class="num st-v">${won(x.v)}</td><td class="st-a noprint">${stBtn(x)}</td></tr>`).join('');
+  const body = L.map(x => `<tr><td><span class="st-k ${x.k}">${ST_KIND[x.k]}</span></td><td class="st-b">${stName(x)}</td><td class="st-t"><b>${esc(x.t)}</b>${x.d ? `<div>${esc(x.d)}</div>` : ''}${x.rows && x.rows.length ? `<div class="st-r">${stRowsText(x)}</div>` : ''}${x.fix ? `<div class="st-r">${stFixText(x, '<br>')}</div>` : ''}</td><td class="num st-v">${won(x.v)}</td><td class="st-a noprint">${stBtn(x)}</td></tr>`).join('');
   return `${R.bad.length ? `<div class="txchips" style="margin-top:0">${chip('', '전체', all.length)}${Object.entries(ST_KIND).map(([k, n]) => { const c = all.filter(x => x.k === k).length; return c ? chip(k, n, c) : ''; }).join('')}</div>` : ''}
     <div class="tbl-wrap"><table class="t stt"><thead><tr><th style="width:92px">구분</th><th style="width:25%">사업명 · 통계목</th><th>무엇이 다른가</th><th class="r" style="width:130px">차이(원)</th><th class="noprint" style="width:132px"></th></tr></thead><tbody>${body || `<tr><td colspan="5" class="empty">${R.bad.length ? '조건에 맞는 곳이 없습니다' : '✓ 지금 넣은 자료에서는 어긋난 곳이 없습니다'}</td></tr>`}</tbody></table></div>`;
 }
@@ -177,12 +182,20 @@ function stOpenHTML(R) {
       <div class="tbl-wrap"><table class="t stt"><thead><tr><th>사업명 · 통계목</th><th class="r" style="width:150px">통계목별 조회</th><th class="r" style="width:150px">지급명령 합계</th><th class="r" style="width:140px">차이(원)</th></tr></thead><tbody>${M.map(x => `<tr><td class="st-b">${stName(x)}</td><td class="num">${won(x.L)}</td><td class="num">${won(x.T)}</td><td class="num st-v">${won(x.v)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 }
 function stFundHTML() {
-  const no = Object.keys(S.fund || {}).filter(stIsMine()).length - fundNames().length, hid = no ? `예산서에는 있지만 통계목별 조회에 같은 이름이 없는 사업 ${no}개는 표에 넣지 않았습니다.` : '';
-  if (!fundNames().length) return `<div class="empty"><b>합본예산서 PDF</b>를 넣으면 국비·도비가 들어간 사업의 재원별 예산이 자동으로 채워지고, 집행액을 부담비율대로 나누면 얼마인지 보여 줍니다.<br>e-호조에서 본 재원별 집행액까지 적으면 <b>어느 재원에서 어느 재원으로 얼마를 바꿔야 하는지</b> 계산합니다.<div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="fundpick">합본예산서 PDF · 재원별 엑셀 넣기</button><button class="btn" data-act="fundchoose">사업 골라서 직접 적기</button></div>${hid ? `<p style="margin:10px 0 0">${hid}</p>` : ''}</div>`;
-  const V = fundView(), names = V.show, id = new Map(fundNames().map((b, i) => [b, i]));
-  return `<div class="tbl-wrap"><table class="t stt"><thead><tr><th style="width:32%">사업명</th><th>부담비율(예산 기준)</th><th class="r" style="width:130px">집행액(원)</th><th style="width:36%">점검 결과</th></tr></thead><tbody>${names.map(b => {
-    const i = id.get(b), c = fundCalc(b), I = fundIssues(b, c), on = !!UI.st.open[b], res = I.length ? `<b class="neg">${esc(I[0].moves ? I[0].moves.map(m => `${m.from}→${m.to} ${won(m.v)}원`)[0] + (I[0].moves.length > 1 ? ` 외 ${I[0].moves.length - 1}건` : '') : I[0].t)}</b>${I.length > 1 ? ` <span class="muted">+${I.length - 1}</span>` : ''}` : c.can ? '<b class="st-ok">✓ 맞음</b>' : c.est ? (c.led.p ? `<span class="muted">비율대로면</span> ${c.rows.filter(r => r.want).map(r => `${r.k} ${won(r.want)}`).join(' · ')}` : '<span class="muted">아직 집행이 없습니다</span>') : '<span class="muted">예산현액과 집행액을 적으면 점검합니다</span>';
-    return `<tr class="clk" data-act="fundopen" data-b="${esc(b)}" id="fd-${i}"><td class="st-b"><span class="car">${on ? '▾' : '▸'}</span> ${esc(b)}</td><td class="stq">${esc(fundRatio(c)) || '<span class="muted">-</span>'}</td><td class="num ${c.hasP ? '' : 'muted'}">${c.hasP ? won(c.P) : c.led ? won(c.led.p) : ''}</td><td>${res}</td></tr>${on ? `<tr class="stfd"><td colspan="4">${fundDetail(b, i, c, I)}</td></tr>` : ''}`; }).join('') || '<tr><td colspan="4" class="empty">조건에 맞는 사업이 없습니다</td></tr>'}</tbody></table></div>${V.all.length > names.length ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn sm" data-act="fundall">나머지 ${V.all.length - names.length}개 사업 보기</button></div>` : ''}${hid ? `<p class="sub" style="margin:8px 0 0">${hid}</p>` : ''}`;
+  const no = Object.keys(S.fund || {}).filter(stIsMine()).length - fundNames().length, V = fundView();
+  if (!V.all.length) return `<div class="empty"><b>합본예산서 PDF</b>를 넣으면 국비·도비가 들어간 사업의 부담비율을 읽어, <b>재원별 합계</b>를 만들고 <b>e-호조에서 열어 볼 사업만</b> 추려 줍니다.<br>예산서가 없으면 시 누리집의 <b>세출현황 엑셀</b>(세부사업마다 국비·도비·시군구비 열이 있는 표)도 됩니다.<div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="fundpick">합본예산서 PDF · 재원별 엑셀 넣기</button><button class="btn" data-act="fundchoose">사업 골라서 직접 적기</button></div>${no ? `<p style="margin:10px 0 0">예산서에는 있지만 통계목별 조회에 같은 이름이 없는 사업이 ${no}개 있습니다.</p>` : ''}</div>`;
+  const chip = (k, t, n) => `<button class="txchip ${V.k === k ? 'on' : ''}" data-act="fundtab" data-k="${k}" aria-pressed="${V.k === k}">${t} <b>${n}</b></button>`, own = S.fundDoc ? fundTotals().filter(x => x.ks && !x.st).length : 0;
+  const cars = fundTotals().filter(x => x.car && x.p > 0), notes = [own ? `국비·도비가 없는 사업 ${own}개는 볼 필요가 없어 목록에 넣지 않았습니다.` : '', cars.length ? `이월예산으로 쓴 사업 ${cars.length}개(${won(sum(cars, x => x.p))}원)는 지난해 예산의 재원이라 여기서 계산하지 못합니다. e-호조에서 따로 확인하세요: ${cars.slice(0, 5).map(x => esc(x.biz)).join(', ')}${cars.length > 5 ? ' 등' : ''}` : '', no ? `예산서에는 있지만 통계목별 조회에 같은 이름이 없는 사업 ${no}개는 뺐습니다.` : ''].filter(Boolean);
+  return `<div class="txchips" style="margin-top:0">${Object.entries(FUND_TAB).map(([k, t]) => V.n[k] || V.k === k ? chip(k, t, V.n[k] || 0) : '').join('')}${chip('', '전체', V.total)}</div>
+    <div class="tbl-wrap"><table class="t stt"><thead><tr><th style="width:27%">사업명</th><th>부담비율(예산 기준)</th><th class="r" style="width:120px">집행액(원)</th><th style="width:29%">맞는 재원별 집행액</th><th style="width:170px">상태</th></tr></thead><tbody>${V.show.map(fundRow).join('') || `<tr><td colspan="5" class="empty">${V.k === 'go' ? '✓ 열어 볼 사업이 없습니다' : '조건에 맞는 사업이 없습니다'}</td></tr>`}</tbody></table></div>
+    ${V.hit.length > V.show.length ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn sm" data-act="fundall">나머지 ${V.hit.length - V.show.length}개 사업 보기</button></div>` : ''}${notes.map(t => `<p class="sub" style="margin:8px 0 0">${t}</p>`).join('')}`;
+}
+function fundRow(x) {
+  const { b, c, I, i, st } = x;
+  if (!c) return `<tr><td class="st-b">${esc(b)}</td><td class="muted">-</td><td class="num">${won(x.p)}</td><td class="muted">${st.t}</td><td class="fd-s"><button class="btn sm" data-act="fundown" data-b="${esc(b)}">시비만 있음</button> <button class="btn sm" data-act="fundnew" data-b="${esc(b)}">재원 적기</button></td></tr>`;
+  const on = !!UI.st.open[b], can = c.hasB && c.led && c.led.p, P = c.hasP ? c.P : c.led ? c.led.p : null, txt = { todo: '', new: `<b>${esc(st.t)}</b>`, fix: `<b class="neg">${esc(st.t)}</b>${st.n ? ` <span class="muted">+${st.n}</span>` : ''}`, done: `<b class="st-ok">✓ ${esc(st.t)}</b>`, skip: `<span class="muted">${esc(st.t)}</span>`, none: `<span class="muted">${esc(st.t)}</span>` }[st.s];
+  const want = c.rows.some(r => r.want) ? c.rows.filter(r => r.want).map(r => `<span class="nw">${r.k} ${won(r.want - (r.c || 0))}</span>`).join(' · ') : '';
+  return `<tr class="clk" data-act="fundopen" data-b="${esc(b)}" id="fd-${i}"><td class="st-b"><span class="car">${on ? '▾' : '▸'}</span> ${esc(b)}</td><td class="fd-q">${fundRate(b, c) || '<span class="muted">-</span>'}</td><td class="num">${P == null ? '' : won(P)}</td><td>${want}</td><td class="fd-s">${txt ? `<div>${txt}</div>` : ''}${can ? `<button class="btn sm" data-act="fundgo" data-b="${esc(b)}">${st.s === 'todo' || st.s === 'new' ? '확인' : '건별로 보기'}</button>` : ''}</td></tr>${on ? `<tr class="stfd"><td colspan="5">${fundDetail(b, i, c, I)}</td></tr>` : ''}`;
 }
 function fundDetail(b, i, c, I) {
   const inp = (r, m) => `<input class="cellin" data-f="${m}" data-b="${esc(b)}" data-s="${r.k}" data-nav="fd-${i}-${m}-${r.k}" value="${r[m] == null ? '' : won(r[m])}" inputmode="numeric" aria-label="${esc(b)} ${r.k} ${FUND_M[m]}">`;
@@ -194,38 +207,39 @@ function fundDetail(b, i, c, I) {
     ${c.led ? `<tr class="stf-l"><td>통계목별 조회</td>${cmp('b', c.B, c.hasB)}<td></td>${cmp('p', c.P, c.hasP)}<td colspan="5"></td></tr>` : ''}</tbody></table>
     ${c.back.length ? `<div class="st-i">교부받고 남은 돈(결산 때까지 남으면 반납): ${c.back.map(x => `<b>${x.k} ${won(x.v)}원</b>`).join(' · ')}</div>` : ''}
     ${I.map(x => `<div class="st-i"><b>${esc(x.t)}</b>${x.d ? ` — ${esc(x.d)}` : ''}${x.rows && x.rows.length ? `<div class="st-r">${stRowsText(x)}</div>` : ''}</div>`).join('')}
-    ${c.est && c.led.p ? `<div class="st-i"><b>e-호조에서 본 재원별 집행액</b>을 위 ‘집행액’ 칸에 적으면 어긋난 재원과 금액을 찾아 줍니다. 비율대로 집행했다면 ${c.rows.filter(r => r.want).map(r => `${r.k} <b>${won(r.want)}원</b>`).join(' · ')}이어야 합니다.</div>` : ''}
+    ${c.est && c.led.p ? '<div class="st-i muted">‘집행액’ 칸은 실제 재원별 집행액을 따로 알 때만 적으세요(비율과 다르게 쓴 사업, 보조금 정산서가 있는 사업 등). 적으면 비율과 얼마나 다른지, 어느 지급 때문인지 찾아 줍니다.</div>' : ''}
     ${c.doc ? `<div class="st-i muted">재원별 예산은 합본예산서에서 가져왔습니다.${c.led && c.B !== c.led.b ? ` 통계목별 조회의 예산현액보다 ${won(Math.abs(c.B - c.led.b))}원 ${c.B > c.led.b ? '많습니다' : '적습니다'}(추경·이월 등). 그사이 재원이 바뀐 사업이면 예산현액을 고쳐 주세요.` : ''}</div>` : ''}
-    ${c.move >= ST_MIN && !c.byCode && !c.doc && S.biz && S.biz.entries.filter(e => normName(e.biz) === normName(b) && e.budget > 0).length > 1 ? '<div class="st-i muted">사업 전체의 부담비율로 계산했습니다. 통계목마다 재원이 다른 사업이면 통계목 열이 있는 재원별 엑셀을 넣어 주세요.</div>' : ''}
-    <div class="row" style="gap:8px;margin-top:8px"><select class="fsel" data-fa="add" data-b="${esc(b)}"><option value="">＋ 재원 추가</option>${FUNDS.filter(k => !c.ks.includes(k)).map(k => `<option>${k}</option>`).join('')}</select>${c.hasB && c.B > 0 && fundTx(b).length ? `<button class="btn sm" data-act="fundtx" data-b="${esc(b)}">지급 ${cnt(fundTx(b).length)} 재원별로 나눠 보기</button>` : ''}<span class="spacer"></span><button class="btn sm danger" data-act="fundoff" data-b="${esc(b)}">이 사업 빼기</button></div>`;
+    ${fundRough(c) ? `<div class="st-i muted">${FUND_ROUGH}</div>` : ''}
+    <div class="row" style="gap:8px;margin-top:8px"><select class="fsel" data-fa="add" data-b="${esc(b)}"><option value="">＋ 재원 추가</option>${FUNDS.filter(k => !c.ks.includes(k)).map(k => `<option>${k}</option>`).join('')}</select>${c.hasB && c.B > 0 && c.led && c.led.p ? `<button class="btn sm" data-act="fundgo" data-b="${esc(b)}">지급 건별로 보기</button>` : ''}${I.some(x => x.sub === 'ratio' && x.moves) && (!c.led || c.P === c.led.p) ? `<button class="btn sm" data-act="fundkeep" data-b="${esc(b)}">비율과 달라도 이 금액이 맞음</button>` : ''}<span class="spacer"></span><button class="btn sm danger" data-act="fundoff" data-b="${esc(b)}">이 사업 빼기</button></div>`;
 }
 function stSrcHTML() {
-  const B = S.biz, tx = (S.tx || []).filter(t => t.d.slice(0, 4) === String(B.asOf).slice(0, 4)), ds = tx.map(t => t.d).sort(), fn = fundNames(), nf = fn.length, np = fn.filter(b => Object.values(S.fund[b]).some(r => r.p != null)).length;
+  const B = S.biz, tx = (S.tx || []).filter(t => t.d.slice(0, 4) === String(B.asOf).slice(0, 4)), ds = tx.map(t => t.d).sort(), nf = fundNames().length;
   const cell = (ok, n, t, btn) => `<div class="st-s"><div class="st-sn"><span class="${ok ? 'st-ok' : 'muted'}">${ok ? '✓' : '–'}</span> ${n}</div><div class="st-st">${t}</div><div class="row" style="gap:6px">${btn}</div></div>`;
   return cell(true, '통계목별 조회', `${esc(B.asOf)} 기준 · ${B.entries.length}줄${B.carry ? (B.carry.length ? ` · 이월 ${B.carry.length}줄` : '') : '<br>다시 넣으면 이월예산도 점검합니다'}`, '<button class="btn sm" data-act="stpick">새 파일 넣기</button>')
     + cell(tx.length, '지급명령 목록', tx.length ? `${stDay(ds[0])} ~ ${stDay(ds[ds.length - 1])} · ${cnt(tx.length)}` : '넣으면 조회 금액과 건별로 맞춰 봅니다', `<button class="btn sm" data-act="stpick">${tx.length ? '새 파일 넣기' : '파일 넣기'}</button>`)
-    + cell(np, '재원별 금액', nf ? (np ? `예산 ${nf}개 사업 · 집행액 ${np}개 사업` : `예산 ${nf}개 사업 · 집행액을 적으면 맞춰 봅니다`) : '합본예산서 PDF를 넣으면 채워집니다', `<button class="btn sm" data-act="fundpick">파일 넣기</button><button class="btn sm" data-act="fundchoose">사업 고르기</button>`);
+    + cell(nf, '재원별 예산', nf ? `국비·도비가 든 사업 ${nf}개${S.fundDoc && S.fundDoc.files.length ? `<br>${esc(S.fundDoc.files[S.fundDoc.files.length - 1])}${S.fundDoc.files.length > 1 ? ` 외 ${S.fundDoc.files.length - 1}개` : ''}` : ''}` : '합본예산서 PDF를 넣으면 채워집니다', `<button class="btn sm" data-act="fundpick">파일 넣기</button><button class="btn sm" data-act="fundchoose">사업 고르기</button>`);
 }
 function renderSettle() {
-  if (UI._noKeep) UI.st.ord = null;   // 탭을 새로 열 때만 어긋난 사업을 다시 위로 올린다
   const P = $('#p-settle'), snap = scrollSnap(P);
   if (!S.biz) { P.innerHTML = `<div class="card" style="text-align:center;padding:36px 20px"><h2 style="font-size:18px">결산 점검</h2><p class="sub">e-호조 <b>통계목별 조회</b> 엑셀을 넣으면 예산 초과, 단계별 금액이 뒤바뀐 곳, 마감 전에 정리할 돈을 찾아 드립니다.<br><b>지급명령 목록</b> 엑셀과 <b>합본예산서</b> PDF(재원별 예산)까지 넣으면 서로 맞춰 보고 어긋난 곳을 짚어 줍니다.</p><div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" data-act="stpick">통계목별 조회 엑셀 넣기</button></div><p class="muted" style="margin-top:12px">받는 방법은 [사용법] 탭의 캡처를 참고하세요.</p></div>`; return; }
-  const R = settleView(), n = R.bad.length, om = sum(R.open, x => x.v);
+  const R = settleView(), n = R.bad.length, om = sum(R.open, x => x.v), FL = fundList(), at = g => FL.filter(x => x.g === g).length, go = at('go'), need = go + at('fix') + at('ok');
   P.innerHTML = `<div class="row noprint" style="gap:10px;margin-top:12px"><input type="search" id="st-q" class="txq" placeholder="사업명 · 통계목 · 금액으로 찾기" value="${esc(UI.st.q)}">${(S.mine || []).length ? `<div class="pills" role="group" aria-label="볼 사업">${[[0, '전체 사업'], [1, '내 사업만']].map(([v, t]) => `<button class="pill sm" aria-pressed="${stMineOn() === !!v}" data-act="stmine" data-v="${v}">${t}</button>`).join('')}</div>` : ''}<span class="spacer"></span><button class="btn sm" data-act="stprint">점검표 인쇄</button></div>
-    <div class="card st-top"><div class="st-sum"><div class="st-n ${n ? 'neg' : 'st-ok'}">${n ? `어긋난 곳 ${n}곳` : '어긋난 곳 없음'}</div><div class="sub">마감 전에 정리할 돈 <b>${won(om)}원</b> (${R.open.length}곳)</div></div>${stSrcHTML()}</div>
+    <div class="card st-top"><div class="st-sum"><div class="st-n ${n ? 'neg' : 'st-ok'}">${n ? `어긋난 곳 ${n}곳` : '어긋난 곳 없음'}</div><div class="sub">마감 전에 정리할 돈 <b>${won(om)}원</b> (${R.open.length}곳)</div>${FL.some(x => x.c) ? `<div class="row st-go"><button class="txgo" data-act="fundjump" data-to="st-sumf">사업별 국비·도비·시비 ↓</button>${go ? `<button class="txgo" data-act="fundjump" data-to="st-fund">e-호조에서 열어 볼 사업 ${go}개 ↓</button>` : ''}</div>` : ''}</div>${stSrcHTML()}</div>
     <div class="card"><h2>어긋난 곳</h2>${R.cut ? `<p class="sub" style="margin:0 0 10px">${stCutText(R)}</p>` : ''}<div id="st-list">${stListHTML(R)}</div></div>
-    <div class="card" id="st-fund"><div class="txhead"><h2 style="font-size:15px">재원별 맞춰보기</h2><span class="muted">사업을 누르면 재원표가 펼쳐집니다 · 만원 미만 차이는 끝수로 봅니다</span></div><div id="st-fl" style="margin-top:10px">${stFundHTML()}</div></div>
+    ${FL.some(x => x.c) ? `<div class="card" id="st-sumf"><div class="txhead"><h2 style="font-size:15px">국비·도비·시비 집행현황</h2><button class="btn sm noprint" data-act="fundcopy">사업별 재원표 복사(엑셀용)</button></div><p class="sub" style="margin:4px 0 10px">통계목별 조회 금액을 예산의 부담비율로 나눈 <b>계산값</b>입니다. ‘확인함’은 e-호조에 적힌 재원과 맞춰 본 사업입니다${need ? ` (재원이 섞인 사업 ${need}개 중 <b>${at('ok')}개</b>)` : ''}.</p><div id="st-fb">${fundNowHTML()}</div></div>` : ''}
+    <div class="card" id="st-fund"><div class="txhead"><h2 style="font-size:15px">${go ? `e-호조에서 열어 볼 사업 ${go}개` : '재원 확인'}</h2>${FL.some(x => x.c) ? `<div class="row noprint" style="gap:6px"><button class="btn sm" data-act="fundprint">확인표 인쇄</button>${go ? '<button class="btn sm primary" data-act="fundstart">하나씩 확인 시작</button>' : ''}</div>` : ''}</div>${FL.some(x => x.c) ? '<p class="sub" style="margin:4px 0 10px">「지출재원변경」은 사업을 하나씩 열어야 하므로, 재원이 둘 이상 섞인 지출이 있는 사업만 추렸습니다. 한 번 확인하면 그 뒤에 지출이 늘었을 때만 다시 나옵니다.</p>' : ''}<div id="st-fl">${stFundHTML()}</div></div>
     <div class="card"><div class="txhead"><h2 style="font-size:15px">마감 전에 정리할 돈</h2><span class="muted">지출 마감은 12월 31일, 예외로 인정되는 건만 다음 해 1월 20일까지 (지방회계법 제7조)</span></div><div id="st-open" style="margin-top:10px">${stOpenHTML(R)}</div></div>`;
   scrollRestore(P, snap); restoreFocus();
 }
 function printSettle() {
-  const R = settleView(); if (!R) return; fundView(); const all = UI.st.ord, names = all.filter(b => { const c = fundCalc(b); return c.hasP || (c.hasB && !(c.est && !c.led.p)); }), skip = all.length - names.length;
+  const R = settleView(); if (!R) return; const all = fundList().filter(x => x.c), TL = all.length ? fundTotals() : [], tot = fundSumRows(TL), F = TL.filter(x => x.st && x.p), skip = all.length - F.length;
   const nm = x => `<b>${esc(x.biz)}</b>${x.name || x.tag ? `<div class="pa-m">${esc([x.name, x.code, x.tag].filter(Boolean).join(' · '))}</div>` : ''}`;
-  const h2 = t => `<h2 style="font-size:13px;margin:12px 0 4px">${t}</h2>`;
-  printHTML(`${paHead('결산 점검표', `통계목별 조회 ${S.biz.asOf}`)}${h2(`1. 어긋난 곳 (${R.bad.length}곳)`)}${R.cut ? `<div class="pa-f" style="margin:0 0 4px">${stCutText(R)}</div>` : ''}<table class="pa-t"><thead><tr><th style="width:9%">구분</th><th class="l" style="width:25%">사업명 · 통계목</th><th class="l">무엇이 다른가</th><th style="width:11%">차이(원)</th><th style="width:6%">확인</th></tr></thead><tbody>${R.bad.map(x => `<tr><td>${ST_KIND[x.k]}</td><td class="l">${nm(x)}</td><td class="l">${esc(x.t)}${x.d ? `<div class="pa-m">${esc(x.d)}</div>` : ''}${x.rows && x.rows.length ? `<div class="pa-m">${stRowsText(x)}</div>` : ''}</td><td class="r"><b>${won(x.v)}</b></td><td class="pa-chk">□</td></tr>`).join('') || '<tr><td colspan="5">어긋난 곳이 없습니다</td></tr>'}</tbody></table>
-    ${names.length ? h2('2. 재원별 금액') + `<table class="pa-t"><thead><tr><th class="l" style="width:26%">사업명</th><th>재원</th>${Object.values(FUND_M).map(n => `<th>${n}</th>`).join('')}<th>집행잔액</th><th>비율대로면 집행액</th><th>차이</th></tr></thead><tbody>${names.map(b => { const c = fundCalc(b), z = v => v == null ? '' : won(v); return c.rows.map((r, i) => `<tr>${i ? '' : `<td class="l" rowspan="${c.rows.length + 1}"><b>${esc(b)}</b></td>`}<td>${r.k}</td><td class="r">${z(r.b)}</td><td class="r">${z(r.r)}</td><td class="r">${z(r.p)}</td><td class="r">${z(r.c)}</td><td class="r">${c.hasB && (c.hasP || c.hasC) ? won(r.left) : ''}</td><td class="r">${r.want == null ? '' : won(r.want - (r.c || 0))}</td><td class="r">${c.can ? won(r.gap) : ''}</td></tr>`).join('') + `<tr class="pa-tot"><td>계</td><td class="r">${won(c.B)}</td><td class="r">${c.hasR ? won(c.R) : ''}</td><td class="r">${c.hasP ? won(c.P) : c.led ? won(c.led.p) : ''}</td><td class="r">${c.hasC ? won(c.C) : ''}</td><td class="r">${c.hasP || c.hasC ? won(c.B - c.P - c.C) : ''}</td><td></td><td></td></tr>`; }).join('')}</tbody></table>` : ''}
-    ${h2(`${names.length ? 3 : 2}. 마감 전에 정리할 돈 (${R.open.length}곳 · ${won(sum(R.open, x => x.v))}원)`)}<table class="pa-t"><thead><tr><th class="l" style="width:32%">사업명 · 통계목</th><th class="l">남아 있는 이유</th><th style="width:13%">금액(원)</th><th style="width:6%">확인</th></tr></thead><tbody>${R.open.map(x => `<tr><td class="l">${nm(x)}</td><td class="l">${x.parts.map(p => `${p.n} ${won(p.v)}원`).join(' · ')}</td><td class="r"><b>${won(x.v)}</b></td><td class="pa-chk">□</td></tr>`).join('') || '<tr><td colspan="4">정리할 돈이 없습니다</td></tr>'}</tbody></table>
-    <div class="pa-f">금액 단위: 원 · 집행잔액 = 예산현액 − 집행액 − 다음연도 이월 · 비율대로면 집행액 = 재원별 예산현액 비율로 나눈 집행액${skip ? ` · 아직 집행이 없는 사업 ${skip}개는 뺐습니다` : ''}</div>`, true);
+  const h2 = t => `<h2 style="font-size:13px;margin:12px 0 4px">${t}</h2>`, z = v => v == null ? '' : won(v), C = new Map(F.map(x => [x, fundCalc(x.biz)])), any = k => [...C.values()].some(c => c[k]);
+  const xs = [any('hasR') && ['교부받은 금액', r => z(r.r), c => c.hasR ? won(c.R) : ''], any('hasC') && ['다음연도 이월', r => z(r.c), c => c.hasC ? won(c.C) : ''], any('hasP') && ['직접 적은 집행액', r => z(r.p), c => c.hasP ? won(c.P) : ''], any('hasP') && ['비율과 차이', (r, c) => c.can ? won(r.gap) : '', () => '']].filter(Boolean);   // 적은 사업이 있을 때만 나오는 열
+  printHTML(`${paHead('결산 점검표', `통계목별 조회 ${S.biz.asOf}`)}${h2(`1. 어긋난 곳 (${R.bad.length}곳)`)}${R.cut ? `<div class="pa-f" style="margin:0 0 4px">${stCutText(R)}</div>` : ''}<table class="pa-t"><thead><tr><th style="width:9%">구분</th><th class="l" style="width:25%">사업명 · 통계목</th><th class="l">무엇이 다른가</th><th style="width:11%">차이(원)</th><th style="width:6%">확인</th></tr></thead><tbody>${R.bad.map(x => `<tr><td>${ST_KIND[x.k]}</td><td class="l">${nm(x)}</td><td class="l">${esc(x.t)}${x.d ? `<div class="pa-m">${esc(x.d)}</div>` : ''}${x.rows && x.rows.length ? `<div class="pa-m">${stRowsText(x)}</div>` : ''}${x.fix ? `<div class="pa-m">${stFixText(x, '<br>')}</div>` : ''}</td><td class="r"><b>${won(x.v)}</b></td><td class="pa-chk">□</td></tr>`).join('') || '<tr><td colspan="5">어긋난 곳이 없습니다</td></tr>'}</tbody></table>
+    ${all.length ? h2('2. 재원별 합계') + `<table class="pa-t"><thead><tr><th class="l" style="width:34%">재원</th><th>예산현액</th><th>집행액</th><th>집행잔액</th><th>집행률</th></tr></thead><tbody>${[...tot, { k: '합계', b: sum(TL, x => x.b), p: sum(TL, x => x.p), all: true }].map(r => `<tr class="${r.all ? 'pa-tot' : ''}"><td class="l">${esc(r.k)}</td><td class="r">${won(r.b)}</td><td class="r">${won(r.p)}</td><td class="r">${won(r.b - r.p)}</td><td class="r">${r.b ? pct1(r.p / r.b * 100) : ''}</td></tr>`).join('')}</tbody></table>` + h2('3. 사업별 재원') + `<table class="pa-t"><thead><tr><th class="l" style="width:28%">사업명</th><th>재원</th><th>예산현액</th><th>집행액</th><th>집행잔액</th>${xs.map(x => `<th>${x[0]}</th>`).join('')}<th style="width:15%">e-호조 확인</th></tr></thead><tbody>${F.map(x => { const c = C.get(x); return x.ks.map((k, i) => `<tr>${i ? '' : `<td class="l" rowspan="${x.ks.length + 1}"><b>${esc(x.biz)}</b></td>`}<td>${k}</td><td class="r">${won(x.B[i])}</td><td class="r">${won(x.P[i])}</td><td class="r">${won(x.B[i] - x.P[i])}</td>${xs.map(y => `<td class="r">${y[1](c.rows[i], c)}</td>`).join('')}${i ? '' : `<td rowspan="${x.ks.length + 1}">${{ done: '✓ ', fix: '', new: '' }[x.st.s] || ''}${x.st.s === 'todo' ? '□' : esc(x.st.t)}</td>`}</tr>`).join('') + `<tr class="pa-tot"><td>계</td><td class="r">${won(x.b)}</td><td class="r">${won(x.p)}</td><td class="r">${won(x.b - x.p)}</td>${xs.map(y => `<td class="r">${y[2](c)}</td>`).join('')}</tr>`; }).join('')}</tbody></table>` : ''}
+    ${h2(`${all.length ? 4 : 2}. 마감 전에 정리할 돈 (${R.open.length}곳 · ${won(sum(R.open, x => x.v))}원)`)}<table class="pa-t"><thead><tr><th class="l" style="width:32%">사업명 · 통계목</th><th class="l">남아 있는 이유</th><th style="width:13%">금액(원)</th><th style="width:6%">확인</th></tr></thead><tbody>${R.open.map(x => `<tr><td class="l">${nm(x)}</td><td class="l">${x.parts.map(p => `${p.n} ${won(p.v)}원`).join(' · ')}</td><td class="r"><b>${won(x.v)}</b></td><td class="pa-chk">□</td></tr>`).join('') || '<tr><td colspan="4">정리할 돈이 없습니다</td></tr>'}</tbody></table>
+    <div class="pa-f">금액 단위: 원${all.length ? ' · 재원별 예산현액과 집행액은 통계목별 조회 금액을 예산서의 부담비율로 나눈 값입니다' : ''}${skip ? ` · 아직 집행이 없거나 재원별 예산이 없는 사업 ${skip}개는 뺐습니다` : ''}</div>`, true);
 }
 
 /* ---- 재원별 금액 적기 ---- */
@@ -243,12 +257,12 @@ function fundChoose() {
     d.onclick = e => { const b = e.target.closest('[data-mc]'); if (!b) return; if (b.dataset.mc === 'close') { closeDlg(); return; }
       const off = had.filter(n => !sel.has(n)), kept = off.filter(n => Object.values(S.fund[n]).some(r => Object.values(r).some(v => v != null)));
       if (kept.length && !confirm(`재원 금액을 적어 둔 사업 ${kept.length}개를 뺍니다. 적은 금액도 지워집니다. 계속할까요?`)) return;
-      off.forEach(n => delete S.fund[n]); const add = [...sel].filter(n => !had.includes(n)); add.forEach(fundSet); UI.st.open = Object.fromEntries(add.map(n => [n, true])); save(); closeDlg(); renderSettle(); const f = $('#st-fund'); if (f) f.scrollIntoView({ block: 'start' }); };
+      off.forEach(n => fundDrop(n)); const add = [...sel].filter(n => !had.includes(n)); add.forEach(fundSet); UI.st.open = Object.fromEntries(add.map(n => [n, true])); save(); closeDlg(); renderSettle(); const f = $('#st-fund'); if (f) f.scrollIntoView({ block: 'start' }); };
   });
 }
 
 /* ---- 재원별 엑셀: 열 이름으로 맞추고, 틀리면 열마다 고른다 ---- */
-const FI = { rows: [], heads: [], map: [], file: '', unit: 1, only: true };
+const FI = { rows: [], heads: [], map: [], file: '', unit: 1, only: true, same: undefined, tot: new Map() };   // tot: 사업마다 재원별 예산현액을 더한 값
 const FI_SUM = /^(총|합|소|누)?계$|합계|소계|총계/;
 function fundSrc(s) {
   s = hnorm(s).replace(/[()]/g, ''); const one = { 국: '국비', 균: '균특', 기: '기금', 특: '특교세', 도: '도비', 시: '시비', 군: '시비', 구: '시비' }[s]; if (one) return one;
@@ -289,7 +303,7 @@ function fundAuto() {
   FI.map = raw.map((x, i) => x === 'biz' || x === 'src' ? x : best[x] && best[x][0] === i ? x : '');
 }
 function fundRead() {
-  const bi = FI.map.indexOf('biz'), si = FI.map.indexOf('src'), ci = FI.heads.findIndex(h => /통계목|편성목/.test(h)), G = new Map(), out = {}; let last = ''; if (bi < 0) return out;
+  const bi = FI.map.indexOf('biz'), si = FI.map.indexOf('src'), ci = FI.heads.findIndex(h => /통계목|편성목/.test(h)), G = new Map(), out = {}; let last = ''; FI.tot = new Map(); if (bi < 0) return out;
   const nm = new Map((S.biz ? [...S.biz.entries, ...(S.biz.carry || [])] : []).map(e => [normName(e.biz), e.biz]));
   for (const r of FI.rows) {
     let b = String(r.cells[bi] || '').trim(); if (b) last = b; else if (si >= 0 || ci >= 0) b = last; if (!b || FI_SUM.test(hnorm(b))) continue;
@@ -298,7 +312,7 @@ function fundRead() {
     const code = ci >= 0 ? hnorm(r.cells[ci]) : ''; if (vals.length) { const k = nm.get(normName(b)) || b; if (!G.has(k)) G.set(k, []); G.get(k).push({ code: FI_SUM.test(code) ? '' : code, vals }); }
   }
   G.forEach((L, b) => { const by = new Map(); (L.some(x => x.code) ? L.filter(x => x.code) : L).forEach(x => { const o = by.get(x.code) || {}; by.set(x.code, o); x.vals.forEach(([s, k, a]) => { o[s] = o[s] || {}; o[s][k] = (o[s][k] || 0) + a; }); });   // 통계목별 줄이 있으면 소계 줄은 더하지 않는다
-    const F = fundMerge([...by.values()]);
+    const F = fundMerge([...by.values()]); FI.tot.set(b, sum(Object.values(F), r => r.b || 0));
     Object.keys(F).forEach(s => { if (!Object.values(F[s]).some(Boolean)) delete F[s]; }); if (Object.keys(F).some(s => s !== '시비')) out[b] = F; });   // 시비만 있는 사업은 맞춰 볼 재원이 없다
   return out;
 }
@@ -309,67 +323,92 @@ function fundMerge(list) {
     ks.forEach(s => { const r = F[s] = F[s] || {}; Object.keys(o[s]).forEach(k => { r[k] = (r[k] || 0) + o[s][k]; }); if (list.length > 1) r.w = (r.w || 0) + (B > 0 ? U * (o[s].b || 0) / B : use(s)); }); });
   return F;
 }
-const fundTouch = (b, m) => { Object.values(S.fund[b] || {}).forEach(r => { delete r.w; if (m === 'b') delete r.m; }); save(); };   // 손으로 고치면 통계목별 계산은 버린다(예산을 고치면 예산서의 편성목별 재원도)
+const fundTouch = (b, m) => { Object.values(S.fund[b] || {}).forEach(r => { delete r.w; if (m === 'b') { delete r.m; delete r.x; } }); if (m === 'b') fundDrop(b, ['fundIt']); save(); };   // 손으로 고치면 통계목별 계산은 버린다(예산을 고치면 예산서의 편성목별 재원도)
 /* 사업명 띄어쓰기가 조금 달라도 같은 사업으로: 이미 있는 이름 → 통계목별 조회의 이름 → 그대로 */
 const fundKey = b => { const n = normName(b), k = Object.keys(S.fund || {}).find(x => normName(x) === n), e = stLedger(b)[0] || stLedger(b, true)[0]; return k || (e ? e.biz : b); };
-function fundRekey() { Object.keys(S.fund || {}).forEach(b => { const e = stLedger(b)[0] || stLedger(b, true)[0]; if (e && e.biz !== b && !S.fund[e.biz]) { S.fund[e.biz] = S.fund[b]; delete S.fund[b]; } }); }
+function fundRekey() { Object.keys(S.fund || {}).forEach(b => { const e = stLedger(b)[0] || stLedger(b, true)[0]; if (e && e.biz !== b && !S.fund[e.biz]) ['fund', 'fundIt', 'fundOk'].forEach(k => { if (S[k] && S[k][b]) { S[k][e.biz] = S[k][b]; delete S[k][b]; } }); }); }
 /* 합본예산서(세출예산사업명세서)의 재원 줄 → 재원별 예산. 손으로 적었거나 엑셀로 넣은 예산은 건드리지 않는다 */
 const FUND_CH = { 국: '국비', 균: '균특', 기: '기금', 특: '특교세', 도: '도비', 조: '조정교부금', 채: '지방채' };
 function fundFromBudget(doc) {
-  const L = doc.funds || [], own = doc.own, nm = ch => ch === own ? '시비' : /[시군구]/.test(ch) ? '도비' : FUND_CH[ch] || '기타', M = {};
-  L.forEach(x => { if (Object.keys(x.f).every(ch => ch === own)) return; const o = M[x.biz] = M[x.biz] || {}, at = ch => { const s = nm(ch); return o[s] = o[s] || { b: 0, m: {} }; };
+  const own = doc.own, nm = ch => ch === own ? '시비' : /[시군구]/.test(ch) ? '도비' : FUND_CH[ch] || '기타', M = {}, none = () => ({ F: {}, it: {} });
+  const read = x => { const z = none(), at = ch => z.F[nm(ch)] = z.F[nm(ch)] || { b: 0, m: {} }, put = (cd, f) => Object.entries(f).forEach(([ch, v]) => { const r = at(ch); r.m[cd] = (r.m[cd] || 0) + v; });
     Object.entries(x.f).forEach(([ch, v]) => { at(ch).b += v; });
-    Object.entries(x.by).forEach(([cd, y]) => { const f = Object.keys(y.f).length ? y.f : { [own]: y.a }; Object.entries(f).forEach(([ch, v]) => { const r = at(ch); r.m[cd] = (r.m[cd] || 0) + v; }); }); });   // 재원 줄이 없는 편성목은 자체 재원
-  S.fund = S.fund || {}; UI.st.ord = null; let n = 0, keep = 0;
-  Object.entries(M).forEach(([biz, F]) => { const k = fundKey(biz), o = S.fund[k] || {}; if (Object.values(o).some(r => r.b != null && !r.m)) { keep++; return; }
-    Object.values(o).forEach(r => { delete r.b; delete r.m; delete r.w; }); Object.entries(F).forEach(([s, r]) => { o[s] = { ...o[s], ...r }; }); Object.keys(o).forEach(s => { if (!Object.keys(o[s]).length) delete o[s]; }); S.fund[k] = o; n++; });
-  if (n) save(); const kept = keep ? `직접 넣은 ${keep}개는 그대로 두었습니다` : '';
-  return n ? `국비·도비가 들어간 사업 ${n}개의 재원별 예산을 채웠습니다${kept ? ` (${kept})` : ''}` : kept ? `재원별 예산은 ${kept}` : '';   // 화면에 보일 안내 글
+    Object.entries(x.by).forEach(([cd, y]) => put(cd, Object.keys(y.f).length ? y.f : { [own]: y.a }));   // 재원 줄이 없는 편성목은 자체 재원
+    Object.entries(fundLeaf(x, own)).forEach(([cd, s]) => { put(cd, s.f); const m = fundMix(s, nm); if (m) z.it[cd] = m; }); return fundJoin(x.prev ? read(x.prev) : none(), z); };
+  (doc.funds || []).forEach(x => { if (Object.keys(x.f).every(ch => ch === own)) return; const z = read(x), o = M[x.biz]; if (!o) { M[x.biz] = z; return; }   // 단위사업만 다르고 이름이 같은 사업은 더한다
+    Object.entries(z.F).forEach(([s, r]) => { const t = o.F[s] = o.F[s] || { b: 0, m: {} }; t.b += r.b; Object.entries(r.m).forEach(([c, v]) => { t.m[c] = (t.m[c] || 0) + v; }); }); Object.assign(o.it, z.it); });
+  S.fund = S.fund || {}; S.fundIt = S.fundIt || {}; UI.st.fk = undefined; let n = 0, keep = 0; const L = Object.entries(M), rk = doc.rk || 0;
+  if ((doc.funds || []).length) fundSeen(doc.file, doc.entries.map(e => e.biz));   // 재원이 적힌 예산서에 있는데 S.fund 에 없는 사업은 자체 재원만 든 사업
+  L.forEach(([biz, z]) => { const k = fundKey(biz), o = S.fund[k] || {}, q = normName(k), R = S.fundDoc.rk, r0 = R[q] || 0; if (Object.values(o).some(r => r.b != null && !r.m) && !fundAgree(k, z.F, o)) { keep++; return; }
+    const w = { F: Object.fromEntries(Object.entries(o).filter(([, r]) => r.m).map(([s, r]) => [s, { b: r.b || 0, m: { ...r.m } }])), it: S.fundIt[k] || {} }, on = Object.keys(w.F).length > 0;
+    const j = !on ? z : r0 > rk ? fundJoin(z, w) : fundJoin(w, z); R[q] = on ? Math.max(r0, rk) : rk;   // 앞선 예산서를 나중에 넣거나 같은 것을 다시 넣어도 결과가 같게 회차 순서로 잇는다
+    Object.values(o).forEach(r => ['b', 'm', 'w', 'x'].forEach(m => delete r[m])); Object.entries(j.F).forEach(([s, r]) => { o[s] = { ...o[s], ...r }; }); Object.keys(o).forEach(s => { if (!Object.keys(o[s]).length) delete o[s]; }); S.fund[k] = o; delete S.fundIt[k]; if (Object.keys(j.it).length) S.fundIt[k] = j.it; n++; });
+  if (n) save(); const kept = keep ? `재원별 금액을 따로 넣은 ${keep}개는 예산서와 달라 그대로 두었습니다` : '';
+  return n ? `국비·도비가 들어간 사업 ${n}개의 재원별 예산을 채웠습니다${kept ? ` (${kept})` : ''}` : kept;   // 화면에 보일 안내 글
+}
+/* 예산서의 재원(D)과 따로 넣은 사업별 재원 합계(X)가 맞는지. 맞으면 통계목마다 재원이 적힌 예산서를 쓴다. 통계목별 조회의 예산현액을 예산서 비율로 나눠 더한 값을
+   국·도·시 묶음으로 견준다(공개 엑셀은 균특·기금도 국비에 넣는다). xl: 엑셀에서 온 금액 — 이월예산까지 더한 합계면 올해 비율을 알 수 없으므로 예산서를 쓴다 */
+function fundAgree(b, D, X, xl) {
+  const xs = FUNDS.filter(k => X[k]), ks = FUNDS.filter(k => D[k]), cur = stLedger(b), car = stLedger(b, true), T = sum(xs, k => X[k].b || 0), near = (x, y) => Math.abs(x - y) <= Math.max(ST_MIN, T * 0.002);
+  if (xs.some(k => !D[k] && ['r', 'p', 'c'].some(m => X[k][m]))) return false;   // 집행액 등을 적은 재원이 예산서에 없으면 이름이 달라 합칠 수 없다
+  if ((xl || xs.some(k => X[k].x)) && car.length && !near(T, sum(cur, e => e.budget || 0))) return true;
+  const grp = (L, v) => { const g = [0, 0, 0]; L.forEach((k, i) => { g[/^(국비|균특|기금|특교세)$/.test(k) ? 0 : /^(도비|조정교부금)$/.test(k) ? 1 : 2] += v[i]; }); return g; }, want = grp(xs, xs.map(k => X[k].b || 0));
+  const by = L => grp(ks, L.reduce((a, e) => { const v = fundCut(fundW(D, ks, e.code), e.budget || 0); return a.map((x, i) => x + v[i]); }, ks.map(() => 0)));
+  return (cur.length ? [by(cur), by([...cur, ...car])] : [grp(ks, ks.map(k => D[k].b || 0))]).some(g => g.every((x, i) => near(x, want[i])));
+}
+/* 앞선 예산서(a)에 다음 회차 예산서(z)를 잇는다. 추경 예산서에는 바뀐 편성목·산출내역만 실리므로 안 실린 편성목은 합계가 맞을 때 앞선 것에서 가져오고,
+   맞춰 볼 것이 없으면 '사업 전체 − 실린 편성목'을 나머지('*')로 둔다. 세목을 다 읽지 못한 편성목은 비율이 그대로일 때만 앞선 세목별 재원을 쓴다 */
+function fundJoin(a, z) {
+  Object.values(z.F).forEach(r => { delete r.m['*']; }); const ks = [...new Set([...Object.keys(a.F), ...Object.keys(z.F)])], at = (o, k, c) => o.F[k] ? o.F[k].m[c] || 0 : 0, cs = (o, n) => [...new Set(Object.values(o.F).flatMap(r => Object.keys(r.m)))].filter(c => c.length === n);
+  const Z = cs(z, 3), Z5 = cs(z, 5), A = cs(a, 3), A5 = cs(a, 5), gone = A.filter(c => !Z.includes(c)), rest = ks.map(k => (z.F[k] ? z.F[k].b : 0) - sum(Z, c => at(z, k, c)));
+  const take = c => { ks.forEach(k => { const v = at(a, k, c); if (v) (z.F[k] = z.F[k] || { b: 0, m: {} }).m[c] = v; }); if (a.it[c]) z.it[c] = a.it[c]; }, sig = (o, c) => { const v = ks.map(k => at(o, k, c)), T = sum(v, x => x); return v.map(x => Math.round(x / T * 1000)).join(); };
+  if (rest.some(Boolean)) {
+    if (gone.length && rest.every((v, i) => v === sum(gone, c => at(a, ks[i], c)))) gone.forEach(c => [c, ...A5.filter(d => d.startsWith(c))].forEach(take));
+    else if (rest.every(v => v >= 0)) ks.forEach((k, i) => { if (rest[i]) z.F[k].m['*'] = rest[i]; });
+  }
+  Z.filter(c => A.includes(c) && !Z5.some(d => d.startsWith(c)) && sig(a, c) === sig(z, c)).forEach(c => A5.filter(d => d.startsWith(c)).forEach(take)); return z;
 }
 /* 그 사업의 지급을 건마다 부담비율대로 나눠 보여 준다 — e-호조는 재원을 지출 건마다 적으므로 한 건씩 견줄 수 있게 */
 const fundTx = b => { const n = normName(b), y = String(S.biz.asOf).slice(0, 4); return (S.tx || []).filter(t => normName(t.biz) === n && t.d.slice(0, 4) === y); };
-function fundTxDlg(b) {
-  const F = S.fund[b], c = fundCalc(b), ks = c.ks.filter(k => F[k].b), big = ks.reduce((a, k) => F[k].b > F[a].b ? k : a, ks[0]), L = fundTx(b).slice().sort((x, y) => y.d < x.d ? -1 : 1), no = L.some(stNo);
-  const cut = t => { const v = fundSplit(F, ks, t.code, stAmt(t)).map(Math.round); v[ks.indexOf(big)] += stAmt(t) - sum(v, x => x); return v; }, R = L.map(t => [t, cut(t)]);
-  openDlg(`<h3>${esc(b)} <span class="muted" style="font-weight:400;font-size:13px">지급 건별 재원</span></h3><p class="sub" style="margin:0 0 8px">지급 한 건을 부담비율대로 나누면 얼마인지 계산한 값입니다. e-호조에서 그 건의 재원별 금액이 이와 다르면 재원을 잘못 고른 지출일 수 있습니다.</p>
-    <div class="tbl-wrap" style="max-height:52vh"><table class="t txt stt"><thead><tr><th>지급일</th>${no ? '<th>지급번호</th>' : ''}<th>내용</th><th class="r">금액(원)</th>${ks.map(k => `<th class="r">${k}</th>`).join('')}</tr></thead><tbody>${R.map(([t, v]) => `<tr><td class="txd">${t.d}</td>${no ? `<td class="txd">${esc(stNo(t))}</td>` : ''}<td class="txm">${esc(t.memo)}<span class="hint">${esc(txCodeName(t))}</span></td><td class="num"><b>${won(stAmt(t))}</b></td>${v.map(x => `<td class="num">${won(x)}</td>`).join('')}</tr>`).join('')}</tbody>
-    <tfoot><tr class="tot"><td>계</td>${no ? '<td></td>' : ''}<td></td><td class="num">${won(sum(L, stAmt))}</td>${ks.map((k, i) => `<td class="num">${won(sum(R, x => x[1][i]))}</td>`).join('')}</tr></tfoot></table></div>
-    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn primary" data-sd="close">닫기</button></div>`, d => { d.classList.add('pfbox'); d.onclose = () => d.classList.remove('pfbox'); d.onclick = e => { if (e.target.closest('[data-sd]')) closeDlg(); }; });
-}
-function fundApply(map) {   // 새 파일에 있는 금액 종류(예산·집행 등)는 통째로 바꾸고, 없는 종류는 남겨 둔다
-  S.fund = S.fund || {}; UI.st.ord = null;
-  Object.entries(map).forEach(([b, F]) => { const o = S.fund[b] = S.fund[b] || {}, ms = new Set(['w', ...Object.values(F).flatMap(r => Object.keys(r))]); if (ms.has('b')) ms.add('m');
+function fundApply(map, xl) {   // 새 파일에 있는 금액 종류(예산·집행 등)는 통째로 바꾸고, 없는 종류는 남겨 둔다. xl: 사업마다 합계만 있는 엑셀이면 그 합계와 맞는 예산서 재원은 그대로 둔다
+  S.fund = S.fund || {}; UI.st.fk = undefined; let kept = 0;
+  Object.entries(map).forEach(([b, F0]) => { let F = F0; const o = S.fund[b] = S.fund[b] || {}, hasB = Object.values(F).some(r => r.b != null);
+    if (xl && hasB) { if (Object.values(o).some(r => r.m) && fundAgree(b, o, F, true)) { kept++; F = Object.fromEntries(Object.entries(F).map(([s, r]) => [s, { ...r }])); Object.values(F).forEach(r => { delete r.b; }); } else F = Object.fromEntries(Object.entries(F).map(([s, r]) => [s, { ...r, x: 1 }])); }
+    const ms = new Set(['w', ...Object.values(F).flatMap(r => Object.keys(r))]); if (ms.has('b')) { ms.add('m'); ms.add('x'); fundDrop(b, ['fundIt']); }
     Object.values(o).forEach(r => ms.forEach(m => delete r[m])); Object.entries(F).forEach(([s, r]) => { o[s] = { ...o[s], ...r }; }); Object.keys(o).forEach(s => { if (!Object.keys(o[s]).length) delete o[s]; }); });
-  save();
+  save(); return kept;
 }
 /* 통계목별 조회 자체에 재원 열이 있던 경우 */
 function fundFromLedger(list) {
   const m = {}; (list || []).forEach(x => { const s = fundSrc(x.src) || '기타', by = m[x.biz] = m[x.biz] || {}, o = by[x.code] = by[x.code] || {}, r = o[s] = o[s] || { b: 0, p: 0 }; r.b += x.budget || 0; r.p += x.paid || 0; });
-  const out = {}; Object.entries(m).forEach(([b, by]) => { const F = fundMerge(Object.values(by)); if (Object.keys(F).some(s => s !== '시비')) out[b] = F; }); if (Object.keys(out).length) fundApply(out);
+  const out = {}; Object.entries(m).forEach(([b, by]) => { const F = fundMerge(Object.values(by)); if (Object.keys(F).some(s => s !== '시비')) out[b] = F; }); if (Object.keys(out).length) { fundSeen(S.biz && S.biz.file, Object.keys(m)); fundApply(out); }
 }
 function openFundImport(rows, file) {
-  const g = fundGrid(rows); Object.assign(FI, { rows: g.rows, heads: g.heads, file, unit: 1, only: true }); fundAuto();
+  const g = fundGrid(rows); Object.assign(FI, { rows: g.rows, heads: g.heads, file, unit: 1, only: true, same: undefined }); fundAuto(); FI.ord = FI.heads.map((h, i) => i).sort((a, b) => !!FI.map[b] - !!FI.map[a]);   // 맞춘 열을 앞에 보인다
   if (S.biz) { const M = fundRead(), L = Object.keys(M).filter(b => S.biz.entries.some(e => e.biz === b)), a = sum(L, b => sum(Object.values(M[b]), r => r.b || r.p || 0)), t = sum(S.biz.entries.filter(e => L.includes(e.biz)), e => e.budget || 0); if (a > 0 && t / a > 300) FI.unit = 1000; }   // 천원 단위로 만든 표
   drawFundImport();
 }
-/* 시 전체 사업이 담긴 표(누리집 재정공개 등)면 통계목별 조회에 있는 사업만 넣는다 */
+/* 시 전체 사업이 담긴 표(누리집 세출현황 등)면 통계목별 조회에 있는 사업만 넣는다. 그런 공개 자료는 추경 뒤에 증감액만 실리거나 재원이 비어 있는 사업이 있어,
+   예산현액 합계가 통계목별 조회와 같은 사업만 믿는다. names: 넣고 나면 재원을 아는 사업(시비만 있는 사업 포함) */
 function fundPicked() {
-  const M = fundRead(), all = Object.keys(M), known = all.filter(b => stLedger(b).length || stLedger(b, true).length), some = known.length > 0 && known.length < all.length;
-  return { M: some && FI.only ? Object.fromEntries(known.map(b => [b, M[b]])) : M, known: known.length, rest: all.length - known.length, some };
+  const M = fundRead(), all = Object.keys(M), isIn = b => stLedger(b).length || stLedger(b, true).length, known = all.filter(isIn), some = known.length > 0 && known.length < all.length, hasB = FI.map.some(x => /^b$|:b$/.test(x));
+  const bud = L => sum(L, e => e.budget || 0), diff = b => { const T = FI.tot.get(b), a = bud(stLedger(b)), c = a + bud(stLedger(b, true)); return ![a, c].some(v => Math.abs(v - T) <= Math.max(FI.unit * 5, 10)); };
+  const off = hasB ? new Set([...FI.tot.keys()].filter(b => isIn(b) && diff(b))) : new Set(), same = FI.same === undefined ? some : FI.same, ok = b => (!some || !FI.only || isIn(b)) && !(same && off.has(b));
+  return { M: Object.fromEntries(all.filter(ok).map(b => [b, M[b]])), known: known.length, rest: all.length - known.length, some, same, off: known.filter(b => off.has(b)).length, names: hasB ? [...FI.tot.keys()].filter(b => FI.tot.get(b) > 0 && ok(b)) : [] };
 }
 function drawFundImport() {
   const K = fundPicked(), M = K.M, bs = Object.keys(M), tot = k => sum(bs, b => sum(Object.values(M[b]), r => r[k] || 0));
   const opt = v => { const o = (x, n) => `<option value="${x}" ${v === x ? 'selected' : ''}>${n}</option>`, ms = Object.entries(FUND_M); return o('', '(안 씀)') + o('biz', '사업명') + o('src', '재원 이름') + `<optgroup label="재원 이름 열이 따로 있을 때">${ms.map(([m, n]) => o(m, n)).join('')}</optgroup>` + FUNDS.map(s => `<optgroup label="${s}">${ms.map(([m, n]) => o(s + ':' + m, `${s} ${n}`)).join('')}</optgroup>`).join(''); };
-  const cols = FI.heads.map((h, i) => i).filter(i => FI.heads[i] || FI.rows.slice(0, 5).some(r => r.cells[i]));
+  const cols = FI.ord.filter(i => FI.heads[i] || FI.rows.slice(0, 5).some(r => r.cells[i]));
   openDlg(`<div class="fiwrap"><h3>재원별 금액 불러오기 <span class="muted" style="font-weight:400;font-size:12px">${esc(FI.file)}</span></h3>
     <p class="sub" style="margin:0 0 8px">열 이름을 보고 자동으로 맞췄습니다. 다르게 읽힌 열은 아래에서 바꾸세요.</p>
     <div class="tbl-wrap fi-map"><table class="t"><thead><tr>${cols.map(i => `<th class="${FI.rows.slice(0, 5).some(r => r.nums.some(x => x[0] === i)) ? 'r' : ''}">${esc(FI.heads[i] || `열${i + 1}`)}</th>`).join('')}</tr></thead><tbody><tr>${cols.map(i => `<td><select class="fsel" data-fim="${i}">${opt(FI.map[i])}</select></td>`).join('')}</tr>${FI.rows.slice(0, 3).map(r => `<tr>${cols.map(i => { const v = r.nums.find(x => x[0] === i); return `<td class="${v ? 'num' : ''}">${v ? won(v[2]) : esc(r.cells[i] || '')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-    <div class="row" style="margin:10px 0 6px;gap:14px"><span><b>${bs.length}개</b> 사업</span><span>예산현액 <b>${won(tot('b'))}원</b></span><span>집행액 <b>${won(tot('p'))}원</b></span>${K.some ? `<label><input type="checkbox" data-fik ${FI.only ? 'checked' : ''}> 통계목별 조회에 있는 사업만 <span class="muted">(나머지 ${K.rest}개 ${FI.only ? '제외' : '포함'})</span></label>` : S.biz && bs.length && !K.known ? '<span class="neg">통계목별 조회와 이름이 같은 사업이 없습니다</span>' : ''}<span class="spacer"></span><label class="muted">엑셀 금액 단위 <select class="fsel" data-fiu><option value="1" ${FI.unit === 1 ? 'selected' : ''}>원</option><option value="1000" ${FI.unit === 1000 ? 'selected' : ''}>천원</option></select></label></div>
-    <div class="tbl-wrap" style="max-height:26vh"><table class="t"><thead><tr><th>사업명</th><th>재원</th>${Object.values(FUND_M).map(n => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>${bs.slice(0, 6).flatMap(b => FUNDS.filter(s => M[b][s]).map((s, i) => `<tr><td>${i ? '' : esc(b)}</td><td>${s}</td>${Object.keys(FUND_M).map(m => `<td class="num">${M[b][s][m] == null ? '' : won(M[b][s][m])}</td>`).join('')}</tr>`)).join('') || '<tr><td colspan="6" class="empty">읽은 사업이 없습니다. 위에서 사업명 열과 재원 금액 열을 골라 주세요.</td></tr>'}</tbody></table></div>
+    <div class="row" style="margin:10px 0 6px;gap:14px"><span><b>${bs.length}개</b> 사업</span><span>예산현액 <b>${won(tot('b'))}원</b></span><span>집행액 <b>${won(tot('p'))}원</b></span>${K.some ? `<label><input type="checkbox" data-fik ${FI.only ? 'checked' : ''}> 통계목별 조회에 있는 사업만 <span class="muted">(나머지 ${K.rest}개 ${FI.only ? '제외' : '포함'})</span></label>` : S.biz && bs.length && !K.known ? '<span class="neg">통계목별 조회와 이름이 같은 사업이 없습니다</span>' : ''}${K.off ? `<label><input type="checkbox" data-fis ${K.same ? 'checked' : ''}> 예산현액이 통계목별 조회와 같은 사업만 <span class="muted">(다른 ${K.off}개 ${K.same ? '제외' : '포함'})</span></label>` : ''}<span class="spacer"></span><label class="muted">엑셀 금액 단위 <select class="fsel" data-fiu><option value="1" ${FI.unit === 1 ? 'selected' : ''}>원</option><option value="1000" ${FI.unit === 1000 ? 'selected' : ''}>천원</option></select></label></div>
+    <div class="tbl-wrap" style="max-height:26vh"><table class="t"><thead><tr><th>사업명</th><th>재원</th>${Object.values(FUND_M).map(n => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>${bs.slice(0, 6).flatMap(b => FUNDS.filter(s => M[b][s]).map((s, i) => `<tr><td>${i ? '' : esc(b)}</td><td>${s}</td>${Object.keys(FUND_M).map(m => `<td class="num">${M[b][s][m] == null ? '' : won(M[b][s][m])}</td>`).join('')}</tr>`)).join('') || `<tr><td colspan="6" class="empty">${K.off && K.same ? '예산현액이 통계목별 조회와 같은 사업이 없습니다. 추경 증감액만 실린 표일 수 있으니 합본예산서를 넣어 주세요.' : '읽은 사업이 없습니다. 위에서 사업명 열과 재원 금액 열을 골라 주세요.'}</td></tr>`}</tbody></table></div>
     <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" data-fia="close">닫기</button><button class="btn primary" data-fia="apply" ${bs.length ? '' : 'disabled'}>${bs.length}개 사업 넣기</button></div></div>`, d => { d.classList.add('pfbox'); d.onclose = () => d.classList.remove('pfbox'); });
 }
-$('#dlg').addEventListener('change', e => { if (!$('.fiwrap')) return; const t = e.target; if (t.dataset.fim !== undefined) { const v = t.value; if (v) FI.map = FI.map.map(x => x === v ? '' : x); FI.map[+t.dataset.fim] = v; drawFundImport(); } else if (t.dataset.fiu !== undefined) { FI.unit = +t.value; drawFundImport(); } else if (t.dataset.fik !== undefined) { FI.only = t.checked; drawFundImport(); } });
-$('#dlg').addEventListener('click', e => { const b = e.target.closest('[data-fia]'); if (!b) return; if (b.dataset.fia === 'apply') { const M = fundPicked().M; fundApply(M); closeDlg(); showTab('settle'); toast(`재원별 금액 ${Object.keys(M).length}개 사업을 넣었습니다`); } else closeDlg(); });
+$('#dlg').addEventListener('change', e => { if (!$('.fiwrap')) return; const t = e.target; if (t.dataset.fim !== undefined) { const v = t.value; if (v) FI.map = FI.map.map(x => x === v ? '' : x); FI.map[+t.dataset.fim] = v; drawFundImport(); } else if (t.dataset.fiu !== undefined) { FI.unit = +t.value; drawFundImport(); } else if (t.dataset.fik !== undefined) { FI.only = t.checked; drawFundImport(); } else if (t.dataset.fis !== undefined) { FI.same = t.checked; drawFundImport(); } });
+$('#dlg').addEventListener('click', e => { const b = e.target.closest('[data-fia]'); if (!b) return; if (b.dataset.fia === 'apply') { const K = fundPicked(), n = Object.keys(K.M).length, code = FI.heads.some(h => /통계목|편성목/.test(h)); if (K.names.length) fundSeen(FI.file, K.names); const kept = fundApply(K.M, !code); closeDlg(); showTab('settle'); toast(`재원별 금액 ${n}개 사업을 넣었습니다${kept ? ` (${kept}개는 통계목마다 재원이 적힌 예산서 금액과 맞아 그대로 두었습니다)` : ''}`); } else closeDlg(); });
 
 /* ---- 동작 ---- */
 $('#p-settle').addEventListener('click', e => {
@@ -377,20 +416,31 @@ $('#p-settle').addEventListener('click', e => {
   if (a === 'stpick') pickFiles('.xlsx,.xlsm,.xls,.pdf', 'settle');
   else if (a === 'fundpick') pickFiles('.pdf,.xlsx,.xlsm,.xls', 'fund');
   else if (a === 'fundall') { UI.st.all = true; $('#st-fl').innerHTML = stFundHTML(); }
-  else if (a === 'fundtx') fundTxDlg(n);
+  else if (a === 'fundtab') { UI.st.fk = b.dataset.k; UI.st.all = false; $('#st-fl').innerHTML = stFundHTML(); }
+  else if (a === 'fundgo') { const L = fundQueue(), i = L.indexOf(n), c = fundCalc(n); if (c.led && c.hasB) i < 0 ? fundWalk([n]) : fundWalk(L, i); else fundShow(n); }
+  else if (a === 'fundstart') fundWalk(fundList().filter(x => x.g === 'go').map(x => x.b));
+  else if (a === 'fundjump') $('#' + b.dataset.to).scrollIntoView({ block: 'start' });
+  else if (a === 'fundone') fundWalk([n]);
+  else if (a === 'fundbiz') { UI.st.fbAll = true; $('#st-fb').innerHTML = fundNowHTML(); }
+  else if (a === 'fundsee' || a === 'fundms') { const k = b.dataset.k; UI.st[a === 'fundsee' ? 'fv' : 'fm'] = k; $('#st-fb').innerHTML = fundNowHTML(); $$('#st-fb .pill').find(x => x.dataset.act === a && x.dataset.k === k).focus({ preventScroll: true }); }
+  else if (a === 'fundprint') printFund();
+  else if (a === 'fundcopy') fundCopy();
+  else if (a === 'fundkeep') { const c = fundCalc(n); S.fundOk = S.fundOk || {}; S.fundOk[n] = { ...S.fundOk[n], d: today(), keep: Object.fromEntries(c.rows.map(r => [r.k, r.p || 0])) }; save(); renderSettle(); toast('이 금액이 맞는 것으로 적어 두었습니다'); }
+  else if (a === 'fundown') { S.fund = S.fund || {}; S.fund[n] = { 시비: { b: sum(stLedger(n), e => e.budget || 0) } }; save(); renderSettle(); }
+  else if (a === 'fundnew') { fundSet(n); save(); fundShow(n); }
   else if (a === 'fundchoose') fundChoose();
   else if (a === 'stprint') printSettle();
   else if (a === 'stkind') { UI.st.k = b.dataset.k; renderSettle(); }
   else if (a === 'sttx') stTxDlg(b.dataset.k, b.dataset.ids.split(' ').filter(Boolean));
   else if (a === 'stmine') { UI.st.mine = b.dataset.v === '1'; renderSettle(); }
   else if (a === 'stfix') { if (reconApply([b.dataset.id])) { renderSettle(); toast('e-호조 집행액으로 맞췄습니다'); } }
-  else if (a === 'stfund') { UI.st.open = { [n]: true }; renderSettle(); const r = $$('#st-fund tr.clk').find(x => x.dataset.b === n); if (r) r.scrollIntoView({ block: 'center' }); }
+  else if (a === 'stfund') fundShow(n);
   else if (a === 'fundopen') { UI.st.open[n] = !UI.st.open[n]; renderSettle(); }
   else if (a === 'funddel') { delete S.fund[n][b.dataset.s]; fundTouch(n, 'b'); renderSettle(); }
-  else if (a === 'fundoff') { if (confirm(`‘${n}’의 재원 금액을 지웁니다. 계속할까요?`)) { delete S.fund[n]; save(); renderSettle(); } }
+  else if (a === 'fundoff') { if (confirm(`‘${n}’의 재원 금액을 지웁니다. 계속할까요?`)) { fundDrop(n); save(); renderSettle(); } }
   else if (a === 'fundrest') { const c = fundCalc(n), m = b.dataset.m; S.fund[n].시비[m] = c.led[m] - (m === 'b' ? c.B : c.P); fundTouch(n, m); renderSettle(); }
 });
-$('#p-settle').addEventListener('input', e => { if (e.target.id !== 'st-q') return; UI.st.q = e.target.value; const R = settleView(); $('#st-list').innerHTML = stListHTML(R); $('#st-open').innerHTML = stOpenHTML(R); $('#st-fl').innerHTML = stFundHTML(); });   // 검색창은 그대로 두고 결과만 바꾼다(한글 입력이 끊기지 않게)
+$('#p-settle').addEventListener('input', e => { if (e.target.id !== 'st-q') return; UI.st.q = e.target.value; const R = settleView(); $('#st-list').innerHTML = stListHTML(R); $('#st-open').innerHTML = stOpenHTML(R); $('#st-fl').innerHTML = stFundHTML(); if ($('#st-fb')) $('#st-fb').innerHTML = fundNowHTML(); });   // 검색창은 그대로 두고 결과만 바꾼다(한글 입력이 끊기지 않게)
 $('#p-settle').addEventListener('change', e => {
   const t = e.target; if (t.dataset.fa === 'add') { if (t.value) { S.fund[t.dataset.b][t.value] = {}; fundTouch(t.dataset.b, 'b'); renderSettle(); } return; }
   const m = t.dataset.f; if (!m) return; const v = parseNum(t.value);

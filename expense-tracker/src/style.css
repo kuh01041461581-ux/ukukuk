@@ -1318,6 +1318,7 @@ tr.grp .gname{font-size:16px;font-weight:800}
   .pa-n{font-size:9px;line-height:1.35}.pa-m{font-size:9px;color:#444}.pa-g{color:#777}
   .pa-tot td{background:#f3f3f3!important;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .pa-grp td{background:#e4ecf7!important;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pa-t td.pa-in{padding-left:14px}
   .pa-chk{font-size:15px}.pa-f{font-size:9.5px;color:#333;margin-top:6px}
 }
 
@@ -1486,6 +1487,27 @@ table.stf td.num{font-size:14px}table.stf td:first-child{white-space:nowrap}
 table.stf tr.stf-l td{color:var(--text-2);border-top:1px solid var(--line)}
 .st-i{margin-top:8px;font-size:13.5px;line-height:1.55;color:var(--text-2)}.st-i b{color:var(--text)}
 tr.st-hit td{background:var(--warn-soft)}
+.nw{white-space:nowrap}
+table.stt tr.etc td,table.stt tr.etc td b{color:var(--text-2)}
+table.stt tfoot td,table.fs-t tr.tot td{font-weight:800}
+table.fs-t td{padding-top:8px;padding-bottom:8px}table.fs-t td.num{font-size:15px}table.fs-t tr.etc td.st-b{font-size:13.5px;font-weight:500}
+.fb-bar{gap:8px 14px;margin:0 0 10px}.st-go{gap:6px;margin-top:8px}.st-go .txgo{margin:0}
+table.fb-t td.num,table.fb-t th.r{white-space:nowrap}table.fb-t tr:not(.tot):not(.etc) td.num{font-size:14px}#p-settle td.fb-s{text-align:left;font-size:13px;white-space:nowrap}
+#p-settle td.fd-q{text-align:left;font-size:13.5px;line-height:1.5;word-break:keep-all}
+#p-settle td.fd-s{text-align:left;font-size:13px;line-height:1.45}#p-settle td.fd-s .btn{margin-top:4px}
+/* 재원 확인 창 */
+.fw-h{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0}
+dialog p.fw-s{margin:0 0 8px}
+#dlg .st-i{margin:0 0 8px}
+.fw-calc{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-top:12px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:13.5px}
+.fw-calc label{font-weight:700}
+.fw-calc .cellin{width:150px;font-size:15px;border-color:var(--line);background:var(--surface,#fff)}
+#fw-m .tbl-wrap{max-height:30vh;margin-top:8px}#fw-m td.fw-b{text-align:left}
+#fw-list .tbl-wrap{max-height:44vh}#fw-code{max-height:none}
+#fw-list td.fw-b{text-align:left}.fw-x{margin:0;color:var(--text-2)}
+.fw-x[aria-pressed=true]{border-color:var(--warn);background:var(--surface,#fff);color:var(--warn)}
+.fw-m{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:2px}.fw-m .hint{margin:0}
+.fw-it{max-width:100%;font-size:12.5px}.fw-it.ask{border-color:var(--warn)!important}
 .fiwrap thead th{text-align:left}.fiwrap thead th.r{text-align:right}
 .fi-map{max-height:24vh}.fi-map td,.fi-map th{white-space:nowrap}.fi-map .fsel{max-width:150px}
 @media (max-width:1100px){#p-settle .st-top{grid-template-columns:1fr 1fr}.st-s:nth-child(3){border-left:0}.st-s{border-top:1px solid var(--line)}}

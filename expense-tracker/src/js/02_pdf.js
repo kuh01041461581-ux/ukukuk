@@ -74,14 +74,19 @@ function parseBudgetDoc(lines) {
   const xFund = +(Object.entries(at).sort((a, b) => b[1] - a[1])[0] || [NaN])[0];
   const whole = {}, depts = []; let dept = '';           // 여러 과가 한 파일에 든 예산서: 쪽마다 있는 ‘부서:’ 줄로 나눈다
   const stack = []; let cur = null, mok = null, block = 'base', lastParent = '', lastDetail = null, prevHeader = null;
+  let sub = null, lab = null;   // sub: 세목마다 산출내역의 이름(d[].t)과 그 밑에 적힌 재원(d[].f). 한 사업 안에서도 산출내역마다 재원이 다를 수 있다
   for (const l of lines) {
     const t = l.text; if (!t) continue; const dl = t.match(/^부서\s*:\s*(\S+)/); if (dl) { dept = dl[1]; if (!depts.includes(dept)) depts.push(dept); }
     if (SKIP.test(t)) continue;
     const fl = Math.abs(l.x0 - xFund) < 4 && t.match(FUND_LINE);
-    if (fl) { if (to) to[fl[1]] = (to[fl[1]] || 0) + amt(fl[2]) * 1000; continue; }
+    if (fl) { if (!to && sub && lab) to = lab.f = lab.f || {}; if (to) to[fl[1]] = (to[fl[1]] || 0) + amt(fl[2]) * 1000; continue; }
     if (/^\(?[국균도시]\s/.test(t) || /^[국균도시]$/.test(t)) continue;        // 재원(국·도·시) 줄
     const { label, nums } = splitLine(t);
     if (!label) continue;
+    if (sub && l.x0 > xMok + 6) {                                                                   // 산출내역 줄: 이름만 모으고(오른쪽에 있는 산출기초 줄은 제외) 아래에서 이어서 읽는다
+      to = null; const s = label.replace(/(^|\s+)\d[\d,]*\s*원(?![가-힣]).*$/, '').trim();
+      if (s && l.x0 < xMok + 60 && !/^(본예산|추경)/.test(s)) { if (lab && !lab.f && !/^([○o◦●▪■□※*ㆍ·<[(-]|(\d+|[가나다라마바사아자차카타파하])[.)])/.test(s)) lab.t += ' ' + s; else sub.d.push(lab = { t: s, blk: block }); }
+    } else if (sub) sub = lab = null;
     if (l.x0 < 50) { if (nums.length) to = whole; continue; }                                      // 부서·제목 (과 전체의 재원은 어느 것이 자체 재원인지 볼 때만 쓴다)
     const first = label.charAt(0);
     if (first === '○' || (first === 'o' && l.x0 >= xMok + 12)) {                  // 산출내역
@@ -105,14 +110,14 @@ function parseBudgetDoc(lines) {
       const unit = stack.length > 1 ? stack[stack.length - 2].name : '', path = [dept, unit, biz.name].join('|');
       const code = mok.code + m[1]; const key = path + '|' + code;
       cur = { biz: biz.name, unit, dept, mok: mok.name, code, name: m[2], amount: (firstAmt(nums) || 0) * 1000, raw: [] };
-      if (Object.keys(biz.f).length) funds.set(path, { biz: biz.name, dept, f: biz.f, by: biz.by }); to = null;
+      if (Object.keys(biz.f).length) { const was = funds.get(path); funds.set(path, { biz: biz.name, dept, f: biz.f, by: biz.by, sub: biz.sub, prev: was && (was.f === biz.f ? was.prev : was) }); } to = null; lab = null; sub = biz.sub[code] = { a: cur.amount, d: [] };
       if (!entries.has(key)) order.push(key); entries.set(key, cur);   // 같은 줄이 또 나오면(본예산서 뒤에 추경 예산서) 뒤의 것을 쓴다
       block = 'base'; lastParent = ''; lastDetail = null; prevHeader = null; continue;
     }
     // 정책·단위·세부사업 머리줄
     if (nums.length && l.x0 < xMok - 3) {
       while (stack.length && stack[stack.length - 1].x0 >= l.x0 - 0.5) stack.pop();
-      const node = { x0: l.x0, name: label, f: {}, by: {} }; to = node.f; stack.push(node); prevHeader = node; cur = null; mok = null; lastDetail = null; continue;
+      const node = { x0: l.x0, name: label, f: {}, by: {}, sub: {} }; to = node.f; stack.push(node); prevHeader = node; cur = null; mok = null; lastDetail = null; continue;
     }
     if (!nums.length && prevHeader && Math.abs(l.x0 - prevHeader.x0) < 1.5) {    // 긴 세부사업명 줄바꿈
       prevHeader.name = (prevHeader.name + label).replace(/\s+/g, ' '); continue;
@@ -131,7 +136,9 @@ function parseBudgetDoc(lines) {
   }
   const title = lines.slice(0, 6).map(l => l.text).find(t => /추경|본예산|예산/.test(t) && /20\d\d/.test(t)) || '';
   const dm = lines.slice(0, 12).map(l => l.text.match(/부서\s*:\s*([^\s]+)/)).find(Boolean);
-  return { kind: 'budget', entries: result, title, dept: dm ? dm[1] : '', depts, funds: [...funds.values()],
+  // 본예산 0, 추경은 회차. 한 파일에 함께 있으면 마지막 회차
+  const rk = lines.reduce((a, l) => { const m = l.x0 < 60 && /20\d\d\s*년도/.test(l.text) && l.text.match(/추\s*경\s*(?:예산)?\s*(\d+)?|(\d+)\s*회\s*추(?:경|가경정)/); return m ? Math.max(a, +(m[1] || m[2] || 1)) : a; }, 0);
+  return { kind: 'budget', rk, entries: result, title, dept: dm ? dm[1] : '', depts, funds: [...funds.values()],
     own: ['구', '군', '시'].find(ch => whole[ch] || [...funds.values()].some(x => x.f[ch])) || '시' };   // 자체 재원의 글자: 자치구 예산서의 ‘시’는 시도비
 }
 /* 여러 과가 함께 든 예산서면 한 과만 남긴다: 지금 장부의 과가 있으면 그 과, 없으면 고르게 한다 */

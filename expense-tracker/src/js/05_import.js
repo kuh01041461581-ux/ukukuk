@@ -11,14 +11,14 @@ async function checkDept(dept) {
     // 부서명이 없는 기존 장부에 자료가 있는 경우: 같은 과인지 먼저 묻는다
     if (confirm(`이 장부에는 부서명이 지정돼 있지 않습니다.\n불러온 자료는 '${dept}' 자료입니다.\n\n지금 장부가 '${dept}' 것이 맞나요?\n\n[확인] 같은 과입니다 → 부서명을 '${dept}'로 지정하고 이어서 불러옵니다\n[취소] 다른 과 장부입니다 → '${dept}' 새 장부로 시작합니다(지금 장부는 자동 복사)`)) { S.dept = dept; save(); updateTitle(); return true; }
     if (IS_EXE) { try { await api().snapshot('전환전-부서없음'); } catch (e) { } }
-    S.dept = dept; S.lines = []; S.memo = ''; S.tx = []; S.fund = {}; S.utilBudget = { elec: null, water: null, tel: null };
+    S.dept = dept; S.lines = []; S.memo = ''; S.tx = []; fundReset(); S.utilBudget = { elec: null, water: null, tel: null };
     for (const k of ['elec', 'water', 'tel']) S.util[k] = emptySec(k);
     save(); updateTitle(); return true;
   }
   if (S.dept === dept) return true;
   if (!confirm(`다른 과 자료입니다.\n\n현재 장부: ${S.dept}\n불러온 자료: ${dept}\n\n'${dept}' 새 장부로 시작할까요?\n(지금 장부는 자동으로 따로 복사해 둡니다)\n\n[취소]를 누르면 불러오기를 중단합니다.`)) return false;
   if (IS_EXE) { try { await api().snapshot('전환전-' + S.dept); } catch (e) { } }
-  S.dept = dept; S.lines = []; S.memo = ''; S.tx = []; S.fund = {}; S.utilBudget = { elec: null, water: null, tel: null };
+  S.dept = dept; S.lines = []; S.memo = ''; S.tx = []; fundReset(); S.utilBudget = { elec: null, water: null, tel: null };
   for (const k of ['elec', 'water', 'tel']) S.util[k] = emptySec(k);
   save(); updateTitle(); return true;
 }

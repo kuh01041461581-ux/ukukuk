@@ -54,6 +54,13 @@ internal static unsafe partial class Px
 		GraphicsState st = g.Save(); g.TranslateTransform(cx, cy); if (rot != 0f) g.RotateTransform(rot); if (flip) g.ScaleTransform(-1f, 1f);
 		Old(g, im, new RectangleF(-w / 2f, -h / 2f, w, h), new RectangleF(0, 0, im.Width, im.Height), al); g.Restore(st);
 	}
+	// 가로 세 조각: 양 끝(cap, 논리 길이)은 그대로 두고 가운데만 늘려요. 조각이 만나는 자리는 화면 픽셀에 맞춰서 이음새가 안 보여요
+	public static void Slice(Graphics g, Bitmap b, float x, float y, float w, float h, float cap, float al)
+	{
+		float[] e = T(g); if (Math.Abs(e[1]) > 1e-4f || Math.Abs(e[2]) > 1e-4f || e[0] <= 0f || b.Width < 5) { Part(g, b, new RectangleF(x, y, w, h), new RectangleF(0, 0, b.Width, b.Height), al); return; }
+		float x1 = ((float)Math.Round((x + cap) * e[0] + e[4]) - e[4]) / e[0], x2 = ((float)Math.Round((x + w - cap) * e[0] + e[4]) - e[4]) / e[0], s1 = cap * b.Width / (cap * 2f + 4f);
+		Part(g, b, new RectangleF(x, y, x1 - x, h), new RectangleF(0, 0, s1, b.Height), al); if (x2 > x1) Part(g, b, new RectangleF(x1, y, x2 - x1, h), new RectangleF(b.Width / 2 - 1, 0, 1, b.Height), al); Part(g, b, new RectangleF(x2, y, x + w - x2, h), new RectangleF(b.Width - s1, 0, s1, b.Height), al);
+	}
 	private static readonly ImageAttributes[] ias = new ImageAttributes[33];
 	private static ImageAttributes IA(float a)
 	{
@@ -133,6 +140,15 @@ internal static unsafe partial class Px
 			if (Math.Abs(e[1]) < 1e-4f && Math.Abs(e[2]) < 1e-4f && e[0] > 0f && e[3] > 0f)
 			{
 				float fy0 = y * e[3] + e[5], fh = Math.Max(1f, h * e[3]); int x0 = Math.Max(0, (int)Math.Round(x * e[0] + e[4])), x1 = Math.Min(bw, (int)Math.Round((x + w) * e[0] + e[4])), y0 = Math.Max(0, (int)Math.Round(fy0)), y1 = Math.Min(bh, (int)Math.Round(fy0 + fh));
+				if (a.A < 255 || b.A < 255)   // 비치는 그라데이션 (땅 그늘·이음새 가리기)
+				{
+					for (int r = y0; r < y1; r++)
+					{
+						float k = Math.Max(0f, Math.Min(1f, (r + 0.5f - fy0) / fh)), A = (a.A + (b.A - a.A) * k) / 255f; uint ia = (uint)((1f - A) * 256f + 0.5f), R = (uint)((a.R + (b.R - a.R) * k) * A + 0.5f), G = (uint)((a.G + (b.G - a.G) * k) * A + 0.5f), B = (uint)((a.B + (b.B - a.B) * k) * A + 0.5f), add = R << 16 | G << 8 | B; if (ia >= 256) continue; uint* d = (uint*)(bits + r * (long)bst) + x0, q = d + (x1 - x0);
+						while (d < q) { uint v = *d; *d++ = 0xFF000000u | ((((v & 0xFF00FFu) * ia >> 8) & 0xFF00FFu) + (((v & 0x00FF00u) * ia >> 8) & 0x00FF00u) + add); }
+					}
+					return;
+				}
 				for (int r = y0; r < y1; r++)
 				{
 					float k = Math.Max(0f, Math.Min(1f, (r + 0.5f - fy0) / fh)); float R = a.R + (b.R - a.R) * k, G = a.G + (b.G - a.G) * k, B = a.B + (b.B - a.B) * k; uint* d = (uint*)(bits + r * (long)bst) + x0, q = d + (x1 - x0);
@@ -143,6 +159,14 @@ internal static unsafe partial class Px
 			}
 		}
 		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(x, y - 1f, w, h + 2f), a, b, 90f)) g.FillRectangle(lb, x, y, w, h);
+	}
+
+	// 사다리꼴 띠: 위(y0)와 아래(y1)의 왼쪽·오른쪽 끝을 이어 한 줄씩 옅게 덧칠해요 (달리는 길 옆 잔디 무늬)
+	public static void Trap(Graphics g, Color c, float y0, float y1, float l0, float r0, float l1, float r1)
+	{
+		if (c.A == 0 || y1 - y0 < 0.01f) return; if (!On(g)) { using (SolidBrush b = new SolidBrush(c)) g.FillPolygon(b, new[] { new PointF(l0, y0), new PointF(r0, y0), new PointF(r1, y1), new PointF(l1, y1) }); return; }
+		float[] e = T(g); float a0 = y0 * e[3] + e[5], a1 = y1 * e[3] + e[5]; int ya = Math.Max(0, (int)Math.Round(a0)), yb = Math.Min(bh, (int)Math.Round(a1)); uint A = c.A, ia = 256 - (A + (A >> 7)), add = (uint)(c.R * A / 255) << 16 | (uint)(c.G * A / 255) << 8 | (uint)(c.B * A / 255);
+		for (int r = ya; r < yb; r++) { float k = (r + 0.5f - a0) / (a1 - a0); int xa = Math.Max(0, (int)Math.Round((l0 + (l1 - l0) * k) * e[0] + e[4])), xb = Math.Min(bw, (int)Math.Round((r0 + (r1 - r0) * k) * e[0] + e[4])); uint* d = (uint*)(bits + r * (long)bst) + xa, q = d + Math.Max(0, xb - xa); while (d < q) { uint v = *d; *d++ = 0xFF000000u | ((((v & 0xFF00FFu) * ia >> 8) & 0xFF00FFu) + (((v & 0x00FF00u) * ia >> 8) & 0x00FF00u) + add); } }
 	}
 
 	// ── 돋보기(저격총 조준경) ── 지금까지 그려진 화면을 (cx,cy) 중심으로 zoom 배 키워서 반지름 r 동그라미 안에 그려요. 장면을 두 번 그리지 않아서 가벼워요

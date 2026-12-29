@@ -719,9 +719,8 @@ internal sealed class KartGame : MiniGame
 		Panel(g, new RectangleF(10, 40, 120, 56)); Txt(g, place + "등", 22f, 2, place == 1 ? Color.FromArgb(255, 220, 90) : Color.White, 10, 40, 120, 56, StringAlignment.Center);
 		g.Restore(hs); hs = HudS(g, 1);
 		Panel(g, wd ? new RectangleF(206, 40, 184, 56) : new RectangleF(140, 40, 250, 56)); Txt(g, Math.Min(Laps, lap + 1) + " / " + Laps + " 바퀴", 11f, 2, Color.White, 214, 42, 164, 24, StringAlignment.Center); if (!wd) Dial(g, 176f, 87f, 31f, t);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(214, 70, 164, 12), 6)) using (SolidBrush b = new SolidBrush(Color.FromArgb(110, 0, 0, 0))) g.FillPath(b, gp);
-		float cf = bst >= 2 ? 1f : Math.Min(1f, gauge); if (cf > 0.02f) using (GraphicsPath gp = Gfx.Round(new RectangleF(214, 70, 164 * cf, 12), 6)) using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(212, 70, 168, 12), Color.FromArgb(80, 190, 255), Color.FromArgb(255, 150, 40), 0f)) g.FillPath(b, gp);
-		if (driftDir != 0 && bst < 2) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(120 + 100 * Math.Sin(t * 20)), 255, 255, 255))) g.FillRectangle(b, 214 + 164 * cf - 3, 70, 3, 12);
+		float cf = bst >= 2 ? 1f : Math.Min(1f, gauge); Art.Gauge(g, 216, 71, 160, 9, cf, Color.FromArgb(80, 190, 255), Color.FromArgb(255, 150, 40), false, 0f, 0f, true, false);
+		if (driftDir != 0 && bst < 2) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(120 + 100 * Math.Sin(t * 20)), 255, 255, 255))) g.FillRectangle(b, 216 + 160 * cf - 3, 71, 3, 9);
 		Txt(g, bst >= 2 ? "부스터 가득 · X 키로 써요" : "드리프트하면 부스터 게이지가 차요", 7.5f, 1, Color.FromArgb(220, 255, 255, 255), 214, 82, 164, 12, StringAlignment.Center);
 		g.Restore(hs);
 		if (wd) { hs = HudS(g, -1); Panel(g, new RectangleF(10, 528, 80, 52)); g.TranslateTransform(-126f, 479f); Dial(g, 176f, 87f, 31f, t); g.Restore(hs); }
@@ -938,7 +937,7 @@ internal sealed class KartGame : MiniGame
 			if (a.W * w < 1.5f) return; float hh = a.W * w * (course == 1 || course >= 9 ? 1.6f : (course == 3 ? 0.5f : 0.9f));
 			Color c = course == 3 ? Color.FromArgb(140, 92, 50) : (course == 1 ? Color.FromArgb(70, 160, 80) : (course == 8 ? Color.FromArgb(245, 245, 235) : (course == 4 ? Color.FromArgb(110, 100, 130) : Color.FromArgb(170, 170, 160))));
 			RectangleF br = new RectangleF(ax - a.W * w, a.Y - hh, a.W * w * 2f, hh);
-			using (SolidBrush sb = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(sb, br.X - 2, a.Y - hh * 0.15f, br.Width + 4, hh * 0.3f);
+			Art.Shade(g, 70, br.X - 2, a.Y - hh * 0.15f, br.Width + 4, hh * 0.3f);
 			using (GraphicsPath gp = Gfx.Round(br, Math.Min(br.Width, br.Height) * 0.3f)) { using (SolidBrush sb = new SolidBrush(c)) g.FillPath(sb, gp); using (Pen pp = new Pen(Color.FromArgb(160, 40, 30, 20), Math.Max(1f, hh * 0.05f))) g.DrawPath(pp, gp); }
 			if (course == 3 && br.Width > 8) using (SolidBrush sb = new SolidBrush(Color.FromArgb(200, 210, 170))) g.FillEllipse(sb, br.Right - hh * 0.9f, br.Y + hh * 0.1f, hh * 0.8f, hh * 0.8f);   // 통나무 나이테
 			if (course == 8 && br.Width > 8) using (Pen pp = new Pen(Color.FromArgb(150, 160, 170, 190), 1f)) for (int q = 1; q < 4; q++) g.DrawLine(pp, br.X + 2, br.Y + hh * q / 4f, br.Right - 2, br.Y + hh * q / 4f);
@@ -1100,7 +1099,7 @@ internal sealed class KartGame : MiniGame
 	}
 	private static void Panel(Graphics g, RectangleF r)
 	{
-		using (GraphicsPath gp = Gfx.Round(r, 12)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 12, 24, 46))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(80, 255, 255, 255), 1.2f)) g.DrawPath(p, gp); }
+		Art.Panel(g, r, 12f, Color.FromArgb(166, 14, 28, 60));
 	}
 	private void DrawParts(Graphics g, int layer)
 	{
@@ -1159,14 +1158,14 @@ internal sealed class KartGame : MiniGame
 		{
 			// 그림(스프라이트) 카트: 바닥 그림자 + 원본 비율 그대로 (모든 카트가 같은 배율)
 			// sxs: 가로 배율(제자리 회전할 때 옆으로 도는 느낌) · hop: 떠오른 높이 · shear: 드리프트할 때 앞머리가 꺾이는 기울기
-			float k = w / 120f, sw = w * Math.Max(0.7f, 1f - hop / 300f); using (SolidBrush sb = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(sb, cx - sw * 0.5f, by - w * 0.08f, sw, w * 0.18f);
+			float k = w / 120f, sw = w * Math.Max(0.7f, 1f - hop / 300f); Art.Shade(g, 70, cx - sw * 0.5f, by - w * 0.08f, sw, w * 0.18f);
 			GraphicsState s0 = g.Save(); g.TranslateTransform(cx, by - hop); g.RotateTransform(rot);
 			if (sxs != 1f || shear != 0f) using (Matrix m = new Matrix(sxs, 0f, shear, 1f, 0f, 0f)) g.MultiplyTransform(m);
 			Spr.Frame(g, spr, 0f, 0f, k, 0f, flip); g.Restore(s0); return;
 		}
 		float h = w * 0.62f;
 		GraphicsState st = g.Save(); g.TranslateTransform(cx, by); g.RotateTransform(rot);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, -w * 0.55f, -h * 0.12f, w * 1.1f, h * 0.24f);
+		Art.Shade(g, 70, -w * 0.55f, -h * 0.12f, w * 1.1f, h * 0.24f);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 40, 46))) { g.FillEllipse(b, -w * 0.52f, -h * 0.42f, w * 0.24f, h * 0.42f); g.FillEllipse(b, w * 0.28f, -h * 0.42f, w * 0.24f, h * 0.42f); }
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(-w * 0.42f, -h * 0.62f, w * 0.84f, h * 0.44f), h * 0.16f)) using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(-w, -h * 0.65f, w * 2, h * 0.5f), Theme.Mix(c, Color.White, 0.25), Theme.Mix(c, Color.Black, 0.25), 90f)) g.FillPath(lb, gp);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 60, 60))) { g.FillRectangle(b, -w * 0.36f, -h * 0.34f, w * 0.1f, h * 0.06f); g.FillRectangle(b, w * 0.26f, -h * 0.34f, w * 0.1f, h * 0.06f); }

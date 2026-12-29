@@ -227,7 +227,7 @@ internal sealed class VolleyGame : MiniGame
 		for (int s = 0; s < 2; s++)
 		{
 			RectangleF r = new RectangleF(s == 0 ? 8 : LW - 108, 41, 100, 60);
-			using (GraphicsPath gp = Gfx.Round(r, 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 12, 24, 46))) g.FillPath(b, gp);
+			Art.Panel(g, r, 14, Color.FromArgb(150, 12, 24, 46));
 			Txt(g, s == 0 ? "마룡이" : "분홍이", 9f, 2, s == 0 ? Color.FromArgb(150, 240, 220) : Color.FromArgb(255, 200, 180), r.X, r.Y + 4, r.Width, 18, StringAlignment.Center);
 			Txt(g, (s == 0 ? me.Pts : cpu.Pts).ToString(), 22f, 2, Color.White, r.X, r.Y + 18, r.Width, 40, StringAlignment.Center);
 		}

@@ -174,22 +174,18 @@ internal sealed class CurlGame : MiniGame
 	public override void Draw(Graphics g, double t)
 	{
 		BgImg(g, "bg_ice", Color.FromArgb(40, 50, 90), Color.FromArgb(24, 30, 60)); Snow(g, Environment.TickCount / 1000.0, 12);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(52, 54, 296, 520), 18)) using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(52, 54, 296, 520), Color.FromArgb(226, 244, 255), Color.FromArgb(190, 222, 244), 90f)) g.FillPath(lb, gp);
-		Color[] rc = { Color.FromArgb(70, 120, 214), Color.White, Color.FromArgb(222, 70, 70), Color.White };
-		float[] rr = { HR, 68, 46, 24 }; for (int i = 0; i < 4; i++) using (SolidBrush b = new SolidBrush(rc[i])) g.FillEllipse(b, BX - rr[i], BY - rr[i], rr[i] * 2, rr[i] * 2);
-		using (Pen p = new Pen(Color.FromArgb(90, 40, 60, 100), 1.5f)) { g.DrawLine(p, 52, BY, 348, BY); g.DrawLine(p, BX, 60, BX, 570); }
-		using (Pen p = new Pen(Color.FromArgb(200, 240, 190, 40), 2.5f)) g.DrawLine(p, 52, Hog, 348, Hog);
+		Art.Put(g, "sheet", 42, 44, 316, 540, (q, w, h) => Art.Sheet(q, w, h, BX - 42, BY - 44, HR, Hog - 44));
 		Txt(g, "힘 부족선", 8.5f, 1, Color.FromArgb(200, 160, 120, 20), 56, Hog + 2, 70, 14, StringAlignment.Near);
 		if (state == 0)
 		{
 			float ax = locked ? adx : mxx - BX, ay = locked ? ady : Math.Min(myy, 470f) - SY; float L = locked ? 1f : (float)Math.Sqrt(ax * ax + ay * ay); if (L < 1f) { ax = 0; ay = -1; L = 1; }
-			if (locked) { List<PointF> pv = Preview(); if (pv.Count > 1) using (Pen p = new Pen(Color.FromArgb(235, 255, 90, 90), 2.5f) { DashStyle = DashStyle.Dot }) g.DrawLines(p, pv.ToArray()); }
-			else using (Pen p = new Pen(Color.FromArgb(150, 255, 90, 90), 2.5f) { DashStyle = DashStyle.Dot }) g.DrawLine(p, BX, SY, BX + ax / L * 200f, SY + ay / L * 200f);
+			if (locked) { List<PointF> pv = Preview(); Art.Trail(g, pv, 11f, (float)(t * 2.2), Color.FromArgb(255, 86, 96), 4f, 2.4f, 255, 200); }
+			else Art.Trail(g, new[] { new PointF(BX, SY), new PointF(BX + ax / L * 200f, SY + ay / L * 200f) }, 12f, (float)(t * 2.2), Color.FromArgb(255, 86, 96), 4f, 2f, 230, 60);
 		}
 		foreach (St s in stones)
 		{
 			if (s.X == 0f && s.Y == 0f) continue; Color body = s.Owner == 0 ? Color.FromArgb(226, 70, 70) : Color.FromArgb(240, 200, 50);
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 40))) g.FillEllipse(b, s.X - R + 2, s.Y - R + 6, R * 2, R * 2);
+			Art.Shade(g, Color.FromArgb(60, 0, 0, 40), s.X - R + 2, s.Y - R + 6, R * 2, R * 2);
 			if (Spr.Draw(g, s.Owner == 0 ? "ms_m_cl_red" : "ms_m_cl_blue", s.X, s.Y - R * 0.2f, R * 2.5f, R * 2.5f * (s.Owner == 0 ? 200f / 218f : 200f / 216f), 0f)) continue;
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(128, 134, 150))) g.FillEllipse(b, s.X - R, s.Y - R, R * 2, R * 2);
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 176, 190))) g.FillEllipse(b, s.X - R + 3, s.Y - R + 3, R * 2 - 6, R * 2 - 8);
@@ -200,19 +196,15 @@ internal sealed class CurlGame : MiniGame
 			float vl = (float)Math.Sqrt(cur.Vx * cur.Vx + cur.Vy * cur.Vy) + 0.001f, ux = cur.Vx / vl, uy = cur.Vy / vl;
 			PointF c0 = new PointF(cur.X + ux * 62f, cur.Y + uy * 62f); float ang = (float)(Math.Atan2(uy, ux) * 180 / Math.PI);
 			GraphicsState gs = g.Save(); g.TranslateTransform(c0.X, c0.Y); g.RotateTransform(ang);
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(sweeping ? 80 : 38, sweeping ? 255 : 120, sweeping ? 230 : 200, sweeping ? 120 : 255))) g.FillEllipse(b, -88, -60, 176, 120);
-			g.Restore(gs);
+			g.Restore(gs); Art.Glow(g, Color.FromArgb(sweeping ? 190 : 110, sweeping ? 255 : 90, sweeping ? 220 : 170, sweeping ? 90 : 255), c0.X, c0.Y, 62f + Math.Abs(ux) * 30f, 62f + Math.Abs(uy) * 30f);
 			if (sweeping) { for (int k = 0; k < 3; k++) { float ph = (float)(t * 14 + k * 2); float bx = sweepX + (float)Math.Sin(ph) * 12f, by = sweepY + k * 5f - 5f; using (Pen p = new Pen(Color.FromArgb(200, 255, 240, 160), 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, bx - 10, by, bx + 10, by - 3); } }
 			if (sweeping && Spr.Get("ms_cu_broom") != null) { float bph = (float)(t * 14); Spr.Draw(g, "ms_cu_broom", sweepX + (float)Math.Sin(bph) * 12f + 8f, sweepY - 12f, 30f, 43f, 28f + (float)Math.Sin(bph) * 10f); }
 		}
 		if (state == 0 && locked)
 		{
-			using (GraphicsPath gp = Gfx.Round(new RectangleF(322, 340, 16, 160), 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 10, 20, 50))) g.FillPath(b, gp);
-			Color pc = power > 0.85f ? Color.FromArgb(255, 110, 90) : (power > 0.3f ? Color.FromArgb(120, 230, 160) : Color.FromArgb(255, 214, 90));
-			using (GraphicsPath gp = Gfx.Round(new RectangleF(322, 500 - 160 * Math.Max(0.06f, power), 16, 160 * Math.Max(0.06f, power)), 8)) using (SolidBrush b = new SolidBrush(pc)) g.FillPath(b, gp);
+			Art.Gauge(g, 322f, 340f, 16f, 160f, power, Color.FromArgb(255, 214, 90), Color.FromArgb(255, 92, 84), true);
 			Txt(g, "힘", 10f, 2, Color.White, 312, 504, 36, 18, StringAlignment.Center);
-			float sx0 = 130f, sw = 140f, sy0 = 556f; using (GraphicsPath gp = Gfx.Round(new RectangleF(sx0 - 6, sy0 - 8, sw + 12, 22), 10)) using (SolidBrush b = new SolidBrush(Color.FromArgb(140, 10, 10, 30))) g.FillPath(b, gp);
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 214, 90))) g.FillEllipse(b, sx0 + sw / 2 + spin * sw / 2 - 7, sy0 - 3, 14, 14);
+			float sx0 = 130f, sw = 140f, sy0 = 556f; Art.Gauge(g, sx0, sy0 - 3f, sw, 13f, 0.5f + spin * 0.5f, Color.White, Color.White, false, 0.46f, 0.54f, false, true);
 			Txt(g, "← 왼쪽으로 휘어요   오른쪽으로 →", 8.5f, 1, Color.FromArgb(210, 40, 60, 100), sx0 - 40, sy0 + 14, sw + 80, 14, StringAlignment.Center);
 		}
 		string st2 = state == 7 ? "" : state == 0 ? (locked ? "좌우로 끌어 회전 → 힘이 알맞을 때 놓기" : "방향을 잡고 클릭해서 고정!") : (state == 1 ? "CPU가 생각 중…" : (state == 2 ? (cur != null && cur.Moving ? (sweeping ? (cur.Owner == 0 ? "문질문질! 멀리 가고, 옆을 문지르면 그쪽으로 살짝 밀려요" : "CPU 돌을 문질러 더 멀리 보내요!") : (cur.Owner == 0 ? "스톤 앞쪽(노란 영역)을 꾹 눌러 문질러요" : "CPU 돌도 앞쪽을 꾹 누르면 비질할 수 있어요")) : "") : ""));
@@ -226,7 +218,7 @@ internal sealed class CurlGame : MiniGame
 			Txt(g, "앞면이면 내가 선공 · 뒷면이면 CPU 선공", 11f, 1, Color.FromArgb(220, 200, 220, 255), 0, 182, W, 20, StringAlignment.Center);
 			float u = Math.Min(1f, coinT / 1.5f), e = 1f - (1f - u) * (1f - u); double ang = e * (Math.PI * 6 + (coinHeads ? 0 : Math.PI)); float cw = (float)Math.Abs(Math.Cos(ang)); bool front = Math.Cos(ang) >= 0;
 			float cy0 = 350f - (float)Math.Sin(Math.PI * u) * 80f, rad = 54f, ww = Math.Max(4f, rad * cw);
-			using (SolidBrush sh = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(sh, 200 - rad * 0.8f, 440, rad * 1.6f, 14);
+			Art.Shade(g, 70, 200 - rad * 0.8f, 440, rad * 1.6f, 14);
 			Color c1 = front ? Color.FromArgb(255, 226, 120) : Color.FromArgb(214, 224, 240), c2 = front ? Color.FromArgb(222, 150, 40) : Color.FromArgb(140, 156, 190);
 			RectangleF cr = new RectangleF(200 - ww, cy0 - rad, ww * 2, rad * 2);
 			// 앞면: 마룡이를 금빛으로 새긴 동전 · 뒷면: 은빛 동전에 숫자 1
@@ -280,7 +272,7 @@ internal sealed class RhythmGame : MiniGame
 	private readonly List<float> accT = new List<float>(); private int accNext;
 	private readonly List<Nt> notes = new List<Nt>();
 	private float songT, endT, jT, shk; private int combo, maxCombo, jRes; private string[] lab = { "완벽!", "좋아요", "놓쳤어요", "동시 완벽!", "끝까지!", "손을 뗐어요", "폭탄!", "황금 노트!" };
-	private float ft = 1.4f, baseFt = 1.4f; private static int plays; private const float HitY = 470f, TopY = 96f; private static readonly float[] LX = { 110f, 200f, 290f };
+	private float ft = 1.4f, baseFt = 1.4f; private static int plays; private const float HitY = 470f, TopY = 96f; private static readonly float[] LX = { 110f, 200f, 290f }; private static readonly Color[] LaneC = { Color.FromArgb(255, 104, 116), Color.FromArgb(96, 168, 255), Color.FromArgb(255, 202, 84) };
 	private readonly float[] flash = new float[3], ring = new float[3]; private readonly string[] lastJ = new string[3];
 	public override string Costume { get { return "g_rhythm"; } }
 	public override string Name { get { return "리듬 도장"; } }
@@ -391,16 +383,16 @@ internal sealed class RhythmGame : MiniGame
 		{ // 에너지 막대
 			hpShow += (hp - hpShow) * 0.2f; if (hpWarn > 0f) hpWarn -= 0.016f;
 			RectangleF er = new RectangleF(22, 130, 14, 320);   // 왼쪽 세로 막대 (아래에서 위로 차요)
-			using (GraphicsPath gp = Gfx.Round(er, 7)) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillPath(b, gp);
-			Color ec = hpShow > 0.5f ? Color.FromArgb(110, 220, 140) : (hpShow > 0.25f ? Color.FromArgb(250, 200, 70) : Color.FromArgb(240, 80, 80));
-			if (hpShow > 0.02f) using (GraphicsPath gp = Gfx.Round(new RectangleF(er.X, er.Bottom - er.Height * hpShow, er.Width, er.Height * hpShow), 7)) using (SolidBrush b = new SolidBrush(hpWarn > 0f && ((int)(t * 20) & 1) == 0 ? Color.White : ec)) g.FillPath(b, gp);
+			bool wk = hpWarn > 0f && ((int)(t * 20) & 1) == 0; Color ec = wk ? Color.White : (hpShow > 0.5f ? Color.FromArgb(60, 206, 130) : (hpShow > 0.25f ? Color.FromArgb(250, 176, 50) : Color.FromArgb(236, 60, 70)));
+			Art.Gauge(g, er.X + 1f, er.Y, er.Width - 2f, er.Height, hpShow, ec, Art.Mix(ec, Color.White, 0.42f), true, 0f, 0f, true, false);
 			Txt(g, "에너지", 7.5f, 2, Color.FromArgb(220, 255, 255, 255), 4, 108, 50, 18, StringAlignment.Center);
 		}
 		if (failed) Hint(g, "에너지가 다 떨어졌어요! 탈락", 300, 14f, true, 1f);
 		for (int i = 0; i < 3; i++)
 		{
-			using (GraphicsPath gp = Gfx.Round(new RectangleF(LX[i] - 44, TopY - 20, 88, HitY - TopY + 60), 16)) using (SolidBrush b = new SolidBrush(Color.FromArgb(40 + (int)(80 * flash[i]), 255, 255, 255))) g.FillPath(b, gp);
+			Color lc = LaneC[i]; Art.Put(g, "lane" + i, LX[i] - 44, TopY - 20, 88, HitY - TopY + 60, (q, w, h) => Art.Lane(q, w, h, lc)); if (flash[i] > 0.02f) using (GraphicsPath gp = Gfx.Round(new RectangleF(LX[i] - 44, TopY - 20, 88, HitY - TopY + 60), 16)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(70 * Math.Min(1f, flash[i])), lc))) g.FillPath(b, gp);
 		}
+		for (int i = 0; i < 3; i++) { Color pc = LaneC[i]; float pk = 1f - 0.07f * Math.Min(1f, flash[i]); Art.Put(g, "pad" + i, LX[i] - 39f * pk, HitY - 39f * pk, 78f * pk, 78f * pk, (q, w, h) => Art.Pad(q, w, h, pc), 0f, 1f, false, 78f, 78f); }   // 누르는 받침 (누르면 살짝 눌려요)
 		foreach (Nt n in notes)   // 동시 노트를 잇는 줄
 			if (!n.Done && n.Kind == 2 && n.Pair != null && n.Lane < n.Pair.Lane) { float y2 = HitY - (n.T - songT) / ft * (HitY - TopY); if (y2 > TopY - 30 && y2 < HitY + 50) using (Pen p = new Pen(Color.FromArgb(210, 255, 226, 120), 6f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, LX[n.Lane], y2, LX[n.Pair.Lane], y2); }
 		foreach (Nt n in notes)
@@ -409,14 +401,16 @@ internal sealed class RhythmGame : MiniGame
 			if (n.Kind == 1)
 			{
 				float yt = HitY - (n.T + n.Len - songT) / ft * (HitY - TopY); if (yt > HitY + 50) continue; float ytc = Math.Max(yt, TopY - 20f);
-				using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 17, ytc, 34, Math.Max(8f, y - ytc)), 14)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(n.Held ? 235 : 170, n.Held ? 255 : 255, n.Held ? 214 : 170, n.Held ? 90 : 120))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(220, 255, 255, 255), 2f)) g.DrawPath(p, gp); }
+				Color hc = n.Held ? Color.FromArgb(255, 214, 90) : LaneC[n.Lane]; float hh = Math.Max(8f, y - ytc);
+				using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 17, ytc, 34, hh), 15)) using (SolidBrush b = new SolidBrush(Color.FromArgb(n.Held ? 235 : 175, Art.Mix(hc, Color.Black, 0.18f)))) g.FillPath(b, gp);
+				using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 11, ytc + 4, 22, Math.Max(2f, hh - 8)), 10)) using (SolidBrush b = new SolidBrush(Color.FromArgb(n.Held ? 255 : 210, Art.Mix(hc, Color.White, 0.22f)))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(170, 255, 255, 255), 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) if (hh > 26f) g.DrawLine(p, x - 5, ytc + 12, x - 5, ytc + hh - 14);
 			}
 			if (y < TopY - 30 || y > HitY + 50) continue;
-			if (n.Kind == 4) { using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, x - 24, y - 20, 48, 48); using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 36, 52))) g.FillEllipse(b, x - 26, y - 26, 52, 52); using (Pen p = new Pen(Color.FromArgb(255, 90, 70), 3f)) g.DrawEllipse(p, x - 26, y - 26, 52, 52); using (Pen p = new Pen(Color.FromArgb(230, 200, 150), 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, x + 8, y - 24, x + 16, y - 36); using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 200, 60))) g.FillEllipse(b, x + 13, y - 41, 8 + (float)Math.Sin(t * 20) * 2f, 8); Txt(g, "×", 22f, 2, Color.FromArgb(255, 120, 100), x - 26, y - 26, 52, 52, StringAlignment.Center); continue; }
-			if (Spr.Get("ms_rs" + n.Lane) != null) { using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, x - 24, y + 14, 48, 14); Spr.Draw(g, "ms_rs" + n.Lane, x, y, 62f, 62f * Spr.Get("ms_rs" + n.Lane).Height / Spr.Get("ms_rs" + n.Lane).Width, 0f); }
+			if (n.Kind == 4) { Art.Shade(g, 70, x - 24, y - 20, 48, 48); using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 36, 52))) g.FillEllipse(b, x - 26, y - 26, 52, 52); using (Pen p = new Pen(Color.FromArgb(255, 90, 70), 3f)) g.DrawEllipse(p, x - 26, y - 26, 52, 52); using (Pen p = new Pen(Color.FromArgb(230, 200, 150), 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, x + 8, y - 24, x + 16, y - 36); using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 200, 60))) g.FillEllipse(b, x + 13, y - 41, 8 + (float)Math.Sin(t * 20) * 2f, 8); Txt(g, "×", 22f, 2, Color.FromArgb(255, 120, 100), x - 26, y - 26, 52, 52, StringAlignment.Center); continue; }
+			if (Spr.Get("ms_rs" + n.Lane) != null) { Art.Shade(g, 60, x - 24, y + 14, 48, 14); Spr.Draw(g, "ms_rs" + n.Lane, x, y, 62f, 62f * Spr.Get("ms_rs" + n.Lane).Height / Spr.Get("ms_rs" + n.Lane).Width, 0f); }
 			else
 			{
-				using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, x - 28, y - 24, 56, 56);
+				Art.Shade(g, 70, x - 28, y - 24, 56, 56);
 				using (SolidBrush b = new SolidBrush(Color.FromArgb(222, 64, 70))) g.FillEllipse(b, x - 28, y - 28, 56, 56);
 				using (Pen p = new Pen(Color.FromArgb(255, 235, 235), 2f)) g.DrawEllipse(p, x - 22, y - 22, 44, 44);
 				Txt(g, "결재", 11f, 2, Color.White, x - 28, y - 28, 56, 56, StringAlignment.Center);
@@ -428,7 +422,6 @@ internal sealed class RhythmGame : MiniGame
 		}
 		for (int i = 0; i < 3; i++)
 		{
-			using (Pen p = new Pen(Color.FromArgb(220, 255, 255, 255), 3f)) g.DrawEllipse(p, LX[i] - 30, HitY - 30, 60, 60);
 			if (ring[i] > 0.02f) { float rr2 = 30f + (1f - ring[i]) * 52f; using (Pen p = new Pen(Color.FromArgb((int)(210 * ring[i]), 255, 236, 140), 3.5f * ring[i] + 1f)) g.DrawEllipse(p, LX[i] - rr2, HitY - rr2, rr2 * 2, rr2 * 2); }
 			if (flash[i] > 0.02f) DrawFx(g, "rs_hit", LX[i], HitY, 100f * (1.3f - 0.3f * Math.Min(1f, flash[i])), Math.Min(1f, flash[i] * 1.4f));
 			string key = i == 0 ? "←" : (i == 1 ? "↓" : "→"); Txt(g, key, 14f, 2, Color.FromArgb(200, 255, 255, 255), LX[i] - 30, HitY + 34, 60, 22, StringAlignment.Center);
@@ -447,7 +440,7 @@ internal sealed class RunGame : MiniGame
 	private class En { public float D, LF, Sw; public int Lane, V, Pu; public bool Coin, Gone, Low; }
 	private readonly List<En> en = new List<En>();
 	private int lane = 1, lives = 3, coins, stage = 1; private float pl = 1f, spd, spawnD, el, inv, dist, msgT, gT, jumpT, magnetT, flash, bannerT, puT, lastFl; private string msg = "", banner = ""; private bool flying, shield, jumpHint;
-	private float bigT;
+	private float bigT, scr;
 	public override bool NoLimit { get { return true; } }
 	public override string Costume { get { return "g_run"; } }
 	public override string Name { get { return "마룡이 런"; } }
@@ -489,7 +482,7 @@ internal sealed class RunGame : MiniGame
 			return (255 << 24) | (Math.Min(255, r) << 16) | (Math.Min(255, g) << 8) | Math.Min(255, b);
 		};
 		int[] dp = new int[DW * DH]; float k1 = sw / 400f;
-		int grass0 = samp(4f * k1, 236f * k1); int grass1 = (255 << 24) | (((grass0 >> 16 & 255) * 88 / 100) << 16) | (((grass0 >> 8 & 255) * 88 / 100) << 8) | ((grass0 & 255) * 88 / 100);
+		int grass0 = samp(4f * k1, 236f * k1);
 		for (int yd = 0; yd < DH; yd++)
 		{
 			float y4 = yd / 2f;
@@ -499,14 +492,16 @@ internal sealed class RunGame : MiniGame
 				if (y4 < 163f) c = samp(x4 * k1, y4 * k1);
 				else
 				{
-					float wd = 0.915f * (y4 - TrH), sn = TrK * (y4 - TrH); float u = (x4 - 200f) / sn, sx4 = 200f + u * wd;
-					float au = Math.Abs(u), line = 0.018f;
-					if (au <= 1.5f + line && sx4 >= 0f && sx4 <= 399.5f) c = samp(sx4 * k1, y4 * k1);
-					else
+					float wd = 0.915f * (y4 - TrH), sn = TrK * (y4 - TrH); float u = (x4 - 200f) / sn;
+					float au = Math.Abs(u);
 					{
-						if (au <= 1.5f - line) c = samp((200f + (((au * 7f) % 1f) - 0.5f) * 0.5f * wd) * k1, y4 * k1);
-						else if (au <= 1.5f + line) c = (255 << 24) | (238 << 16) | (238 << 8) | 232;
-						else c = (((int)(500f / (y4 - TrH)) & 1) == 0) ? grass0 : grass1;
+						const float lw2 = 0.030f; float cov = Math.Max(0f, Math.Min(1f, (lw2 - Math.Min(Math.Abs(au - 0.5f), Math.Abs(au - 1.5f))) * sn * 2f + 0.5f));   // 흰 줄이 한 줄로 곧게 이어지게 줄은 직접 그려요
+						if (au <= 1.5f + lw2) { c = samp((200f + (((au * 7f) % 1f) - 0.5f) * 0.5f * wd) * k1, y4 * k1); if (cov > 0f) { int wr = (int)((c >> 16 & 255) * (1f - cov) + 240 * cov), wg = (int)((c >> 8 & 255) * (1f - cov) + 240 * cov), wb = (int)((c & 255) * (1f - cov) + 234 * cov); c = (255 << 24) | (wr << 16) | (wg << 8) | wb; } }
+						else
+						{   // 잔디 결: 가까울수록 잎이 커 보이게 (줄무늬는 달리는 속도에 맞춰 따로 흘러가요)
+							float dz = y4 - TrH, hx = (x4 - 200f) / dz * 46f, hz = 900f / dz * 3.2f; int ix = (int)Math.Floor(hx * 3f + Math.Sin(hz * 1.7) * 1.2), iz = (int)Math.Floor(hz * 2f); uint n0 = (uint)(ix * 374761393 + iz * 668265263); n0 = (n0 ^ (n0 >> 13)) * 1274126177u; n0 ^= n0 >> 16; float am = Math.Min(1f, dz / 90f), n1 = ((n0 & 255) / 255f - 0.5f) * 0.19f * am, n2 = (float)Math.Sin(hx * 0.9 + hz * 0.6) * 0.05f * am, sh0 = 1f + n1 + n2 - 0.10f * Math.Max(0f, 1f - (au - 1.52f) * 7f); int gr = grass0;
+							c = (255 << 24) | (Math.Min(255, (int)((gr >> 16 & 255) * sh0)) << 16) | (Math.Min(255, (int)((gr >> 8 & 255) * sh0)) << 8) | Math.Min(255, (int)((gr & 255) * sh0));
+						}
 					}
 				}
 				dp[yd * DW + xd] = c;
@@ -518,7 +513,7 @@ internal sealed class RunGame : MiniGame
 	public override void Update(float dt, GameInput inp, double t)
 	{
 		if (msgT > 0) msgT -= dt; if (bannerT > 0) bannerT -= dt; if (flash > 0f) flash -= dt * 1.6f;
-		el += dt; gT += dt; if (bigT > 0f) bigT -= dt; { int ns = 1 + (int)(el / 25f); if (ns > stage) { stage = ns; banner = "단계 " + stage; bannerT = 1.4f; Score += 20; Sfx.Play("ok"); } } if (mvFx > 0f) mvFx -= dt * 4f; spd = Math.Min(1.45f, 0.5f + el * 0.010f); dist += spd * dt * 30f; if (inv > 0) inv -= dt;
+		el += dt; gT += dt; if (bigT > 0f) bigT -= dt; { int ns = 1 + (int)(el / 25f); if (ns > stage) { stage = ns; banner = "단계 " + stage; bannerT = 1.4f; Score += 20; Sfx.Play("ok"); } } if (mvFx > 0f) mvFx -= dt * 4f; spd = Math.Min(1.45f, 0.5f + el * 0.010f); scr += spd * dt * 3.4f; dist += spd * dt * 30f; if (inv > 0) inv -= dt;
 		if (jumpT > 0f) { jumpT += dt; if (jumpT >= 0.62f) jumpT = 0f; } if (magnetT > 0f) magnetT -= dt;
 		pl += (lane - pl) * Math.Min(1f, dt * 14f); spawnD += spd * dt;
 		puT -= dt; if (puT <= 0f && spawnD >= 0f) { puT = 6f + (float)Rnd.NextDouble() * 4f; int pk = Rnd.Next(3) + 1; if (pk == 1 && shield) pk = 3; if (pk == 3 && bigT > 0f) pk = 2; int pln = Rnd.Next(3); en.Add(new En { Pu = pk, D = 0f, Lane = pln, LF = pln }); }
@@ -564,7 +559,9 @@ internal sealed class RunGame : MiniGame
 	public override void Draw(Graphics g, double t)
 	{
 		if (!Px.BgMake(g, "run:track", BuildTrack, new RectangleF(0, 0, W, H))) BgImg(g, "bg_track", Color.FromArgb(130, 200, 250), Color.FromArgb(190, 230, 190));
-		float off = (el * spd * 3f) % 1f;
+		{   // 달리는 만큼 잔디 줄무늬와 길 위의 옅은 그늘이 앞으로 흘러와요
+			const float RR = 1.36f; float ph = scr % 2f; for (int k = -13; k < 3; k++) { float b0 = 392f * (float)Math.Pow(RR, k + ph), b1 = b0 * RR; if (b1 < 14f || b0 > H - TrH) continue; b0 = Math.Max(b0, 14f); float y0 = TrH + b0, y1 = Math.Min(H + 1f, TrH + b1); b1 = y1 - TrH; bool od = (k & 1) != 0; float e0 = 1.53f * TrK * b0, e1 = 1.53f * TrK * b1; Color gc = od ? Color.FromArgb(34, 236, 255, 150) : Color.FromArgb(34, 0, 60, 10); Px.Trap(g, gc, y0, y1, 0f, 200f - e0, 0f, 200f - e1); Px.Trap(g, gc, y0, y1, 200f + e0, W, 200f + e1, W); if (od) Px.Trap(g, Color.FromArgb(13, 60, 0, 0), y0, y1, 200f - e0, 200f + e0, 200f - e1, 200f + e1); }
+		}
 		List<En> order = new List<En>(en); order.Sort(delegate(En a, En b) { return a.D.CompareTo(b.D); });
 		foreach (En e in order)
 		{
@@ -573,13 +570,13 @@ internal sealed class RunGame : MiniGame
 			if (e.Coin) { DrawSpr(g, "n_co" + (1 + ((int)(t * 9) + e.V) % 5), x, y + 2 * sc, 36f * sc, 0f); }
 			else
 			{
-				using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, x - 24 * sc, y - 6 * sc, 48 * sc, 12 * sc);
+				Art.Shade(g, 60, x - 24 * sc, y - 6 * sc, 48 * sc, 12 * sc);
 				if (e.V == 0) DrawSpr(g, "n_cone", x, y + 2 * sc, 62f * sc, 0f); else if (e.V == 1) DrawSpr(g, "n_barr", x, y + 2 * sc, 58f * sc, 0f); else DrawSpr(g, "n_paper", x, y + 2 * sc, 52f * sc, 0f);
 			}
 		}
 		float mx = LaneX(pl, 0.9f); float jh = jumpT > 0f ? (float)Math.Sin(Math.PI * jumpT / 0.62f) : 0f; float bobR = Math.Abs((float)Math.Sin(t * (13 + spd * 4)));
 		{ int cyc = (int)(t * (7f + spd * 5f)) % 6; string rf = Over ? "ms_rn11" : (inv > 0.6f ? "ms_rn10" : "ms_rn" + cyc); float bobv = (inv > 0.6f || Over) ? 0f : (float)Math.Abs(Math.Sin(t * (3.5f + spd * 2.5f) * Math.PI)) * 3f;   // 길 안쪽으로 달리니까 뒷모습, 6프레임 달리기
-			using (SolidBrush shb = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(shb, mx - 30f + jh * 8f, 556f, 60f - jh * 16f, 10f - jh * 3f);
+			Art.Shade(g, 50, mx - 30f + jh * 8f, 556f, 60f - jh * 16f, 10f - jh * 3f);
 			if (!Spr.Frame(g, rf, mx, 566f - bobv - jh * 85f, 0.42f * (bigT > 0f ? 1f + 0.5f * Math.Min(1f, Math.Min(bigT, 6f - bigT + 0.2f) * 5f) : 1f), (pl - lane) * -9f + (inv > 0.6f ? (float)Math.Sin(t * 30) * 3f : 0f), false)) { if (!Spr.Draw(g, "mascot_back", mx, 508f - bobv, 64f, 104f, 0f)) DrawSpr(g, "n_r" + (1 + ((int)(t * (9 + spd * 4)) % 3)), mx, 562f - bobR * 5f, 100f, (pl - lane) * -10f); } }
 		if (mvFx > 0f) { if (Spr.Get("ms_ds0") != null) Spr.Draw(g, "ms_ds" + Math.Min(5, (int)((1f - Math.Min(1f, mvFx)) * 6f)), mx - mvDir * 24f, 548f, 74f, 74f * 178f / 220f, 0f); else DrawFx(g, "e_jump", mx - mvDir * 24f, 548f, 64f, mvFx); }
 		if (shield) using (Pen sp = new Pen(Color.FromArgb(170 + (int)(60 * Math.Sin(t * 8)), 120, 190, 255), 3f)) g.DrawEllipse(sp, mx - 34f, 480f - jh * 85f, 68f, 92f);
@@ -596,7 +593,7 @@ internal sealed class RunGame : MiniGame
 		float bob = (float)Math.Sin(t * 5) * 3f * (sz / 40f); y += bob;
 		Color c1 = kind == 1 ? Color.FromArgb(120, 190, 255) : (kind == 3 ? Color.FromArgb(150, 240, 150) : Color.FromArgb(255, 130, 140)), c2 = kind == 1 ? Color.FromArgb(40, 100, 220) : (kind == 3 ? Color.FromArgb(30, 160, 80) : Color.FromArgb(210, 50, 70));
 		RectangleF r = new RectangleF(x - sz / 2f, y - sz / 2f, sz, sz);
-		using (SolidBrush sh = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(sh, x - sz * 0.42f, y + sz * 0.46f - bob, sz * 0.84f, sz * 0.2f);
+		Art.Shade(g, 70, x - sz * 0.42f, y + sz * 0.46f - bob, sz * 0.84f, sz * 0.2f);
 		using (LinearGradientBrush lb = new LinearGradientBrush(r, c1, c2, 90f)) g.FillEllipse(lb, r);
 		using (Pen p = new Pen(Color.FromArgb(230, 255, 255, 255), Math.Max(1.5f, sz / 16f))) g.DrawEllipse(p, r);
 		using (Pen p = new Pen(Color.White, Math.Max(2f, sz / 9f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
@@ -608,12 +605,10 @@ internal sealed class RunGame : MiniGame
 	}
 	private void DrawHud(Graphics g, double t)
 	{
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(8f, 42f, W - 16f, 34f), 13f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(135, 10, 16, 40))) g.FillPath(b, gp);
+		Art.Panel(g, 8f, 42f, W - 16f, 34f, 13f, Color.FromArgb(150, 14, 22, 54));
 		Txt(g, (int)(dist / 10f) + "m", 13f, 2, Color.White, 20f, 44f, 90f, 30f, StringAlignment.Near);
 		float pr = Math.Min(1f, (el % 25f) / 25f);
-		RectangleF br = new RectangleF(W / 2f - 44f, 55f, 140f, 8f);
-		using (GraphicsPath gp = Gfx.Round(br, 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 4, 8, 24))) g.FillPath(b, gp);
-		if (pr > 0.02f) using (GraphicsPath gp = Gfx.Round(new RectangleF(br.X, br.Y, Math.Max(8f, br.Width * pr), br.Height), 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 200, 80))) g.FillPath(b, gp);
+		RectangleF br = new RectangleF(W / 2f - 44f, 55f, 140f, 8f); Art.Gauge(g, br.X, br.Y, br.Width, br.Height, pr, Color.FromArgb(255, 226, 110), Color.FromArgb(255, 160, 60), false, 0f, 0f, true, false);
 		Txt(g, "다음 단계", 9f, 1, Color.FromArgb(225, 255, 255, 255), W / 2f - 110f, 49f, 62, 20, StringAlignment.Far);
 		if (bigT > 0f) { using (GraphicsPath gp = Gfx.Round(new RectangleF(br.X, 66f, Math.Max(5f, br.Width * Math.Min(1f, bigT / 6f)), 5f), 2.5f)) using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 90, 220, 130))) g.FillPath(b, gp); }
 		for (int k = 0; k < 3; k++) DrawFx(g, "ui_heart", W - 72f + k * 22f, 59f, 20f, k < lives ? 1f : 0.22f);
@@ -912,7 +907,7 @@ internal sealed class FlapGame : MiniGame
 			if (sb0 != null)
 			{
 				float sw = f.Boss ? 118f : (f.Kind == 3 ? 66f : 44f), shh = sw * sb0.Height / sb0.Width, bob = (float)Math.Sin(t * 5 + f.Ph) * 2f;
-				using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 20))) g.FillEllipse(sh, f.X - sw * 0.4f, f.Y + shh * 0.38f, sw * 0.8f, shh * 0.16f);
+				Art.Shade(g, Color.FromArgb(50, 0, 0, 20), f.X - sw * 0.4f, f.Y + shh * 0.38f, sw * 0.8f, shh * 0.16f);
 				Spr.Draw(g, sn, f.X, f.Y + bob, sw, shh, f.Boss ? (float)Math.Sin(t * 1.4) * 4f : 0f);
 				if (f.Hit > 0f) using (SolidBrush hb = new SolidBrush(Color.FromArgb(120, 255, 255, 255))) g.FillEllipse(hb, f.X - sw * 0.42f, f.Y - shh * 0.42f + bob, sw * 0.84f, shh * 0.84f);
 				return;
@@ -922,7 +917,7 @@ internal sealed class FlapGame : MiniGame
 		if (f.Boss) c = Color.FromArgb(120, 70, 180);
 		float w = f.Boss ? 92f : (f.Kind == 3 ? 56f : 34f), h = f.Boss ? 110f : (f.Kind == 3 ? 46f : 26f);
 		Color body = f.Hit > 0f ? Color.White : c;
-		using (SolidBrush sh = new SolidBrush(Color.FromArgb(60, 0, 0, 20))) g.FillEllipse(sh, f.X - w / 2f + 3f, f.Y - h / 2f + 4f, w, h);
+		Art.Shade(g, Color.FromArgb(60, 0, 0, 20), f.X - w / 2f + 3f, f.Y - h / 2f + 4f, w, h);
 		float wf = (float)Math.Sin(t * 14 + f.Ph) * 5f;
 		using (SolidBrush wb = new SolidBrush(Theme.Mix(body, Color.White, 0.35))) { g.FillEllipse(wb, f.X - w * 0.1f, f.Y - h * 0.9f + wf, w * 0.5f, h * 0.7f); g.FillEllipse(wb, f.X - w * 0.1f, f.Y + h * 0.2f - wf, w * 0.5f, h * 0.7f); }
 		using (GraphicsPath gp = new GraphicsPath()) { gp.AddEllipse(f.X - w / 2f, f.Y - h / 2f, w, h); using (PathGradientBrush pb = new PathGradientBrush(gp)) { pb.CenterPoint = new PointF(f.X - w * 0.15f, f.Y - h * 0.2f); pb.CenterColor = Theme.Mix(body, Color.White, 0.45); pb.SurroundColors = new Color[] { Theme.Mix(body, Color.Black, 0.25) }; g.FillPath(pb, gp); } }
@@ -944,7 +939,7 @@ internal sealed class FlapGame : MiniGame
 		}
 		if (sky) Px.Fill(g, Color.FromArgb(40, 10, 20, 60), 0, 0, LW, H);   // 탄환이 잘 보이게 살짝 어둡게
 		if (!sky) for (int i = 0; i < 40; i++) { float sx = ((i * 97f) % (LW + 20f)) - (scrollX * (0.2f + (i % 3) * 0.2f)) % (LW + 20f); if (sx < -5f) sx += (LW + 20f); float sy = (i * 53f) % 600f; using (SolidBrush b = new SolidBrush(Color.FromArgb(70 + (i % 3) * 40, 255, 255, 255))) g.FillEllipse(b, sx, sy, 1.5f + i % 3, 1.5f + i % 3); }
-		for (int i = 0; i < 5; i++) { float cx = (i * 160f - scrollX * 0.6f) % 640f; if (cx < -120f) cx += 640f; float cy = 100f + i * 105f; using (SolidBrush b = new SolidBrush(Color.FromArgb(26, 220, 220, 255))) { g.FillEllipse(b, cx - 50, cy, 110, 28); g.FillEllipse(b, cx - 20, cy - 12, 70, 30); } }
+		for (int i = 0; i < 5; i++) { float cx = (i * 160f - scrollX * 0.6f) % 640f; if (cx < -120f) cx += 640f; float cy = 100f + i * 105f; Art.Put(g, "mist", cx - 74f, cy - 34f, 158f, 78f, Art.Mist, 0f, 0.42f); }
 		foreach (It it in its) { if (Spr.Get("ms_fl_i" + it.K) != null) { float bob2 = (float)Math.Sin(it.Age * 5f) * 3f; Bitmap ib = Spr.Get("ms_fl_i" + it.K); float iw = it.K == 4 ? 26f : 36f; Spr.Draw(g, "ms_fl_i" + it.K, it.X, it.Y + bob2, iw, iw * ib.Height / ib.Width, 0f); continue; } Color ic = it.K == 0 ? Color.FromArgb(70, 140, 255) : (it.K == 1 ? Color.FromArgb(70, 200, 120) : (it.K == 2 ? Color.FromArgb(40, 190, 200) : (it.K == 3 ? Color.FromArgb(150, 90, 230) : Color.FromArgb(235, 190, 60)))); float bob = (float)Math.Sin(it.Age * 5f) * 3f; using (GraphicsPath gp = Gfx.Round(new RectangleF(it.X - 12, it.Y - 12 + bob, 24, 24), 7)) { using (SolidBrush b = new SolidBrush(ic)) g.FillPath(b, gp); using (Pen p = new Pen(Color.White, 2f)) g.DrawPath(p, gp); } Txt(g, it.K == 0 ? "P" : (it.K == 1 ? "A" : (it.K == 2 ? "S" : (it.K == 3 ? "B" : "★"))), 10f, 2, Color.White, it.X - 14, it.Y - 11 + bob, 28, 22, StringAlignment.Center); }
 		foreach (Fo f in fos) Foe(g, f, t);
 		// 내 미사일 (하늘·흰색 길쭉한 탄)
@@ -972,7 +967,7 @@ internal sealed class FlapGame : MiniGame
 		for (int i = 0; i < lives; i++) Heart(g, 24f + i * 26f, 54f, 9f, Color.FromArgb(255, 90, 120));
 		for (int i = 0; i < bombs; i++) BombIcon(g, LW - 24f - i * 24f, 84f, 18f, 0f, t);
 		Txt(g, "미사일 Lv." + power + "   애드온 " + opts + "/2   속도 " + (spd + 1) + "   필살기 " + bombs, 9.5f, 2, Color.FromArgb(230, 255, 255, 255), 10, 574, 380, 20, StringAlignment.Near);
-		foreach (Fo f in fos) if (f.Boss) { using (GraphicsPath gp = Gfx.Round(new RectangleF(60, 74, 280, 10), 5)) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 10, 10, 30))) g.FillPath(b, gp); float fr = Math.Max(0.02f, f.Hp / f.MaxHp); using (GraphicsPath gp = Gfx.Round(new RectangleF(60, 74, 280f * fr, 10), 5)) using (SolidBrush b = new SolidBrush(Color.FromArgb(200, 120, 255))) g.FillPath(b, gp); }
+		foreach (Fo f in fos) if (f.Boss) { float fr = Math.Max(0.02f, f.Hp / f.MaxHp); Art.Gauge(g, 62, 75, 276, 8, fr, Color.FromArgb(236, 170, 255), Color.FromArgb(168, 70, 240), false, 0f, 0f, true, false); }
 		if (msgT > 0f) Txt(g, msg, 17f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), 0, 120, LW, 30, StringAlignment.Center);
 		if (el < 4f) Hint(g, "마우스로 움직이고 · 클릭=필살기", 520 + 15.0, 13f, false, 1f);
 	}

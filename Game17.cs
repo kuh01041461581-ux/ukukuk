@@ -314,7 +314,7 @@ internal sealed class SoliGame : MiniGame
 	}
 	private static void CardFace(Graphics g, RectangleF r, int rank, int su, bool hi, float a)
 	{
-		using (GraphicsPath sp = Gfx.Round(new RectangleF(r.X, r.Y + 2.5f, r.Width, r.Height), 6)) using (SolidBrush sb = new SolidBrush(Color.FromArgb(70, 0, 0, 20))) g.FillPath(sb, sp);
+		Art.Shade(g, 100, r.X - 1f, r.Y + r.Height * 0.55f, r.Width + 2f, r.Height * 0.52f);
 		Bitmap b = FaceBmp(rank, su); float s = ImgCache.Scale(g); Image im = ImgCache.Get(b, r.Width * s, r.Height * s);
 		Px.Part(g, im, r, new RectangleF(0, 0, im.Width, im.Height), 1f);
 		// 왼쪽 위: 숫자·무늬가 작게 보여도 읽히게 흰 딱지
@@ -332,26 +332,25 @@ internal sealed class SoliGame : MiniGame
 	}
 	private static void Panel(Graphics g, RectangleF r, int a)
 	{
-		using (GraphicsPath gp = Gfx.Round(r, 12)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(a, 10, 22, 40))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(70, 200, 230, 255), 1.2f)) g.DrawPath(p, gp); }
+		Art.Panel(g, r, 12f, Color.FromArgb(Math.Min(255, a + 16), 12, 34, 52));
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(20, 92, 70), Color.FromArgb(10, 54, 46));
+		if (!Scene.Draw(g, "felt", W, 0f, Art.Felt)) Bg(g, Color.FromArgb(20, 92, 70), Color.FromArgb(10, 54, 46));
 		// 판 정보
 		Panel(g, new RectangleF(10, 40, 380, 64), 150);
 		int kind = round % 3; string bn = (kind == 0 ? "작은 판" : (kind == 1 ? "큰 판" : "보스 판")) + "  ·  " + (round / 3 + 1) + "단계";
 		Txt(g, bn, 9.5f, 2, kind == 2 ? Color.FromArgb(255, 160, 160) : Color.FromArgb(200, 235, 255), 20, 44, 200, 18, StringAlignment.Near);
 		Txt(g, "목표 " + target.ToString("N0") + "점", 10f, 2, Color.FromArgb(255, 220, 120), 200, 44, 180, 18, StringAlignment.Far);
 		float fr = (float)Math.Min(1.0, shownScore / Math.Max(1.0, target));
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(20, 66, 360, 12), 6)) using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillPath(b, gp);
-		if (fr > 0.01f) using (GraphicsPath gp = Gfx.Round(new RectangleF(20, 66, 360 * fr, 12), 6)) using (SolidBrush b = new SolidBrush(fr >= 1f ? Color.FromArgb(120, 230, 140) : Color.FromArgb(90, 200, 255))) g.FillPath(b, gp);
+		{ bool full = fr >= 1f; Art.Gauge(g, 22, 67, 356, 9, fr, full ? Color.FromArgb(170, 246, 170) : Color.FromArgb(130, 220, 255), full ? Color.FromArgb(70, 210, 120) : Color.FromArgb(60, 150, 250), false, 0f, 0f, true, false); }
 		Txt(g, ((long)shownScore).ToString("N0") + "점", 11f, 2, Color.White, 20, 80, 160, 22, StringAlignment.Near);
 		Txt(g, "핸드 " + hands + "  ·  버리기 " + discards + "  ·  덱 " + deck.Count + "장", 9.5f, 1, Color.FromArgb(220, 230, 240), 150, 80, 230, 22, StringAlignment.Far);
 		// 부적
 		for (int i = 0; i < 5; i++)
 		{
 			RectangleF r = new RectangleF(10 + i * 77f, 110, 72, 46);
-			if (i < jok.Count) { using (GraphicsPath gp = Gfx.Round(r, 10)) { using (LinearGradientBrush lb = new LinearGradientBrush(r, Color.FromArgb(250, 120, 90, 200), Color.FromArgb(250, 70, 50, 140), 90f)) g.FillPath(lb, gp); using (Pen p = new Pen(Color.FromArgb(200, 255, 220, 120), 1.4f)) g.DrawPath(p, gp); } Txt(g, JName[jok[i]], 8.5f, 2, Color.White, r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4, StringAlignment.Center, true); }
+			if (i < jok.Count) { Art.Put(g, "joker", r.X, r.Y, r.Width, r.Height, (q, w, h) => { Art.Gel(q, w, h, 10f, Color.FromArgb(104, 74, 186)); using (GraphicsPath gp = Gfx.Round(new RectangleF(3f, 3f, w - 6f, h - 8f), 8)) using (Pen p = new Pen(Color.FromArgb(230, 255, 220, 120), 1.4f)) q.DrawPath(p, gp); }); Txt(g, JName[jok[i]], 8.5f, 2, Color.White, r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4, StringAlignment.Center, true); }
 			else { using (GraphicsPath gp = Gfx.Round(r, 10)) using (Pen p = new Pen(Color.FromArgb(70, 255, 255, 255), 1.2f) { DashStyle = DashStyle.Dash }) g.DrawPath(p, gp); Txt(g, "부적", 8.5f, 1, Color.FromArgb(90, 255, 255, 255), r.X, r.Y, r.Width, r.Height, StringAlignment.Center); }
 		}
 		// 내는 판 (여기로 끌어 올려요)
@@ -458,14 +457,13 @@ internal sealed class SoliGame : MiniGame
 	}
 	private static void SmallBtn(Graphics g, RectangleF r, string s)
 	{
-		using (GraphicsPath gp = Gfx.Round(r, r.Height / 2f)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(110, 230, 240, 255), 1.2f)) g.DrawPath(p, gp); }
+		Art.Button(g, r, Math.Min(12f, r.Height / 2f - 3f), Color.FromArgb(38, 96, 84), false);
 		Txt(g, s, 9.5f, 2, Color.FromArgb(230, 240, 250), r.X, r.Y, r.Width, r.Height, StringAlignment.Center);
 	}
 	private static void Button(Graphics g, RectangleF r, string s, Color c, bool on)
 	{
 		Color cc = on ? c : Color.FromArgb(90, 100, 110);
-		using (GraphicsPath sp = Gfx.Round(new RectangleF(r.X, r.Y + 3, r.Width, r.Height), r.Height / 2f)) using (SolidBrush sb = new SolidBrush(Color.FromArgb(80, 0, 0, 0))) g.FillPath(sb, sp);
-		using (GraphicsPath gp = Gfx.Round(r, r.Height / 2f)) using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), Theme.Mix(cc, Color.White, 0.18), Theme.Mix(cc, Color.Black, 0.12), 90f)) g.FillPath(lb, gp);
+		Art.Button(g, new RectangleF(r.X, r.Y, r.Width, r.Height + 3f), Math.Min(16f, r.Height / 2f - 3f), cc, false);
 		Txt(g, s, 12f, 2, on ? Color.White : Color.FromArgb(190, 200, 210), r.X, r.Y, r.Width, r.Height, StringAlignment.Center);
 	}
 }

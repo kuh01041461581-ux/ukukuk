@@ -164,12 +164,7 @@ internal sealed class CityHallGame : MiniGame
 			using (Graphics g = Graphics.FromImage(skyBuf.Bmp))
 			{
 			g.ScaleTransform(sc, sc); g.SmoothingMode = SmoothingMode.None;
-			using (LinearGradientBrush sky = new LinearGradientBrush(new RectangleF(0, 0, W, 300), Color.FromArgb(130, 190, 246), Color.FromArgb(220, 238, 248), 90f)) g.FillRectangle(sky, 0, 0, W, 300);
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(214, 232, 214))) g.FillRectangle(b, 0, 300, W, H - 300);
-			g.SmoothingMode = SmoothingMode.AntiAlias;
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 255, 255, 255))) { g.FillEllipse(b, 40, 80, 90, 24); g.FillEllipse(b, 70, 70, 60, 26); g.FillEllipse(b, 270, 110, 100, 24); g.FillEllipse(b, 300, 100, 56, 24); }
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 130, 168, 150))) g.FillPolygon(b, new[] { new PointF(0, 250), new PointF(60, 218), new PointF(110, 190), new PointF(150, 176), new PointF(196, 196), new PointF(250, 220), new PointF(320, 200), new PointF(400, 236), new PointF(400, 280), new PointF(0, 280) });   // 미륵산 느낌의 먼 산
-			using (SolidBrush b = new SolidBrush(Color.White)) { for (int k = 4; k >= 0; k--) { b.Color = Color.FromArgb(k == 0 ? 235 : 26, 255, 244, 190); float rr = k == 0 ? 17f : 17f + k * 12f; g.FillEllipse(b, 330 - rr, 62 - rr, rr * 2, rr * 2); } b.Color = Color.FromArgb(120, 150, 170, 196); int[] sh = { 8, 22, 14, 30, 18, 12, 26, 16, 10, 24 }; for (int k = 0; k < 10; k++) g.FillRectangle(b, 6 + k * 41, 280 - sh[k], 20 + (k % 3) * 6, sh[k] + 2); }
+			g.SmoothingMode = SmoothingMode.AntiAlias; Art.Skyline(g, W, H);   // 하늘·해·구름·미륵산 느낌의 먼 산·먼 동네
 			}
 		}
 		Buffer.MemoryCopy((void*)skyBuf.Bits, (void*)scene.Bits, (long)pw * ph * 4, (long)pw * ph * 4);
@@ -374,7 +369,7 @@ internal sealed class CityHallGame : MiniGame
 	if (rubs.Count > 0) foreach (Rub ru in rubs) { PointF a = Pr(ru.X, 0f, ru.Z); float z = ru.Sz * S; using (SolidBrush b = new SolidBrush(Mul(ru.C, 0.8f))) g.FillRectangle(b, a.X - z / 2, a.Y - z / 3, z, z * 0.7f); }
 		// 무너지는 블록
 		bool[] all5 = opAll; foreach (Fall f in falls) { int n = Faces(f.B.X, f.Y, f.B.Z, all5); for (int k = 0; k < n; k++) using (SolidBrush b = new SolidBrush(Mul(f.B.C, fs[k]))) g.FillPolygon(b, fp[k]); }
-		foreach (Puff p in puffs) { float u = p.Age / p.Life; PointF a = Pr(p.X, p.Y, p.Z); float r = (p.R + u * 1.4f) * S * 0.7f; using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(120 * (1f - u)), 90, 90, 96))) g.FillEllipse(b, a.X - r, a.Y - r, r * 2, r * 2); }
+		foreach (Puff p in puffs) { float u = p.Age / p.Life; PointF a = Pr(p.X, p.Y, p.Z); float r = (p.R + u * 1.4f) * S * 0.7f; Art.Glow(g, Color.FromArgb((int)(190 * (1f - u)), 96, 94, 98), a.X, a.Y, r * 1.35f, r * 1.35f); }
 		foreach (Deb d in debs) { PointF a = Pr(d.X, d.Y, d.Z); float z = d.Sz * S; using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * Math.Min(1f, d.Life * 2f)), d.C))) g.FillRectangle(b, a.X - z / 2, a.Y - z / 2, z, z); }
 		if (burn.Count > 0) using (SolidBrush fb = new SolidBrush(Color.White)) foreach (Blk bk in burn)
 		{
@@ -396,22 +391,23 @@ internal sealed class CityHallGame : MiniGame
 		Fx.Draw(g);
 		// HUD
 		float pc = phase == 1 ? buildStep / 10f : (hallTotal <= 0 ? 0f : (hallTotal - hallAlive) / (float)hallTotal);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(70, 44, 260, 16), 8)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(140, 12, 20, 46))) g.FillPath(b, gp); }
-		if (pc > 0.01f) using (GraphicsPath gp = Gfx.Round(new RectangleF(70, 44, Math.Max(10f, 260f * Math.Min(1f, pc)), 16), 8)) using (SolidBrush b = new SolidBrush(phase == 1 ? Color.FromArgb(90, 190, 130) : (pc > 0.88f ? Color.FromArgb(255, 210, 70) : Color.FromArgb(255, 110, 70)))) g.FillPath(b, gp);
+		Color pa = phase == 1 ? Color.FromArgb(120, 226, 160) : Color.FromArgb(255, 196, 80), pb = phase == 1 ? Color.FromArgb(52, 168, 110) : Color.FromArgb(240, 74, 60); Art.Gauge(g, 70, 44, 260, 16, pc, pa, pb, false, 0f, 0f, true, false);
 		Txt(g, phase == 1 ? "신청사 건설 " + buildStep + " / 10층" : "구청사 철거율 " + Pct() + "%", 9f, 2, Color.White, 70, 44, 260, 16, StringAlignment.Center);
 		DrawMascot(g, 34f, 112f, 56f, 0f);
 		if (msgT > 0f) Txt(g, msg, 15f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), 0, 150, W, 28, StringAlignment.Center);
 		// 화면 돌리기 버튼
-		for (int s2 = 0; s2 < 2; s2++) { float cx = s2 == 0 ? 26f : W - 26f; using (SolidBrush b = new SolidBrush(Color.FromArgb(130, 12, 20, 46))) g.FillEllipse(b, cx - 18, 478, 36, 36); PointF[] tri = s2 == 0 ? new[] { new PointF(cx + 5, 488), new PointF(cx + 5, 504), new PointF(cx - 7, 496) } : new[] { new PointF(cx - 5, 488), new PointF(cx - 5, 504), new PointF(cx + 7, 496) }; using (SolidBrush b = new SolidBrush(Color.White)) g.FillPolygon(b, tri); }
+		for (int s2 = 0; s2 < 2; s2++) { float cx = s2 == 0 ? 26f : W - 26f; Art.Put(g, "turn", cx - 19f, 477f, 38f, 38f, (q, w, h) => Art.Disc(q, w, h, Color.FromArgb(225, 48, 78, 150))); PointF[] tri = s2 == 0 ? new[] { new PointF(cx + 5, 488), new PointF(cx + 5, 504), new PointF(cx - 7, 496) } : new[] { new PointF(cx - 5, 488), new PointF(cx - 5, 504), new PointF(cx + 7, 496) }; using (SolidBrush b = new SolidBrush(Color.White)) g.FillPolygon(b, tri); }
 		DrawCrane(g);
 		// 무기 막대
 		if (phase == 1) { DrawBuildBar(g); return; }
 		for (int i = 0; i < 8; i++)
 		{
 			RectangleF r = new RectangleF(6 + i * 49, 528, 46, 64); bool sel = i == weapon;
-			using (GraphicsPath gp = Gfx.Round(r, 12)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(sel ? 215 : 160, sel ? 40 : 14, sel ? 52 : 22, sel ? 90 : 46))) g.FillPath(b, gp); using (Pen p = new Pen(sel ? Color.FromArgb(255, 214, 90) : Color.FromArgb(90, 190, 215, 255), sel ? 2.2f : 1f)) g.DrawPath(p, gp); }
-			if (cd[i] > 0f) { float h = 64f * Math.Min(1f, cd[i] / CdMax[i]); using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillRectangle(b, r.X + 2, r.Bottom - h, r.Width - 4, h - 2); }
-			WIcon(g, i, r.X + 23, r.Y + 24); Txt(g, (i + 1) + " " + WName[i], 7.4f, 2, cd[i] > 0f ? Color.FromArgb(200, 200, 210) : Color.White, r.X, r.Y + 42, r.Width, 18, StringAlignment.Center);
+			if (sel) Art.Put(g, "wsel", r.X - 3f, r.Y - 4f, r.Width + 6f, r.Height + 7f, (q, w, h) => { using (GraphicsPath gp = Gfx.Round(new RectangleF(1.5f, 1.5f, w - 3f, h - 3f), 14)) using (Pen p = new Pen(Color.FromArgb(255, 226, 110), 3f)) q.DrawPath(p, gp); });
+			Color wc = sel ? Color.FromArgb(236, 92, 106, 176) : Color.FromArgb(214, 44, 56, 104); Art.Put(g, sel ? "wb1" : "wb0", r.X, r.Y, r.Width, r.Height, (q, w, h) => Art.Gel(q, w, h, 11f, wc));
+			int wi = i; Art.Put(g, "weap" + i, r.X + 3f, r.Y + 3f, 40f, 40f, (q, w, h) => Art.Weapon(q, w, h, wi), 0f, cd[i] > 0f ? 0.45f : 1f);
+			if (cd[i] > 0f) { float h = 60f * Math.Min(1f, cd[i] / CdMax[i]); Px.Fill(g, Color.FromArgb(120, 4, 8, 28), r.X + 2, r.Y + 2 + 60f - h, r.Width - 4, h); }
+			Txt(g, (i + 1) + " " + WName[i], 7.4f, 2, cd[i] > 0f ? Color.FromArgb(200, 200, 210) : Color.White, r.X, r.Y + 42, r.Width, 18, StringAlignment.Center);
 		}
 		if (Pct() == 0 && PlayT < 6f && !Over) Hint(g, "구청사를 클릭해서 부숴요! 밑을 노리면 와르르", 132, 12.5f, false, 1f);
 	}
@@ -426,21 +422,8 @@ internal sealed class CityHallGame : MiniGame
 	private void DrawBuildBar(Graphics g)
 	{
 		RectangleF r = new RectangleF(10, 530, 380, 60); float u = buildStep >= 10 ? 1f : buildClicks / 4f;
-		using (GraphicsPath gp = Gfx.Round(r, 14)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(popT > 0f ? 235 : 195, 40, 90, 70))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(255, 214, 90), 2f)) g.DrawPath(p, gp); }
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(24, 566, 352, 8), 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(b, gp);
-		if (u > 0.02f) using (GraphicsPath gp = Gfx.Round(new RectangleF(24, 566, 352f * u, 8), 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 226, 120))) g.FillPath(b, gp);
+		Art.Button(g, r, 14f, Color.FromArgb(236, 46, 128, 92), popT > 0f); Art.Gauge(g, 26, 567, 348, 7, u, Color.FromArgb(255, 240, 150), Color.FromArgb(255, 196, 70), false, 0f, 0f, true, false);
 		Txt(g, buildStep >= 10 ? "준공!" : "클릭! 클릭! 한 층씩 올려요", 13f, 2, Color.White, 10, 536, 380, 26, StringAlignment.Center);
-	}
-	private void WIcon(Graphics g, int i, float cx, float cy)
-	{
-		if (i == 0) { using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 224, 232))) g.FillRectangle(b, cx - 3, cy - 14, 6, 26); using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 70, 60))) g.FillPolygon(b, new[] { new PointF(cx - 3, cy - 14), new PointF(cx + 3, cy - 14), new PointF(cx, cy - 22) }); using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 130, 150))) { g.FillPolygon(b, new[] { new PointF(cx - 3, cy + 6), new PointF(cx - 9, cy + 14), new PointF(cx - 3, cy + 12) }); g.FillPolygon(b, new[] { new PointF(cx + 3, cy + 6), new PointF(cx + 9, cy + 14), new PointF(cx + 3, cy + 12) }); } }
-		else if (i == 1) { using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 150, 40))) g.FillPolygon(b, new[] { new PointF(cx - 6, cy - 6), new PointF(cx + 16, cy - 18), new PointF(cx + 2, cy + 2) }); using (SolidBrush b = new SolidBrush(Color.FromArgb(140, 110, 90))) g.FillEllipse(b, cx - 12, cy - 8, 20, 20); using (SolidBrush b = new SolidBrush(Color.FromArgb(100, 76, 60))) g.FillEllipse(b, cx - 6, cy - 2, 5, 5); }
-		else if (i == 2) { using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 214, 90))) for (int k = 0; k < 3; k++) g.FillEllipse(b, cx - 14 + k * 12, cy - 6 + (k % 2) * 8, 7, 7); }
-		else if (i == 4) { using (Pen p = new Pen(Color.FromArgb(200, 220, 235), 2.4f)) for (int k = 0; k < 4; k++) { float w2 = 8f + k * 5f; g.DrawArc(p, cx - w2, cy - 14 + k * 7, w2 * 2, 8, 0, 180); } }
-		else if (i == 5) { using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 170, 50))) { g.FillEllipse(b, cx - 12, cy - 16, 24, 16); g.FillRectangle(b, cx - 3, cy - 4, 6, 14); g.FillEllipse(b, cx - 10, cy + 6, 20, 6); } using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 245, 200))) g.FillEllipse(b, cx - 6, cy - 13, 12, 8); }
-		else if (i == 6) { using (Pen p = new Pen(Color.FromArgb(200, 200, 210), 2f)) g.DrawLine(p, cx - 12, cy - 18, cx - 2, cy - 2); using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 74, 86))) g.FillEllipse(b, cx - 8, cy - 4, 20, 20); using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 156, 170))) g.FillEllipse(b, cx - 3, cy + 1, 7, 6); }
-		else if (i == 7) { using (Pen p = new Pen(Color.FromArgb(220, 200, 150), 2.2f)) { g.DrawLines(p, new[] { new PointF(cx - 16, cy + 4), new PointF(cx - 7, cy - 2), new PointF(cx, cy + 8), new PointF(cx + 7, cy - 4), new PointF(cx + 16, cy + 6) }); g.DrawLine(p, cx - 14, cy + 14, cx + 14, cy + 14); } }
-		else { using (SolidBrush b = new SolidBrush(Color.FromArgb(210, 216, 228))) { g.FillEllipse(b, cx - 16, cy - 4, 32, 9); g.FillPolygon(b, new[] { new PointF(cx - 2, cy), new PointF(cx + 8, cy - 10), new PointF(cx + 12, cy - 10), new PointF(cx + 6, cy) }); } using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 76, 96))) { g.FillEllipse(b, cx - 3, cy + 8, 5, 7); g.FillEllipse(b, cx + 6, cy + 8, 5, 7); } }
 	}
 	private void DrawWreck(Graphics g, Wreck w)
 	{
@@ -448,7 +431,7 @@ internal sealed class CityHallGame : MiniGame
 		float bx = w.X + w.Sx * ox, by = w.Y + 0.4f + hy, bz = w.Z + w.Sz * ox; PointF pv = Pr(w.X, w.Y + 9.4f, w.Z), bp = Pr(bx, by, bz); float fade = Math.Min(1f, Math.Min(w.T * 4f, (2.8f - w.T) * 3f));
 		using (Pen p = new Pen(Color.FromArgb((int)(220 * Math.Max(0f, fade)), 70, 70, 76), 2.4f)) g.DrawLine(p, pv, new PointF(bp.X, bp.Y - 14f));
 		float rr = 15f; int al = (int)(255 * Math.Max(0f, fade));
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(al / 3, 0, 0, 0))) g.FillEllipse(b, bp.X - rr, Pr(bx, 0f, bz).Y - 4f, rr * 2, 8f);
+		Art.Shade(g, al / 3, bp.X - rr, Pr(bx, 0f, bz).Y - 4f, rr * 2, 8f);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(al, 52, 56, 66))) g.FillEllipse(b, bp.X - rr, bp.Y - rr, rr * 2, rr * 2);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(al, 96, 102, 116))) g.FillEllipse(b, bp.X - rr * 0.7f, bp.Y - rr * 0.8f, rr * 0.9f, rr * 0.8f);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(al, 40, 42, 50))) for (int k = 0; k < 8; k++) { float an = k * 0.785f + w.T * 3f; g.FillPolygon(b, new[] { new PointF(bp.X + (float)Math.Cos(an - 0.18f) * rr, bp.Y + (float)Math.Sin(an - 0.18f) * rr), new PointF(bp.X + (float)Math.Cos(an) * (rr + 7f), bp.Y + (float)Math.Sin(an) * (rr + 7f)), new PointF(bp.X + (float)Math.Cos(an + 0.18f) * rr, bp.Y + (float)Math.Sin(an + 0.18f) * rr) }); }
@@ -456,7 +439,7 @@ internal sealed class CityHallGame : MiniGame
 	private void DrawPlane(Graphics g, Plane p)
 	{
 		GraphicsState st = g.Save(); g.TranslateTransform(p.X, p.Y);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, -26, 14, 52, 8);
+		Art.Shade(g, 60, -26, 14, 52, 8);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(214, 220, 232))) { g.FillEllipse(b, -26, -6, 52, 12); g.FillPolygon(b, new[] { new PointF(-4, 0), new PointF(8, -16), new PointF(14, -16), new PointF(8, 0) }); g.FillPolygon(b, new[] { new PointF(-4, 0), new PointF(8, 14), new PointF(14, 14), new PointF(8, 0) }); g.FillPolygon(b, new[] { new PointF(-24, -2), new PointF(-30, -12), new PointF(-22, -2) }); }
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 150, 220))) g.FillEllipse(b, 12, -4, 10, 6);
 		g.Restore(st);

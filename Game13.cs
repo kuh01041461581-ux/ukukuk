@@ -61,14 +61,13 @@ internal sealed class JumpRopeGame : MiniGame
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 216, 190, 140))) g.FillRectangle(b, 0, Floor + 6, LW, H - Floor);
 		using (Pen p = new Pen(Color.FromArgb(80, 120, 90, 50), 3f)) g.DrawLine(p, 0, Floor + 6, LW, Floor + 6);
 		float h = Height; float px = LW / 2f;
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, px - 26 + h * 0.15f, Floor + 2, 52 - h * 0.3f, 10);
+		Art.Shade(g, 70, px - 26 + h * 0.15f, Floor + 2, 52 - h * 0.3f, 10);
 		// 줄: 뒤쪽(올라가는 중)은 얇고 흐리게, 앞쪽(내려오는 중)은 굵고 진하게
 		float ph = phi % 6.2832f; bool front = ph > 3.1416f; float midY = HandY - Amp * (float)Math.Cos(ph) - (float)(Floor - HandY) * 0f;
 		bool tripDraw = tripped;
 		if (!front) DrawRope(g, midY, false, tripDraw);
 		// 핸들 잡은 두 친구(기둥)
-		foreach (float hx in new[] { LX, RX }) { using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 110, 80))) g.FillRectangle(b, hx - 4, HandY, 8, Floor - HandY + 8); using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 90, 90))) g.FillEllipse(b, hx - 8, HandY - 8, 16, 16); using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 255, 255, 255))) g.FillEllipse(b, hx - 3, HandY - 5, 6, 6); }
-		foreach (float hx in new[] { LX, RX }) { using (Pen p = new Pen(Color.FromArgb(70, 70, 40, 20), 1.5f)) for (int k = 0; k < 4; k++) g.DrawLine(p, hx - 4, HandY + 10 + k * 7, hx + 4, HandY + 12 + k * 7); using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 255, 255, 255))) g.FillEllipse(b, hx - 5, HandY - 6, 5, 5); }
+		foreach (float hx in new[] { LX, RX }) { Art.Shade(g, 80, hx - 20f, Floor + 1f, 40f, 12f); Art.Put(g, "rpost", hx - 6f, HandY, 12f, Floor - HandY + 8, (q, w, h2) => Art.Post(q, w, h2, Color.FromArgb(178, 122, 76), true)); Art.Put(g, "rknob", hx - 10f, HandY - 11f, 20f, 20f, (q, w, h2) => Art.Disc(q, w, h2, Color.FromArgb(230, 84, 84))); }
 		float sq = jumping ? 1f + 0.05f * (float)Math.Sin(jt / jdur * 3.14f) : (tripped ? 1f : 1f); float tilt = tripped ? Math.Min(80f, tripT * 160f) : 0f;
 		DrawMascot(g, px, Floor - h + (tripped ? 6f : 0f), 92f * sq, tilt);
 		if (front && !tripped) DrawRope(g, HandY - Amp * (float)Math.Cos(ph - 0.45f), true, false, 0.28f);

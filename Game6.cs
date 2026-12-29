@@ -112,26 +112,18 @@ internal sealed class IceGame : MiniGame
 		BgImg(g, "bg_ice", Color.FromArgb(34, 52, 90), Color.FromArgb(18, 28, 56)); Snow(g, Environment.TickCount / 1000.0, 14);
 		Txt(g, (level + 1) + "번째 동굴 · 미끄러진 횟수 " + moves + " (최소 " + par + ")", 12f, 2, Color.FromArgb(255, 24, 64, 118), 0, 58, W, 26, StringAlignment.Center);
 		Hint(g, "얼음 위는 멈추지 않아요! 바위에 부딪혀 멈추세요", 86 + 11.0, 10.5f, false, 1f);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(X0 - 6, Y0 - 6, N * T + 12, N * T + 12), 18)) using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 190, 225))) g.FillPath(b, gp);
-		for (int i = 0; i < N; i++) for (int j = 0; j < N; j++)
-		{
-			float x = X0 + i * T, y = Y0 + j * T; bool alt = (i + j) % 2 == 0;
-			using (SolidBrush b = new SolidBrush(alt ? Color.FromArgb(176, 226, 248) : Color.FromArgb(160, 214, 242))) g.FillRectangle(b, x, y, T, T);
-			if ((i * 7 + j * 3) % 5 == 0) using (Pen p = new Pen(Color.FromArgb(120, 255, 255, 255), 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, x + 8, y + 12, x + 18, y + 8);
-		}
+		Art.Shade(g, 70, X0 - 14f, Y0 + N * T - 6f, N * T + 28f, 26f); Art.Put(g, "rink", X0 - 6, Y0 - 6, N * T + 12, N * T + 12, (q, w, h) => Art.Rink(q, w, h, N, T));
 		foreach (Point p in trail) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillEllipse(b, X0 + p.X * T + 14, Y0 + p.Y * T + 14, T - 28, T - 28);
 		// 출구
 		{
-			float x = X0 + ex * T, y = Y0 + ey * T; using (GraphicsPath gp = Gfx.Round(new RectangleF(x + 3, y + 3, T - 6, T - 6), 10)) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 28, 40))) g.FillPath(b, gp);
-			for (int k = 0; k < 3; k++) using (SolidBrush b = new SolidBrush(Color.FromArgb(150 + k * 30, 180 + k * 20, 130 + k * 15))) g.FillRectangle(b, x + 9 + k * 3, y + 10 + k * 9, T - 18 - k * 6, 7);
-			using (Pen p = new Pen(Color.FromArgb(120 + (int)(100 * Math.Sin(t * 5)), 255, 226, 120), 2.5f)) g.DrawRectangle(p, x + 2, y + 2, T - 4, T - 4);
+			float x = X0 + ex * T, y = Y0 + ey * T; Art.Glow(g, Color.FromArgb(120 + (int)(70 * Math.Sin(t * 5)), 255, 236, 150), x + T / 2f, y + T / 2f, T * 0.86f, T * 0.86f); Art.Put(g, "cave", x + 1f, y - 1f, T - 2f, T, Art.Cave);
 			if (Spr.Get("ms_cu_peng") != null) { float pw = T * 0.62f; Spr.Draw(g, "ms_cu_peng", x + T * 0.5f, y + T * 0.46f + (float)Math.Sin(t * 4) * 1.5f, pw, pw * 120f / 90f, (float)Math.Sin(t * 3) * 4f); }
 		}
 		for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (rock[i, j])
 		{
 			float x = X0 + i * T, y = Y0 + j * T;
-			if (Spr.Get("ms_ic1") != null) { using (SolidBrush b = new SolidBrush(Color.FromArgb(55, 20, 40, 90))) g.FillEllipse(b, x + 4, y + T - 14, T - 8, 12); bool tall = ((i * 5 + j * 3) & 1) == 0; float hh = T * (tall ? 1.15f : 0.95f), ww = hh * (tall ? 186f / 240f : 188f / 200f); Spr.Draw(g, tall ? "ms_ic2" : "ms_ic1", x + T / 2f, y + T - 6 - hh / 2f, ww, hh, 0f); continue; }
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 20, 30, 60))) g.FillEllipse(b, x + 5, y + 26, T - 10, 14);
+			if (Spr.Get("ms_ic1") != null) { Art.Shade(g, Color.FromArgb(55, 20, 40, 90), x + 4, y + T - 14, T - 8, 12); bool tall = ((i * 5 + j * 3) & 1) == 0; float hh = T * (tall ? 1.15f : 0.95f), ww = hh * (tall ? 186f / 240f : 188f / 200f); Spr.Draw(g, tall ? "ms_ic2" : "ms_ic1", x + T / 2f, y + T - 6 - hh / 2f, ww, hh, 0f); continue; }
+			Art.Shade(g, Color.FromArgb(60, 20, 30, 60), x + 5, y + 26, T - 10, 14);
 			using (GraphicsPath gp = Gfx.Round(new RectangleF(x + 5, y + 6, T - 10, T - 14), 12)) { using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(x, y, T, T), Color.FromArgb(150, 160, 190), Color.FromArgb(84, 92, 124), 90f)) g.FillPath(lb, gp); using (Pen p = new Pen(Color.FromArgb(120, 40, 50, 80), 1.4f)) g.DrawPath(p, gp); }
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 255, 255, 255))) g.FillEllipse(b, x + 11, y + 10, 12, 7);
 		}
@@ -139,13 +131,12 @@ internal sealed class IceGame : MiniGame
 		float mx = X0 + px * T + T / 2f, my = Y0 + py * T + T / 2f;
 		if (sliding) { int a = Math.Min(path.Count - 1, (int)animT); float f = animT - a; Point from = a == 0 ? new Point(px, py) : path[a - 1]; Point to = path[Math.Min(a, path.Count - 1)]; float ff = Math.Min(1f, f); mx = X0 + (from.X + (to.X - from.X) * ff) * T + T / 2f; my = Y0 + (from.Y + (to.Y - from.Y) * ff) * T + T / 2f; }
 		float tilt = sliding ? dirX * 8f : (float)Math.Sin(t * 3) * 2f;
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 20, 40, 80))) g.FillEllipse(b, mx - 15, my + 12, 30, 9);
+		Art.Shade(g, Color.FromArgb(60, 20, 40, 80), mx - 15, my + 12, 30, 9);
 		if (sliding && Spr.Get("ms_ic_sl") != null) { bool hz = Math.Abs(dirX) >= Math.Abs(dirY); float sw = 62f, sh = sw * 86f / 108f; Spr.Draw(g, "ms_ic_sl", mx, my + 4f, hz ? (dirX < 0 ? -sw : sw) : sw, sh, hz ? 0f : (dirY > 0 ? 90f : -90f)); }
 		else DrawMascot(g, mx, my + 20f, 54f, tilt);
 		if (shT > 0f) { float k = 1f - shT / 0.45f; DrawFx(g, "ice_sh", shX, shY, 30f + 34f * k, Math.Min(1f, shT / 0.2f)); }
 		// 버튼
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(20, 516, 170, 52), 16)) using (SolidBrush b = new SolidBrush(Color.FromArgb(undo.Count > 0 ? 170 : 80, 90, 130, 200))) g.FillPath(b, gp);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(210, 516, 170, 52), 16)) using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 200, 110, 110))) g.FillPath(b, gp);
+		Art.Button(g, new RectangleF(20, 516, 170, 52), 16f, Color.FromArgb(74, 122, 214), false, undo.Count > 0); Art.Button(g, new RectangleF(210, 516, 170, 52), 16f, Color.FromArgb(222, 104, 108), false);
 		Txt(g, "↩ 한 수 취소", 14f, 2, Color.White, 20, 516, 170, 52, StringAlignment.Center); Txt(g, "처음부터", 14f, 2, Color.White, 210, 516, 170, 52, StringAlignment.Center);
 		if (msgT > 0) Txt(g, msg, 22f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), 0, 50, W, 34, StringAlignment.Center);
 	}

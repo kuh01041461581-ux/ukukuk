@@ -69,7 +69,7 @@ internal static class ImgCache
 		all.Sort((a, b) => a.Key[a.Value].Use.CompareTo(b.Key[b.Value].Use));
 		foreach (KeyValuePair<Dictionary<int, Ent>, int> q in all) { if (bytes <= Max * 7 / 10) break; Ent e = q.Key[q.Value]; bytes -= e.B.Width * (long)e.B.Height * 4; e.B.Dispose(); q.Key.Remove(q.Value); }
 	}
-	public static void Clear() { foreach (Dictionary<int, Ent> dd in cache.Values) { foreach (Ent x in dd.Values) x.B.Dispose(); dd.Clear(); } cache.Clear(); bytes = 0; Px.ClearBg(); Px.ClearConv(); Scene.ClearStrips();
+	public static void Clear() { foreach (Dictionary<int, Ent> dd in cache.Values) { foreach (Ent x in dd.Values) x.B.Dispose(); dd.Clear(); } cache.Clear(); bytes = 0; Px.ClearBg(); Px.ClearConv(); Scene.ClearStrips(); Art.Clear(); Balls.Clear();
 		// 게임마다 따로 만들어 둔 그림도 같이 돌려줘요 (안 그러면 다른 게임을 할 때도 메모리에 계속 남아 있어요)
 		Vfx.ClearTint(); BatGame.ClearCache(); CoverGame.ClearCache(); SurvivalGame.ClearCache(); SoliGame.ClearCache(); RandomTdGame.ClearCache(); CurlGame.ClearCache(); CityHallGame.ClearCache(); }
 	public static float Scale(Graphics g) { try { float[] e; using (Matrix m = g.Transform) e = m.Elements; return (float)Math.Sqrt(e[0] * e[0] + e[1] * e[1]); } catch { return 1f; } }

@@ -73,6 +73,7 @@ internal static unsafe partial class Px
 	}
 	// 굴린 만큼 돌리기: 화면에서 (dx,dy) 만큼 구르면 그 방향으로 공이 돌아가요
 	public static void Roll(float[] R, float dx, float dy, float r) { float l = (float)Math.Sqrt(dx * dx + dy * dy); if (l < 0.001f || r <= 0f) return; Turn(R, -dy / l, dx / l, 0f, l / r); }
+	public static readonly float[] I3 = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };   // 돌리지 않은 방향 (고치지 말 것)
 	public static float[] Ident() { return new float[] { 1, 0, 0, 0, 1, 0, 0, 0, 1 }; }
 	// 축 (kx,ky,kz) 둘레로 a 라디안 (로드리게스 공식) + 오차가 쌓이지 않게 바로잡기
 	public static void Turn(float[] R, float kx, float ky, float kz, float a)

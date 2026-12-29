@@ -150,32 +150,9 @@ internal sealed class MoleGame : MiniGame
 			for (int k = 0; k < 3; k++) { double a = t * 9 + k * 2.1; StarShape(g, h.X + (float)Math.Cos(a) * 26f, cy - 34f + (float)Math.Sin(a) * 8f, 6f, Color.FromArgb(255, 226, 90)); }
 	}
 	// 구멍 뒷부분(그림자·구멍)과 앞부분(흙더미·풀)은 모든 구멍이 똑같아서 한 번만 그려 두고 재사용해요
-	private Bitmap holeBack, holeFront; private float holeK;
-	public override void Free() { if (holeBack != null) holeBack.Dispose(); if (holeFront != null) holeFront.Dispose(); holeBack = holeFront = null; }
-	private void HoleArt(Graphics g, PointF h, bool back)
+	private static void HoleArt(Graphics g, PointF h, bool back)
 	{
-		float k = ImgCache.Scale(g);
-		if (holeBack == null || Math.Abs(holeK - k) > 0.01f)
-		{
-			if (holeBack != null) { holeBack.Dispose(); holeFront.Dispose(); }
-			holeK = k; holeBack = new Bitmap((int)Math.Ceiling(112 * k), (int)Math.Ceiling(46 * k), System.Drawing.Imaging.PixelFormat.Format32bppPArgb); holeFront = new Bitmap((int)Math.Ceiling(116 * k), (int)Math.Ceiling(40 * k), System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-			using (Graphics g2 = Graphics.FromImage(holeBack))
-			{
-				g2.SmoothingMode = SmoothingMode.AntiAlias; g2.ScaleTransform(holeBack.Width / 112f, holeBack.Height / 46f); g2.TranslateTransform(56f, 14f);
-				using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g2.FillEllipse(b, -54, -8, 108, 36);
-				using (GraphicsPath hp = new GraphicsPath()) { hp.AddEllipse(-48, -12, 96, 30); using (PathGradientBrush pb = new PathGradientBrush(hp)) { pb.CenterPoint = new PointF(0, 6); pb.CenterColor = Color.FromArgb(18, 10, 6); pb.SurroundColors = new Color[] { Color.FromArgb(74, 44, 26) }; g2.FillPath(pb, hp); } }
-			}
-			using (Graphics g2 = Graphics.FromImage(holeFront))
-			{
-				g2.SmoothingMode = SmoothingMode.AntiAlias; g2.ScaleTransform(holeFront.Width / 116f, holeFront.Height / 40f); g2.TranslateTransform(58f, 6f);
-				using (SolidBrush b = new SolidBrush(Color.FromArgb(104, 66, 38))) g2.FillEllipse(b, -52, -2, 104, 26);
-				using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 100, 60))) g2.FillEllipse(b, -50, -4, 100, 20);
-				using (Pen rp = new Pen(Color.FromArgb(90, 255, 220, 170), 2f)) g2.DrawArc(rp, -48, -3, 96, 14, 20, 140);
-				using (Pen tp = new Pen(Color.FromArgb(120, 40, 110, 60), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) for (int q = 0; q < 7; q++) { float tx = -56 + q * 18.6f, ty = 12 + (q % 2) * 4; g2.DrawLine(tp, tx, ty, tx - 3, ty - 8); g2.DrawLine(tp, tx, ty, tx + 3, ty - 9); }
-			}
-		}
-		if (back) Px.Part(g, holeBack, new RectangleF(h.X - 56f, h.Y - 14f, 112f, 46f), new RectangleF(0, 0, holeBack.Width, holeBack.Height), 1f);
-		else Px.Part(g, holeFront, new RectangleF(h.X - 58f, h.Y - 6f, 116f, 40f), new RectangleF(0, 0, holeFront.Width, holeFront.Height), 1f);
+		if (back) Art.Put(g, "holeB", h.X - 56f, h.Y - 14f, 112f, 46f, Art.HoleBack); else { int sd = (int)(h.X + h.Y) % 3; Art.Put(g, "holeF" + sd, h.X - 58f, h.Y - 6f, 116f, 40f, (q, w, hh) => Art.HoleFront(q, w, hh, sd)); }
 	}
 		public override void Draw(Graphics g, double t)
 	{
@@ -193,7 +170,7 @@ internal sealed class MoleGame : MiniGame
 			foreach (Mo m in mos)
 			{
 				if (m.Cell != i) continue;
-				GraphicsState s = g.Save(); Px.ClipRect(g, new RectangleF(h.X - 70, h.Y - 130, 140, 130 + 8));
+				GraphicsState s = g.Save(); Px.ClipRect(g, new RectangleF(h.X - 70, h.Y - 130, 140, 130 + 17));
 				Critter(g, m, h, Rise(m), t); g.Restore(s);
 				if (m.Age < 0.25f && !m.Hit) { float dk = m.Age / 0.25f; using (SolidBrush db = new SolidBrush(Color.FromArgb((int)(190 * (1f - dk)), 120, 80, 48))) for (int q = 0; q < 6; q++) { float ang = q * 1.05f; g.FillEllipse(db, h.X + (float)Math.Cos(ang) * (22 + 30 * dk) - 3, h.Y - 4 - dk * 22 - (float)Math.Abs(Math.Sin(ang)) * 10 * dk, 6, 6); } }
 				if (m.Hit && m.HitT > 0f) { float rk = 1f - m.HitT / 0.28f; using (Pen rp2 = new Pen(Color.FromArgb((int)(200 * (1f - rk)), 255, 244, 190), 3f)) g.DrawEllipse(rp2, h.X - 20 - rk * 40, h.Y - 70 - rk * 20, 40 + rk * 80, 40 + rk * 40); }
@@ -214,7 +191,7 @@ internal sealed class MoleGame : MiniGame
 		if (!DrawMallet(g))
 		{
 			GraphicsState hs = g.Save(); g.TranslateTransform(mx, my + swing * 6f); g.RotateTransform(42f - swing * 82f);
-			using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(sh, -22f, 54f, 44f, 10f);
+			Art.Shade(g, 50, -22f, 54f, 44f, 10f);
 			using (GraphicsPath hp = Gfx.Round(new RectangleF(-4.5f, -2f, 9f, 70f), 4)) { using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(-5f, 0f, 10f, 70f), Color.FromArgb(206, 150, 84), Color.FromArgb(140, 92, 48), 0f)) g.FillPath(lb, hp); using (Pen p = new Pen(Color.FromArgb(120, 70, 40, 20), 1.2f)) g.DrawPath(p, hp); }
 			using (GraphicsPath gp2 = Gfx.Round(new RectangleF(-5.5f, 40f, 11f, 28f), 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 60, 70))) g.FillPath(b, gp2);
 			using (Pen p = new Pen(Color.FromArgb(110, 150, 150, 160), 1.4f)) for (int k = 0; k < 4; k++) g.DrawLine(p, -5.5f, 44f + k * 6f, 5.5f, 47f + k * 6f);
@@ -239,7 +216,7 @@ internal sealed class MoleGame : MiniGame
 		else { fi = 0; lift = 22f + 12f * ((e - 0.30f) / 0.10f); }
 		float[] fx = { 0.50f, 0.68f, 0.62f, 0.70f }, fy = { 0.22f, 0.72f, 0.80f, 0.25f };
 		string nm = "ms_hm" + fi; Bitmap b = Spr.Get(nm); float h = 118f, w = h * b.Width / b.Height; if (fi == 2) { h = 112f; w = h * b.Width / b.Height; }
-		using (SolidBrush sh = new SolidBrush(Color.FromArgb((int)Math.Max(10f, 70f - lift * 1.5f), 0, 0, 0))) g.FillEllipse(sh, mx - 26f, my + 4f, 52f, 11f);
+		Art.Shade(g, (int)Math.Max(10f, 70f - lift * 1.5f), mx - 26f, my + 4f, 52f, 11f);
 		Spr.Draw(g, nm, mx + (0.5f - fx[fi]) * w, my - lift + (0.5f - fy[fi]) * h, w, h, 0f); return true;
 	}
 }
@@ -321,12 +298,10 @@ internal sealed class ShellGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		BgImg(g, "bg_desk", Color.FromArgb(24, 34, 70), Color.FromArgb(56, 76, 130)); if (!Spr.Has("bg_desk")) Twinkle(g, t);
-		using (SolidBrush cb = new SolidBrush(Color.FromArgb(70, 120, 40, 70))) { g.FillRectangle(cb, 0, 0, 30, BaseY); g.FillRectangle(cb, W - 30, 0, 30, BaseY); }
-		using (Pen cp = new Pen(Color.FromArgb(40, 255, 200, 220), 2f)) for (int k = 0; k < 4; k++) { g.DrawLine(cp, 6 + k * 7, 0, 6 + k * 7, BaseY); g.DrawLine(cp, W - 6 - k * 7, 0, W - 6 - k * 7, BaseY); }
-		using (SolidBrush sp = new SolidBrush(Color.FromArgb(phase == 2 ? 26 : 38, 255, 240, 190))) g.FillPolygon(sp, new PointF[] { new PointF(150, 0), new PointF(250, 0), new PointF(W - 20, BaseY), new PointF(20, BaseY) });
-		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, BaseY, W, H - BaseY), Color.FromArgb(150, 100, 62), Color.FromArgb(104, 66, 40), 90f)) g.FillRectangle(lb, 0, BaseY, W, H - BaseY);
-		using (Pen p = new Pen(Color.FromArgb(90, 255, 255, 255), 2f)) g.DrawLine(p, 0, BaseY, W, BaseY);
+		if (!Scene.Draw(g, "velvet", W, 0f, delegate(Graphics q, float lw) { Art.Velvet(q, lw, BaseY + 6f); })) Bg(g, Color.FromArgb(74, 20, 62), Color.FromArgb(38, 12, 44));
+		if (phase != 2) Art.Glow(g, Color.FromArgb(56 + (int)(16 * Math.Sin(t * 2)), 255, 232, 180), W / 2f, BaseY - 40f, 190f, 150f);   // 무대 조명 (섞는 동안에는 살짝 어두워져요)
+		Art.Put(g, "boards", 0, BaseY, W, H - BaseY, Art.Boards);
+		Art.Put(g, "curL", 0, 0, 34f, BaseY + 4f, (q, w, h) => Art.Curtain(q, w, h, Color.FromArgb(150, 34, 58))); Art.Put(g, "curL", W - 34f, 0, 34f, BaseY + 4f, (q, w, h) => Art.Curtain(q, w, h, Color.FromArgb(150, 34, 58)), 0f, 1f, true);
 		string top = phase == 0 ? "도장 위치를 기억하세요!" : (phase == 1 ? "…" : (phase == 2 ? "눈으로 따라가세요!" : (phase == 3 ? "도장은 어느 서류철 밑에?" : msg)));
 		TxtP(g, top, 15f, 2, phase == 4 ? (chosen == target ? Color.FromArgb(255, 226, 120) : Color.FromArgb(255, 170, 178)) : Color.White, W / 2f, 142f, 165);
 		TxtP(g, (round + 1) + "번째 판" + (n == 4 ? " · 서류철 4개" : ""), 10.5f, 1, Color.FromArgb(235, 255, 236, 190), W / 2f, 108f, 120);
@@ -335,7 +310,7 @@ internal sealed class ShellGame : MiniGame
 		Cup tc = cups.Count > target ? cups[target] : null;
 		if (tc != null)
 		{
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, tc.X - 26, BaseY - 6, 52, 14);
+			Art.Shade(g, 70, tc.X - 26, BaseY - 6, 52, 14);
 			if (Spr.Get("ms_fo_stamp") != null) Spr.Draw(g, "ms_fo_stamp", tc.X, BaseY - 31f + tc.Y, 46f, 57f, 0f); else {
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 64, 64))) g.FillEllipse(b, tc.X - 24, BaseY - 46 + tc.Y, 48, 48);
 			using (Pen p = new Pen(Color.FromArgb(255, 235, 235), 2f)) g.DrawEllipse(p, tc.X - 19, BaseY - 41 + tc.Y, 38, 38);
@@ -346,7 +321,7 @@ internal sealed class ShellGame : MiniGame
 		{
 			float lift = c.Lf * 84f; float x = c.X - cw / 2f, y = BaseY - 100f + c.Y - lift;
 			if (phase == 3 && (float)Math.Sin(t * 4) > 0.2f) using (SolidBrush hb = new SolidBrush(Color.FromArgb(18, 255, 255, 200))) g.FillEllipse(hb, c.X - cw / 2 - 6, BaseY - 106, cw + 12, 116);
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, c.X - cw / 2, BaseY - 4, cw, 12);
+			Art.Shade(g, 60, c.X - cw / 2, BaseY - 4, cw, 12);
 			{ string fn = "ms_fo" + (colOff % 4); Bitmap fb = Spr.Get(fn); if (fb != null) { float fw = cw * 1.16f, fh = fw * fb.Height / fb.Width; Spr.Draw(g, fn, c.X, y + 104f - fh / 2f + 2f, fw, fh, 0f); continue; } }
 			using (GraphicsPath gp = Gfx.Round(new RectangleF(x, y, cw, 104f), 12))
 			{
@@ -470,7 +445,7 @@ internal sealed class MicroGame : MiniGame
 		int bi = Math.Max(0, Math.Min(5, kind)); Color bc1 = kind >= 6 ? cur.C1 : bgs[bi][0], bc2 = kind >= 6 ? cur.C2 : bgs[bi][1];
 		Px.GradV(g, bc1, bc2, 0, 0, W, H); Scene.Strip(g, "rays", W, 0f, H, 0f, W, 0f, delegate(Graphics q) { Scene.Rays(q, W); });   // 문제마다 색이 바뀌어도 배경을 새로 만들지 않아요 (바뀌는 순간 멈칫하던 원인)
 		// 시간 막대
-		if (phase == 1) { float f = dur > 0 ? tl / dur : 0; using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) g.FillRectangle(b, 20, 562, W - 40, 10); using (SolidBrush b = new SolidBrush(f > 0.35f ? Color.FromArgb(255, 255, 255) : Color.FromArgb(255, 120, 120))) g.FillRectangle(b, 20, 562, (W - 40) * f, 10); }
+		if (phase == 1) { float f = dur > 0 ? tl / dur : 0; bool lo = f <= 0.35f; Art.Gauge(g, 24, 562, W - 48, 9, f, lo ? Color.FromArgb(255, 170, 130) : Color.FromArgb(255, 250, 210), lo ? Color.FromArgb(240, 64, 70) : Color.FromArgb(255, 196, 80), false, 0f, 0f, true, false); }
 		if (phase >= 1) DrawKind(g, t);
 		if (phase == 0)
 		{
@@ -499,14 +474,12 @@ internal sealed class MicroGame : MiniGame
 				break;
 			case 1:
 				foreach (float[] r in rocks) { float el = dur - tl; if (el < r[3]) { if (el > r[3] - 0.5f) using (SolidBrush wb = new SolidBrush(Color.FromArgb(90, 255, 120, 120))) g.FillEllipse(wb, r[0] - 17, 528, 34, 10); continue; } using (SolidBrush wb = new SolidBrush(Color.FromArgb(26, 255, 255, 255))) g.FillRectangle(wb, r[0] - 3, r[1] - 60, 6, 60); using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 140, 170))) g.FillEllipse(b, r[0] - 17, r[1] - 17, 34, 34); using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 255, 255, 255))) g.FillEllipse(b, r[0] - 9, r[1] - 11, 12, 9); }
-				using (SolidBrush b = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(b, px - 30, 526, 60, 14);
+				Art.Shade(g, 50, px - 30, 526, 60, 14);
 				DrawMascot(g, px, 540, 70, 0f); break;
 			case 2:
 				{
 					float bx = 40f, bw = W - 80f, by = 320f;
-					using (GraphicsPath gp = Gfx.Round(new RectangleF(bx - 6, by - 6, bw + 12, 52), 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 20, 40, 60))) g.FillPath(b, gp);
-					using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 110, 230, 150))) g.FillRectangle(b, bx + bw * (zone - zw / 2f), by, bw * zw, 40);
-					using (SolidBrush b = new SolidBrush(Color.White)) g.FillRectangle(b, bx + bw * mp - 4, by - 10, 8, 60);
+					Art.Gauge(g, bx, by, bw, 40, mp, Color.White, Color.White, false, zone - zw / 2f, zone + zw / 2f, false, true);
 					break;
 				}
 			case 3:
@@ -522,8 +495,7 @@ internal sealed class MicroGame : MiniGame
 			case 4:
 				{
 					float f = Math.Min(1f, got / (float)need);
-					using (GraphicsPath gp = Gfx.Round(new RectangleF(60, 340, W - 120, 36), 18)) using (SolidBrush b = new SolidBrush(Color.FromArgb(110, 255, 255, 255))) g.FillPath(b, gp);
-					if (f > 0) using (GraphicsPath gp = Gfx.Round(new RectangleF(60, 340, Math.Max(36f, (W - 120) * f), 36), 18)) using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 255, 238, 120))) g.FillPath(b, gp);
+					Art.Gauge(g, 62, 342, W - 124, 30, f, Color.FromArgb(255, 246, 160), Color.FromArgb(255, 170, 60), false, 0f, 0f, true, false);
 					float pulse = 1f + 0.08f * (float)Math.Sin(t * 20); float h = 130f * pulse;
 					DrawMascot(g, W / 2f, 300f, h, (float)Math.Sin(t * 20) * 4f);
 					Txt(g, got + " / " + need, 16f, 2, Color.White, 0, 384, W, 30, StringAlignment.Center); break;
@@ -535,7 +507,7 @@ internal sealed class MicroGame : MiniGame
 					else
 					{
 						Txt(g, "동전이 몇 개였나요?", 16f, 2, Color.White, 0, 250, W, 34, StringAlignment.Center);
-						for (int i = 0; i < 6; i++) { RectangleF r = AnsBtn(i); using (GraphicsPath gp = Gfx.Round(r, 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(r.Contains(mxp, 0f) ? 230 : 210, 255, 255, 255))) g.FillPath(b, gp); Txt(g, (i + 1).ToString(), 22f, 2, Color.FromArgb(60, 80, 140), r.X, r.Y, r.Width, r.Height, StringAlignment.Center); }
+						for (int i = 0; i < 6; i++) { RectangleF r = AnsBtn(i); Art.Button(g, r, 14f, Color.FromArgb(236, 240, 252), r.Contains(mxp, 0f)); Txt(g, (i + 1).ToString(), 22f, 2, Color.FromArgb(60, 80, 140), r.X, r.Y, r.Width, r.Height, StringAlignment.Center); }
 					}
 					break;
 				}

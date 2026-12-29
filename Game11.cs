@@ -327,7 +327,7 @@ internal sealed class CoverGame : MiniGame
 	private void DrawEn(Graphics g, En e)
 	{
 		float s = e.R / 14f, x = e.X, y = e.Y; bool hit = e.Hit > 0f; float h = e.R * ZH[e.T] * 1.15f;
-		using (SolidBrush sh = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(sh, x - e.R * 0.9f, y - 3 * s, e.R * 1.8f, 7 * s);
+		Art.Shade(g, 70, x - e.R * 0.9f, y - 3 * s, e.R * 1.8f, 7 * s);
 		GraphicsState st = g.Save(); g.TranslateTransform(x, y); g.ScaleTransform(1f + e.Sq * 0.18f, 1f - e.Sq * 0.14f); g.TranslateTransform(-x, -y);
 		float bob = Math.Abs((float)Math.Sin(e.Ph * 2f)) * 1.5f * s; Sp(g, "ms_" + ZP[e.T] + (1 + ((int)(e.Ph * 2.0f) % ZN[e.T])), x, y + 2f - bob, h, false, 1f, hit);
 		g.Restore(st);
@@ -336,7 +336,7 @@ internal sealed class CoverGame : MiniGame
 	private void DrawBack(Graphics g, float cx, float bottom, float h, float tilt)
 	{
 		Bitmap bk = Spr.Get("mascot_back"); if (bk == null) return; float w = h * bk.Width / bk.Height;
-		using (SolidBrush sb = new SolidBrush(Color.FromArgb(46, 0, 0, 0))) g.FillEllipse(sb, cx - w * 0.3f, bottom - 4, w * 0.6f, 9);
+		Art.Shade(g, 46, cx - w * 0.3f, bottom - 4, w * 0.6f, 9);
 		System.Drawing.Image im = ImgCache.Get(bk, w * ImgCache.Scale(g), h * ImgCache.Scale(g));
 		Px.Spin(g, im, cx, bottom - h / 2, w, h, tilt, false, 1f);
 	}
@@ -389,7 +389,7 @@ internal sealed class CoverGame : MiniGame
 		all.Sort(delegate(object p, object q) { float ya = p is En ? ((En)p).Y : ((Ob)p).Y + ((Ob)p).H, yb = q is En ? ((En)q).Y : ((Ob)q).Y + ((Ob)q).H; return ya.CompareTo(yb); });
 		foreach (object o in all)
 		{
-			if (o is En) DrawEn(g, (En)o); else { Ob b = (Ob)o; string sn = b.Kind == 1 ? "ms_barr1" : (b.Hp < b.MaxHp * 0.45f ? "ms_crate2" : "ms_crate"); using (SolidBrush sh = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sh, b.X - 2, b.Y + b.H - 7, b.W + 4, 12); Sp(g, sn, b.X + b.W / 2 + (b.Hit > 0f ? (float)Math.Sin(b.Hit * 90f) * 2f : 0f), b.Y + b.H + 2f, b.H + 4f, false, 1f, b.Hit > 0f); using (SolidBrush br = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillRectangle(br, b.X, b.Y - 7, b.W, 3); using (SolidBrush br = new SolidBrush(Color.FromArgb(240, 200, 100))) g.FillRectangle(br, b.X, b.Y - 7, b.W * Math.Max(0f, b.Hp / b.MaxHp), 3); }
+			if (o is En) DrawEn(g, (En)o); else { Ob b = (Ob)o; string sn = b.Kind == 1 ? "ms_barr1" : (b.Hp < b.MaxHp * 0.45f ? "ms_crate2" : "ms_crate"); Art.Shade(g, 60, b.X - 2, b.Y + b.H - 7, b.W + 4, 12); Sp(g, sn, b.X + b.W / 2 + (b.Hit > 0f ? (float)Math.Sin(b.Hit * 90f) * 2f : 0f), b.Y + b.H + 2f, b.H + 4f, false, 1f, b.Hit > 0f); using (SolidBrush br = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillRectangle(br, b.X, b.Y - 7, b.W, 3); using (SolidBrush br = new SolidBrush(Color.FromArgb(240, 200, 100))) g.FillRectangle(br, b.X, b.Y - 7, b.W * Math.Max(0f, b.Hp / b.MaxHp), 3); }
 		}
 		// 쓰러지는 적 (날아가며 빙글빙글)
 		foreach (Db d in debs) Sp(g, d.Kind == 1 ? "ms_barr1" : "ms_planks", d.X, d.Y + 2f, d.Kind == 1 ? 26f : 34f, false, Math.Min(1f, d.T / 0.5f), false);
@@ -398,10 +398,7 @@ internal sealed class CoverGame : MiniGame
 		foreach (Fq q in fqs) DrawFx(g, q.N, q.X, q.Y, q.W * (1.3f - q.T / q.T0 * 0.3f), q.T / q.T0);
 		foreach (Rg r in rings) { float k = 1f - r.T / r.T0; float rr = r.R + (r.Rmax - r.R) * (1f - (1f - k) * (1f - k)); using (Pen p = new Pen(Color.FromArgb((int)(220 * (1f - k)), r.C), 2f + 4f * (1f - k))) g.DrawEllipse(p, r.X - rr, r.Y - rr, rr * 2, rr * 2); }
 		// 벽
-		using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0, WallTop, LW, 172), Color.FromArgb(150, 142, 148), Color.FromArgb(96, 90, 100), 90f)) g.FillRectangle(b, 0, WallTop, LW, 172);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(176, 168, 172))) g.FillRectangle(b, 0, WallTop, LW, 10);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillRectangle(b, 0, WallTop + 10, LW, 4);
-		using (Pen p = new Pen(Color.FromArgb(70, 60, 66, 76), 2f)) { for (int r = 0; r < 4; r++) g.DrawLine(p, 0, WallTop + 14 + r * 40, LW, WallTop + 14 + r * 40); for (int r = 0; r < 4; r++) for (int i = 0; i <= LW / 50; i++) g.DrawLine(p, i * 50 + (r % 2) * 25, WallTop + 14 + r * 40, i * 50 + (r % 2) * 25, WallTop + 54 + r * 40); }
+		Art.Put(g, "cvwall", 0, WallTop - 2f, LW, H - WallTop + 4f, Art.Bricks);   // 콘크리트 벽돌 담
 		// 숨은 모습: 벽 앞에 쭈그린 앞모습
 		if (!shooting)
 		{
@@ -430,14 +427,13 @@ internal sealed class CoverGame : MiniGame
 		if (flash > 0f) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(120 * flash / 0.5f), 255, 255, 255))) g.FillRectangle(b, 0, 0, LW, H);
 		// HUD
 		for (int i = 0; i < 3; i++) HeartIcon(g, 28f + i * 26f, 52f, i < lives, i == lives - 1 && hurtT > 0f);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(8, 548, 236, 46), 12)) using (SolidBrush b = new SolidBrush(Color.FromArgb(140, 12, 14, 28))) g.FillPath(b, gp);
+		Art.Panel(g, 8, 548, 236, 46, 12, Color.FromArgb(140, 12, 14, 28));
 		DrawGun(g, gun, 18, 566, 0f, gun == 0 ? 0.7f : 0.45f, GC[gun]);
 		Txt(g, GN[gun] + "  " + (ultT > 0f && gun == 2 ? "∞" : ammo + "/" + Mag[gun]) + (reloading ? "  장전 중…" : ""), 10.5f, 700, GC[gun], 18 + (gun == 0 ? 36 : 54), 554, 182, 20, StringAlignment.Near);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(18, 580, 216, 6), 3)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillPath(b, gp);
-		if (gauge > 1f) using (GraphicsPath gp = Gfx.Round(new RectangleF(18, 580, Math.Max(6f, 216f * gauge / 100f), 6), 3)) using (SolidBrush b = new SolidBrush(gauge >= 100f ? Color.FromArgb(255, 220, 80) : GC[gun])) g.FillPath(b, gp);
+		{ Color gc = gauge >= 100f ? Color.FromArgb(255, 220, 80) : GC[gun]; Art.Gauge(g, 20, 579.5f, 212, 5, gauge / 100f, Art.Mix(gc, Color.White, 0.3f), gc, false, 0f, 0f, true, false); }
 		// 필살기 단추: 게이지가 차오르는 둥근 단추
 		RectangleF ub = UltBtn; bool rdy = gauge >= 100f; float ur = 27f, ucx = ub.X + ub.Width / 2f, ucy = ub.Y + ub.Height / 2f;
-		using (SolidBrush b = new SolidBrush(rdy ? Color.FromArgb((int)(200 + 50 * Math.Sin(t * 8)), 255, 200, 70) : Color.FromArgb(150, 12, 14, 28))) g.FillEllipse(b, ucx - ur, ucy - ur, ur * 2, ur * 2);
+		if (rdy) Art.Glow(g, Color.FromArgb((int)(150 + 60 * Math.Sin(t * 8)), 255, 214, 100), ucx, ucy, ur * 1.7f, ur * 1.7f); Art.Put(g, rdy ? "ult1" : "ult0", ucx - ur - 1f, ucy - ur - 1f, ur * 2 + 2f, ur * 2 + 2f, (q, w, h) => Art.Disc(q, w, h, rdy ? Color.FromArgb(245, 176, 44) : Color.FromArgb(214, 34, 40, 72)));
 		using (Pen p = new Pen(Color.FromArgb(70, 255, 255, 255), 3f)) g.DrawEllipse(p, ucx - ur + 3, ucy - ur + 3, ur * 2 - 6, ur * 2 - 6);
 		if (gauge > 1f) using (Pen p = new Pen(rdy ? Color.FromArgb(255, 250, 225) : GC[gun], 3.5f)) { p.StartCap = p.EndCap = LineCap.Round; g.DrawArc(p, ucx - ur + 3, ucy - ur + 3, ur * 2 - 6, ur * 2 - 6, -90f, 360f * Math.Min(1f, gauge / 100f)); }
 		Txt(g, rdy ? "필살!" : (int)gauge + "%", rdy ? 12f : 11f, 700, rdy ? Color.FromArgb(60, 40, 10) : Color.White, ub.X, ucy - 12, ub.Width, 24, StringAlignment.Center);

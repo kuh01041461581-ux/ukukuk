@@ -159,7 +159,7 @@ internal sealed class FreeKickGame : MiniGame
 	// ── 그리기 ──
 	private static void BallDraw(Graphics g, float cx, float cy, float r, float ra, float rb)
 	{
-		if (r < 1f) return; if (r > 3.2f && Spr.Draw(g, "ms_n_sball", cx, cy, r * 2f, r * 2f, (ra + rb) * 57.3f)) return; GraphicsState gs = g.Save();
+		if (r < 1f) return; { float[] R = Px.Ident(); Px.Turn(R, 1f, 0f, 0f, ra); Px.Turn(R, 0f, 1f, 0f, rb); if (Balls.Draw(g, "soccer", cx, cy, r, R)) return; } if (r > 3.2f && Spr.Draw(g, "ms_n_sball", cx, cy, r * 2f, r * 2f, (ra + rb) * 57.3f)) return; GraphicsState gs = g.Save();
 		using (GraphicsPath cp = new GraphicsPath()) { cp.AddEllipse(cx - r, cy - r, r * 2, r * 2); g.SetClip(cp, CombineMode.Intersect);
 			using (PathGradientBrush pb = new PathGradientBrush(cp)) { pb.CenterPoint = new PointF(cx - r * 0.3f, cy - r * 0.35f); pb.CenterColor = Color.White; pb.SurroundColors = new Color[] { Color.FromArgb(176, 184, 198) }; g.FillPath(pb, cp); }
 			if (r > 3.2f)
@@ -185,7 +185,7 @@ internal sealed class FreeKickGame : MiniGame
 	{
 		PointF b = P(x, 0f, z); float k = K(z), pxh = h * k, w = pxh * 0.3f; if (b.Y < HorY - 5f) return;
 		GraphicsState gs = g.Save(); g.TranslateTransform(b.X, b.Y); g.RotateTransform(lean);
-		using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(sh, -w * 0.9f, -pxh * 0.03f, w * 1.8f, pxh * 0.07f);
+		Art.Shade(g, 50, -w * 0.9f, -pxh * 0.03f, w * 1.8f, pxh * 0.07f);
 		using (SolidBrush lg = new SolidBrush(Color.FromArgb(232, 190, 150))) { g.FillRectangle(lg, -w * 0.42f, -pxh * 0.42f, w * 0.34f, pxh * 0.4f); g.FillRectangle(lg, w * 0.08f, -pxh * 0.42f, w * 0.34f, pxh * 0.4f); }
 		using (SolidBrush sk = new SolidBrush(Color.FromArgb(240, 245, 245, 250))) { g.FillRectangle(sk, -w * 0.42f, -pxh * 0.2f, w * 0.34f, pxh * 0.2f); g.FillRectangle(sk, w * 0.08f, -pxh * 0.2f, w * 0.34f, pxh * 0.2f); }
 		using (SolidBrush sb = new SolidBrush(shorts)) g.FillRectangle(sb, -w * 0.5f, -pxh * 0.55f, w, pxh * 0.17f);
@@ -246,7 +246,7 @@ internal sealed class FreeKickGame : MiniGame
 		{
 			float dive = kDive * (kTx - 0f); float lean = Clamp((kpx - 0f) * 6f * kDive, -70f, 70f) * (Math.Abs(kTx) > 0.5f ? 1f : 0.3f);
 			float kz = dist - 0.2f, kk = K(kz), ksc = 1.7f * kk / 240f; PointF kb = P(kpx, 0f, kz); float jy = Math.Max(0f, kpy - 0.95f);
-			using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(sh, kb.X - 0.45f * kk, kb.Y - 0.03f * kk, 0.9f * kk, 0.1f * kk);
+			Art.Shade(g, 50, kb.X - 0.45f * kk, kb.Y - 0.03f * kk, 0.9f * kk, 0.1f * kk);
 			bool central = Math.Abs(kTx) < 0.7f; float dir = kTx < 0f ? -1f : 1f; string fn; bool flipK = false; bool horiz = false;
 			if (kDive < 0.08f) fn = kpy > 1.3f ? "ms_gk1" : "ms_gk0";
 			else if (central) fn = kDive < 0.5f ? "ms_gk1" : "ms_gk6";
@@ -259,8 +259,9 @@ internal sealed class FreeKickGame : MiniGame
 			}
 			else Person(g, kpx, kz, 1.85f, Color.FromArgb(246, 200, 40), Color.FromArgb(30, 30, 40), 0f, kDive > 0f ? 1f : 0.5f, true);
 		}
-		float zg = dist; using (Pen fp = new Pen(Color.FromArgb(250, 250, 250), Math.Max(3f, K(zg) * 0.13f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-		{ PointF l0 = P(-GW, 0f, zg), l1 = P(-GW, GH, zg), r1 = P(GW, GH, zg), r0 = P(GW, 0f, zg); g.DrawLines(fp, new PointF[] { l0, l1, r1, r0 }); }
+		float zg = dist; { float pw = Math.Max(3.4f, K(zg) * 0.13f); PointF l0 = P(-GW, 0f, zg), l1 = P(-GW, GH, zg), r1 = P(GW, GH, zg), r0 = P(GW, 0f, zg); PointF[] fr = { l0, l1, r1, r0 };   // 둥근 쇠기둥: 어두운 테 → 흰 몸 → 가는 빛
+			using (Pen fp = new Pen(Color.FromArgb(200, 74, 84, 112), pw + 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) g.DrawLines(fp, fr); using (Pen fp = new Pen(Color.FromArgb(218, 224, 236), pw) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) g.DrawLines(fp, fr);
+			using (Pen fp = new Pen(Color.White, pw * 0.42f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) { float o = pw * 0.18f; g.DrawLines(fp, new[] { new PointF(l0.X - o, l0.Y), new PointF(l1.X - o, l1.Y - o), new PointF(r1.X - o, r1.Y - o), new PointF(r0.X - o, r0.Y) }); } }
 		if (wallN > 0)
 		{
 			float jmp = (wallJ > 0f && st == 3 && flyT > 0.12f && flyT < 0.75f) ? (float)Math.Sin((flyT - 0.12f) / 0.63f * Math.PI) * 0.55f : 0f;
@@ -268,31 +269,31 @@ internal sealed class FreeKickGame : MiniGame
 			{
 				float wx = WallX + (i - (wallN - 1) / 2f) * 0.52f; PointF fb = P(wx, jmp, wz); PointF fg0 = P(wx, 0f, wz); float wk = K(wz), wsc = 1.75f * wk / 220f;
 				string wn = jmp > 0.3f ? "ms_wl2" : (jmp > 0.02f ? "ms_wl1" : "ms_wl0");
-				using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(sh, fg0.X - 0.4f * wk, fg0.Y - 0.03f * wk, 0.8f * wk, 0.1f * wk);
+				Art.Shade(g, 50, fg0.X - 0.4f * wk, fg0.Y - 0.03f * wk, 0.8f * wk, 0.1f * wk);
 				if (!Spr.Frame(g, wn, fb.X, fb.Y, wsc, 0f, false)) Person(g, wx, wz, 1.85f, Color.FromArgb(220, 60, 70), Color.FromArgb(240, 240, 245), 0f, 0f, false);
 			}
 			if (jmp > 0f) { }
 		}
 		// 예상 경로 (점선)
 		if (st <= 1) { if (Math.Abs(pvAx - aimX) > 0.03f || Math.Abs(pvAy - aimY) > 0.03f || pvSp != SpinAcc || pvD != dist + cyk || pvK != kx) { pvAx = aimX; pvAy = aimY; pvSp = SpinAcc; pvD = dist + cyk; pvK = kx; prev.Clear(); float fx, fy; Sim(aimX, aimY, 1f, prev, out fx, out fy); }
-			for (int i = 0; i < prev.Count; i++) { float[] q = prev[i]; PointF pp = P(q[0], q[1], q[2]); float rr = Math.Max(1.4f, K(q[2]) * 0.05f); using (SolidBrush b = new SolidBrush(Color.FromArgb(Math.Min(230, 90 + i * 6), 255, 240, 140))) g.FillEllipse(b, pp.X - rr, pp.Y - rr, rr * 2, rr * 2); }
-			PointF aim = P(aimX, aimY, dist); float ar = Math.Max(8f, K(dist) * 0.32f); using (Pen ap = new Pen(Color.FromArgb(235, 255, 240, 120), 2f)) { g.DrawEllipse(ap, aim.X - ar, aim.Y - ar, ar * 2, ar * 2); g.DrawLine(ap, aim.X - ar - 5, aim.Y, aim.X + ar + 5, aim.Y); g.DrawLine(ap, aim.X, aim.Y - ar - 5, aim.X, aim.Y + ar + 5); }
+			{ List<PointF> pv = new List<PointF>(); foreach (float[] q in prev) pv.Add(P(q[0], q[1], q[2])); Art.Trail(g, pv, 13f, (float)(tm * 1.8), Color.FromArgb(255, 226, 110), 4.6f, 2.2f, 220, 235); }
+			PointF aim = P(aimX, aimY, dist); float ar = Math.Max(8f, K(dist) * 0.32f) * 1.55f; Art.Put(g, "sight", aim.X - ar, aim.Y - ar, ar * 2f, ar * 2f, (q, w, h) => Art.Sight(q, w, h, Color.FromArgb(255, 240, 120)), 0f, 1f, false, 40f, 40f);
 		}
 		// 공
 		{ PointF bp = P(bx, by, bz), sp = P(bx, 0f, bz); float k = K(bz), r = Math.Max(3f, BR * k * 1.15f);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, sp.X - r, sp.Y - r * 0.3f, r * 2, r * 0.6f);
+		Art.Shade(g, 70, sp.X - r, sp.Y - r * 0.3f, r * 2, r * 0.6f);
 		if (st == 3) for (int i = 1; i <= 4; i++) { float bz2 = bz - vz * 0.012f * i, bx2 = bx - vx * 0.012f * i, by2 = by - vy * 0.012f * i; PointF tp = P(bx2, Math.Max(BR, by2), bz2); float tr = Math.Max(2f, BR * K(bz2) * 1.1f); using (SolidBrush b = new SolidBrush(Color.FromArgb(40 - i * 8, 255, 255, 255))) g.FillEllipse(b, tp.X - tr, tp.Y - tr, tr * 2, tr * 2); }
 		BallDraw(g, bp.X, bp.Y, r, rotA, rotB); }
 		// 차는 마룡이
 		{ float kk = st == 2 ? Clamp(kickT / 0.3f, 0f, 1f) : (st >= 3 ? 1f : 0f); float mx0 = 70f + kk * 40f;
 			string kf = st == 2 ? (kk < 0.25f ? "ms_kk1" : (kk < 0.5f ? "ms_kk2" : (kk < 0.78f ? "ms_kk3" : "ms_kk4"))) : (st >= 3 ? (flyT < 0.18f ? "ms_kk5" : (scored ? "ms_kk7" : "ms_kk6")) : "ms_kk0");
 			float bob = st < 2 ? (float)Math.Sin(tm * 3) * 1.5f : 0f;
-			using (SolidBrush shb = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(shb, mx0 - 34f, 502f, 68f, 12f);
+			Art.Shade(g, 60, mx0 - 34f, 502f, 68f, 12f);
 			if (!Spr.Frame(g, kf, mx0, 510f + bob * 0.4f, 0.47f, 0f, false)) DrawSpr(g, st == 2 ? (kk < 0.5f ? "n_ks2" : "n_ks3") : (st >= 3 ? (scored ? "n_ks4" : "n_ks3") : "n_ks1"), mx0, 508f, 100f, 0f); }
 		// HUD
 		Txt(g, "거리 " + (int)Math.Round(dist) + "m" + (wallN > 0 ? " · 벽 " + wallN + "명" : "") + (keeperOn ? " · 골키퍼" : " · 빈 골대"), 10.5f, 2, Color.FromArgb(235, 255, 255, 255), 0, 40, W, 18, StringAlignment.Center);
 		if (st <= 1 && msg.Length == 0) { }
-		if (st == 0) { using (GraphicsPath hp0 = Gfx.Round(new RectangleF(40f, 108f, W - 80f, 24f), 12)) using (SolidBrush hb = new SolidBrush(Color.FromArgb(150, 8, 20, 50))) g.FillPath(hb, hp0); Txt(g, goals == 0 ? "조준 · 공 맞출 곳 고르기 → 클릭해서 파워 → 정확도!" : "공 맞출 곳을 고르고 클릭해요", 12f, 2, Color.White, 40, 108, W - 80, 24, StringAlignment.Center); }
+		if (st == 0) { Art.Panel(g, 40f, 108f, W - 80f, 24f, 12, Color.FromArgb(150, 8, 20, 50)); Txt(g, goals == 0 ? "조준 · 공 맞출 곳 고르기 → 클릭해서 파워 → 정확도!" : "공 맞출 곳을 고르고 클릭해요", 12f, 2, Color.White, 40, 108, W - 80, 24, StringAlignment.Center); }
 		if (st <= 2)
 		{
 			// ① 공 맞출 곳 (좌우 = 감기는 정도, 위아래 = 띄우기)
@@ -304,24 +305,22 @@ internal sealed class FreeKickGame : MiniGame
 			using (Pen cp = new Pen(Color.FromArgb(pick ? 230 : 120, 255, 240, 140), 2f)) g.DrawEllipse(cp, bcx - 36f, bcy - 36f, 72f, 72f);
 			string curl = Math.Abs(cxk) < 0.12f ? "직선" : (cxk > 0f ? "왼쪽으로 " : "오른쪽으로 ") + (int)Math.Round(Math.Abs(cxk) * 100f) + "% 감김";
 			string lof = Math.Abs(cyk) < 0.12f ? "보통 높이" : (cyk > 0f ? "띄워 차기 (느리고 높게)" : "낮고 빠르게");
-			using (GraphicsPath tp2 = Gfx.Round(new RectangleF(96f, 545f, 296f, pick ? 50f : 36f), 10)) using (SolidBrush tb2 = new SolidBrush(Color.FromArgb(140, 8, 14, 30))) g.FillPath(tb2, tp2);
+			Art.Panel(g, 96f, 545f, 296f, pick ? 50f : 36f, 10, Color.FromArgb(140, 8, 14, 30));
 			Txt(g, "공 맞출 곳", 9.5f, 1, Color.FromArgb(220, 255, 255, 255), 100f, 548f, 120f, 14f, StringAlignment.Near);
 			Txt(g, curl + " · " + lof, 10.5f, 2, Color.FromArgb(255, 255, 240, 150), 100f, 563f, 290f, 16f, StringAlignment.Near);
 			if (pick) Txt(g, "공을 눌러 정해요 (오른쪽을 차면 왼쪽으로 휘어요)", 8.5f, 0, Color.FromArgb(235, 255, 255, 255), 100f, 579f, 290f, 14f, StringAlignment.Near);
 			// ② 파워 → ③ 정확도 게이지
-			RectangleF gr = new RectangleF(110f, 524f, 260f, 18f); using (GraphicsPath gp = Gfx.Round(gr, 9)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 8, 14, 30))) g.FillPath(b, gp);
+			RectangleF gr = new RectangleF(110f, 525f, 260f, 15f);
 			if (!accPh)
 			{
-				float pv2 = st == 2 ? lockedPower : power; if (st >= 1) using (GraphicsPath gp = Gfx.Round(new RectangleF(gr.X, gr.Y, Math.Max(18f, gr.Width * pv2), gr.Height), 9)) using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 255 - (int)(120 * pv2), 214 - (int)(90 * pv2), 90))) g.FillPath(b, gp);
-				using (SolidBrush b = new SolidBrush(Color.White)) g.FillRectangle(b, gr.X + gr.Width * pv2 - 2.5f, gr.Y - 4, 5f, gr.Height + 8);
+				float pv2 = st == 2 ? lockedPower : power; Art.Gauge(g, gr.X, gr.Y, gr.Width, gr.Height, pv2, Color.FromArgb(255, 224, 100), Color.FromArgb(255, 96, 70), false, 0f, 0f, st >= 1, true);
 				Txt(g, "약", 8.5f, 1, Color.FromArgb(200, 255, 255, 255), gr.X, gr.Y - 15, 30, 14, StringAlignment.Near); Txt(g, "세게 (빠르지만 빗나가기 쉬워요)", 8.5f, 1, Color.FromArgb(200, 255, 255, 255), gr.Right - 160, gr.Y - 15, 160, 14, StringAlignment.Far);
 				if (st == 1) Hint(g, "원하는 세기에서 클릭!", 62 + 11.0, 12f, true, 1f);
 			}
 			else
 			{
-				float gz = Math.Max(0.07f, 0.22f - goals * 0.008f); float zw0 = gr.Width * gz;
-				using (SolidBrush zb = new SolidBrush(Color.FromArgb(210, 110, 230, 150))) g.FillRectangle(zb, gr.X + gr.Width * 0.5f - zw0, gr.Y + 2, zw0 * 2f, gr.Height - 4);
-				using (SolidBrush b = new SolidBrush(Color.White)) g.FillRectangle(b, gr.X + gr.Width * accM - 2.5f, gr.Y - 4, 5f, gr.Height + 8);
+				float gz = Math.Max(0.07f, 0.22f - goals * 0.008f);
+				Art.Gauge(g, gr.X, gr.Y, gr.Width, gr.Height, accM, Color.White, Color.White, false, 0.5f - gz, 0.5f + gz, false, true);
 				Hint(g, "정확도: 가운데 초록 칸에서 클릭!", 62 + 11.0, 12f, true, 1f);
 				Txt(g, "파워 " + (int)Math.Round(lockedPower * 100f) + "%", 8.5f, 1, Color.FromArgb(200, 255, 255, 255), gr.X, gr.Y - 15, 90, 14, StringAlignment.Near);
 			}

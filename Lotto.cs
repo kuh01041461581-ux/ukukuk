@@ -156,7 +156,7 @@ internal sealed class LottoForm : Form
 
 	private void Step(float dt)
 	{
-		if (resT >= 0f) resT += dt; if (copiedT > 0f) copiedT -= dt; tAir += dt; if (panel != 0) panelT += dt; float lim = MR - BR - 1f; bool room = pipe.Count == 0 || pipe[pipe.Count - 1].S > 150f, suck = running && pull == null && pullCd <= 0f && room && drawn.Count + pipe.Count < 7; float reach = suck ? 30f + wait * 46f : 0f; float nfac = (float)Math.Sqrt(0.016f / Math.Max(0.002f, dt)); float stir = running ? 1f : 0.32f;
+		if (resT >= 0f) resT += dt; if (copiedT > 0f) copiedT -= dt; tAir += dt; if (panel != 0) panelT += dt; float lim = MR - BR - 1f; bool room = pipe.Count == 0 || pipe[pipe.Count - 1].S > 150f, suck = running && pull == null && pullCd <= 0f && room && drawn.Count + pipe.Count < 7; float reach = suck ? 46f + wait * 190f : 0f; float nfac = (float)Math.Sqrt(0.016f / Math.Max(0.002f, dt)); float stir = running ? 1f : 0.32f;
 		for (int i = 0; i < pool.Count; i++)
 		{
 			Ball b = pool[i]; if (b == pull) continue;
@@ -164,7 +164,7 @@ internal sealed class LottoForm : Form
 			float fy = (b.Y + lim * 0.1f) / (lim * 1.1f); if (fy < 0) fy = 0; if (fy > 1) fy = 1;   // 아래쪽일수록 바람이 세요
 			b.Vy -= (900f + (float)rnd.NextDouble() * 1300f) * dt * stir * fy;
 			b.Vx += ((float)(rnd.NextDouble() - 0.5) * 900f * nfac - b.Z * 5f * stir) * dt * stir; b.Vz += ((float)(rnd.NextDouble() - 0.5) * 900f * nfac + b.X * 5f * stir) * dt * stir;
-			if (suck) { float qx = -b.X, qy = -lim - b.Y, qz = -b.Z, ql = (float)Math.Sqrt(qx * qx + qy * qy + qz * qz), qa = Math.Max(0f, 1f - ql / (80f + reach)) * 2600f * dt / Math.Max(1f, ql); b.Vx += qx * qa; b.Vy += qy * qa; b.Vz += qz * qa; }   // 흡입구가 가까운 공을 끌어당겨요
+			if (suck) { float qx = -b.X, qy = -lim - b.Y, qz = -b.Z, ql = (float)Math.Sqrt(qx * qx + qy * qy + qz * qz), qa = Math.Max(0f, 1f - ql / (90f + reach)) * 4200f * dt / Math.Max(1f, ql); b.Vx += qx * qa; b.Vy += qy * qa; b.Vz += qz * qa; }   // 흡입구가 가까운 공을 끌어당겨요
 			float sp = (float)Math.Sqrt(b.Vx * b.Vx + b.Vy * b.Vy + b.Vz * b.Vz), mx = running ? 520f : 250f; if (sp > mx) { float k = mx / sp; b.Vx *= k; b.Vy *= k; b.Vz *= k; }
 			b.X += b.Vx * dt; b.Y += b.Vy * dt; b.Z += b.Vz * dt;
 			{ float wx = (b.Vy * b.Kz - b.Vz * b.Ky) * 0.012f, wy = (b.Vz * b.Kx - b.Vx * b.Kz) * 0.012f, wz = (b.Vx * b.Ky - b.Vy * b.Kx) * 0.012f; Spin(b.R, wx, wy, wz, dt); if (++b.Cnt % 40 == 0) Ortho(b.R); }
@@ -462,7 +462,7 @@ internal sealed class LottoForm : Form
 		float t = resT - 0.8f; float fade = Math.Min(1f, t / 0.25f); RectangleF rc = ResCard;
 		using (SolidBrush dim = new SolidBrush(Color.FromArgb((int)(fade * (Theme.Dark ? 200 : 170)), 12, 14, 28))) g.FillRectangle(dim, 0, 0, 420, 620);
 		float cy = rc.Y + (1f - Pop(Math.Min(1f, t / 0.4f))) * 30f, oy = cy - rc.Y; RectangleF card = new RectangleF(rc.X, cy, rc.Width, rc.Height); Card(g, card, fade); if (fade < 1f) return;
-		FUi.Text(g, five ? "🎉 다섯 게임 번호" : "🎉 당첨 번호", FUi.F(five ? 19f : 22f, 1), Theme.Ink, new RectangleF(card.X, card.Y + (five ? 14 : 18), card.Width, 40), StringAlignment.Center, StringAlignment.Center, false);
+		FUi.Text(g, five ? "★ 다섯 게임 번호 ★" : "★ 당첨 번호 ★", FUi.F(five ? 19f : 22f, 1), Theme.Ink, new RectangleF(card.X, card.Y + (five ? 14 : 18), card.Width, 40), StringAlignment.Center, StringAlignment.Center, false);
 		FUi.Text(g, five ? "A는 추첨기에서 나온 번호, B~E는 같은 난수로 섞은 번호" : "이번 추첨 결과 (재미용)", FUi.F(9f, 0), Theme.Muted, new RectangleF(card.X + 10, card.Y + (five ? 50 : 56), card.Width - 20, 20), StringAlignment.Center, StringAlignment.Center, false);
 		using (Pen p = new Pen(Color.FromArgb(120, Theme.Line), 1f)) g.DrawLine(p, card.X + 30, card.Y + (five ? 78 : 86), card.Right - 30, card.Y + (five ? 78 : 86));
 		List<int> main = Main();
@@ -472,7 +472,7 @@ internal sealed class LottoForm : Form
 			{
 				float ry = card.Y + 112f + k * 68f, t0 = t - 0.15f - k * 0.28f; if (t0 <= 0f) break; using (GraphicsPath gp = Gfx.Round(new RectangleF(card.X + 18, ry - 28, card.Width - 36, 56), 14)) using (SolidBrush b = new SolidBrush(k == 0 ? Theme.AccentSoft : Theme.Raised)) g.FillPath(b, gp);
 				FUi.Text(g, ((char)('A' + k)).ToString(), FUi.F(14f, 1), Theme.Accent, new RectangleF(card.X + 26, ry - 16, 30, 32), StringAlignment.Center, StringAlignment.Center, false);
-				for (int i = 0; i < 6; i++) { int n = k == 0 ? main[i] : extra[k - 1][i]; float u = Pop((t0 - i * 0.05f) / 0.35f); if (u <= 0f) continue; DrawBall3(g, card.X + 82f + i * 50f, ry, 20f * u, n, Facing((t0 - i * 0.05f) / 0.5f), 0.6f); if (keep.Contains(n)) Pin(g, card.X + 82f + i * 50f, ry + 22f); }
+				for (int i = 0; i < 6; i++) { int n = k == 0 ? main[i] : extra[k - 1][i]; float u = Pop((t0 - i * 0.05f) / 0.35f); if (u <= 0f) continue; DrawBall3(g, card.X + 80f + i * 48.5f, ry, 20f * u, n, Facing((t0 - i * 0.05f) / 0.5f), 0.6f); if (keep.Contains(n)) Pin(g, card.X + 80f + i * 48.5f, ry + 22f); }
 			}
 		}
 		else
@@ -545,7 +545,7 @@ internal sealed class LottoForm : Form
 		}
 		g.ResetTransform(); Lay(g, layPipe); g.ScaleTransform(sc, sc);
 		// 결과 트레이
-		FUi.Text(g, finished ? "이번 번호" : (keep.Count > 0 && drawn.Count == keep.Count && !running ? "꼭 넣을 번호" : "뽑힌 번호"), FUi.F(10f, 1), Theme.Sub, new RectangleF(66, 412, 160, 17), StringAlignment.Near, StringAlignment.Center, false); if (ban.Count > 0) FUi.Text(g, "뺀 번호 " + ban.Count + "개", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(200, 412, 190, 17), StringAlignment.Far, StringAlignment.Center, false);
+		FUi.Text(g, finished ? "이번 번호" : (keep.Count > 0 && drawn.Count == keep.Count && !running ? "꼭 넣을 번호" : "뽑힌 번호"), FUi.F(10f, 1), Theme.Sub, new RectangleF(66, 412, 160, 17), StringAlignment.Near, StringAlignment.Center, false); if (ban.Count > 0) FUi.Text(g, "뺀 번호 " + ban.Count + "개", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(200, 412, 166, 17), StringAlignment.Far, StringAlignment.Center, false);
 		List<int> main = finished ? Main() : drawn.GetRange(0, Math.Min(6, drawn.Count));
 		for (int i = 0; i < main.Count; i++) { DrawBall(g, SlotX(i), SLOTY, 21f, main[i], 0.6f); if (keep.Contains(main[i])) Pin(g, SlotX(i), SLOTY + 28f); }
 		FUi.Text(g, "+", FUi.F(16f, 1), Theme.Muted, new RectangleF(325, SLOTY - 16, 24, 32), StringAlignment.Center, StringAlignment.Center, false);

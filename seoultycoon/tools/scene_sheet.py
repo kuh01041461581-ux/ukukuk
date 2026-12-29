@@ -102,7 +102,7 @@ def sauna(dot=5.6, x=178, tops=(2, 545)):
         for j, row in enumerate(rows):
             for i, c in enumerate(row):
                 if c != '.': r[w][y0 + j, x0 + i] = INK[w][c]
-    return r
+    t = np.asarray(Image.open(MS.root + '/assets/pixel/ending/e9_f_towel.png').convert('RGBA')); m = t[..., 3] > 127; r[1][m] = t[m, :3]; return r      # 여자 시장의 수건은 ending_draw.towel 이 다시 그린 조각
 def scene(k):
     if k == 9: return sauna()
     m, f, i, x, w, fn = SCENE[k]; return [fn(strip(s, i, x, w)) if s else None for s in (m, f)]

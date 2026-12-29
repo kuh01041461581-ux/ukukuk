@@ -1,6 +1,7 @@
 """지피티 없이 코드로 그린 결말 그림. 결과는 assets/pixel/ending/*.png(도트 하나 = 화소 하나)이고 앱에는 tools/scene_sheet.py 가 넣는다
 e_9 백수    배산체육공원 벤치에서 하품하는 시장(초록 추리닝, 구인 신문, 비둘기)          e_10 과로사  제단(영정 사진은 scene_sheet.py photo 가 채운다)
 e_11 구속   쇠창살 앞의 수갑          e_12 파면   현수막을 든 시민들          e_4 테마파크 사장  마룡이와 악수          e_5 환경부 장관  만경강에서 묘목을 든 시장
+e9_f_towel  찜질방(지피티 장면)의 여자 시장이 두른 목욕 수건 조각
 시장의 얼굴과 몸은 앞서 만든 장면(tools/scene_sheet.py 의 도트)에서 오려 쓰므로 다른 결말과 같은 사람이다. 배경·옷·소품은 전부 여기서 그린다
 python3 tools/ending_draw.py [이름 …]     그림을 새로 그린다(이름을 안 주면 전부. 시민 얼굴을 줄이는 e_12 만 10초쯤 걸린다)
 python3 tools/ending_draw.py preview 파일   그려 둔 그림을 한 장에 모아 본다"""
@@ -250,12 +251,23 @@ def cuffs():
     def steel(): [ring(c, *p) for p in PAIR]; return [lock(c, x, y, R, h) for x, y, R, w, h in PAIR]
     base = c.i.copy(); a, b = steel(); m = c.i != base; c.i = base; k = c.k; o = np.zeros_like(m); o[3 * k:, 2 * k:] = m[:-3 * k, :-2 * k]; dark = {v: c.c(tuple(int(z * .42) for z in c.pal[v])) for v in np.unique(c.i[o])}; c.i[o] = np.vectorize(dark.get)(c.i[o])                          # 창살에 지는 그림자
     th = np.arctan2(b[1] - a[1], b[0] - a[0]); q = lambda f: (a[0] + (b[0] - a[0]) * f + np.sin(th) * .3, a[1] + (b[1] - a[1]) * f - np.cos(th) * .3); link(c, *q(.20), 5.6, 4.0, th, 1.7); link(c, *q(.80), 5.6, 4.0, th, 1.7); s, e = q(.34), q(.66); c.fill(c.line([s, e], 3.3), ST[1]); c.fill(c.line([s, e], 2.0), ST[4]); c.fill(c.line([(s[0] - .4, s[1] - .4), (e[0] - .4, e[1] - .4)], .8), ST[6]); steel(); return c.out()
+# ── e9 찜질방: 여자 시장이 두른 목욕 수건(지피티 장면 위에 얹는 조각. scene_sheet.sauna 가 얹는다) ──
+BATH = HS('b9a8c6 cfc0d6 e2d4e2 f0e2ea faeaec fff4f4')
+def towel():
+    """가슴께를 가리는 수건을 조금 더 넓고 볼륨 있게 다시 그린다. 윗단은 곧게, 빛은 왼쪽 위에서. 살은 건드리지 않는다 → RGBA(수건 자리만 불투명)"""
+    c = Cv(196, 86); M = 96.0; top = [(66.4, 76.8), (67.6, 75.0), (69.6, 73.7), (72.5, 72.9), (76, 72.4), (81, 72.1), (88, 72.0), (96, 72.0)]; top += [(2 * M - x, y) for x, y in top[-2::-1]]; side = [(127.2, 79.2), (127.7, 82.5), (127.7, 86.5)]
+    body = c.poly(top + side + [(2 * M - x, y) for x, y in side[::-1]]); d = c.Y - np.interp(c.X, [p[0] for p in top], [p[1] for p in top]); u = np.abs(c.X - M); L = np.array((-.42, -.60, .68)); L /= np.linalg.norm(L); l = np.full(c.X.shape, .60)
+    for s in (-1, 1): nx, ny = (c.X - M - s * 14.6) / 14.2, (c.Y - 81.5) / 11.5; q = nx * nx + ny * ny; l = np.where(q < 1, np.maximum(l, .46 + .50 * np.clip(nx * L[0] + ny * L[1] + np.sqrt(np.clip(1 - q, 0, 1)) * L[2], 0, 1)), l)
+    l -= .15 * np.clip(1 - u / 2.4, 0, 1) * np.clip((c.Y - 75.5) / 3, 0, 1); l -= .20 * np.clip((u - 26.5) / 5, 0, 1); l += (c.noise(1.1, 5) - .5) * .07; c.fill(body, BATH, np.clip(l, 0, .999))                      # 가운데 접힌 골, 옆으로 돌아가는 그늘
+    c.fill(body & (d < 2.2), BATH[5]); c.fill(body & (d < 2.2) & (u > 25.5), BATH[4]); c.fill(body & (d >= 2.2) & (d < 3.0), BATH[2]); c.fill(body & (d >= 2.2) & (d < 3.0) & (u > 24), BATH[1])                              # 말아 넣은 윗단과 그 아래 그늘
+    for p, w, k in (([(113.6, 72.2), (116.4, 77.5), (118.6, 86.5)], 1.0, 1), ([(112.5, 72.6), (115.3, 77.7), (117.5, 86.5)], 1.0, 5), ([(67, 80.5), (72, 82.6), (78.5, 83.6)], .8, 2), ([(105, 85.6), (111, 84.6), (116, 84.9)], .8, 2)): c.fill(c.line(p, w) & body & (d >= 3.0 if k != 1 else d > .6), BATH[k])      # 여민 자락과 주름
+    a, m = layer(c); return np.dstack([a, m.astype(np.uint8) * 255])
 def both(back, fn): bg = back(); return {'m': fn(0, bg), 'f': fn(1, bg)}
-ALL = {'e_9': lambda: both(bench, idle), 'e_10': lambda: {'': altar()}, 'e_11': lambda: {'': cuffs()}, 'e_12': lambda: {'': rally()}, 'e_4': lambda: both(funpark, boss), 'e_5': lambda: both(river, minister)}
+ALL = {'e_9': lambda: both(bench, idle), 'e_10': lambda: {'': altar()}, 'e_11': lambda: {'': cuffs()}, 'e_12': lambda: {'': rally()}, 'e_4': lambda: both(funpark, boss), 'e_5': lambda: both(river, minister), 'e9': lambda: {'f_towel': towel()}}
 def main(names):
     os.makedirs(OUT, exist_ok=True)
     for n in names or ALL:
-        for k, a in ALL[n]().items(): Image.fromarray(a).save(f'{OUT}/{n}{"_" + k if k else ""}.png', optimize=True); print(n + ('_' + k if k else ''), a.shape[1::-1], '색', len(np.unique(a.reshape(-1, 3), axis=0)))
+        for k, a in ALL[n]().items(): Image.fromarray(a).save(f'{OUT}/{n}{"_" + k if k else ""}.png', optimize=True); print(n + ('_' + k if k else ''), a.shape[1::-1], '색', len(np.unique(a.reshape(-1, a.shape[-1]), axis=0)))
 def preview(out):
     z = 4; W = Image.new('RGB', (112 * z * 4 + 36, 90 * z * 3 + 28), (40, 40, 60)); L = ('e_4_m', 'e_4_f', 'e_5_m', 'e_5_f', 'e_9_m', 'e_9_f', 'e_12', '', 'e_10', 'e_11')
     for i, n in enumerate(L):

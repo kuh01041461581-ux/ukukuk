@@ -20,7 +20,7 @@ internal partial class FortuneForm
 	}
 	private float SecHead(Graphics g, float y, string t, string sub)
 	{
-		FUi.Text(g, t, FUi.F(11f, 1), PRed, new RectangleF(26, y, 250, 22), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, t, FUi.F(11f, 1), PTx, new RectangleF(26, y, 250, 22), StringAlignment.Near, StringAlignment.Center, false);
 		if (sub != null) FUi.Text(g, sub, FUi.F(8.5f, 0), PMut, new RectangleF(200, y, 196, 22), StringAlignment.Far, StringAlignment.Center, false);
 		return y + 26f;
 	}
@@ -28,7 +28,7 @@ internal partial class FortuneForm
 	{
 		float bh = Est(body, 9f, 352f), h = 28f + bh + 10f; if (!exporting && (y + h < 136f + ySc - 4f || y > 740f + ySc + 4f)) return y + h + 6f;
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(24, y, 372, h), 10)) { using (SolidBrush b = new SolidBrush(hi ? PSoft : PCard)) g.FillPath(b, gp); if (hi) using (Pen p = new Pen(PRed, 1.2f)) g.DrawPath(p, gp); }
-		FUi.Text(g, title, FUi.F(9.5f, 1), hi ? PRed : PInk, new RectangleF(34, y + 4, 250, 20), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, title, FUi.F(9.5f, 1), hi ? PTx : PInk, new RectangleF(34, y + 4, 250, 20), StringAlignment.Near, StringAlignment.Center, false);
 		if (tag != null) FUi.Text(g, tag, FUi.F(8.5f, 1), PSub, new RectangleF(250, y + 4, 138, 20), StringAlignment.Far, StringAlignment.Center, false);
 		FUi.Text(g, body, FUi.F(9f, 0), PInk, new RectangleF(34, y + 26, 352, bh + 4), StringAlignment.Near, StringAlignment.Near, true);
 		return y + h + 6f;
@@ -223,68 +223,6 @@ internal partial class FortuneForm
 	}
 
 
-	// ── 궁합 상세 ──
-	private static readonly string[] MLvTx = {
-		"서로 다른 점이 눈에 띄는 사이예요. 같은 상황도 다르게 받아들이니 오해가 생기기 쉽지만, 그만큼 서로에게 배울 점이 많아요. 결론을 서두르기보다 이유를 먼저 묻는 습관이 관계를 지켜 줘요.",
-		"노력이 필요한 사이예요. 처음엔 어긋나는 부분이 보여도 규칙을 정해 두면 훨씬 편해져요. 연락 빈도, 돈 쓰는 방식, 쉬는 방법처럼 자주 부딪히는 주제를 미리 맞춰 보세요.",
-		"무난하고 안정적인 사이예요. 큰 파도는 없지만 그래서 오래갈 수 있어요. 익숙함에 감사를 잊지 않고 가끔 새로운 경험을 함께 하면 더 단단해져요.",
-		"서로를 편안하게 해 주는 좋은 사이예요. 함께 있을 때 힘이 나고 상대가 곁에 있다는 사실만으로 든든해요. 고마움을 말로 자주 표현하면 더 좋아져요.",
-		"서로의 운을 끌어올리는 아주 좋은 사이예요. 같이 계획을 세우고 도전하면 혼자일 때보다 훨씬 잘 풀려요. 다만 너무 잘 맞는다고 대화를 줄이지는 마세요.",
-		"기운이 찰떡처럼 맞는 천생연분이에요. 말하지 않아도 통하는 순간이 많아요. 이 좋은 흐름을 오래 지키려면 사소한 약속과 배려를 꾸준히 이어가세요." };
-	private static readonly string[] MStemTx = {
-		"일간끼리 합이 되는 관계예요. 서로에게 자연스럽게 끌리고, 한쪽이 약해질 때 다른 쪽이 감싸 주는 인연이에요.",
-		"상대가 나를 생해 주는 관계예요. 상대 곁에서 내가 안정과 힘을 얻어요. 받는 만큼 고마움을 표현하면 균형이 맞아요.",
-		"내가 상대를 생해 주는 관계예요. 내가 챙기고 베푸는 역할이 되기 쉬워요. 지치지 않게 나도 도움을 요청하세요.",
-		"일간이 같은 오행이라 닮은 점이 많고 편해요. 하지만 고집이 부딪히면 양보가 없을 수 있어서 한 박자 쉬어 가세요.",
-		"내가 상대를 이끄는 관계예요. 주도권이 내게 있다 보니 밀어붙이기 쉬워요. 결정 전에 상대 의견을 먼저 물어보세요.",
-		"상대가 나를 이끄는 관계예요. 긴장감이 있지만 성장시켜 주는 인연이기도 해요. 눌린다고 느끼면 솔직하게 말해요.",
-		"일간이 충을 이루어 성향이 정반대예요. 처음엔 신선하지만 갈수록 차이가 크게 느껴져요. 서로 다름을 틀림으로 보지 않는 것이 핵심이에요." };
-	private static readonly string[] MBranchTx = {
-		"배우자궁(일지)이 특별히 부딪히지도 끌리지도 않아요. 감정의 기복이 적은 대신 관계를 가꾸려는 노력이 필요해요.",
-		"일지가 육합이에요. 마음 깊은 곳에서 통하고 정이 두터워지는 최고의 배우자궁 조합이에요.",
-		"일지가 충이에요. 사소한 일로 크게 다툴 수 있으니 감정이 올라올 때는 잠시 자리를 피했다가 다시 이야기하세요.",
-		"일지가 해예요. 말 못한 서운함이 쌓이기 쉬워요. 작은 불만도 그날 풀면 문제가 되지 않아요.",
-		"일지가 삼합이에요. 함께 목표를 세우면 시너지가 커지는 조합이에요. 같은 일을 같이 하면 더 가까워져요.",
-		"일지가 같아요. 속마음과 생활 패턴이 닮아 편안해요. 다만 단점도 닮아서 서로 지적할 때는 부드럽게 해요.",
-		"일지가 원진이에요. 좋아하면서도 까닭 없이 서운해지는 순간이 있어요. 짐작하지 말고 '지금 어떤 마음이야?' 하고 물어보면 금세 풀려요." };
-	private static readonly string[] MAnimalTx = {
-		"띠 궁합은 평범해요. 특별한 도움도 방해도 없으니 서로의 노력이 결과를 결정해요.",
-		"띠가 육합이에요. 가족·친구 모임에서도 잘 어울리는 찰떡 띠예요.",
-		"띠가 충이에요. 정반대 성향이 끌림이 되기도 하고 갈등이 되기도 해요. 취향 차이를 즐기는 쪽으로 풀어 보세요.",
-		"띠가 해예요. 오해가 쌓이기 쉬우니 확인 질문을 아끼지 마세요.",
-		"띠가 삼합이에요. 주변 사람들과 함께할 때 더 빛나는 사이예요.",
-		"같은 띠예요. 통하는 부분이 많고 서로의 마음을 쉽게 알아요.",
-		"띠가 원진이에요. 가까울수록 작은 말에 마음이 상하기 쉬워요. 가끔은 각자의 시간을 가지면 오히려 더 가까워져요." };
-	private static readonly string[] MDate = { "산책·자연 속 데이트가 잘 맞아요 (목).", "밝고 활기찬 곳, 공연·맛집 데이트가 좋아요 (화).", "집이나 카페에서 편안하게 시간을 보내는 데이트가 좋아요 (토).", "전시·영화처럼 정돈된 분위기의 데이트가 좋아요 (금).", "바다·호수 같은 물가나 조용한 분위기가 잘 어울려요 (수)." };
-
-	private float MatchDetail(Graphics g, float y, int a, int b, int ea, int eb, int q2, int q3, int s1, int s2, int s3, int s4, int s5, int score, int li, int fe, int bothLack, int s6, string n4, List<string> cross)
-	{
-		y = SecHead(g, y, "궁합 자세한 풀이", score + "점");
-		y = Para(g, y, "한 줄 총평", MLvTx[li], true, null);
-		int r1 = Saju.Rel(ea, eb); int k1 = Math.Abs(a - b) == 5 ? 0 : (r1 == 4 ? 1 : (r1 == 1 ? 2 : (r1 == 0 ? 3 : (r1 == 2 ? 4 : 5)))); int dd = ((a - b) % 10 + 10) % 10; if (dd == 4 || dd == 6) k1 = 6;
-		y = Para(g, y, "성향 궁합 (일간) · " + s1 + "점", MStemTx[k1], false, null);
-		y = Para(g, y, "배우자궁 (일지) · " + s2 + "점", MBranchTx[q2], false, null);
-		y = Para(g, y, "띠 궁합 · " + s3 + "점", MAnimalTx[q3], false, null);
-		Saju.An aA = Saju.Look(pM), aB = Saju.Look(pP);
-		y = Para(g, y, "필요한 기운 · " + s4 + "점", n4 + "\n▶ 내 용신은 " + Saju.EN[aA.Yong] + ", 상대의 " + Saju.EN[aA.Yong] + " 기운은 " + Math.Round(aB.E[aA.Yong]) + "%예요.\n▶ 상대 용신은 " + Saju.EN[aB.Yong] + ", 내 " + Saju.EN[aB.Yong] + " 기운은 " + Math.Round(aA.E[aB.Yong]) + "%예요.", false, null);
-		y = Para(g, y, "네 기둥의 어울림 · " + s6 + "점", cross.Count == 0 ? "두 사람의 여덟 글자 사이에 크게 끌리거나 부딪히는 자리가 없어요. 관계의 색깔은 함께 보낸 시간이 만들어 가요." : string.Join("\n", cross.ToArray()), false, null);
-		y = SecHead(g, y + 4, "서로에게 어떤 사람일까", null);
-		y = Para(g, y, "상대가 나에게 · " + Saju.TenGod(a, b), TGMean[Saju.TGIndex(a, b)] + " 같은 존재예요. " + YrTG[Math.Max(0, Array.IndexOf(TGN, Saju.TenGod(a, b)))].Replace("해예요", "관계예요").Replace("시기예요", "관계예요"), false, null);
-		y = Para(g, y, "내가 상대에게 · " + Saju.TenGod(b, a), TGMean[Saju.TGIndex(b, a)] + " 같은 존재예요.", false, null);
-		if (s5 >= 0)
-		{
-			y = SecHead(g, y + 4, "MBTI 케미 · " + s5 + "점", mM + " × " + mP);
-			string mt = (mM[1] == mP[1] ? "정보를 받아들이는 방식이 같아서 이야기가 잘 통해요. " : "한쪽은 현실, 다른 쪽은 가능성을 보는 편이라 서로 시야를 넓혀 줘요. ") + (mM[2] == mP[2] ? "판단 기준이 닮아 의견이 잘 모여요. " : "한쪽은 논리, 다른 쪽은 감정을 먼저 보니 대화할 때 결론 전에 마음부터 확인하세요. ") + (mM[3] == mP[3] ? "생활 방식이 닮아 약속과 계획 잡기가 쉬워요." : "계획형과 즉흥형이 만나 서로의 빈틈을 채워요. 일정은 미리 합의하세요.");
-			y = Para(g, y, "마음 케미", mt, false, null);
-		}
-		y = SecHead(g, y + 4, "함께 잘 지내는 법", null);
-		int he = fe >= 0 ? fe : ea;
-		y = Para(g, y, "갈등이 생기면", q2 == 2 || q2 == 3 || q2 == 6 ? "감정이 올라오면 바로 결론 내지 말고 하루 뒤에 다시 이야기하세요. 비난보다 '나는 ~해서 속상했어'로 시작하면 풀려요." : "서로를 탓하기보다 상황을 같이 보세요. 먼저 사과하는 쪽이 지는 게 아니라 관계를 지키는 쪽이에요.", false, null);
-		y = Para(g, y, "데이트·함께할 일", MDate[he] + " 둘이 같이 새로운 취미 하나를 정해 꾸준히 해 보세요.", false, null);
-		y = Para(g, y, "오래 가는 비결", score >= 80 ? "이미 잘 맞는 사이일수록 감사 표현이 줄어요. 기념일보다 평범한 날의 안부와 고맙다는 말을 챙기세요." : "다른 점을 고치려 하기보다 서로의 방식으로 받아들이는 연습이 가장 큰 보약이에요. 한 달에 한 번 서로의 불만을 솔직하게 나누는 시간을 가져 보세요.", false, null);
-		y = Para(g, y, "알아두세요", "사주 궁합은 두 사람의 기운을 재미로 견주어 보는 풀이예요. 실제 관계는 서로의 마음과 노력이 가장 중요해요.", false, null);
-		return y + 8f;
-	}
 
 	// ── 스크롤 · 연도 선택 입력 ──
 	private float MaxY() { return Math.Max(0f, contentH - 740f); }
@@ -294,14 +232,14 @@ internal partial class FortuneForm
 		for (int i = 0; i < 2; i++)
 		{
 			yR[i] = new RectangleF(i == 0 ? 298f : 372f, 146f, 24f, 24f); using (GraphicsPath gp = Gfx.Round(yR[i], 12)) { using (SolidBrush b = new SolidBrush(PCard)) g.FillPath(b, gp); using (Pen p = new Pen(PLine, 1f)) g.DrawPath(p, gp); }
-			FUi.Text(g, i == 0 ? "◀" : "▶", FUi.F(8.5f, 1), PRed, yR[i], StringAlignment.Center, StringAlignment.Center, false);
+			FUi.Text(g, i == 0 ? "◀" : "▶", FUi.F(8.5f, 1), PTx, yR[i], StringAlignment.Center, StringAlignment.Center, false);
 		}
 		string lb = tab == 0 ? (dOff == 0 ? "오늘" : (dOff == 1 ? "내일" : (dOff == 2 ? "모레" : (dOff == -1 ? "어제" : dOff + "일 뒤")))) : (tab == 2 ? DateTime.Now.AddMonths(mOff).Month + "월" : yr + "년"); FUi.Text(g, lb, FUi.F(9.5f, 1), PInk, new RectangleF(322, 146, 50, 24), StringAlignment.Center, StringAlignment.Center, false);
 	}
 	private void DrawScrollbar(Graphics g)
 	{
 		float mx = MaxY(); if (mx <= 0) return; float th = Math.Max(24f, 590f * 604f / (604f + mx)), ty = 142f + (592f - th) * ySc / mx;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(401, ty, 4, th), 2)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 170, 52, 44))) g.FillPath(b, gp);
+		using (GraphicsPath gp = Gfx.Round(new RectangleF(401, ty, 4, th), 2)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, PRed))) g.FillPath(b, gp);
 	}
 	private bool YearClick(float x, float y)
 	{

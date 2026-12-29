@@ -130,7 +130,7 @@ internal partial class FortuneForm
 	private List<string[]> MbExtra(int me, Saju.An an)
 	{
 		List<string[]> L = new List<string[]>(); int dm = pil.D % 10; double[] G = an.G; L.Add(new[] { "#", "MBTI와 사주 연결" });
-		if (mbti == "" || mbti.Length != 4) { L.Add(new[] { "MBTI를 고르면 더 구체적으로 풀어 드려요", "위쪽 MBTI 칸에서 유형을 고르면 일간의 힘, 십성 구조와 겹쳐서 성향·일하는 방식·관계 습관을 함께 풀어 드려요." }); return L; }
+		if (mbti == "" || mbti.Length != 4) { L.Add(new[] { "MBTI를 고르면 더 구체적으로 풀어 드려요", "위의 [고치기]에서 유형을 고르면 일간의 힘, 십성 구조와 겹쳐서 성향·일하는 방식·관계 습관을 함께 풀어 드려요." }); return L; }
 		bool e = mbti[0] == 'E', n = mbti[1] == 'N', t = mbti[2] == 'T', j = mbti[3] == 'J', strong = an.Grade >= 3, cool = me == 3 || me == 4, inf = G[4] + G[1] >= G[2] + G[3], act = G[1] + G[0] >= G[3] + G[4]; int ye = an.Yong;
 		L.Add(new[] { mbti + " × " + Saju.SK[dm] + " 일간 · 에너지와 인식", MbEI[(e ? 0 : 2) + (strong ? 0 : 1)] + "\n" + MbNS[(n ? 0 : 2) + ((n ? inf : !inf) ? 0 : 1)] });
 		L.Add(new[] { "판단과 생활 방식", MbTF[(t ? 0 : 2) + ((t ? cool : !cool) ? 0 : 1)] + "\n" + MbJP[(j ? 0 : 2) + ((j ? !act : act) ? 0 : 1)] });

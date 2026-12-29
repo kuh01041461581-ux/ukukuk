@@ -71,7 +71,7 @@ internal partial class Program
 		add("쉬는 시간", "손금 보기 (재미용)", "손금 손바닥 생명선 감정선 두뇌선 운세", "사진에 선을 따라 그리면 풀이해요", delegate { PalmForm.Open(); });
 		add("쉬는 시간", "관상 보기 (재미용)", "관상 얼굴 인상 삼정 운세", "얼굴 사진에 점을 찍으면 풀이해요", delegate { FaceForm.Open(); });
 		add("쉬는 시간", "오늘 뭐 먹지?", "점심 저녁 메뉴 식당 밥 맛집", "", delegate { SuggestMenu(); });
-		add("쉬는 시간", "마룡이 운세 · 사주", "운세 오늘의운세 사주 띠 별자리", "", delegate { FortuneForm.Open(); });
+		add("쉬는 시간", "마룡이 운세 · 사주 · 궁합", "운세 오늘의운세 사주 띠 별자리 궁합 가족 친구 동료", "여러 명 저장해 두고 골라 볼 수 있어요", delegate { FortuneForm.Open(); });
 		add("쉬는 시간", "마룡이 타로", "타로 카드 점 켈틱", "", delegate { TarotForm.Open(); });
 		add("공문 도우미", "수강후기 도우미 (200자)", "수강 후기 교육 강의 연수 소감 후기작성 200자", "강의명을 넣으면 200~210자 후기를 만들어요", delegate { ReviewForm.Open(); });
 		add("공문 도우미", "다중분개 도우미 (e호조 지급결의)", "분개 다중분개 지급결의 지출결의 e호조 회계 차변 대변 원천징수 계정과목", "지출 내용을 넣으면 차변·대변 분개를 알려줘요", delegate { JournalForm.Open(); });

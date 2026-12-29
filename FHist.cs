@@ -36,7 +36,7 @@ internal static class FHist
 	public static void Wheel(ref float scroll, int delta, float h, float sc) { scroll = Math.Max(0f, Math.Min(MaxScroll(h), scroll - delta * 0.5f / sc)); }
 	public static void DrawChips(Graphics g, bool hist, Color on, Color off, Color txt, Color txtOn)
 	{
-		if (Note.Length > 0) { FUi.Text(g, Note, FUi.F(8.5f, 1), on, new RectangleF(ChipA.X, ChipA.Y, ChipB.Right - ChipA.X, ChipA.Height), StringAlignment.Center, StringAlignment.Center, false); return; }
+		if (Note.Length > 0) { FUi.Text(g, Note, FUi.F(8.5f, 1), Theme.Dark ? Theme.Accent : on, new RectangleF(ChipA.X, ChipA.Y, ChipB.Right - ChipA.X, ChipA.Height), StringAlignment.Center, StringAlignment.Center, false); return; }
 		for (int i = 0; i < 2; i++)
 		{
 			RectangleF r = i == 0 ? ChipA : ChipB; bool act = hist && i == 0;

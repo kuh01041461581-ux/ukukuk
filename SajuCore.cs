@@ -134,19 +134,19 @@ internal static partial class Saju
 	{
 		int mb = p.M % 12; bool cold = mb == 11 || mb == 0 || mb == 1, hot = mb == 5 || mb == 6 || mb == 7; double[] G = a.G; int y, h = -1; string nm = EN[me] + " 일간";
 		int need = cold && a.E[1] < 13 ? 1 : (hot && a.E[4] < 13 ? 4 : -1); int nr = need < 0 ? 0 : ((need - me) % 5 + 5) % 5; bool okSeason = need >= 0 && !(a.Grade == 0 && (nr == 2 || nr == 3)) && !(a.Grade == 4 && (nr == 0 || nr == 4));
-		if (a.Str < 0.10 && !HasRoot(p, me)) { int mx = 0; for (int i = 1; i < 5; i++) if (a.E[i] > a.E[mx]) mx = i; y = mx; a.Follow = true; a.How = "종격"; a.Why = "내 편이 거의 없고 " + EN[mx] + " 기운이 사주를 이끌어요. 이런 사주는 억지로 버티기보다 가장 센 흐름을 따라갈 때 편안해요."; }
+		if (a.Str < 0.10 && !HasRoot(p, me)) { int mx = 0; for (int i = 1; i < 5; i++) if (a.E[i] > a.E[mx]) mx = i; y = mx; a.Follow = true; a.How = "종격"; a.Why = "힘을 보태는 기운이 거의 없고 " + EN[mx] + " 기운이 사주를 이끌어요. 이런 사주는 억지로 버티기보다 가장 센 흐름을 따라갈 때 편안해요."; }
 		else if (okSeason) { y = need; a.Season = true; a.How = "조후"; a.Why = cold ? "추운 겨울에 태어났는데 불기운이 부족해요. 얼어 있는 사주를 녹이는 " + EN[1] + " 기운이 가장 먼저예요." : "더운 여름에 태어났는데 물기운이 부족해요. 뜨거운 사주를 식히는 " + EN[4] + " 기운이 가장 먼저예요."; }
 		else if (a.Grade >= 3)
 		{
 			a.How = "억부"; if (G[4] > G[0] * 1.25) { y = (me + 2) % 5; h = (me + 1) % 5; a.Why = "받아들이는 힘(인성)이 넘쳐서 생각이 앞서기 쉬워요. 현실에서 결과를 만드는 재성 " + EN[y] + " 기운이 균형을 잡아 줘요."; }
-			else if (G[3] >= 9) { y = (me + 3) % 5; h = (me + 2) % 5; a.Why = "내 힘(비겁)이 넉넉해서 방향을 잡아 줄 틀이 필요해요. 관성 " + EN[y] + " 기운이 힘을 쓸 자리로 이끌어 줘요."; }
-			else { y = (me + 1) % 5; h = (me + 2) % 5; a.Why = "내 힘(비겁)이 넘치는데 빠져나갈 길이 좁아요. 재능으로 풀어내는 식상 " + EN[y] + " 기운이 숨통을 틔워 줘요."; }
+			else if (G[3] >= 9) { y = (me + 3) % 5; h = (me + 2) % 5; a.Why = "스스로의 힘(비겁)이 넉넉해서 방향을 잡아 줄 틀이 필요해요. 관성 " + EN[y] + " 기운이 힘을 쓸 자리로 이끌어 줘요."; }
+			else { y = (me + 1) % 5; h = (me + 2) % 5; a.Why = "스스로의 힘(비겁)이 넘치는데 빠져나갈 길이 좁아요. 재능으로 풀어내는 식상 " + EN[y] + " 기운이 숨통을 틔워 줘요."; }
 		}
 		else if (a.Grade <= 1)
 		{
 			a.How = "억부"; int c = 1; for (int r = 2; r <= 3; r++) if (G[r] > G[c]) c = r;
-			if (c == 2) { y = me; h = (me + 4) % 5; a.Why = "감당할 재물과 일(재성)이 내 힘보다 커요. 함께 들어 줄 비겁 " + EN[y] + " 기운이 가장 필요해요."; }
-			else { y = (me + 4) % 5; h = me; a.Why = c == 3 ? "책임과 압박(관성)이 내 힘보다 커요. 그 압박을 배움과 도움으로 바꿔 주는 인성 " + EN[y] + " 기운이 가장 필요해요." : "쏟아내는 힘(식상)이 커서 쉽게 지쳐요. 채워 주는 인성 " + EN[y] + " 기운이 가장 필요해요."; }
+			if (c == 2) { y = me; h = (me + 4) % 5; a.Why = "감당할 재물과 일(재성)이 스스로의 힘보다 커요. 함께 들어 줄 비겁 " + EN[y] + " 기운이 가장 필요해요."; }
+			else { y = (me + 4) % 5; h = me; a.Why = c == 3 ? "책임과 압박(관성)이 스스로의 힘보다 커요. 그 압박을 배움과 도움으로 바꿔 주는 인성 " + EN[y] + " 기운이 가장 필요해요." : "쏟아내는 힘(식상)이 커서 쉽게 지쳐요. 채워 주는 인성 " + EN[y] + " 기운이 가장 필요해요."; }
 		}
 		else
 		{
@@ -168,7 +168,7 @@ internal static partial class Saju
 	// 지지 관계: 0 없음 · 1 육합 · 2 충 · 3 해 · 4 삼합(반합) · 5 같음
 	public static int BRel(int a, int b) { if (a == b) return 5; if (Yuk(a, b)) return 1; if (Chung(a, b)) return 2; if (Hae(a, b)) return 3; if (a % 4 == b % 4) return 4; return 0; }
 	private static readonly string[] PosN = { "연", "월", "일", "시" };
-	private static readonly string[] PairN = { "집안과 사회생활", "집안과 나", "집안과 자녀·말년", "일터와 가정", "일터와 앞날", "나와 자녀·말년" };
+	private static readonly string[] PairN = { "집안과 사회생활", "집안과 본인", "집안과 자녀·말년", "일터와 가정", "일터와 앞날", "본인과 자녀·말년" };
 	private static int PairIx(int i, int j) { return i == 0 ? j - 1 : (i == 1 ? j + 1 : 5); }
 	private static List<string[]> Relations(Pil p)
 	{

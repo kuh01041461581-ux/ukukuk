@@ -321,7 +321,7 @@
 				RectangleF ir = new RectangleF(4 + k * 132, 498, 128, 32); bool has = inv[k] > 0, on = itemMode == k; int al = has || on ? 255 : 110;
 				Art.Button(g, new RectangleF(ir.X, ir.Y - 1f, ir.Width, ir.Height + 3f), 13f, on ? Color.FromArgb(214, 150, 40) : Color.FromArgb(104, 78, 46), on, has || on);
 				float ix = ir.X + 17f, iy = ir.Y + 16f;
-				{ int kk = k; Art.Put(g, "rti" + k, ix - 13, iy - 13, 26, 26, (q, w, h) => Art.Disc(q, w, h, ICol[kk]), 0f, al / 255f); }
+				{ int kk = k; Art.Pin(g, "rti" + k, ix - 13, iy - 13, 26, 26, (q, w, h) => Art.Disc(q, w, h, ICol[kk]), al / 255f); }
 				using (Pen pw = new Pen(Color.FromArgb(al, 20, 24, 36), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
 				{
 					if (k == 0) { g.DrawLine(pw, ix - 4, iy + 6, ix - 4, iy - 7); using (SolidBrush b = new SolidBrush(Color.FromArgb(al, 20, 24, 36))) g.FillPolygon(b, new[] { new PointF(ix - 4, iy - 7), new PointF(ix + 6, iy - 3), new PointF(ix - 4, iy + 1) }); }

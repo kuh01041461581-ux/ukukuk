@@ -404,8 +404,8 @@ internal sealed class CityHallGame : MiniGame
 		{
 			RectangleF r = new RectangleF(6 + i * 49, 528, 46, 64); bool sel = i == weapon;
 			if (sel) Art.Put(g, "wsel", r.X - 3f, r.Y - 4f, r.Width + 6f, r.Height + 7f, (q, w, h) => { using (GraphicsPath gp = Gfx.Round(new RectangleF(1.5f, 1.5f, w - 3f, h - 3f), 14)) using (Pen p = new Pen(Color.FromArgb(255, 226, 110), 3f)) q.DrawPath(p, gp); });
-			Color wc = sel ? Color.FromArgb(236, 92, 106, 176) : Color.FromArgb(214, 44, 56, 104); Art.Put(g, sel ? "wb1" : "wb0", r.X, r.Y, r.Width, r.Height, (q, w, h) => Art.Gel(q, w, h, 11f, wc));
-			int wi = i; Art.Put(g, "weap" + i, r.X + 3f, r.Y + 3f, 40f, 40f, (q, w, h) => Art.Weapon(q, w, h, wi), 0f, cd[i] > 0f ? 0.45f : 1f);
+			Color wc = sel ? Color.FromArgb(236, 92, 106, 176) : Color.FromArgb(214, 44, 56, 104); Art.Pin(g, sel ? "wb1" : "wb0", r.X, r.Y, r.Width, r.Height, (q, w, h) => Art.Gel(q, w, h, 11f, wc));
+			int wi = i; Art.Pin(g, "weap" + i, r.X + 3f, r.Y + 3f, 40f, 40f, (q, w, h) => Art.Weapon(q, w, h, wi), cd[i] > 0f ? 0.45f : 1f);
 			if (cd[i] > 0f) { float h = 60f * Math.Min(1f, cd[i] / CdMax[i]); Px.Fill(g, Color.FromArgb(120, 4, 8, 28), r.X + 2, r.Y + 2 + 60f - h, r.Width - 4, h); }
 			Txt(g, (i + 1) + " " + WName[i], 7.4f, 2, cd[i] > 0f ? Color.FromArgb(200, 200, 210) : Color.White, r.X, r.Y + 42, r.Width, 18, StringAlignment.Center);
 		}

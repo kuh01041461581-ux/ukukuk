@@ -127,7 +127,7 @@ internal sealed class ArcheryGame : MiniGame
 		{
 			RectangleF r = new RectangleF(140 + i * 43, 546, 38, 38);
 			Color cc = i >= pts.Count ? Color.FromArgb(120, 226, 236, 246) : (pts[i] >= 9 ? Color.FromArgb(250, 200, 60) : (pts[i] >= 7 ? Color.FromArgb(226, 78, 78) : (pts[i] >= 5 ? Color.FromArgb(70, 140, 226) : (pts[i] >= 3 ? Color.FromArgb(74, 78, 96) : Color.FromArgb(232, 234, 240)))));   // 맞힌 고리 색
-			Art.Put(g, "arpt" + cc.ToArgb(), r.X, r.Y, r.Width, r.Height, (q, w, h) => Art.Gel(q, w, h, 10f, cc)); if (i < pts.Count) Txt(g, pts[i].ToString(), 15f, 2, pts[i] >= 9 || pts[i] < 3 ? Color.FromArgb(70, 50, 20) : Color.White, r.X, r.Y - 1, r.Width, r.Height, StringAlignment.Center);
+			Art.Pin(g, "arpt" + cc.ToArgb(), r.X, r.Y, r.Width, r.Height, (q, w, h) => Art.Gel(q, w, h, 10f, cc)); if (i < pts.Count) Txt(g, pts[i].ToString(), 15f, 2, pts[i] >= 9 || pts[i] < 3 ? Color.FromArgb(70, 50, 20) : Color.White, r.X, r.Y - 1, r.Width, r.Height, StringAlignment.Center);
 		}
 		if (msgT > 0) TxtP(g, msg, 21f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 250, 220), W / 2f, 170f, 150);
 	}

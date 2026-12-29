@@ -14,13 +14,16 @@ internal static class Art
 	// key 그림을 (x,y,w,h) 자리에. 처음 한 번만 paint 로 그려요 (paint 의 좌표는 0,0 ~ w,h). nw·nh 를 주면 그 크기로 그려 둔 그림 하나를 늘였다 줄였다 해요
 	public static void Put(Graphics g, string key, float x, float y, float w, float h, Action<Graphics, float, float> paint, float rot = 0f, float al = 1f, bool flip = false, float nw = 0f, float nh = 0f)
 	{
-		if (w < 0.6f || h < 0.6f || al <= 0.004f) return; Bitmap b = Get(g, key, nw > 0f ? nw : w, nw > 0f ? nh : h, paint);
+		if (w < 0.6f || h < 0.6f || al <= 0.004f) return; bool same = nw <= 0f || Math.Abs(nw - w) < 0.02f && Math.Abs(nh - h) < 0.02f; Bitmap b = Get(g, key, nw > 0f ? nw : w, nw > 0f ? nh : h, paint);
+		if (rot == 0f && !flip && same && (Still || w * h > 7000f) && Px.Fix(g, b, x, y, al)) return;   // 크기가 그대로인 큰 그림·붙박이 그림은 픽셀에 맞춰 그대로 찍어요 (더 빠르고 또렷해요)
 		if (rot == 0f && !flip) Px.Part(g, b, new RectangleF(x, y, w, h), new RectangleF(0, 0, b.Width, b.Height), al); else Px.Spin(g, b, x + w / 2f, y + h / 2f, w, h, rot, flip, al);
 	}
+	public static bool Still;   // 켜 두면 작은 그림도 픽셀에 맞춰 찍어요. 움직이지 않는 것(판·단추·게이지)을 그릴 때만 잠깐 켜요
+	public static void Pin(Graphics g, string key, float x, float y, float w, float h, Action<Graphics, float, float> paint, float al = 1f, float nw = 0f, float nh = 0f) { bool o = Still; Still = true; try { Put(g, key, x, y, w, h, paint, 0f, al, false, nw, nh); } finally { Still = o; } }
 	// 그림의 일부(0~1)만 제자리에 — 차오르는 게이지처럼
 	public static void Cut(Graphics g, string key, float x, float y, float w, float h, Action<Graphics, float, float> paint, float u0, float v0, float u1, float v1)
 	{
-		if (u1 - u0 < 0.002f || v1 - v0 < 0.002f) return; Bitmap b = Get(g, key, w, h, paint); Px.Part(g, b, new RectangleF(x + w * u0, y + h * v0, w * (u1 - u0), h * (v1 - v0)), new RectangleF(b.Width * u0, b.Height * v0, b.Width * (u1 - u0), b.Height * (v1 - v0)), 1f);
+		if (u1 - u0 < 0.002f || v1 - v0 < 0.002f) return; Bitmap b = Get(g, key, w, h, paint); { int a0 = (int)Math.Round(b.Width * u0), a1 = (int)Math.Round(b.Width * u1), b0 = (int)Math.Round(b.Height * v0), b1 = (int)Math.Round(b.Height * v1); if (a1 <= a0 || b1 <= b0 || Px.Fix(g, b, x + w * a0 / b.Width, y + h * b0 / b.Height, 1f, a0, b0, a1 - a0, b1 - b0)) return; } Px.Part(g, b, new RectangleF(x + w * u0, y + h * v0, w * (u1 - u0), h * (v1 - v0)), new RectangleF(b.Width * u0, b.Height * v0, b.Width * (u1 - u0), b.Height * (v1 - v0)), 1f);
 	}
 	private static Bitmap Get(Graphics g, string key, float nw, float nh, Action<Graphics, float, float> paint)
 	{
@@ -56,9 +59,9 @@ internal static class Art
 	// 게이지: 파인 홈 + 색 띠(v 만큼) + 알맞은 구간(z0~z1) + 손잡이. up = 아래에서 위로
 	public static void Gauge(Graphics g, float x, float y, float w, float h, float v, Color a, Color b, bool up = false, float z0 = 0f, float z1 = 0f, bool fill = true, bool knob = true, float al = 1f)
 	{
-		if (float.IsNaN(v)) v = 0f; v = Math.Max(0f, Math.Min(1f, v)); string id = (up ? "gu" : "gh") + (int)(w * 10) + "x" + (int)(h * 10); Put(g, id, x - 5f, y - 5f, w + 10f, h + 10f, (q, W, H) => Trough(q, W, H, up), 0f, al);
+		if (float.IsNaN(v)) v = 0f; v = Math.Max(0f, Math.Min(1f, v)); string id = (up ? "gu" : "gh") + (int)(w * 10) + "x" + (int)(h * 10); Pin(g, id, x - 5f, y - 5f, w + 10f, h + 10f, (q, W, H) => Trough(q, W, H, up), al);
 		if (fill) { if (up) Cut(g, id + a.ToArgb() + b.ToArgb(), x, y, w, h, (q, W, H) => Band(q, W, H, a, b, true), 0f, 1f - v, 1f, 1f); else Cut(g, id + a.ToArgb() + b.ToArgb(), x, y, w, h, (q, W, H) => Band(q, W, H, a, b, false), 0f, 0f, v, 1f); }
-		if (z1 > z0) { RectangleF r = up ? new RectangleF(x - 2.5f, y + h * (1f - z1), w + 5f, h * (z1 - z0)) : new RectangleF(x + w * z0, y - 2.5f, w * (z1 - z0), h + 5f); Put(g, "gz" + (int)(r.Width * 2) + "x" + (int)(r.Height * 2), r.X, r.Y, r.Width, r.Height, Zone, 0f, al); }
+		if (z1 > z0) { RectangleF r = up ? new RectangleF(x - 2.5f, y + h * (1f - z1), w + 5f, h * (z1 - z0)) : new RectangleF(x + w * z0, y - 2.5f, w * (z1 - z0), h + 5f); Pin(g, "gz" + (int)(r.Width * 2) + "x" + (int)(r.Height * 2), r.X, r.Y, r.Width, r.Height, Zone, al); }
 		if (knob) { if (up) Put(g, "gku" + (int)w, x - 5f, y + h * (1f - v) - 6f, w + 10f, 12f, Knob, 0f, al); else Put(g, "gkh" + (int)h, x + w * v - 6f, y - 5f, 12f, h + 10f, Knob, 0f, al); }
 	}
 	private static void Trough(Graphics q, float w, float h, bool up)

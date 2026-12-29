@@ -54,12 +54,29 @@ internal static unsafe partial class Px
 		GraphicsState st = g.Save(); g.TranslateTransform(cx, cy); if (rot != 0f) g.RotateTransform(rot); if (flip) g.ScaleTransform(-1f, 1f);
 		Old(g, im, new RectangleF(-w / 2f, -h / 2f, w, h), new RectangleF(0, 0, im.Width, im.Height), al); g.Restore(st);
 	}
-	// 가로 세 조각: 양 끝(cap, 논리 길이)은 그대로 두고 가운데만 늘려요. 조각이 만나는 자리는 화면 픽셀에 맞춰서 이음새가 안 보여요
+	// 화면 크기로 그려 둔 그림(의 일부)을 논리 좌표 (x,y) 자리에 늘리지 않고 그대로. 화면 픽셀에 딱 맞춰서 또렷하고 빨라요. 돌려 그리는 중이면 false
+	public static bool Fix(Graphics g, Bitmap b, float x, float y, float al, int sx = 0, int sy = 0, int sw = 0, int sh = 0)
+	{
+		if (!On(g)) return false; float[] e = T(g); if (Math.Abs(e[1]) > 1e-4f || Math.Abs(e[2]) > 1e-4f || e[0] <= 0f || e[3] <= 0f) return false; int A = Math.Max(0, Math.Min(256, (int)Math.Round(al * 256f))); if (A == 0) return true; if (sw <= 0) { sw = b.Width; sh = b.Height; }
+		int X = (int)Math.Round(x * e[0] + e[4]), Y = (int)Math.Round(y * e[3] + e[5]), c0, c1, c2, c3; if (X >= bw || Y >= bh || X + sw <= 0 || Y + sh <= 0) return true; if (Clipped(g, e, out c0, out c1, out c2, out c3) == 2) return false;
+		int x0 = Math.Max(c0, X), y0 = Math.Max(c1, Y), x1 = Math.Min(c2, X + sw), y1 = Math.Min(c3, Y + sh); if (x1 <= x0 || y1 <= y0) return true; BitmapData bd; try { bd = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb); } catch { return false; }
+		try { Same((uint*)bd.Scan0 + (sy + y0 - Y) * (long)(bd.Stride / 4) + (sx + x0 - X), bd.Stride / 4, x0, y0, x1, y1, A); } finally { b.UnlockBits(bd); } return true;
+	}
+	// 가로 세 조각: 양 끝(cap, 논리 길이)은 그대로 두고 가운데는 한 칸짜리 세로줄을 옆으로 채워요. 화면 픽셀에 맞춰서 이음새가 안 보여요
 	public static void Slice(Graphics g, Bitmap b, float x, float y, float w, float h, float cap, float al)
 	{
-		float[] e = T(g); if (Math.Abs(e[1]) > 1e-4f || Math.Abs(e[2]) > 1e-4f || e[0] <= 0f || b.Width < 5) { Part(g, b, new RectangleF(x, y, w, h), new RectangleF(0, 0, b.Width, b.Height), al); return; }
-		float x1 = ((float)Math.Round((x + cap) * e[0] + e[4]) - e[4]) / e[0], x2 = ((float)Math.Round((x + w - cap) * e[0] + e[4]) - e[4]) / e[0], s1 = cap * b.Width / (cap * 2f + 4f);
-		Part(g, b, new RectangleF(x, y, x1 - x, h), new RectangleF(0, 0, s1, b.Height), al); if (x2 > x1) Part(g, b, new RectangleF(x1, y, x2 - x1, h), new RectangleF(b.Width / 2 - 1, 0, 1, b.Height), al); Part(g, b, new RectangleF(x2, y, x + w - x2, h), new RectangleF(b.Width - s1, 0, s1, b.Height), al);
+		float[] e = T(g); int A = Math.Max(0, Math.Min(256, (int)Math.Round(al * 256f))), c0 = 0, c1 = 0, c2 = 0, c3 = 0; if (A == 0) return; if (!On(g) || Math.Abs(e[1]) > 1e-4f || Math.Abs(e[2]) > 1e-4f || e[0] <= 0f || b.Width < 5 || Clipped(g, e, out c0, out c1, out c2, out c3) == 2) { SliceOld(g, b, x, y, w, h, cap, al); return; }
+		int xL = (int)Math.Round(x * e[0] + e[4]), yT = (int)Math.Round(y * e[3] + e[5]), xR = (int)Math.Round((x + w) * e[0] + e[4]), bwid = b.Width, half = bwid / 2, k = Math.Min(half - 1, (xR - xL) / 2), y0 = Math.Max(c1, yT), y1 = Math.Min(c3, yT + b.Height); if (y1 <= y0 || xR <= xL) return; BitmapData bd; try { bd = b.LockBits(new Rectangle(0, 0, bwid, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb); } catch { return; }
+		try
+		{
+			int st = bd.Stride / 4; uint* s = (uint*)bd.Scan0 + (y0 - yT) * (long)st; int l0 = Math.Max(c0, xL), l1 = Math.Min(c2, xL + k); if (l1 > l0) Same(s + (l0 - xL), st, l0, y0, l1, y1, A); int r0 = Math.Max(c0, xR - k), r1 = Math.Min(c2, xR); if (r1 > r0) Same(s + bwid - (xR - r0), st, r0, y0, r1, y1, A);
+			int m0 = Math.Max(c0, xL + k), m1 = Math.Min(c2, xR - k); if (m1 > m0) for (int r = y0; r < y1; r++) { ulong v = X(s[(r - y0) * (long)st + half]); if (A < 256) v = ((v * (ulong)A) >> 8) & M; uint a = (uint)(v >> 48); if (a == 0) continue; uint* d = (uint*)(bits + r * (long)bst) + m0, q = d + (m1 - m0); if (a >= 255) { uint c = P(v); while (d < q) *d++ = c; } else { ulong ia = 256UL - (a + (a >> 7)); while (d < q) { *d = P(v + (((X(*d) * ia) >> 8) & M)); d++; } } }
+		}
+		finally { b.UnlockBits(bd); }
+	}
+	private static void SliceOld(Graphics g, Bitmap b, float x, float y, float w, float h, float cap, float al)
+	{
+		float s1 = cap * b.Width / (cap * 2f + 4f), k = Math.Min(cap, w / 2f); Part(g, b, new RectangleF(x, y, k, h), new RectangleF(0, 0, s1, b.Height), al); if (w > k * 2f) Part(g, b, new RectangleF(x + k, y, w - k * 2f, h), new RectangleF(b.Width / 2 - 1, 0, 2, b.Height), al); Part(g, b, new RectangleF(x + w - k, y, k, h), new RectangleF(b.Width - s1, 0, s1, b.Height), al);
 	}
 	private static readonly ImageAttributes[] ias = new ImageAttributes[33];
 	private static ImageAttributes IA(float a)

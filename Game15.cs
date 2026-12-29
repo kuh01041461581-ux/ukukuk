@@ -299,7 +299,7 @@ internal sealed class MatchPuzzleGame : MiniGame
 		else
 		{
 			Bitmap bb = Base(v);
-			Px.Img(g, bb, r.X, r.Y, r.Width, r.Height, a);
+			if (scale == 1f) Art.Pin(g, "pzt" + v, r.X, r.Y, r.Width, r.Height, (q, w, h) => q.DrawImage(bb, new RectangleF(0, 0, w, h)), a); else Px.Img(g, bb, r.X, r.Y, r.Width, r.Height, a);
 		}
 		if (sp == 4)
 		{

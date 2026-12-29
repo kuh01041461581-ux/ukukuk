@@ -71,6 +71,7 @@ type Result struct {
 	Intents  []string    `json:"intents"` // 묻는 것
 	Marks    []string    `json:"marks"`   // 강조할 말
 	Groups   []GroupView `json:"groups"`
+	Checks   []CheckView `json:"checks"` // 구역과 시설마다 검토할 조문
 	Brief    []BriefRow  `json:"brief"`
 	Lost     []string    `json:"lost"` // 법령에 나오지 않는 말
 	Notice   string      `json:"notice"`
@@ -185,7 +186,7 @@ func (e *Engine) Search(in Input, emit func(string, interface{}), alive func() b
 		cited = e.citeViews(ix, &q, cites)
 		emit("cited", cited)
 	}
-	base := Result{Stage: "색인", Scope: label, Narrowed: narrowed, Terms: q.Names(), Intents: q.Intent.Names(), Marks: q.Words(), Asof: e.lib.Asof(), Groups: []GroupView{}, Brief: []BriefRow{}}
+	base := Result{Stage: "색인", Scope: label, Narrowed: narrowed, Terms: q.Names(), Intents: q.Intent.Names(), Marks: q.Words(), Asof: e.lib.Asof(), Groups: []GroupView{}, Checks: []CheckView{}, Brief: []BriefRow{}}
 	if len(q.Terms) == 0 && len(q.Lost) == 0 {
 		// 법령명이나 조문번호만 적은 경우
 		base.Stage = "끝"
@@ -201,7 +202,7 @@ func (e *Engine) Search(in Input, emit func(string, interface{}), alive func() b
 	}
 	ctx := citedGroups(ix, &q, cites)
 	res := e.look(ix, &q, opt, base, ctx)
-	weak := res.Weak && len(ctx) == 0 || !narrowed && len(q.Terms) <= 2 && lostTopic(q.Lost)
+	weak := !q.Lead && (res.Weak && len(ctx) == 0 || !narrowed && len(q.Terms) <= 2 && lostTopic(q.Lost))
 	res.Weak = weak
 	if len(targets) > 0 && len(ctx) == 0 {
 		res.Beyond = e.beyond(ix, &q, in.Favs, opt.Stats, res.top)
@@ -248,6 +249,14 @@ func (e *Engine) look(ix *lawidx.Index, q *lawidx.Query, opt lawidx.Options, bas
 	}
 	r := base
 	r.Groups, r.rows, r.hits = groupViews(ix, q, gs)
+	if len(ctx) == 0 {
+		r.Checks = checkViews(ix, q, opt.Stats)
+		var rows []ArtView
+		for _, c := range r.Checks {
+			rows = append(rows, c.View)
+		}
+		r.rows = append(rows, r.rows...)
+	}
 	if len(ctx) > 0 {
 		r.Brief = briefCited(ix, q, ctx, gs)
 	} else {
@@ -265,9 +274,9 @@ func (e *Engine) look(ix *lawidx.Index, q *lawidx.Query, opt lawidx.Options, bas
 	for _, k := range gs[0].Kids {
 		top = math.Max(top, k.Cover)
 	}
-	r.Weak = top < 0.5 || gs[0].Score < 0.45
+	r.Weak = !q.Lead && (top < 0.5 || gs[0].Score < 0.45)
 	r.top = gs[0].Score
-	if len(ctx) == 0 && q.Missing(rePlace.MatchString) >= 0.4 {
+	if !q.Lead && len(ctx) == 0 && q.Missing(rePlace.MatchString) >= 0.4 {
 		// 핵심 낱말을 빼고 찾은 결과다. 답처럼 보이지 않게 요점은 뽑지 않는다.
 		r.Weak, r.Brief = true, []BriefRow{}
 		r.Notice = fmt.Sprintf("‘%s’%s 법령에 나오지 않는 말이라 나머지 낱말로 찾았어요. 법령에서 쓰는 말로 바꾸거나 낱말을 더해 보세요.", strings.Join(r.Lost, "’, ‘"), josa(r.Lost[len(r.Lost)-1], "은", "는"))
@@ -477,7 +486,7 @@ func (e *Engine) supplement(ix *lawidx.Index, q *lawidx.Query, oneline string, f
 	if len(far) > 0 {
 		redo(far[:min(len(far), 2)])
 	}
-	if (q.Short || weak) && alive() {
+	if (q.Short && !q.Lead || weak) && alive() {
 		redo(e.lib.Names().Outside(ix, q.Text))
 	}
 	if !weak || !alive() {

@@ -93,6 +93,30 @@ func artView(ix *lawidx.Index, q *lawidx.Query, d *lawidx.Doc, unit, max int) Ar
 	return v
 }
 
+// CheckView 는 검토 목록의 한 줄: 어느 구역(시설) 때문에 어느 조문에서 무엇을 볼지.
+type CheckView struct {
+	On   string  `json:"on"`
+	Why  string  `json:"why"`
+	If   string  `json:"if"`
+	View ArtView `json:"view"`
+}
+
+func checkViews(ix *lawidx.Index, q *lawidx.Query, in map[int]bool) []CheckView {
+	out := []CheckView{}
+	for _, c := range ix.Checks(q, 14) {
+		if in != nil && !in[c.Doc.Stat] {
+			continue // 고른 범위 밖
+		}
+		v := nameView(ix, c.Doc)
+		v.Nick = ""
+		if c.Doc.Art != nil {
+			v.Lines, v.Chap, v.Show = c.Doc.Art.Lines, c.Doc.Art.Chap, c.Show(q, 3)
+		}
+		out = append(out, CheckView{c.On, c.Why, c.If, v})
+	}
+	return out
+}
+
 // nearest 는 카드로 펼칠 묶음(많아야 셋)을 고른다. 점수가 비슷하면 같은 법의 다른 조문보다
 // 다른 법의 같은 제도를 먼저 보인다 (현상변경 허가: 문화유산법 → 근현대문화유산법 → 자연유산법).
 func nearest(gs []*lawidx.Group) []bool {
@@ -138,6 +162,9 @@ func groupViews(ix *lawidx.Index, q *lawidx.Query, gs []*lawidx.Group) (out []Gr
 		rows = append(rows, v.Hub)
 		seen := map[int]bool{g.Hub.Doc.ID: true}
 		v.Open = g.Open(2)
+		if q.Lead {
+			v.Open = 0 // 검토 목록이 위에 있으니 하위 규정은 이름만 늘어놓는다
+		}
 		for j, k := range g.Kids {
 			if seen[k.Doc.ID] || k.Doc.IsJunk() || k.Doc.Level == 4 && j >= v.Open {
 				continue

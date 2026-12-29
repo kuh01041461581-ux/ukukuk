@@ -162,7 +162,9 @@ func (g *Group) Open(n int) int {
 }
 
 // Swap: 근거 조문보다 하위 조문이 훨씬 잘 맞는가
-func (g *Group) Swap() bool { return len(g.Kids) > 0 && g.Hub.Score < 0.55*g.Kids[0].Score }
+func (g *Group) Swap() bool {
+	return !g.fixed && len(g.Kids) > 0 && (g.Kids[0].lead || g.Hub.Score < 0.55*g.Kids[0].Score)
+}
 
 // Link 는 어떤 조문과 이어진 조문.
 type Link struct {

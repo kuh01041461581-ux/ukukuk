@@ -12,10 +12,10 @@ import (
 	webview2 "github.com/jchv/go-webview2"
 )
 
-const (
-	appTitle = "법령 찾기 5"
-	oldTitle = "법령 찾기 - 법제처 MCP" // v4 까지의 창 제목
-)
+const appTitle = "법령 찾기 6"
+
+// 예전 판의 창 제목 (v5, v4 까지). 켜져 있으면 닫고 이어서 켠다.
+var oldTitles = []string{"법령 찾기 5", "법령 찾기 - 법제처 MCP"}
 
 // window 는 WebView2 창과 윈도우 기능.
 type window struct {
@@ -94,7 +94,7 @@ func (x *window) watchClipboard(a *App) {
 }
 
 func main() {
-	if !singleInstance(appTitle, oldTitle) {
+	if !singleInstance(appTitle, oldTitles...) {
 		return
 	}
 	a := newApp(appDir(), "")

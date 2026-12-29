@@ -41,7 +41,8 @@ var looks = []look{
 	lk(`(?:유산|문화재|사적|보물)[가-힣\s]{0,12}보조|국고\s*보조|보수\s*정비`, "문화유산 보조금", "문화유산", `국가유산|문화재`, "국고보조사업 운영"),
 	lk(`수리\s*업|수리\s*기술|유산\s*수리|문화재\s*수리|설계\s*승인|보존\s*처리`, "국가유산수리", "", `국가유산|문화재`, "국가유산수리"),
 	lk(`발굴|매장|유물|유구|출토`, "매장유산", "", `국가유산|문화재|매장`, "매장유산", "발굴조사"),
-	lk(`고도\s*(?:보존|육성|지구)`, "고도", "고도", `고도`, "고도보존"),
+	lk(`고도\s*(?:보존|육성|지정|지구|지역)|(?:특별\s*보존|보존\s*육성)\s*지구`, "고도", "고도", `고도`, "고도보존", "고도 지정지구"),
+	lk(`태양광|풍력|재생\s*에너지`, "태양광", "도시계획", `이격거리|발전사업세부허가기준|개발행위허가`, "재생에너지 이격거리", "발전사업세부허가기준", "개발행위허가"),
 	lk(`무형`, "무형유산", "무형유산", `무형`, "무형유산"),
 	lk(`수의\s*계약|입찰|낙찰|견적|지연\s*배상|지체\s*상금|하자|선금|물가\s*변동|설계\s*변경|적격\s*심사|공동\s*도급|지방\s*계약|준공|검수`, "지방자치단체를 당사자로 하는 계약", "계약", `지방자치단체`, "지방자치단체 입찰"),
 	lk(`보조금|보조\s*사업`, "지방보조금", "지방보조금", `지방보조금`, "지방보조금"),
@@ -52,7 +53,7 @@ var looks = []look{
 	lk(`민원`, "민원 처리", "민원", `민원`, "민원처리기준표"),
 	lk(`개인\s*정보|CCTV|씨씨티비`, "개인정보 보호법", "", `개인정보`, "개인정보 보호지침", "개인정보 안전성"),
 	lk(`축제|행사\s*안전`, "지역축제", "축제", `안전|축제`, "지역축제"),
-	lk(`개발\s*행위`, "개발행위허가", "도시계획", `개발행위`, "개발행위허가"),
+	lk(`개발\s*행위|형질\s*변경|주차장|야영장|부지\s*조성`, "개발행위허가", "도시계획", `개발행위`, "개발행위허가"),
 	lk(`농지`, "농지전용", "", `농지`, "농지업무", "농지전용"),
 	lk(`산지`, "산지전용", "", `산지`, "산지전용"),
 	lk(`현수막|간판|광고물`, "옥외광고물", "옥외광고물", `광고물`, "옥외광고물"),
@@ -60,10 +61,16 @@ var looks = []look{
 	lk(`도로\s*점용|점용료`, "도로점용", "도로점용", `도로`, "도로점용"),
 }
 
+// looks 앞쪽의 셋은 문화유산 구역 이야기면 따로 정해 둔 것으로 갈음한다.
+const heritageLooks = 2
+
 // ownRule: 그 기관 안에서만 쓰는 규정인지 ("국가공무원인재개발원 시설물사용료 징수 규정")
 func ownRule(name, kind, org string) bool {
 	if strings.Contains(org, "국가유산청") {
 		return false
+	}
+	if reCourt.MatchString(org + kind) {
+		return true
 	}
 	base := reKindTail.ReplaceAllString(kind, "")
 	return len([]rune(base)) >= 3 && strings.HasPrefix(squash(name), squash(base)) || reInHouse.MatchString(name)
@@ -71,6 +78,7 @@ func ownRule(name, kind, org string) bool {
 
 var (
 	reKindTail = regexp.MustCompile(`(?:훈령|예규|고시|공고|지침|규정)+$`)
+	reCourt    = regexp.MustCompile(`대법원|법원행정처|헌법재판소|국회`)
 	reInHouse  = regexp.MustCompile(`직제|위임\s*전결|가상자산|이해충돌|행동\s*강령|당직|청사\s*(?:관리|출입)|인사\s*관리\s*규정|교육훈련\s*지침|소속\s*공무원|산업단지|외국인투자지역|대법원`)
 )
 
@@ -142,8 +150,20 @@ var generic = map[string]bool{"사지": true, "유적": true, "산성": true, "�
 
 func (e *Engine) extras(ix *lawidx.Index, q *lawidx.Query, text string, res Result, region string, emit func(string, interface{}), alive func() bool) {
 	var hit []look
-	for _, l := range looks {
-		if l.re.MatchString(text) && len(hit) < 2 {
+	n := 2
+	if built, live := q.OnHeritage(); built || live { // 시ㆍ군ㆍ구가 바로 허가할 수 있는 행위의 기준부터
+		n = 3
+		if built {
+			hit = append(hit, lk(``, "현상변경", "문화유산", `국가유산청|문화재청`, "보존지역 경미한 행위 기준", "현상변경 등 허가 절차"))
+		} else {
+			hit = append(hit, lk(``, "현상변경", "자연유산", `국가유산청|문화재청`, "천연기념물 경미한 행위"))
+		}
+	}
+	for i, l := range looks {
+		if len(hit) > 0 && n == 3 && i <= heritageLooks {
+			continue
+		}
+		if l.re.MatchString(text) && len(hit) < n {
 			hit = append(hit, l)
 		}
 	}
@@ -154,6 +174,13 @@ func (e *Engine) extras(ix *lawidx.Index, q *lawidx.Query, text string, res Resu
 	rules, exps, ords, site := []ExtraItem{}, []ExtraItem{}, []ExtraItem{}, []ExtraItem{}
 	siteName, siteWord := heritageName(text)
 	region = strings.TrimSpace(region)
+	if region == "" {
+		region = reCity.FindString(text) // 글에 적힌 지자체 ("익산시 고도지구 …")
+	}
+	oldCity := len(hit) > 0 && hit[0].ord == "고도"
+	if region == "" && oldCity {
+		region = oldCities[reOldCity.FindString(text)]
+	}
 	bundled := false
 	show := func() { // 한 곳이 늦어도 먼저 온 자료부터 보인다. mu 를 쥐고 부른다
 		if alive() && (len(rules)+len(exps)+len(ords)+len(site) > 0 || bundled) {
@@ -201,7 +228,7 @@ func (e *Engine) extras(ix *lawidx.Index, q *lawidx.Query, text string, res Resu
 	}
 	for _, l := range hit {
 		for _, a := range l.adm {
-			run(func() { put(&rules, e.admRules(text, a, l.must, 4), 5) })
+			run(func() { put(&rules, otherCity(e.admRules(text, a, l.must, 4), text+region), 5) })
 		}
 	}
 	for _, w := range key {
@@ -212,6 +239,9 @@ func (e *Engine) extras(ix *lawidx.Index, q *lawidx.Query, text string, res Resu
 	}
 	if siteWord != "" {
 		run(func() { put(&site, e.siteRules(siteWord), 5) })
+	}
+	if region == "" && oldCity { // 고도가 있는 곳은 다섯 곳뿐이라 지자체를 몰라도 모두 보인다
+		run(func() { put(&ords, e.ordins("", "고도 보존"), 5) })
 	}
 	if region != "" {
 		for _, l := range hit {
@@ -316,7 +346,7 @@ var oldNames = map[string][]string{
 }
 
 func (e *Engine) ordins(region, word string) []ExtraItem {
-	raw, err := e.c.CallTool("search_ordinances", obj{"query": region + " " + word, "display": 12})
+	raw, err := e.c.CallTool("search_ordinances", obj{"query": strings.TrimSpace(region + " " + word), "display": 12})
 	if err != nil {
 		return nil
 	}
@@ -328,10 +358,38 @@ func (e *Engine) ordins(region, word string) []ExtraItem {
 		out = append(out, ExtraItem{str(r["자치법규명"]), str(r["종류"]), str(r["지자체"]), str(r["시행일자"]), lawBase + "/LSW/ordinInfoP.do?ordinSeq=" + str(r["자치법규일련번호"])})
 	}
 	// 시설 하나나 행사를 다룬 조례보다 제도를 정한 조례를 앞에
-	sort.SliceStable(out, func(a, b int) bool { return reOrdMain.MatchString(out[a].Name) && !reOrdMain.MatchString(out[b].Name) })
-	return out[:min(len(out), 4)]
+	rank := func(x ExtraItem) int {
+		n := 0
+		if !reOrdMain.MatchString(x.Name) {
+			n += 2
+		}
+		if !strings.HasSuffix(x.Name, "조례") { // 위원회 운영규칙 같은 것
+			n++
+		}
+		return n
+	}
+	sort.SliceStable(out, func(a, b int) bool { return rank(out[a]) < rank(out[b]) })
+	return out[:min(len(out), map[bool]int{true: 5, false: 4}[region == ""])]
 }
 
-var reOrdMain = regexp.MustCompile(`(?:유산|문화재)\s*(?:의\s*)?(?:보호|보존|관리)|(?:도시\s*계획|건축|옥외\s*광고물|공유\s*재산(?:\s*관리)?|지방\s*보조금(?:\s*관리)?|계약[가-힣\s]{0,20}|주차장|도로\s*점용[가-힣\s]{0,12})\s*조례$`)
+// 고도(古都)가 있는 지자체. 다른 곳의 지정지구 고시는 보이지 않는다.
+var (
+	oldCities = map[string]string{"경주": "경주시", "공주": "공주시", "부여": "부여군", "익산": "익산시", "고령": "고령군"}
+	reOldCity = regexp.MustCompile(`경주|공주|부여|익산|고령`)
+	reCity    = regexp.MustCompile(`(?:수원|성남|의정부|안양|부천|광명|평택|동두천|안산|고양|과천|구리|남양주|오산|시흥|군포|의왕|하남|용인|파주|이천|안성|김포|화성|광주|양주|포천|여주|춘천|원주|강릉|동해|태백|속초|삼척|청주|충주|제천|천안|공주|보령|아산|서산|논산|계룡|당진|전주|군산|익산|정읍|남원|김제|목포|여수|순천|나주|광양|포항|경주|김천|안동|구미|영주|영천|상주|문경|경산|창원|진주|통영|사천|김해|밀양|거제|양산|서귀포)시|(?:연천|가평|양평|홍천|횡성|영월|평창|정선|철원|화천|양구|인제|고성|양양|보은|옥천|영동|증평|진천|괴산|음성|단양|금산|부여|서천|청양|홍성|예산|태안|완주|진안|무주|장수|임실|순창|고창|부안|담양|곡성|구례|고흥|보성|화순|장흥|강진|해남|영암|무안|함평|영광|장성|완도|진도|신안|의성|청송|영양|영덕|청도|고령|성주|칠곡|예천|봉화|울진|울릉|의령|함안|창녕|남해|하동|산청|함양|거창|합천|기장|달성|군위|강화|옹진|울주)군`)
+)
+
+func otherCity(xs []ExtraItem, here string) []ExtraItem {
+	var out []ExtraItem
+	for _, x := range xs {
+		if c := reOldCity.FindString(x.Name); c != "" && strings.Contains(x.Name, "고도") && !strings.Contains(here, c) {
+			continue
+		}
+		out = append(out, x)
+	}
+	return out
+}
+
+var reOrdMain = regexp.MustCompile(`(?:유산|문화재)\s*(?:의\s*)?(?:보호|보존|관리)|고도\s*보존|(?:도시\s*계획|건축|옥외\s*광고물|공유\s*재산(?:\s*관리)?|지방\s*보조금(?:\s*관리)?|계약[가-힣\s]{0,20}|주차장|도로\s*점용[가-힣\s]{0,12})\s*조례$`)
 
 func toJSON(v interface{}) string { b, _ := json.Marshal(v); return string(b) }

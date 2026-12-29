@@ -97,11 +97,11 @@ func oldWindow(t *testing.T, title string) (done chan struct{}) {
 }
 
 func TestSingleInstance(t *testing.T) {
-	if !singleInstance(appTitle, oldTitle) {
+	if !singleInstance(appTitle, oldTitles...) {
 		t.Fatal("처음 켤 때는 켜져야 한다")
 	}
-	done := oldWindow(t, oldTitle)
-	if !singleInstance(appTitle, oldTitle) {
+	done := oldWindow(t, oldTitles[0])
+	if !singleInstance(appTitle, oldTitles...) {
 		t.Error("예전 판이 켜져 있으면 닫고 켜져야 한다")
 	}
 	select {
@@ -110,7 +110,7 @@ func TestSingleInstance(t *testing.T) {
 		t.Error("예전 판의 창이 닫히지 않았다")
 	}
 	oldWindow(t, appTitle)
-	if singleInstance(appTitle, oldTitle) {
+	if singleInstance(appTitle, oldTitles...) {
 		t.Error("같은 판이 켜져 있으면 새로 켜지 않는다")
 	}
 }

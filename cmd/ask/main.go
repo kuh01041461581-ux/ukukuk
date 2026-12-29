@@ -37,5 +37,8 @@ func main() {
 		}
 		fmt.Printf("\n## %s (%.0fms) 의도 %b\n", text, time.Since(s).Seconds()*1000, q.Intent)
 		fmt.Println(ix.Explain(&q, gs, 5))
+		for _, c := range ix.Checks(&q, 14) {
+			fmt.Printf("   ▷ [%s] %s %s — %s\n", c.On+map[bool]string{true: " / " + c.If}[c.If != ""], ix.ShortOf(c.Doc.Stat), c.Doc.Label(), c.Why)
+		}
 	}
 }

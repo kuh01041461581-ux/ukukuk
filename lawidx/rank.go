@@ -20,6 +20,8 @@ type Hit struct {
 	Terms []string // 걸린 말
 	Why   string   // "" 직접 맞음, "벌칙", "처분"
 	pick  float64
+	lead  bool // 검토 목록에 적힌 하위 조문
+	at    bool // 보여줄 항(Unit)이 정해져 있다
 }
 
 // Group 은 근거 법률 조문 하나와 거기서 이어지는 시행령·시행규칙·별표.
@@ -28,6 +30,7 @@ type Group struct {
 	Kids  []*Hit
 	Rels  []*Hit // 이 조문을 가리키는 같은 법의 조문 (허가기준, 취소, 신고, 벌칙…). 따로 물은 것이 아니면 여기로 접는다
 	Score float64
+	fixed bool // 검토 목록이 근거 조문을 가리킨다. 하위 조문과 자리를 바꾸지 않는다
 }
 
 type Options struct {
@@ -957,6 +960,7 @@ func (s *search) group() []*Group {
 		g.Score *= 1 + 0.03*math.Min(n, 4)
 	}
 	sort.SliceStable(order, func(a, b int) bool { return order[a].Score > order[b].Score })
+	order = s.lead(order)
 	if s.q.Intent&(Penalty|Breach) != 0 {
 		order = s.penalties(order)
 	}
@@ -967,7 +971,9 @@ func (s *search) group() []*Group {
 	if mg <= 0 {
 		mg = 8
 	}
-	order = s.mix(s.fold(s.aspects(order)))
+	if !s.q.Lead {
+		order = s.mix(s.fold(s.aspects(order)))
+	}
 	for _, g := range order[:min(len(order), 24)] {
 		s.pickKids(g)
 	}
@@ -987,7 +993,7 @@ func (s *search) group() []*Group {
 	}
 	for _, g := range out {
 		for i, h := range append([]*Hit{g.Hub}, g.Kids...) {
-			if h.Why == "" && h.Doc.ID >= 0 && i < 7 {
+			if h.Why == "" && !h.at && h.Doc.ID >= 0 && i < 7 {
 				if j := s.pos[h.Doc.ID]; j >= 0 {
 					h.Unit = s.showUnit(int(j))
 				}
@@ -1251,7 +1257,7 @@ func (g *Group) List(n int) []*Hit {
 		out = append(out, k)
 	}
 	// 하위 조문이 훨씬 잘 맞으면 그것부터 보인다.
-	if len(out) > 1 && out[0].Score < 0.55*out[1].Score {
+	if len(out) > 1 && g.Swap() && out[1] == g.Kids[0] {
 		out[0], out[1] = out[1], out[0]
 	}
 	return append(out, g.Rels[:min(len(g.Rels), 3)]...)
@@ -1289,6 +1295,9 @@ func (s *search) pickKids(g *Group) {
 		k.pick += (tune.more*more + tune.item*s.ev[j].near) * g.Score
 		if k.Doc.Level == 4 {
 			k.pick *= 0.6
+		}
+		if k.lead {
+			k.pick = max(k.pick, 2*g.Score)
 		}
 	}
 	sort.SliceStable(g.Kids, func(a, b int) bool { return g.Kids[a].pick > g.Kids[b].pick })
@@ -1367,7 +1376,7 @@ func (s *search) penalties(order []*Group) []*Group {
 		v float64
 	}
 	var ps []cand
-	for _, act := range acts {
+	for rank, act := range acts {
 		for _, r := range act.Hub.Doc.Pens {
 			if s.pos[r.Doc] < 0 {
 				continue
@@ -1380,6 +1389,9 @@ func (s *search) penalties(order []*Group) []*Group {
 				v *= 0.6
 			}
 			v = (0.35 + v) * act.Score / acts[0].Score
+			if s.q.Lead { // 구역 조문의 벌칙이 먼저, 시설 조문의 벌칙이 다음
+				v = 1 - 0.1*float64(rank) + 0.01*v
+			}
 			dup := false
 			for i := range ps {
 				if ps[i].r.Doc == r.Doc {

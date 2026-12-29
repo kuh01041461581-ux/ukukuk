@@ -39,18 +39,19 @@ type Config struct {
 }
 
 type App struct {
-	sh       shell
-	dir      string
-	mcp      *MCPClient
-	lib      *Library
-	eng      *Engine
-	cfgMu    sync.Mutex
-	cfg      Config
-	searchID int64
-	lastMu   sync.Mutex
-	lastText string
-	lastRows []ArtView
-	hotkey   string
+	sh         shell
+	dir        string
+	mcp        *MCPClient
+	lib        *Library
+	eng        *Engine
+	cfgMu      sync.Mutex
+	cfg        Config
+	searchID   int64
+	lastMu     sync.Mutex
+	lastText   string
+	lastRows   []ArtView
+	lastChecks []CheckView
+	hotkey     string
 }
 
 // newApp: mcpURL 이 비어 있으면 설정에 적힌 주소(보통은 법제처)를 쓴다.
@@ -160,7 +161,7 @@ func (a *App) runSearch(in Input, fromCapture bool) {
 	in.Scope, in.Region = cfg.Scope, cfg.Region
 	in.Favs = favLaws(cfg.Favs)
 	a.lastMu.Lock()
-	a.lastText, a.lastRows = q, nil
+	a.lastText, a.lastRows, a.lastChecks = q, nil, nil
 	a.lastMu.Unlock()
 	a.js("onSearchStart", id, obj{"q": q, "terms": in.Terms, "drop": in.Drop, "wide": in.Wide, "capture": fromCapture, "scope": cfg.Scope.Label(), "ready": a.lib.Ready()})
 	if fromCapture {
@@ -190,7 +191,7 @@ func (a *App) runSearch(in Input, fromCapture bool) {
 				rows := append(append([]ArtView{}, cited...), v.(Result).rows...)
 				mu.Unlock()
 				a.lastMu.Lock()
-				a.lastRows = rows
+				a.lastRows, a.lastChecks = rows, v.(Result).Checks
 				a.lastMu.Unlock()
 			case "verify": // 개정된 글로 바뀌었으면 AI 에게도 새 글을 준다
 				if o := v.(obj); o["lines"] != nil {
@@ -234,7 +235,7 @@ func (a *App) prompt() string {
 	if len(a.lastRows) == 0 {
 		return ""
 	}
-	return buildPrompt(a.lastText, a.lastRows)
+	return buildPrompt(a.lastText, a.lastChecks, a.lastRows)
 }
 
 func (a *App) runAI(id int64) {

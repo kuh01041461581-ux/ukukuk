@@ -247,7 +247,7 @@ func brief(ix *lawidx.Index, q *lawidx.Query, gs []*lawidx.Group) []BriefRow {
 		out = append(out, BriefRow{label, text, ix.ShortOf(d.Stat) + " " + d.Label() + no, artKey(ix.StatOf(d).Name, d)})
 		return true
 	}
-	punish := func(d *lawidx.Doc, ln int) {
+	punish := func(d *lawidx.Doc, ln int, also string) {
 		p := d.Punish(ln)
 		if p == "" {
 			return
@@ -259,13 +259,23 @@ func brief(ix *lawidx.Index, q *lawidx.Query, gs []*lawidx.Group) []BriefRow {
 				v = ""
 			}
 		}
+		if v = truncate(v, 80); v != "" && also != "" {
+			v += " / " + also
+		} else if v == "" {
+			v = also
+		}
 		if v != "" {
-			p += " — " + truncate(v, 80)
+			p += " — " + v
 		}
 		add("어기면", p, d, ln)
 	}
 	in := q.Intent
-	if pen != nil && gs[0] == pen {
+	if pen != nil && gs[0] == pen && q.Lead && act != nil {
+		// 구역 조문의 어느 항 이야기인지에 맞는 줄부터
+		if bd, bl := penaltyOf(ix, q, act.Hub.Doc, act.Hub.Unit); bd != nil {
+			punish(bd, bl, otherPens(act.Hub.Doc, bd, bl))
+		}
+	} else if pen != nil && gs[0] == pen {
 		// 벌칙 조문 안에서 질문에 가장 가까운 줄
 		d, best, at := pen.Hub.Doc, 0.0, pen.Hub.Unit
 		if d.Art != nil {
@@ -277,7 +287,7 @@ func brief(ix *lawidx.Index, q *lawidx.Query, gs []*lawidx.Group) []BriefRow {
 					best, at = v, i
 				}
 			}
-			punish(d, at)
+			punish(d, at, "")
 		}
 	}
 	if act == nil {
@@ -382,7 +392,7 @@ func brief(ix *lawidx.Index, q *lawidx.Query, gs []*lawidx.Group) []BriefRow {
 		// 이 항을 어겼을 때의 벌칙만 붙인다. 행정청이 '할 수 있다'는 조문에는 붙이지 않는다.
 		if duty || in&(lawidx.Penalty|lawidx.Breach) != 0 {
 			if bd, bl := penaltyOf(ix, q, d, unit); bd != nil {
-				punish(bd, bl)
+				punish(bd, bl, otherPens(d, bd, bl))
 			}
 		}
 	}
@@ -502,11 +512,12 @@ func penaltyOf(ix *lawidx.Index, q *lawidx.Query, d *lawidx.Doc, unit int) (*law
 	if d.Art == nil {
 		return nil, 0
 	}
-	for _, l := range ix.Links(d, 4) {
-		if l.Role != "벌칙" || l.Line >= len(l.Doc.Art.Lines) || l.Doc.Punish(l.Line) == "" {
+	for _, r := range d.Pens { // 한 벌칙 조문이 여러 줄로 가리키기도 한다 (제1항 위반은 3년, 제3항 위반은 2년)
+		x := &ix.Docs[r.Doc]
+		if x.Stat != d.Stat || !x.IsPenalty() || x.Art == nil || r.Line >= len(x.Art.Lines) || x.Punish(r.Line) == "" {
 			continue
 		}
-		t := l.Doc.Art.Lines[l.Line]
+		t := x.Art.Lines[r.Line]
 		v := 1 + q.LineScore(t)
 		if ps := paraIn(t, d.Art.No, d.Art.Br); len(ps) > 0 {
 			same := false
@@ -519,10 +530,39 @@ func penaltyOf(ix *lawidx.Index, q *lawidx.Query, d *lawidx.Doc, unit int) (*law
 			v *= 1.3
 		}
 		if v > bv {
-			bd, bl, bv = l.Doc, l.Line, v
+			bd, bl, bv = x, r.Line, v
 		}
 	}
 	return bd, bl
+}
+
+// otherPens 는 같은 조문의 다른 항을 어겼을 때 형량이 다르면 알려 준다
+// (고도육성법 제11조: 특별보존지구인 제1항은 3년, 보존육성지구인 제3항은 2년).
+func otherPens(d, bd *lawidx.Doc, bl int) string {
+	if d.Art == nil {
+		return ""
+	}
+	mine, has := bd.Punish(bl), map[int]bool{}
+	for _, p := range paraIn(bd.Art.Lines[bl], d.Art.No, d.Art.Br) {
+		has[p] = true
+	}
+	if len(has) == 0 {
+		return ""
+	}
+	var out []string
+	for _, r := range d.Pens {
+		if r.Doc != bd.ID || r.Line == bl || r.Line >= len(bd.Art.Lines) {
+			continue
+		}
+		p := bd.Punish(r.Line)
+		for _, n := range paraIn(bd.Art.Lines[r.Line], d.Art.No, d.Art.Br) {
+			if !has[n] && p != "" && p != mine && len(out) < 2 {
+				has[n] = true
+				out = append(out, "제"+strconv.Itoa(n)+"항을 어기면 "+p)
+			}
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // mainClause 는 항의 첫 문장에서 서술부까지를 옮기고, 무엇에 관한 말인지 갈래를 붙인다.

@@ -76,7 +76,7 @@
 ## 비서·등장인물 초상 (12-29, 사용자 요청 "비서들도 현재 시장 얼굴과 비슷한 느낌으로 싹 갈아줘")
 - 지피티가 시장 흉상을 참고해 한 장에 네 명씩 네 장을 그렸다: `assets/gpt/people/people_{a,b,c,d}.png`, 프롬프트 `tools/people_prompts.py`. 옛 비서 시트(`portraits.png`)는 올리지 않고 모습은 글로만 적었다.
 - `tools/people_sheet.py` 가 그림의 도트 격자를 찾아 칸마다 색 하나만 읽는다. 그래서 줄이면서 뭉개지지 않는다. 윤곽선은 시장처럼 없다. `tables` 단계는 창에서 얼굴이 놓이는 자리(`lx.d`·`nx.d`)를 새 얼굴에 맞춘다.
-- 김비서는 두 가지가 있다: `KIM=0` 갈색 웨이브(기본), `KIM=100` 검은 가르마.
+- 김비서는 `KIM=0` 갈색 웨이브로 확정했다(사용자 결정 12-30). 검은 가르마(`KIM=100`)는 쓰지 않은 후보다.
 - 야심만(15)은 게임이 선글라스(`fa0`)를 초상 칸 안 2배 화소 (40..94, 34..56)에 얹는다 → `SHIFT`·`LIFT` 로 눈을 그 자리에 맞췄다.
 - 마룡이(7번)는 사람 얼굴 대신 익산 마스코트다(사용자 결정 12-28). `tools/maryong_secretary.py` 가 그리고 `portrait_sheet.py` 의 마지막 단계(`mascot`)가 `f7.d` 를 쓴다. `people_sheet.py` 는 7번을 건드리지 않는다. 소개는 '만능 인물' → '만능 비서'.
 - 순서: `portrait_sheet.py` 가 f*.d 를 옛 그림으로 다시 쓰므로 `people_sheet.py` 는 늘 그 뒤에 돌린다(`build_sprites.py`, `mayor_parts.sh`). `PEOPLE=0` 이면 옛 그림.

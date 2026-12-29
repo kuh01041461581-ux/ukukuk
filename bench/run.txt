@@ -1,5 +1,4 @@
 # 폴더  모드  인자
-new games steps=420,every=3,1.6@0,shots
-base games steps=420,every=3,1.6@0,shots
-new games steps=420,every=3,1.6@2,shots
-new games steps=9000,every=15,0.93@0
+p_new games steps=300,every=3,1.6@0,only=puzzle+ice+stamp+g2048+golf,top=16
+p_new games steps=300,every=3,0.93@0,only=rtd+hall+puzzle+soli+kart,top=16
+new games steps=1500,every=5,0.93@0,only=golf

@@ -244,6 +244,7 @@ internal sealed class GolfGame : MiniGame
 				Color c0 = terBmp.GetPixel(3, 3); terOb = Color.FromArgb(255, c0.R, c0.G, c0.B);
 			}
 			catch { terBmp = null; }
+			if (greenHole != hole) return;   // 확대한 그린은 다음 프레임에 그려서 홀이 바뀔 때 멈칫하는 시간을 반으로 나눠요
 		}
 		if (greenBmp == null || greenHole != hole || Math.Abs(greenK - K) > 0.01f)
 		{
@@ -357,7 +358,7 @@ internal sealed class GolfGame : MiniGame
 			float cx0 = -40f, cy0 = h.MinY - 120f, cw = 480f, ch = h.MaxY - h.MinY + 240f;
 			using (SolidBrush ob = new SolidBrush(terOb)) g.FillRectangle(ob, cen.X - hw, cen.Y - hh, hw * 2, hh * 2);
 			Px.Part(g, terBmp, new RectangleF(cx0, cy0, cw, ch), new RectangleF(0, 0, terBmp.Width, terBmp.Height), 1f);
-			if (zoom > 1.25f && greenBmp != null) Px.Part(g, greenBmp, greenRc, new RectangleF(0, 0, greenBmp.Width, greenBmp.Height), 1f);
+			if (zoom > 1.25f && greenBmp != null && greenHole == hole) Px.Part(g, greenBmp, greenRc, new RectangleF(0, 0, greenBmp.Width, greenBmp.Height), 1f);
 		}
 		else Terrain(g, cen.X - hw, cen.Y - hh, cen.X + hw, cen.Y + hh, false);
 		WaterFx(g, hw, hh);

@@ -113,7 +113,7 @@ internal sealed class IceGame : MiniGame
 		Txt(g, (level + 1) + "번째 동굴 · 미끄러진 횟수 " + moves + " (최소 " + par + ")", 12f, 2, Color.FromArgb(255, 24, 64, 118), 0, 58, W, 26, StringAlignment.Center);
 		Hint(g, "얼음 위는 멈추지 않아요! 바위에 부딪혀 멈추세요", 86 + 11.0, 10.5f, false, 1f);
 		Art.Shade(g, 70, X0 - 14f, Y0 + N * T - 6f, N * T + 28f, 26f); Art.Put(g, "rink", X0 - 6, Y0 - 6, N * T + 12, N * T + 12, (q, w, h) => Art.Rink(q, w, h, N, T));
-		foreach (Point p in trail) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillEllipse(b, X0 + p.X * T + 14, Y0 + p.Y * T + 14, T - 28, T - 28);
+		foreach (Point p in trail) Art.Glow(g, Color.FromArgb(120, 255, 255, 255), X0 + p.X * T + T / 2f, Y0 + p.Y * T + T / 2f, T * 0.40f, T * 0.40f);   // 지나온 자리
 		// 출구
 		{
 			float x = X0 + ex * T, y = Y0 + ey * T; Art.Glow(g, Color.FromArgb(120 + (int)(70 * Math.Sin(t * 5)), 255, 236, 150), x + T / 2f, y + T / 2f, T * 0.86f, T * 0.86f); Art.Put(g, "cave", x + 1f, y - 1f, T - 2f, T, Art.Cave);

@@ -31,6 +31,8 @@ var (
 	pGetForegroundWindow        = user32.NewProc("GetForegroundWindow")
 	pSetWindowPos               = user32.NewProc("SetWindowPos")
 	pFindWindowW                = user32.NewProc("FindWindowW")
+	pPostMessageW               = user32.NewProc("PostMessageW")
+	pIsWindow                   = user32.NewProc("IsWindow")
 	pFlashWindow                = user32.NewProc("FlashWindow")
 	pMessageBoxW                = user32.NewProc("MessageBoxW")
 	pGlobalLock                 = kernel32.NewProc("GlobalLock")
@@ -253,18 +255,47 @@ func openURL(u string) {
 }
 
 // singleInstance 는 이미 실행 중이면 그 창을 앞으로 불러오고 false 를 돌려준다.
-func singleInstance(title string) bool {
+// 예전 판(old)이 켜져 있으면 닫고 이어서 켠다. 같은 단축키와 자료 폴더를 쓰므로 둘이 함께 있을 수 없다.
+func singleInstance(title string, old ...string) bool {
 	name, _ := syscall.UTF16PtrFromString("Local\\LawFinder.SingleInstance")
 	_, _, err := pCreateMutexW.Call(0, 0, uintptr(unsafe.Pointer(name)))
-	if errno, ok := err.(syscall.Errno); ok && errno == 183 { // ERROR_ALREADY_EXISTS
-		t, _ := syscall.UTF16PtrFromString(title)
-		h, _, _ := pFindWindowW.Call(0, uintptr(unsafe.Pointer(t)))
-		if h != 0 {
-			bringToFront(h, false)
-		}
-		return false
+	if errno, ok := err.(syscall.Errno); !ok || errno != 183 { // ERROR_ALREADY_EXISTS
+		return true
 	}
-	return true
+	for i := 0; i < 12; i++ { // 막 켜지는 중이면 창이 아직 없을 수 있다
+		if h := findWindow(title); h != 0 {
+			bringToFront(h, false)
+			return false
+		}
+		for _, t := range old {
+			if h := findWindow(t); h != 0 {
+				closeWindow(h)
+				return true
+			}
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return false
+}
+
+// findWindow 는 이 프로그램이 만든 창만 찾는다 (제목이 같은 탐색기 폴더 창은 아니다).
+func findWindow(title string) uintptr {
+	c, _ := syscall.UTF16PtrFromString("webview")
+	t, _ := syscall.UTF16PtrFromString(title)
+	h, _, _ := pFindWindowW.Call(uintptr(unsafe.Pointer(c)), uintptr(unsafe.Pointer(t)))
+	return h
+}
+
+// closeWindow 는 창에 닫으라고 알리고, 단축키와 자료 폴더가 풀릴 때까지 잠깐 기다린다.
+func closeWindow(h uintptr) {
+	pPostMessageW.Call(h, 0x0010, 0, 0) // WM_CLOSE
+	for i := 0; i < 40; i++ {
+		if r, _, _ := pIsWindow.Call(h); r == 0 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	time.Sleep(900 * time.Millisecond)
 }
 
 func messageBox(title, text string) {

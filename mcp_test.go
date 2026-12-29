@@ -2,11 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
 
+// TestLive 는 실제 법제처에 물어본다: LAW_LIVE=1 go test -run TestLive
 func TestLive(t *testing.T) {
+	if os.Getenv("LAW_LIVE") == "" {
+		t.Skip("LAW_LIVE 없음")
+	}
 	c := NewMCPClient("")
 	res, err := c.CallTool("search_situation", map[string]interface{}{"query": cleanQuery("회사가 갑자기\n 그만두래요")})
 	if err != nil {
@@ -30,6 +35,7 @@ func TestLive(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
 func TestSSE(t *testing.T) {
 	b := extractSSE([]byte("event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"x\":1}}\n\n"))
 	if !strings.HasPrefix(string(b), "{") {

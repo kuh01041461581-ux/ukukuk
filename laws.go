@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -123,16 +124,6 @@ func subPart(l string) string {
 // resolveMention 은 법제처 법령명 목록과 맞춰 정식 이름을 찾는다. 못 찾으면 ok=false.
 func (c *MCPClient) resolveMention(m lawMention) (Law, bool) {
 	ctx := strings.TrimSpace(m.Ctx)
-	// 옛 이름과 줄임말을 지금 이름으로 바꾼다 (문화재보호법 → 문화유산의 보존 및 활용에 관한 법률).
-	for old, now := range renamed {
-		for _, s := range []string{"", "시행령", "시행규칙"} {
-			if b := squash(ctx); b == old+s || strings.HasSuffix(b, old+s) && strings.HasSuffix(squash(strings.Join(lastWords(ctx, 1+min(len(s), 1)), "")), old+s) {
-				l := c.lawInfo(strings.TrimSpace(now + " " + s))
-				l.Short = strings.TrimSpace(old + " " + s)
-				return l, true
-			}
-		}
-	}
 	words := strings.Fields(ctx)
 	if len(words) == 0 {
 		return Law{}, false
@@ -205,12 +196,8 @@ type resolved struct {
 	End  int
 }
 
-// resolveLaws 는 글에 나온 법령들을 정식 이름으로 바꾼다.
-func (c *MCPClient) resolveLaws(text string, max int) []resolved {
-	ms := findLawMentions(text)
-	if len(ms) > max {
-		ms = ms[:max]
-	}
+// resolveMentions 는 색인에 없는 법령 이름을 법제처 목록에서 찾아 정식 이름으로 바꾼다.
+func (c *MCPClient) resolveMentions(ms []lawMention) []resolved {
 	res := make([]resolved, len(ms))
 	var wg sync.WaitGroup
 	for i, m := range ms {
@@ -239,14 +226,16 @@ type Citation struct {
 	No     int    `json:"no"`
 	Branch string `json:"branch"`
 	Label  string `json:"label"`
+	Para   int    `json:"para"` // "제35조제2항" 의 2
 }
 
 var (
-	reArticle  = regexp.MustCompile(`제\s*(\d{1,4})\s*조(?:\s*의\s*(\d{1,3}))?`)
-	reLooseNo  = regexp.MustCompile(`(^|[\s」법령칙])(\d{1,4})\s*조(?:\s*의\s*(\d{1,3}))?($|[\s,.제에의을는와및])`)
-	reShortRef = regexp.MustCompile(`(?:^|[\s,(])(법|영|시행령|규칙|시행규칙|같은\s*법|동법|이\s*법|같은\s*법\s*시행령|같은\s*법\s*시행규칙|동법\s*시행령|동법\s*시행규칙|같은\s*영|같은\s*규칙)\s*$`)
-	reConnect  = regexp.MustCompile(`^(?:\s|,|ㆍ|·|및|또는|와|과|부터|까지|내지|~|-|제\d+항|제\d+호|단서|본문|각|호|의|\([^)]{0,30}\))*$`)
-	reTitleGap = regexp.MustCompile(`^[\s,:)]*(?:\([^)]{0,40}\))?[\s,:]*$`)
+	reArticle   = regexp.MustCompile(`제\s*(\d{1,4})\s*조(?:\s*의\s*(\d{1,3}))?`)
+	reLooseNo   = regexp.MustCompile(`(^|[\s」법령칙])(\d{1,4})\s*조(?:\s*의\s*(\d{1,3}))?($|[\s,.제에의을는와및])`)
+	reParaAfter = regexp.MustCompile(`^\s*제?\s*(\d{1,2})\s*항`)
+	reShortRef  = regexp.MustCompile(`(?:^|[\s,(])(법|영|시행령|규칙|시행규칙|같은\s*법|동법|이\s*법|같은\s*법\s*시행령|같은\s*법\s*시행규칙|동법\s*시행령|동법\s*시행규칙|같은\s*영|같은\s*규칙)\s*$`)
+	reConnect   = regexp.MustCompile(`^(?:\s|,|ㆍ|·|및|또는|와|과|부터|까지|내지|~|-|제\d+항|제\d+호|단서|본문|각|호|의|\([^)]{0,30}\))*$`)
+	reTitleGap  = regexp.MustCompile(`^[\s,:)]*(?:\([^)]{0,40}\))?[\s,:]*$`)
 )
 
 // fixArticleNo 는 "33조의2" 처럼 '제'를 빼고 쓴 것을 '제33조의2' 로 맞춘다.
@@ -323,7 +312,11 @@ func detectCitations(text string, laws []resolved, home string) []Citation {
 			continue
 		}
 		seen[key] = true
-		out = append(out, Citation{Law: law, No: no, Branch: br, Label: fmt.Sprintf("「%s」 %s", law, artLabel(no, br))})
+		para := 0
+		if x := reParaAfter.FindStringSubmatch(text[m[1]:]); x != nil {
+			para, _ = strconv.Atoi(x[1])
+		}
+		out = append(out, Citation{Law: law, No: no, Branch: br, Label: fmt.Sprintf("「%s」 %s", law, artLabel(no, br)), Para: para})
 	}
 	return out
 }
@@ -361,144 +354,17 @@ func (c *MCPClient) article(law string, no int, br string) (map[string]interface
 	if e := str(a["error"]) + str(a["오류"]); e != "" {
 		return nil, fmt.Errorf("%s", truncate(e, 150))
 	}
+	if str(a["결과"]) == "없음" {
+		return nil, errNoArticle
+	}
+	if str(a["본문"]) == "" && len(children(a, "항")) == 0 {
+		return nil, &netError{"조문 본문이 비어서 왔습니다."}
+	}
 	return a, nil
 }
 
-func (c *MCPClient) FetchCitations(cites []Citation) []map[string]interface{} {
-	out := make([]map[string]interface{}, len(cites))
-	var wg sync.WaitGroup
-	for i, ct := range cites {
-		wg.Add(1)
-		go func(i int, ct Citation) {
-			defer wg.Done()
-			r := map[string]interface{}{"label": ct.Label, "law": ct.Law, "no": ct.No, "branch": ct.Branch}
-			if a, err := c.article(ct.Law, ct.No, ct.Branch); err != nil {
-				r["error"] = err.Error()
-			} else {
-				r["article"] = a
-			}
-			out[i] = r
-		}(i, ct)
-	}
-	wg.Wait()
-	return out
-}
-
-// ───────── 연결 조문: 시행령·시행규칙 위임 규정과 벌칙 ─────────
-
-func articleRefRe(prefix string, no int, br string) *regexp.Regexp {
-	p := prefix + fmt.Sprintf(`제%d조`, no)
-	if br != "" && br != "0" {
-		return regexp.MustCompile(p + "의" + br + `(?:[^\d]|$)`)
-	}
-	return regexp.MustCompile(p + `(?:[^의]|의[^\d]|$)`)
-}
-
-// Linked 는 어떤 조문을 이어받은 하위법령 조문과, 그 조문을 위반했을 때의 벌칙 조문을 찾는다.
-func (c *MCPClient) Linked(law string, no int, br string) (map[string]interface{}, error) {
-	base, sub := baseLaw(law), subPart(law)
-	label := artLabel(no, br)
-	type job struct{ law, q, kind string }
-	var jobs []job
-	switch sub {
-	case "":
-		jobs = []job{{base + " 시행령", "법 " + label, "시행령"}, {base + " 시행규칙", "법 " + label, "시행규칙"}}
-	case "시행령":
-		jobs = []job{{base + " 시행규칙", "영 " + label, "시행규칙"}}
-	}
-	if sub == "" {
-		for _, t := range []string{"벌칙", "과태료"} {
-			jobs = append(jobs, job{base, t, "벌칙"})
-		}
-	}
-	var (
-		mu   sync.Mutex
-		wg   sync.WaitGroup
-		errs []error
-		ok   int
-	)
-	out := []map[string]interface{}{}
-	seen := map[string]bool{}
-	for _, j := range jobs {
-		wg.Add(1)
-		go func(j job) {
-			defer wg.Done()
-			args := map[string]interface{}{"law_name": j.law, "query": j.q, "limit": 12}
-			if j.kind == "벌칙" {
-				args["title_only"] = true
-			}
-			hits, name, err := c.inLaw(args)
-			mu.Lock()
-			if isNet(err) {
-				errs = append(errs, err)
-			} else {
-				ok++
-			}
-			mu.Unlock()
-			if err != nil || normLaw(name) != normLaw(j.law) {
-				return
-			}
-			prefix := `(?:법|영)\s*`
-			if j.kind == "벌칙" {
-				prefix = `(?:^|[^법령칙」]\s?)`
-			}
-			re := articleRefRe(prefix, no, br)
-			var wg2 sync.WaitGroup
-			for _, h := range hits {
-				wg2.Add(1)
-				go func(h artHit) {
-					defer wg2.Done()
-					n, b := parseArticleNo(h.Art)
-					a, err := c.article(j.law, n, b)
-					if err != nil || !re.MatchString(articlePlainText(a)) {
-						return
-					}
-					r := resultFromArticle(a, j.law)
-					r["구분"] = j.kind
-					r["요지"] = passagesFor(a, []kw{{w: label, weight: 3}})
-					k := normLaw(j.law) + h.Art
-					mu.Lock()
-					if !seen[k] {
-						seen[k] = true
-						out = append(out, r)
-					}
-					mu.Unlock()
-				}(h)
-			}
-			wg2.Wait()
-		}(j)
-	}
-	wg.Wait()
-	if ok == 0 && len(errs) > 0 {
-		return nil, errs[0]
-	}
-	sortLinked(out)
-	return map[string]interface{}{"items": out, "partial": len(errs) > 0}, nil
-}
-
-type artHit struct{ Art, Title string }
-
-func (c *MCPClient) inLaw(args map[string]interface{}) ([]artHit, string, error) {
-	raw, err := c.CallTool("search_articles_in_law", args)
-	if err != nil {
-		return nil, "", err
-	}
-	var d struct {
-		Law string `json:"법령명"`
-		R   []struct {
-			Art   string `json:"조문"`
-			Title string `json:"제목"`
-		} `json:"결과"`
-	}
-	if err := json.Unmarshal([]byte(raw), &d); err != nil {
-		return nil, "", err
-	}
-	var out []artHit
-	for _, r := range d.R {
-		out = append(out, artHit{r.Art, r.Title})
-	}
-	return out, d.Law, nil
-}
+// errNoArticle 은 법제처가 '실제로 없는 조문'이라고 답한 경우다. 접속 장애와 구별한다.
+var errNoArticle = errors.New("현행 법령에 없는 조문이에요. 삭제되었거나 번호가 바뀌었을 수 있어요.")
 
 // TOC 는 법령의 조문 목차를 준다.
 func (c *MCPClient) TOC(law string, offset int) ([]map[string]string, error) {
@@ -535,11 +401,6 @@ func (c *MCPClient) TOC(law string, offset int) ([]map[string]string, error) {
 	}
 	walk(d)
 	return out, nil
-}
-
-func lastWords(s string, n int) []string {
-	w := strings.Fields(s)
-	return w[max(0, len(w)-n):]
 }
 
 // lawInfo 는 정식 이름을 아는 법령의 시행일 등을 채운다.

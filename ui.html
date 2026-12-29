@@ -2,747 +2,797 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>법령 찾기</title>
 <style>
+  /* 단청의 바탕색에서 가져왔다. 뇌록(초록)은 누를 수 있는 것과 근거 조문, 석간주(붉은 흙빛)는 벌칙과 주의에만 쓴다. */
   :root{
-    --bg:#f6f5f1; --card:#ffffff; --ink:#1d2433; --muted:#6b7280; --line:#e4e2da;
-    --accent:#1f4e79; --accent-soft:#e8eff6; --warn:#a14a12; --gold:#b8860b; --gold-soft:#fbf7ea;
+    --noerok:#2b6a5b; --noerok-d:#1f5145; --noerok-s:#e2eeea;
+    --seok:#90392a; --seok-s:#f8ebe7;
+    --bg:#ecf0ee; --paper:#fff; --ink:#1f2523; --sub:#56635e; --line:#d3dbd7; --hair:#e6ebe9;
+    --mark:#ffeb94; --gold:#8a6414;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
-  body{font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55;display:flex;flex-direction:column}
-  header{padding:12px 16px 0;background:var(--card);border-bottom:1px solid var(--line)}
-  .top{display:flex;align-items:center;gap:8px}
-  h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.2px}
-  h1 span{color:var(--accent)}
-  .src{font-size:11px;color:var(--muted);margin-left:auto}
-  .hint{margin-top:5px;font-size:12.5px;color:var(--muted)}
-  kbd{font-family:inherit;font-size:11.5px;background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:1px 6px;font-weight:700}
-  .toggles{display:flex;gap:14px;margin-top:6px;font-size:12.5px;align-items:center;flex-wrap:wrap}
-  .toggles label{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
-  .linkbtn{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;font-size:12.5px;padding:0}
-  .tabs{display:flex;gap:2px;margin-top:8px}
-  .tab{border:0;background:none;font:inherit;font-size:13px;padding:7px 14px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-weight:700}
-  .tab.on{color:var(--accent);border-bottom-color:var(--accent)}
-  main{flex:1;overflow:auto;padding:12px 16px 24px}
-  .pane{display:none}.pane.on{display:block}
-  .qbox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
-  textarea{width:100%;border:0;resize:vertical;min-height:50px;max-height:200px;font:inherit;color:var(--ink);outline:none;background:transparent}
-  .row{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}
-  .row input[type=text], .row select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font:inherit;font-size:12.5px;outline:none;background:#fff;color:var(--ink)}
-  .row input[type=text]{flex:1;min-width:120px}
-  .row input:focus, .row select:focus{border-color:var(--accent)}
-  .scope-lbl{font-size:12px;color:var(--muted);font-weight:700}
-  .scope-row{padding-top:6px;border-top:1px dashed var(--line);margin-top:8px}
-  .scope-row select{max-width:210px}
-  .small{font-size:12px;color:var(--muted);display:flex;gap:4px;align-items:center;cursor:pointer}
-  button.primary{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:6px 16px;font:inherit;font-weight:700;cursor:pointer}
-  button.primary:disabled{opacity:.5;cursor:default}
-  button.ghost{background:var(--card);color:var(--accent);border:1px solid var(--line);border-radius:6px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
-  button.ghost:hover{border-color:var(--accent)}
-  button.ghost.danger{color:var(--warn)}
-  .status{margin:10px 2px 6px;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:18px}
-  .status.err{color:var(--warn)}
-  .scopebadge{background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:700}
-  .spin{width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:r .8s linear infinite;flex:none}
-  @keyframes r{to{transform:rotate(360deg)}}
-  .answer{background:var(--gold-soft);border:1px solid #ece2c2;border-left:3px solid var(--gold);border-radius:10px;padding:10px 12px;margin:6px 0 12px;display:none}
-  .answer h3{margin:0 0 6px;font-size:12.5px;color:#7a5b06;display:flex;align-items:center;gap:8px}
-  .answer h3 .sp{margin-left:auto}
-  .answer .hl{font-weight:700;margin-bottom:6px}
-  .answer ol{margin:0;padding-left:18px}
-  .answer li{margin:5px 0}
-  .answer .pt-h{cursor:pointer;color:var(--accent);font-weight:700}
-  .answer .pt-h:hover{text-decoration:underline}
-  .answer .pt-s{color:#374151;font-size:13px}
-  .answer .sub{margin-top:8px;font-size:12.5px;color:#4b5563}
-  .answer .sub a{color:var(--accent);cursor:pointer;text-decoration:underline}
-  .answer .ai{margin-top:10px;padding-top:8px;border-top:1px dashed #e3d7b0}
-  .answer .ai p{margin:0 0 6px}
-  .disc{font-size:11px;color:var(--muted);margin-top:6px}
-  .sec-title{font-size:12.5px;font-weight:700;color:var(--muted);margin:12px 2px 6px}
-  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
-  .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer;color:var(--ink);white-space:nowrap}
-  .chip b{color:var(--accent);margin-left:3px}
-  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  .chip.on b{color:#fff}
-  .chip.type{border-style:dashed}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;position:relative}
-  .card.cited{border-color:#c9d8e8;background:#fbfdff}
-  .card.hi{animation:fl 1.2s ease}
-  @keyframes fl{0%{box-shadow:0 0 0 3px #f3d36b}100%{box-shadow:none}}
-  .card .head{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;padding-right:26px}
-  .rank{font-size:11px;color:var(--muted);min-width:16px}
-  .law{font-weight:700;background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}
-  .law:hover{color:var(--accent);text-decoration:underline}
-  .art{color:var(--accent);font-weight:700}
-  .ttl{color:var(--muted);font-size:12.5px}
-  .via{font-size:10.5px;color:#7a5b06;background:var(--gold-soft);border-radius:4px;padding:0 5px}
-  .star{position:absolute;top:7px;right:9px;background:none;border:0;font-size:17px;cursor:pointer;color:#c9c4b4;line-height:1;padding:2px}
-  .star.on{color:#e0a800}
-  .ex{margin-top:5px;font-size:13px;color:#374151;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-  .meta{margin-top:7px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-  .meta .date{font-size:11.5px;color:var(--muted);margin-right:auto}
-  .full{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px}
-  .full .p{margin:3px 0}
-  .full .l2{padding-left:14px}.full .l3{padding-left:28px}.full .l4{padding-left:42px}
-  .full .ref{color:var(--muted);font-size:12px;margin-top:6px}
-  .full a{color:var(--accent)}
-  .more{display:block;margin:6px auto 0}
-  .resbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0 8px}
-  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-  .seg button{border:0;background:#fff;font:inherit;font-size:12px;padding:3px 10px;cursor:pointer;color:var(--muted)}
-  .seg button.on{background:var(--accent);color:#fff}
-  .yoji{margin-top:5px;font-size:13px;color:var(--ink);background:#f7f9fc;border-left:3px solid #c9d8e8;padding:3px 8px;border-radius:0 6px 6px 0}
-  .card .ex.sm{-webkit-line-clamp:2;color:var(--muted);font-size:12.5px}
-  .lawcard{background:var(--card);border:1px solid #c9d8e8;border-radius:10px;padding:8px 12px;margin-bottom:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-  .lawcard .nm{flex:1 1 200px;font-weight:700}
-  .lawcard small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
-  .toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
-  .toc input,.resbar input[type=text]{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font:inherit;font-size:12.5px;outline:none;min-width:0}
-  .toc input:focus,.resbar input[type=text]:focus{border-color:var(--accent)}
+  body{font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:anywhere}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--noerok);outline-offset:2px;border-radius:3px}
+  [hidden]{display:none!important}
+
+  header.bar{background:var(--paper);border-bottom:1px solid var(--line);padding:10px 16px 0}
+  .bar1{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .bar1 h1{font-size:17px;margin:0;color:var(--noerok-d)}
+  .bar1 .hint{font-size:12.5px;color:var(--sub)}
+  kbd{font:inherit;font-size:12px;font-weight:700;color:var(--noerok-d);background:var(--noerok-s);border-radius:4px;padding:1px 6px}
+  .opts{display:flex;gap:14px;margin-left:auto;font-size:12.5px;color:var(--sub)}
+  .opts label,.chk{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+  input[type=checkbox]{accent-color:var(--noerok);margin:0}
+  .tabs{display:flex;gap:18px;margin-top:6px}
+  .tab{border:0;background:none;padding:6px 0 7px;color:var(--sub);border-bottom:3px solid transparent;font-size:13.5px}
+  .tab.on{color:var(--noerok-d);border-color:var(--noerok);font-weight:700}
+  .tab:last-child{margin-left:auto}
+
+  main{flex:1;overflow:auto;padding:12px 16px 28px}
+  .pane{display:none;max-width:860px;margin:0 auto}
+  .pane.on{display:block}
+
+  /* 찾을 글 */
+  .ask{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .ask.flash{animation:fl 1s}
+  @keyframes fl{0%{background:var(--mark)}100%{background:var(--paper)}}
+  .ask textarea{width:100%;border:0;resize:vertical;min-height:48px;max-height:220px;outline:none;background:transparent;line-height:1.55;display:block}
+  .askrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--hair);padding-top:8px;margin-top:6px;font-size:12.5px;color:var(--sub)}
+  .askrow .go{margin-left:auto}
+  select,input[type=text],input[type=password]{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:#fff;font-size:13px;min-width:0}
+  select{max-width:230px}
+  .btn{border:1px solid var(--noerok);background:var(--noerok);color:#fff;border-radius:6px;padding:5px 18px;font-weight:700;font-size:13.5px}
+  .btn:hover{background:var(--noerok-d)}
+  .btn2{border:1px solid var(--line);background:var(--paper);color:var(--noerok-d);border-radius:6px;padding:4px 10px;font-size:12.5px;white-space:nowrap}
+  .btn2:hover{border-color:var(--noerok)}
+  .btn2:disabled{opacity:.5;cursor:default}
+  .txt{border:0;background:none;color:var(--noerok-d);padding:2px 0;font-size:12.5px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#a9c4bb}
+  .txt:hover{text-decoration-color:currentColor}
+  .txt.warn{color:var(--seok);text-decoration-color:#d9b3ab}
+
+  /* 이해한 말 */
+  .know{margin:10px 2px 0;font-size:12.5px;color:var(--sub);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .word{display:inline-flex;align-items:center;background:var(--noerok-s);color:var(--noerok-d);border-radius:5px;padding:1px 3px 1px 8px;font-weight:700}
+  .word button{border:0;background:none;color:inherit;opacity:.65;padding:0 5px;font-size:14px;line-height:1.3}
+  .word button:hover{opacity:1}
+  .word.off{background:#e8ebea;color:var(--sub);text-decoration:line-through;font-weight:400}
+  .know .ask4{color:var(--gold);font-weight:700}
+  .know .miss{text-decoration:line-through;color:var(--sub)}
+  .know input{width:118px;padding:2px 7px;font-size:12.5px}
+  .now{margin:8px 2px 0;font-size:12.5px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:20px}
+  .now.bad{color:var(--seok)}
+  .spin{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--noerok);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .notice{margin:10px 0 0;background:#fff9e3;border-left:3px solid #d8b24a;padding:7px 11px;font-size:13px}
+
+  h2.sec{font-size:13.5px;margin:20px 2px 7px;color:var(--ink);display:flex;align-items:baseline;gap:8px}
+  h2.sec small{font-weight:400;color:var(--sub);font-size:12px}
+  h2.sec .r{margin-left:auto;display:flex;gap:6px}
+
+  /* 요점: 조문에서 옮긴 구절 */
+  .points{background:var(--paper);border:1px solid var(--line);border-top:3px solid var(--noerok);border-radius:3px 3px 8px 8px}
+  .points dl{margin:0;padding:4px 14px}
+  .pt{display:grid;grid-template-columns:84px 1fr;gap:2px 10px;padding:8px 0;border-top:1px solid var(--hair)}
+  .pt:first-child{border-top:0}
+  .pt dt{font-weight:700;color:var(--noerok-d);font-size:13px}
+  .pt dd{margin:0;font-size:13.5px;line-height:1.65}
+  .pt.pen dt,.pt.pen dd b{color:var(--seok)}
+  .pt .from{border:0;background:none;padding:0;color:var(--sub);font-size:12px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);white-space:nowrap}
+  .pt .from:hover{color:var(--noerok-d);text-decoration-color:currentColor}
+  .points footer{border-top:1px solid var(--hair);padding:8px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f8faf9;border-radius:0 0 8px 8px}
+  .points footer p{margin:0;font-size:11.5px;color:var(--sub);flex:1 1 100%}
+  .slim{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .ai{padding:10px 14px;border-top:1px solid var(--hair);font-size:13.5px}
+  .ai p{margin:0 0 8px}
+
+  /* 조문 */
+  .doc{background:var(--paper);border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:12px 14px 10px}
+  .doc.hi,.row.hi{animation:hi 1.4s}
+  @keyframes hi{0%{box-shadow:0 0 0 4px var(--mark)}100%{box-shadow:0 0 0 0 transparent}}
+  .dh{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;padding-right:28px;position:relative}
+  .lawname{border:0;background:none;padding:0;font-size:13px;color:var(--sub);text-align:left}
+  .lawname:hover{color:var(--noerok-d);text-decoration:underline;text-underline-offset:3px}
+  .dh h3{margin:0;font-size:15.5px;line-height:1.45;flex:1 1 100%}
+  .dh h3 b{color:var(--noerok-d);margin-right:5px}
+  .nick{font-weight:400;font-size:12.5px;color:var(--gold);margin-left:4px}
+  .star{position:absolute;right:-6px;top:-5px;border:0;background:none;font-size:18px;line-height:1;padding:5px;color:#b3bdb9}
+  .star.on{color:#cf9a10}
+  .tag{font-size:11.5px;border-radius:4px;padding:0 6px;background:#edf1ef;color:var(--sub);white-space:nowrap;flex:none}
+  .tag.pen{background:var(--seok-s);color:var(--seok);font-weight:700}
+  .tag.base{background:var(--noerok-s);color:var(--noerok-d);font-weight:700}
+  .state{font-size:12px;color:var(--sub);margin:1px 0 0}
+  .state .ok{color:var(--noerok)}
+  .state .no{color:var(--seok)}
+  .text{margin:8px 0 6px;font-size:13.5px;line-height:1.72}
+  .ln{margin:0;padding:1px 0;display:grid;grid-template-columns:26px 1fr}
+  .ln.plain{display:block}
+  .ln.l1{padding-left:14px}.ln.l2{padding-left:32px}.ln.l3{padding-left:50px}.ln.l4{padding-left:68px}
+  .ln.pick{background:linear-gradient(90deg,var(--noerok-s),transparent 85%)}
+  .gap{margin:0;color:#9aa6a1;font-size:11px;line-height:1.1;padding-left:6px;letter-spacing:2px}
+  mark{background:var(--mark);color:inherit;padding:0 1px;border-radius:2px}
+  .acts{display:flex;gap:14px;flex-wrap:wrap;padding-top:2px}
+  .text table{border-collapse:collapse;width:100%;font-size:12.5px;margin:6px 0}
+  .text td{border:1px solid var(--line);padding:4px 7px;vertical-align:top;overflow-wrap:break-word}
+  .tblwrap{overflow:auto;max-height:480px}
+  .text pre{font-family:"D2Coding","GulimChe","굴림체",monospace;font-size:12px;white-space:pre;overflow:auto;background:#f5f8f7;padding:8px;margin:6px 0}
+
+  /* 이어지는 조문: 줄 하나가 조문 하나 */
+  .rows{border-top:1px solid var(--hair);margin-top:8px}
+  .rows>h4{margin:8px 0 1px;font-size:12px;color:var(--sub);font-weight:400}
+  .row+.row{border-top:1px solid var(--hair)}
+  .rh{display:flex;gap:7px;align-items:baseline;width:100%;border:0;background:none;text-align:left;padding:6px 0;font-size:13px;line-height:1.5}
+  .rh:hover .rt{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#a9c4bb}
+  .rh b{color:var(--noerok-d);white-space:nowrap}
+  .rh .rt{flex:1 1 auto;min-width:0}
+  .rh .rn{color:var(--seok);font-size:12.5px}
+  .rh::after{content:"";flex:none;width:7px;height:7px;border-right:1.6px solid #90a09a;border-bottom:1.6px solid #90a09a;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s;align-self:center;margin:0 3px 0 6px}
+  .rh[aria-expanded=true]::after{transform:rotate(-135deg) translate(-2px,-2px)}
+  .rb{padding:0 0 10px 12px;border-left:3px solid var(--noerok-s);margin:0 0 8px 2px}
+  .rb .text{margin-top:4px}
+  .list{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:2px 14px}
+  .list .more{padding:7px 0;border-top:1px solid var(--hair)}
+
+  .src{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px 14px 8px}
+  .src h4{margin:9px 0 2px;font-size:12.5px;color:var(--noerok-d)}
+  .src ul{margin:0;padding:0;list-style:none}
+  .src li{padding:4px 0;font-size:13px;line-height:1.5}
+  .src li small{color:var(--sub);font-size:12px;white-space:nowrap}
+  .src .lk{border:0;background:none;padding:0;text-align:left;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#b9c8c2}
+  .src .lk:hover{color:var(--noerok-d);text-decoration-color:currentColor}
+  .src p{margin:3px 0;font-size:12.5px;color:var(--sub)}
+
+  .lawrow{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin-top:8px;display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}
+  .lawrow .nm{flex:1 1 100%;font-weight:700}
+  .lawrow small{display:block;font-weight:400;color:var(--sub);font-size:12px}
+  .toc{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-top:8px}
+  .toc .th{display:flex;align-items:baseline;gap:10px;font-weight:700;margin-bottom:7px}
+  .toc .th button{margin-left:auto}
   .toc input{width:100%}
-  .toc-h{display:flex;align-items:center;font-weight:700;margin-bottom:6px;gap:8px}
-  .toc-h button{margin-left:auto}
-  .toc-l{max-height:300px;overflow:auto;margin-top:6px}
-  .toc-l button{display:flex;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #f0eee8;padding:6px 4px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
-  .toc-l button b{color:var(--accent);min-width:74px}
-  .toc-l button:hover{background:var(--accent-soft)}
-  .rel{font-size:10.5px;border-radius:4px;padding:0 5px;background:#eef1f4;color:var(--muted);white-space:nowrap}
-  .rel.h{background:#e3f1ea;color:#1d6b4f;font-weight:700}
-  .role{font-size:10.5px;border-radius:4px;padding:0 5px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
-  .yoji ul{margin:3px 0 0;padding-left:16px}
-  .yoji div+div{margin-top:5px}
-  mark{background:#fff0a8;color:inherit;border-radius:2px;padding:0 1px}
-  .kwline{display:flex;gap:5px;flex-wrap:wrap;align-items:center;width:100%}
-  .linked{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px}
-  .linked .li{padding:5px 0;border-top:1px solid #f0eee8}
-  .linked .li:first-child{border-top:0}
-  .linked a,.answer .pt-h{cursor:pointer;color:var(--accent);font-weight:700}
-  .g-h{font-size:12.5px;font-weight:700;color:#7a5b06;margin:10px 0 3px}
-  .answer ul{margin:3px 0 0;padding-left:16px;font-size:13px;color:#374151}
-  .full table{border-collapse:collapse;margin:6px 0;font-size:12.5px;width:100%}
-  .full td{border:1px solid var(--line);padding:3px 6px;vertical-align:top}
-  .full pre{font-family:"D2Coding","GulimChe","굴림체",monospace;font-size:12px;overflow:auto;background:#f7f9fc;border-radius:6px;padding:6px 8px;margin:6px 0;white-space:pre}
-  .grp{display:flex;align-items:center;gap:6px;margin:12px 2px 6px;font-weight:700;font-size:13px}
-  .grp .n{color:var(--muted);font-weight:400;font-size:12px}
-  .grp button{margin-left:auto}
-  .empty{color:var(--muted);text-align:center;padding:30px 12px;font-size:13px}
-  .empty .big{font-size:30px;margin-bottom:6px}
-  .empty ol{text-align:left;display:inline-block;margin:10px 0 0;padding-left:20px}
-  .foot{font-size:11px;color:var(--muted);text-align:center;margin-top:14px}
-  .menu{position:fixed;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:4px;z-index:20;display:none;min-width:200px}
-  .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;font:inherit;font-size:13px;cursor:pointer;border-radius:5px}
-  .menu button:hover{background:var(--accent-soft)}
-  .fav-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
-  .fav-box h2{font-size:13.5px;margin:0 0 6px}
-  .fav-item{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid #f0eee8}
-  .fav-item:first-of-type{border-top:0}
-  .fav-item .nm{flex:1;min-width:0}
-  .fav-item .nm small{color:var(--muted);display:block;font-size:11.5px}
-  .sugg{margin-top:6px}
-  .sugg .fav-item .nm{font-size:13px}
-  .note{font-size:12px;color:var(--muted);margin-top:4px}
-  dialog{border:1px solid var(--line);border-radius:12px;padding:16px;width:min(420px,92vw);font:inherit}
-  dialog::backdrop{background:rgba(20,24,33,.35)}
-  dialog h2{font-size:15px;margin:0 0 10px}
-  dialog label{display:block;font-size:12.5px;margin:10px 0 4px;color:var(--muted)}
-  dialog input[type=text],dialog input[type=password]{width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit}
-  dialog .drow{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
-  .toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:6px 14px;border-radius:999px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
-  .toast.show{opacity:.92}
-  .flash{animation:fq 1s ease}
-  @keyframes fq{0%{background:#fff7d6}100%{background:var(--card)}}
+  .toc .tl{max-height:330px;overflow:auto;margin-top:7px}
+  .toc .ch{font-size:12px;color:var(--sub);padding:9px 0 2px}
+  .toc .ti{display:flex;gap:9px;width:100%;border:0;background:none;text-align:left;padding:4px 0;font-size:13px}
+  .toc .ti b{color:var(--noerok-d);min-width:76px}
+  .toc .ti:hover{background:var(--noerok-s)}
+  #tocArt .doc{margin-top:8px}
+
+  .hello{padding:30px 10px;color:var(--sub);font-size:13.5px}
+  .hello h2{font-size:16px;color:var(--ink);margin:0 0 10px}
+  .hello ol{margin:0 0 20px;padding-left:20px}
+  .hello li{margin:4px 0}
+  .eg{display:flex;gap:7px;flex-wrap:wrap}
+  .foot{font-size:11.5px;color:var(--sub);margin-top:22px;line-height:1.7}
+
+  .box{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+  .box h2{font-size:14.5px;margin:0 0 4px}
+  .box p{margin:0 0 8px;font-size:12.5px;color:var(--sub)}
+  .fr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .fr input{flex:1 1 180px}
+  .item{display:flex;gap:6px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--hair);flex-wrap:wrap}
+  .item .nm{flex:1 1 200px;min-width:0}
+  .item small{display:block;color:var(--sub);font-size:12px}
+  .item .rb{flex:1 1 100%}
+  .menu{position:fixed;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(20,40,34,.18);padding:4px;z-index:20;min-width:214px}
+  .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 11px;font-size:13px;border-radius:5px}
+  .menu button:hover{background:var(--noerok-s)}
+  .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#26312d;color:#fff;padding:7px 15px;border-radius:7px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:92vw}
+  .toast.show{opacity:1}
+  @media (max-width:470px){ .pt{grid-template-columns:1fr} .opts{margin-left:0} }
+  @media (prefers-reduced-motion:reduce){ *{animation-duration:.01ms!important;transition:none!important} .spin{animation-duration:1.6s!important} }
 </style>
 </head>
 <body>
-<header>
-  <div class="top">
-    <h1>⚖ <span>법령 찾기</span></h1>
-    <div class="src">법제처 MCP 연결</div>
+<header class="bar">
+  <div class="bar1">
+    <h1>법령 찾기</h1>
+    <span class="hint" id="hint">글을 긁고 <kbd class="hk">Ctrl + Alt + L</kbd></span>
+    <div class="opts">
+      <label title="다른 프로그램에서 Ctrl+C 를 누르면 바로 찾아요"><input type="checkbox" id="optWatch"> 복사하면 바로 찾기</label>
+      <label><input type="checkbox" id="optTop"> 항상 위</label>
+    </div>
   </div>
-  <div class="hint" id="hint">글을 긁은(선택한) 뒤 <kbd id="hk">Ctrl + Alt + L</kbd> — 글에 「○○법 제N조」가 있으면 그 조문을 바로 열어요.</div>
-  <div class="toggles">
-    <label><input type="checkbox" id="optWatch"> 복사(Ctrl+C)하면 자동 검색</label>
-    <label><input type="checkbox" id="optTop"> 항상 위</label>
-  </div>
-  <div class="tabs">
-    <button class="tab on" data-tab="search">검색</button>
-    <button class="tab" data-tab="fav">★ 즐겨찾기 <span id="favCount"></span></button>
-    <button class="tab" data-tab="set" style="margin-left:auto;font-weight:400">AI 설정</button>
-  </div>
+  <nav class="tabs">
+    <button class="tab on" data-tab="search">찾기</button>
+    <button class="tab" data-tab="fav">즐겨찾기 <span id="favCount"></span></button>
+    <button class="tab" data-tab="set">설정</button>
+  </nav>
 </header>
-<main>
-  <!-- 검색 -->
+
+<main id="main">
   <section class="pane on" id="pane-search">
-    <div class="qbox" id="qbox">
-      <textarea id="q" placeholder="법령명(보조금법), 조문(보조금법 33조의2), 법령+내용(보조금법 환수), 또는 문장을 그대로 넣으세요"></textarea>
-      <div class="row scope-row">
-        <span class="scope-lbl">범위</span>
-        <select id="scopeSel"></select>
-        <input type="text" id="scopeLaw" list="lawList" placeholder="법령명 (예: 보조금 관리에 관한 법률)" style="display:none">
+    <div class="ask" id="ask">
+      <textarea id="q" aria-label="찾을 글" placeholder="문장을 그대로 붙여넣거나, 법령 이름(보조금법)·조문(문화유산법 35조)·낱말(현상변경 허가기준)을 적으세요"></textarea>
+      <div class="askrow">
+        <span>범위</span>
+        <select id="scopeSel" aria-label="찾을 범위"></select>
+        <input type="text" id="scopeLaw" list="lawList" placeholder="법령 이름" aria-label="범위로 쓸 법령" hidden>
         <datalist id="lawList"></datalist>
-        <label class="small" title="법률을 고르면 그 법의 시행령·시행규칙까지 함께 찾습니다"><input type="checkbox" id="scopeSub" checked> 시행령·규칙 포함</label>
-      </div>
-      <div class="row">
-        <input type="text" id="terms" placeholder="법률용어로 좁히기 (예: 환수, 부당해고) — 선택">
-        <button class="primary" id="btnGo">검색</button>
+        <label class="chk" id="subWrap" title="법률을 고르면 그 법의 시행령·시행규칙까지 함께 찾습니다"><input type="checkbox" id="scopeSub" checked> 시행령·시행규칙도</label>
+        <button class="btn go" id="btnGo">찾기</button>
       </div>
     </div>
-    <div class="status" id="status"></div>
-
-    <div id="lawCards"></div>
-    <div class="toc" id="toc" style="display:none">
-      <div class="toc-h"><span id="tocName"></span><button class="ghost" id="tocClose">닫기</button></div>
-      <input type="text" id="tocQ" placeholder="목차에서 찾기 (제목이나 조문 번호)">
-      <div class="toc-l" id="tocList"></div>
+    <div class="know" id="know" hidden></div>
+    <div class="now" id="now" aria-live="polite"></div>
+    <div id="notice"></div>
+    <div id="laws"></div>
+    <div class="toc" id="toc" hidden>
+      <div class="th"><span id="tocName"></span><button class="txt" id="tocClose">목차 닫기</button></div>
+      <input type="text" id="tocQ" placeholder="제목이나 조문 번호로 추리기" aria-label="목차에서 추리기">
+      <div class="tl" id="tocList"></div>
     </div>
     <div id="tocArt"></div>
-    <div class="answer" id="answer">
-      <h3>쟁점별 정리</h3>
-      <div id="ansBody"></div>
-      <div class="ai" id="aiBox" style="display:none"></div>
-      <div class="row"><button class="ghost" id="btnPrompt" title="질문과 조문 전문을 복사하고 claude.ai 를 엽니다">Claude에 붙여넣어 검토받기</button><button class="ghost" id="btnAI" style="display:none">여기서 AI 검토 받기</button></div>
-      <div class="disc">조문 원문에서 뽑아 나눈 것이라 해석은 들어 있지 않아요. 참고용 안내이며 법률 자문이 아닙니다. 적용 여부는 원문과 전문가 확인이 필요해요.</div>
+    <div id="points"></div>
+    <div id="cited"></div>
+    <div id="near"></div>
+    <div id="also"></div>
+    <div id="more"></div>
+    <div id="extra"></div>
+    <div class="hello" id="hello">
+      <h2>어디서든 글을 긁어 관련 조문을 찾아보세요</h2>
+      <ol>
+        <li>공문·계획서·웹페이지에서 문장을 마우스로 긁어요.</li>
+        <li><kbd class="hk">Ctrl + Alt + L</kbd> 을 누르거나 복사(Ctrl+C)해요.</li>
+        <li>찾는 뜻이 다르면 아래에 뜨는 낱말을 빼거나 더해 다시 찾아요.</li>
+      </ol>
+      <div class="eg" id="egs"></div>
     </div>
-
-    <div id="citedWrap" style="display:none">
-      <div class="sec-title">📎 글에 나온 조문</div>
-      <div id="cited"></div>
-    </div>
-
-    <div id="resWrap">
-      <div class="sec-title" id="resTitle" style="display:none">🔎 관련 조문</div>
-      <div class="resbar" id="resBar" style="display:none">
-        <div class="seg" id="segMode"><button data-mode="core" class="on">핵심만</button><button data-mode="all">전체</button></div>
-        <label class="small"><input type="checkbox" id="optGroup"> 법령별로 묶기</label>
-        <input type="text" id="inQ" placeholder="결과 안에서 다시 찾기" style="flex:1 1 130px">
-        <button class="ghost" id="btnTable" style="margin-left:auto" title="법령명·조문·제목·요지·시행일 표를 복사 → 한글·엑셀에 붙여넣기">📋 검토표 복사</button>
-      </div>
-      <div class="chips" id="typeChips"></div>
-      <div class="chips" id="chips"></div>
-      <div id="list">
-        <div class="empty">
-          <div class="big">📑</div>
-          어디서든 글을 긁어서 바로 관련 법령을 찾아보세요.
-          <ol>
-            <li>문서·공문·웹페이지에서 문장을 마우스로 긁기</li>
-            <li><kbd class="hk2">Ctrl + Alt + L</kbd> 누르기 (또는 Ctrl+C 복사)</li>
-            <li>범위를 <b>즐겨찾기</b>나 <b>특정 법령</b>으로 좁히면 더 정확해요</li>
-          </ol>
-        </div>
-      </div>
-    </div>
-    <div class="foot">자료: 법제처 국가법령정보 MCP (law.go.kr)</div>
+    <div class="foot" id="foot"></div>
   </section>
 
-  <!-- 즐겨찾기 -->
   <section class="pane" id="pane-fav">
-    <div class="fav-box">
-      <h2>★ 자주 쓰는 법령</h2>
-      <div class="note">여기 넣은 법령은 검색 범위에서 <b>즐겨찾기 법령만</b> 또는 법령 하나만 골라 좁혀 찾을 수 있어요.</div>
-      <div class="row">
-        <input type="text" id="lawQ" placeholder="법령명 일부나 약칭 (예: 보조금, 지방재정법)">
-        <button class="primary" id="btnLawQ">찾기</button>
-      </div>
-      <div class="sugg" id="sugg"></div>
-      <div id="favLaws" style="margin-top:8px"></div>
+    <div class="box">
+      <h2>자주 쓰는 법령</h2>
+      <p>넣어 둔 법령은 찾을 때 범위로 고를 수 있어요. 모두 함께 찾거나 하나만 골라 찾아요.</p>
+      <div class="fr"><input type="text" id="lawQ" placeholder="법령 이름이나 약칭 (예: 보조금, 지방재정법)" aria-label="즐겨찾기에 넣을 법령"></div>
+      <div id="sugg"></div>
+      <div id="favLaws" style="margin-top:6px"></div>
     </div>
-    <div class="fav-box">
-      <h2>☆ 저장한 조문</h2>
-      <div class="note">검색 결과에서 카드 오른쪽 위 ☆ 를 누르면 여기 저장돼요. 항상 현행 조문으로 불러옵니다.</div>
-      <div id="favArts" style="margin-top:6px"></div>
+    <div class="box">
+      <h2>저장한 조문</h2>
+      <p>조문 오른쪽 위의 별을 누르면 여기에 모여요. 펼치면 지금 시행 중인 글로 보여줘요.</p>
+      <div id="favArts"></div>
     </div>
   </section>
 
-  <!-- 설정 -->
   <section class="pane" id="pane-set">
-    <div class="fav-box">
-      <h2>AI 답변 (선택)</h2>
-      <div class="note">API 키가 없어도 <b>쟁점별 정리</b>는 항상 나오고, <b>Claude에 붙여넣어 검토받기</b>로 AI 검토를 받을 수 있어요. API 키를 넣으면 이 창 안에서 바로 검토 답변이 나옵니다.</div>
-      <div class="row"><input type="password" id="key" placeholder="sk-ant-... (선택)" style="flex:1;border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit"></div>
-      <div class="note" id="keyState"></div>
-      <div class="row"><span class="scope-lbl">모델</span><input type="text" id="model"></div>
+    <div class="box">
+      <h2>우리 지역 조례</h2>
+      <p>지자체 이름을 적어 두면 관련 조례도 함께 찾아요. 비워 두면 조례는 찾지 않아요.</p>
+      <div class="fr"><input type="text" id="region" placeholder="예: 전주시, 충청남도" aria-label="지자체 이름"><button class="btn" id="btnRegion">저장</button></div>
     </div>
-    <div class="fav-box">
-      <h2>결과 보기</h2>
-      <div class="row"><span class="scope-lbl">핵심 조문 개수</span>
-        <select id="optLimit"><option value="5">5건 (가장 간단)</option><option value="8">8건 (기본)</option><option value="12">12건</option><option value="20">20건</option></select></div>
-      <div class="note">'핵심만'은 관련도 점수가 높은 조문만 보여주고, 직제·서식·권한 위임처럼 검토에 잘 안 쓰는 조문은 뺍니다. 언제든 '전체'로 펼칠 수 있어요.</div>
-      <div class="row"><label class="small" style="color:var(--ink)"><input type="checkbox" id="autoAI"> 검색할 때마다 AI 답변도 자동 생성</label></div>
-      <div class="row" style="justify-content:flex-end"><button class="ghost danger" id="btnClearKey">키 삭제</button><button class="primary" id="btnSave">저장</button></div>
+    <div class="box">
+      <h2>AI 검토 (선택)</h2>
+      <p>키가 없어도 요점과 조문은 그대로 나와요. [Claude에 붙여넣어 검토받기]를 쓰면 키 없이도 검토받을 수 있어요. Claude API 키를 넣으면 이 창 안에서 바로 답을 받아요.</p>
+      <div class="fr"><input type="password" id="key" placeholder="sk-ant-…" aria-label="Claude API 키"></div>
+      <p id="keyState" style="margin-top:6px"></p>
+      <div class="fr"><span style="font-size:12.5px">모델</span><input type="text" id="model" aria-label="모델 이름"></div>
+      <p style="margin-top:8px"><label class="chk" style="color:var(--ink)"><input type="checkbox" id="autoAI"> 찾을 때마다 AI 검토도 받기</label></p>
+      <div class="fr" style="justify-content:flex-end"><button class="txt warn" id="btnClearKey">키 지우기</button><button class="btn" id="btnSave">저장</button></div>
+    </div>
+    <div class="box">
+      <h2>법령 자료</h2>
+      <p id="libInfo"></p>
+      <div class="fr"><button class="btn2" id="btnRefresh">지금 새로 맞추기</button><span id="libState" style="font-size:12.5px;color:var(--sub)"></span></div>
     </div>
   </section>
 </main>
-
-<div class="menu" id="menu"></div>
-<div class="toast" id="toast"></div>
+<div class="menu" id="menu" hidden></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
-const $ = s => document.querySelector(s);
+"use strict";
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const norm = s => String(s||"").replace(/\s+/g,"");
-let kws = [], hlw = [], inQ = "", tocLaw = "", tocItems = [], extra = [], lastTerms = "", results = [], coreResults = [], allResults = [], resMode = "core", filter = null, typeFilter = null, showAll = false, cfg = {}, cited = [];
-let favs = {laws: [], articles: []};
-let scope = {mode: "all", law: "", laws: [], sub: true};
+const norm = s => String(s || "").replace(/\s+/g, "");
+const josa = (w, a, b) => { const c = String(w).trim().slice(-1).charCodeAt(0) - 0xAC00; return c >= 0 && c <= 11171 && c % 28 === 0 ? b : a; };
+const date = d => { d = String(d || ""); return d.length === 8 ? `${+d.slice(0,4)}. ${+d.slice(4,6)}. ${+d.slice(6)}.` : d; };
+const lawURL = (law, art) => "https://www.law.go.kr/법령/" + encodeURIComponent(law) + (art ? "/" + encodeURIComponent(norm(art)) : "");
 
-function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),1800); }
-function setStatus(html, cls){ const s=$("#status"); s.className="status"+(cls?" "+cls:""); s.innerHTML=html; }
-function fmtDate(d){ d=String(d||""); return d.length===8 ? d.slice(0,4)+"."+d.slice(4,6)+"."+d.slice(6) : d; }
-function lawURL(law, art){ return "https://www.law.go.kr/법령/" + encodeURIComponent(law) + (art ? "/" + encodeURIComponent(art) : ""); }
-function lawType(n){ n=String(n||""); if (/시행령$/.test(n)) return "시행령"; if (/시행규칙$|규칙$/.test(n)) return "시행규칙"; if (/법$|법률$/.test(n)) return "법률"; return "기타"; }
-function keyOf(prefix, law, art){ return prefix + "_" + norm(law) + "_" + norm(art); }
-function artNo(art){ const m = String(art||"").match(/제\s*(\d+)\s*조(?:\s*의\s*(\d+))?/); return m ? {no:+m[1], branch:m[2]||""} : {no:0, branch:""}; }
+let cfg = {}, favs = {laws: [], articles: []}, scope = {mode: "all", law: "", laws: [], sub: true};
+/* 지금 보고 있는 검색 */
+let S = fresh(0);
+function fresh(id){ return {id, q: "", adds: [], drops: [], wide: false, res: null, cited: [], marks: [], re: null, showAlso: 4, busy: false, checks: {ok: 0, changed: 0, off: 0, none: 0}}; }
+/* 조문 key → 내용. 카드와 줄은 이 내용을 그린다. */
+let docs = new Map();
+const uid = (() => { let n = 0; return () => "x" + (++n); })();
 
-/* ───────── 즐겨찾기 ───────── */
-function isFavLaw(n){ return favs.laws.some(x => norm(x) === norm(n)); }
-function isFavArt(law, art){ return favs.articles.some(a => norm(a.law)===norm(law) && norm(a.art)===norm(art)); }
-function saveFavs(){ goSaveFavs(favs); renderFavs(); renderScope(); }
-function toggleFavLaw(n){
-  if (isFavLaw(n)) { favs.laws = favs.laws.filter(x => norm(x)!==norm(n)); toast("법령 즐겨찾기 해제"); }
-  else { favs.laws.push(n); toast("★ 「"+n+"」 즐겨찾기에 추가"); }
-  saveFavs();
-}
-function toggleFavArt(r){
-  const law = r["법령명"], art = r["조문"];
-  if (isFavArt(law, art)) { favs.articles = favs.articles.filter(a => !(norm(a.law)===norm(law) && norm(a.art)===norm(art))); toast("조문 저장 해제"); }
-  else { favs.articles.unshift({law, art, title: r["조문제목"]||""}); toast("☆ 조문을 저장했어요"); }
-  saveFavs();
-  document.querySelectorAll(`.star[data-k="${CSS.escape(norm(law)+"|"+norm(art))}"]`).forEach(b => { b.classList.toggle("on", isFavArt(law, art)); b.textContent = isFavArt(law, art) ? "★" : "☆"; });
-}
-function renderFavs(){
-  $("#favCount").textContent = (favs.laws.length + favs.articles.length) ? `(${favs.laws.length + favs.articles.length})` : "";
-  $("#favLaws").innerHTML = favs.laws.length ? favs.laws.map((n,i) => `
-    <div class="fav-item"><div class="nm">★ ${esc(n)}</div>
-      <button class="ghost" data-favact="scope" data-i="${i}">이 법령에서 검색</button>
-      <button class="ghost" data-favact="openlaw" data-i="${i}">원문</button>
-      <button class="ghost danger" data-favact="dellaw" data-i="${i}">삭제</button></div>`).join("")
-    : `<div class="note">아직 없어요. 위에서 찾아 추가하거나, 검색 결과의 법령명을 눌러 추가하세요.</div>`;
-  $("#favArts").innerHTML = favs.articles.length ? favs.articles.map((a,i) => {
-    const k = keyOf("fa", a.law, a.art);
-    return `<div class="card" style="margin-bottom:6px">
-      <div class="head"><span class="law" style="cursor:default">「${esc(a.law)}」</span><span class="art">${esc(a.art)}</span><span class="ttl">${esc(a.title)}</span></div>
-      <div class="meta"><span class="date"></span>
-        <button class="ghost" data-favact="full" data-i="${i}">전문 보기</button>
-        <button class="ghost" data-favact="openart" data-i="${i}">법제처</button>
-        <button class="ghost danger" data-favact="delart" data-i="${i}">삭제</button></div>
-      <div class="full" id="f_${esc(k)}" style="display:none"></div></div>`; }).join("")
-    : `<div class="note">아직 없어요.</div>`;
-  $("#lawList").innerHTML = favs.laws.map(n => `<option value="${esc(n)}">`).join("");
-}
+function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
+function now(html, bad){ const n = $("#now"); n.className = "now" + (bad ? " bad" : ""); n.innerHTML = html; }
 
-/* ───────── 범위 ───────── */
-function renderScope(){
-  const sel = $("#scopeSel");
-  let h = `<option value="all">전체 법령</option>`;
-  h += `<option value="fav" ${favs.laws.length?"":"disabled"}>★ 즐겨찾기 법령만 (${favs.laws.length})</option>`;
-  favs.laws.forEach((n,i) => h += `<option value="law:${i}">　「${esc(n)}」</option>`);
-  h += `<option value="custom">법령 직접 지정…</option>`;
-  sel.innerHTML = h;
-  let v = "all";
-  if (scope.mode === "fav" && favs.laws.length) v = "fav";
-  else if (scope.mode === "law" && scope.law) {
-    const i = favs.laws.findIndex(n => norm(n)===norm(scope.law));
-    v = i >= 0 ? "law:"+i : "custom";
-  }
-  sel.value = v;
-  $("#scopeLaw").style.display = v === "custom" ? "" : "none";
-  if (v === "custom") $("#scopeLaw").value = scope.law || "";
-  $("#scopeSub").checked = scope.sub !== false;
+/* ───────── 조문 글 ───────── */
+const MARKS = [[/^([①-⑳㉑-㉟])\s*/, 0], [/^(\d+(?:의\d+)?\.)\s*/, 1], [/^([가-하](?:의\d+)?\.)\s*/, 2], [/^(\d+\))\s*/, 3], [/^([가-하]\))\s*/, 4]];
+function mk(l){ for (const [re, lv] of MARKS){ const m = l.match(re); if (m) return {m: m[1], lv, t: l.slice(m[0].length)}; } return {m: "", lv: -1, t: l}; }
+function setMarks(ws){
+  S.marks = ws || [];
+  const xs = S.marks.filter(w => w && w.length > 1).sort((a,b) => b.length - a.length).slice(0, 60)
+    .map(w => [...w].map(c => esc(c).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
+  S.re = xs.length ? new RegExp("(" + xs.join("|") + ")", "g") : null;
 }
-function readScope(){
-  const v = $("#scopeSel").value, sub = $("#scopeSub").checked;
-  if (v === "fav") return {mode:"fav", law:"", laws:[...favs.laws], sub};
-  if (v.startsWith("law:")) return {mode:"law", law:favs.laws[+v.slice(4)]||"", laws:[], sub};
-  if (v === "custom") { const l = $("#scopeLaw").value.trim(); return l ? {mode:"law", law:l, laws:[], sub} : {mode:"all", law:"", laws:[], sub}; }
-  return {mode:"all", law:"", laws:[], sub};
+function hl(t){ const h = esc(t); return S.re ? h.replace(S.re, "<mark>$1</mark>") : h; }
+const isBox = c => c >= "\u2500" && c <= "\u257F";
+/* 원문은 글을 줄마다 끊어 놓았다. 새 항목이 시작되는 줄과, 앞줄에 띄어 쓰지 않고 이어야 하는 줄을 가려낸다. */
+const reItem = /^(?:\d+(?:의\d+)?\.|[가-하]\.|\d+\)|[가-하]\)|[①-⑳]|[※■□○◎*\-(\[<]|비고)/;
+const glue = (last, x) => x[0] !== "(" && /[는은을를에의와과로고며여서이가한할된,.)]$/.test(last) || /^(?:및|또는|등|각|중)\s/.test(x) ? " " : "";
+const wide = s => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2000 ? 2 : 1), 0);
+function cellHTML(ls){ // 칸 너비를 꽉 채운 줄만 다음 줄과 한 낱말로 이어질 수 있다
+  const w = Math.max(...ls.map(wide)), out = []; let last = "", full = false;
+  ls.forEach(l => {
+    const x = l.trim(); if (!x){ last = ""; return; }
+    if (last && (!reItem.test(x) || full && x[0] === "(")) out[out.length-1] += (full ? glue(last, x) : " ") + x; else out.push(x);
+    last = x; full = wide(l.replace(/\s+$/, "")) >= w - (w < 24 ? 1 : 6);
+  });
+  return out.map(hl).join("<br>");
 }
-function applyScope(){ scope = readScope(); goSetScope(scope); }
-function setScopeLaw(n){
-  scope = {mode:"law", law:n, laws:[], sub: $("#scopeSub").checked};
-  goSetScope(scope); renderScope();
-}
-$("#scopeSel").onchange = () => { $("#scopeLaw").style.display = $("#scopeSel").value==="custom" ? "" : "none"; if ($("#scopeSel").value==="custom") $("#scopeLaw").focus(); applyScope(); };
-$("#scopeLaw").onchange = applyScope;
-$("#scopeSub").onchange = applyScope;
-
-/* ───────── 표시 도우미 ───────── */
-function hl(t){
-  let h = esc(t);
-  const ws = (inQ ? [inQ, ...hlw] : hlw).filter(w => w && w.length > 1).sort((a,b) => b.length - a.length).map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (ws.length) h = h.replace(new RegExp("(" + ws.join("|") + ")", "g"), "<mark>$1</mark>");
-  return h;
-}
-const isB = c => c >= "\u2500" && c <= "\u257F";
 /* 법제처 원문의 ┌│└ 표를 진짜 표로 바꾼다. 계산식처럼 한 칸짜리는 테두리만 떼고 그대로 둔다. */
-function textHTML(t){
-  t = String(t||""); if (![...t].some(isB)) return hl(t);
+function rich(t){
+  t = String(t || ""); if (![...t].some(isBox)) return hl(t).replace(/\n/g, "<br>");
   let out = "", block = [];
   const flush = () => {
     if (!block.length) return;
     const rows = [[]]; let cols = 1;
     block.forEach(l => {
       const x = l.trim();
-      if (/^[┌├└╔╠╚┏┣┗]/.test(x)) { if (rows[rows.length-1].length) rows.push([]); return; }
-      const cells = l.replace(/^\s*[│┃║]/,"").replace(/[│┃║]\s*$/,"").split(/[│┃║]/);
+      if (/^[┌├└╔╠╚┏┣┗┍┝┕]/.test(x)) { if (rows[rows.length-1].length) rows.push([]); return; }
+      const cells = l.replace(/^\s*[│┃║]/, "").replace(/[│┃║]\s*$/, "").split(/[│┃║]/);
       cols = Math.max(cols, cells.length); rows[rows.length-1].push(cells);
     });
     const rs = rows.filter(r => r.length);
-    if (cols < 2) out += "<pre>" + rs.map(r => r.map(c => esc(c[0].replace(/\s+$/,""))).join("\n")).join("\n") + "</pre>";
-    else out += "<table>" + rs.map(r => "<tr>" + Array.from({length: cols}, (_, i) => "<td>" + hl(r.map(c => (c[i]||"").trim()).filter(Boolean).join(" ")) + "</td>").join("") + "</tr>").join("") + "</table>";
+    if (cols < 2) out += "<pre>" + rs.map(r => r.map(c => esc(c[0].replace(/\s+$/, ""))).join("\n")).join("\n") + "</pre>";
+    else out += "<div class=\"tblwrap\"><table>" + rs.map(r => "<tr>" + Array.from({length: cols}, (_, i) => "<td>" + cellHTML(r.map(c => c[i] || "")) + "</td>").join("") + "</tr>").join("") + "</table></div>";
     block = [];
   };
-  t.replace(/([^\n])([┌╔┏])/g, "$1\n$2").replace(/([┘╝┛])([^\n])/g, "$1\n$2").split("\n").forEach(l => {
-    if (/^\s*[┌│├└╔║╠╚┏┃┣┗]/.test(l)) block.push(l); else { flush(); if (l.trim()) out += hl([...l].filter(c => !isB(c)).join("")) + "<br>"; }
+  // 표 밖의 글은 원문이 줄마다 끊어 놓았다. 이어지는 줄은 붙이고, 조사나 어미로 끝난 줄 뒤에만 띄어 쓴다.
+  let para = [], last = "";
+  const text = () => { if (para.length) out += para.map(hl).join("<br>") + "<br>"; para = []; last = ""; };
+  t.replace(/([^\n])([┌╔┏])/g, "$1\n$2").replace(/([┘╝┛┙])([^\n])/g, "$1\n$2").split("\n").forEach(l => {
+    if (/^\s*[┌│├└╔║╠╚┏┃┣┗┍┝┕]/.test(l)){ text(); block.push(l); return; }
+    flush(); const x = [...l].filter(c => !isBox(c)).join("").trim(); if (!x){ last = ""; return; }
+    if (last.length >= 26 && /^\s{0,3}\S/.test(l) && (!reItem.test(x) || x[0] === "(")) para[para.length-1] += glue(last, x) + x; else para.push(x);
+    last = x;
   });
-  flush(); return out;
+  flush(); text(); return out;
 }
-function passHTML(ps){ return (Array.isArray(ps) ? ps : []).map(p => `<div>${hl(p.t)}${p.items && p.items.length ? "<ul>" + p.items.map(x => `<li style="list-style:none">${hl(x)}</li>`).join("") + "</ul>" : ""}</div>`).join(""); }
-function passText(ps){ return (Array.isArray(ps) ? ps : []).map(p => [p.t, ...(p.items||[])].join(" ")).join(" / "); }
-
-/* ───────── 결과 ───────── */
-function cardHTML(r, i, prefix){
-  const law = r["법령명"], art = r["조문"], k = keyOf(prefix, law, art), fk = norm(law)+"|"+norm(art), on = isFavArt(law, art);
-  return `<div class="card${prefix==="c"?" cited":""}" id="card_${esc(k)}">
-    <button class="star ${on?"on":""}" data-k="${esc(fk)}" data-act="star" data-p="${prefix}" data-i="${i}" title="조문 즐겨찾기">${on?"★":"☆"}</button>
-    <div class="head">${prefix==="r"?`<span class="rank">${i+1}</span>`:""}<button class="law" data-act="law" data-p="${prefix}" data-i="${i}" title="법령 메뉴">「${esc(law)}」</button><span class="art">${esc(art)}</span><span class="ttl">${esc(r["조문제목"]||"")}</span>${r["역할"]?`<span class="role">${esc(r["역할"])}</span>`:""}${r["근거조문"]?`<span class="rel h">근거 조문</span>`:r["관련도"]?`<span class="rel ${r["관련도"]==="높음"?"h":""}">관련 ${esc(r["관련도"])}</span>`:""}</div>
-    ${r["요지"] && r["요지"].length ? `<div class="yoji">${passHTML(r["요지"])}</div>` : ""}
-    <div class="meta">
-      <span class="date">${r["시행일자"]||r.ef_yd ? "시행 "+esc(fmtDate(r["시행일자"]||r.ef_yd)) : ""}</span>
-      <button class="ghost" data-act="full" data-p="${prefix}" data-i="${i}">전문 보기</button>
-      ${/시행규칙$|규칙$/.test(law) ? "" : `<button class="ghost" data-act="linked" data-p="${prefix}" data-i="${i}" title="이 조문을 이어받은 시행령·시행규칙과 위반 시 벌칙">하위법령·벌칙</button>`}
-      <button class="ghost" data-act="copy" data-p="${prefix}" data-i="${i}">복사</button>
-      <button class="ghost" data-act="open" data-p="${prefix}" data-i="${i}">법제처</button>
-    </div>
-    <div class="full" id="f_${esc(k)}" style="display:none"></div>
-    <div class="linked" id="l_${esc(k)}" style="display:none"></div>
-  </div>`;
+function lineHTML(l, pick){
+  const x = mk(l), c = pick ? " pick" : "";
+  return x.m ? `<p class="ln l${x.lv}${c}"><span>${esc(x.m)}</span><span>${rich(x.t)}</span></p>` : `<p class="ln plain${c}">${rich(l)}</p>`;
 }
-function itemsOf(prefix){ return prefix === "c" ? cited : prefix === "t" ? extra : results; }
-
-function renderChips(){
-  const types = new Map();
-  results.forEach(r => { const t = lawType(r["법령명"]); types.set(t, (types.get(t)||0)+1); });
-  $("#typeChips").innerHTML = types.size > 1 ? `<span class="chip type ${typeFilter===null?"on":""}" data-type="">모든 종류</span>` +
-    ["법률","시행령","시행규칙","기타"].filter(t => types.has(t)).map(t => `<span class="chip type ${typeFilter===t?"on":""}" data-type="${t}">${t}<b>${types.get(t)}</b></span>`).join("") : "";
-  const counts = new Map();
-  results.filter(r => typeFilter===null || lawType(r["법령명"])===typeFilter).forEach(r => counts.set(r["법령명"], (counts.get(r["법령명"])||0)+1));
-  if (counts.size < 2){ $("#chips").innerHTML=""; return; }
-  let h = `<span class="chip ${filter===null?"on":""}" data-law="">전체<b>${[...counts.values()].reduce((a,b)=>a+b,0)}</b></span>`;
-  [...counts.entries()].slice(0,12).forEach(([law,n]) => h += `<span class="chip ${filter===law?"on":""}" data-law="${esc(law)}">${isFavLaw(law)?"★ ":""}${esc(law)}<b>${n}</b></span>`);
-  $("#chips").innerHTML = h;
-}
-function inHit(r){ return !inQ || inQ.split(/\s+/).every(w => norm(r["법령명"]+r["조문"]+(r["조문제목"]||"")+(r["본문"]||r["발췌"]||"")).includes(norm(w))); }
-function renderList(){
-  const items = results.map((r,i)=>({r,i})).filter(x => (filter===null || x.r["법령명"]===filter) && (typeFilter===null || lawType(x.r["법령명"])===typeFilter) && inHit(x.r));
-  if (!items.length){ $("#list").innerHTML = `<div class="empty">조건에 맞는 조문이 없어요. '전체'로 펼치거나 범위를 넓혀 다시 검색해 보세요.</div>`; return; }
-  const all = showAll || filter!==null || typeFilter!==null || inQ || resMode==="core";
-  const shown = all ? items : items.slice(0,10);
-  let h = "";
-  if ($("#optGroup").checked){
-    const groups = new Map();
-    shown.forEach(x => { const l = x.r["법령명"]; if (!groups.has(l)) groups.set(l, []); groups.get(l).push(x); });
-    for (const [law, xs] of groups){
-      h += `<div class="grp">${isFavLaw(law)?"★ ":""}「${esc(law)}」<span class="n">${xs.length}건 · ${lawType(law)}</span><button class="ghost" data-scope-law="${esc(law)}" title="이 법령 안에서 더 찾기">이 법령에서 더 찾기</button></div>`;
-      h += xs.map(({r,i}) => cardHTML(r, i, "r")).join("");
-    }
-  } else {
-    h = shown.map(({r,i}) => cardHTML(r, i, "r")).join("");
+/* 법제처에서 새 글이 왔을 때, 질문의 말이 가장 많이 나오는 항을 골라 보인다. */
+function pickLines(L){
+  if (!S.re) return L.map((_, i) => i).slice(0, 3);
+  const n = l => (l.match(S.re) || []).length;
+  let best = 0, bs = -1, a = 0, sum = 0;
+  for (let i = 0; i <= L.length; i++){
+    if (i === L.length || i > 0 && mk(L[i]).lv === 0){ if (sum > bs){ bs = sum; best = a; } a = i; sum = 0; }
+    if (i < L.length) sum += n(L[i]);
   }
-  if (!all && items.length > 10) h += `<button class="ghost more" id="btnMore">나머지 ${items.length-10}건 더 보기</button>`;
-  $("#list").innerHTML = h;
+  const out = [best];
+  for (let i = best + 1; i < L.length && mk(L[i]).lv !== 0 && out.length < 4; i++) if (n(L[i])) out.push(i);
+  return out;
 }
-function setResMode(m){
-  resMode = m; results = m === "core" ? coreResults : allResults;
-  document.querySelectorAll("#segMode button").forEach(b => b.classList.toggle("on", b.dataset.mode===m));
-  $("#segMode button[data-mode=core]").textContent = `핵심 ${coreResults.length}건`;
-  $("#segMode button[data-mode=all]").textContent = `전체 ${allResults.length}건`;
-  filter = null; typeFilter = null; showAll = false; renderChips(); renderList();
-}
-$("#segMode").addEventListener("click", e => { const b = e.target.closest("button[data-mode]"); if (b) setResMode(b.dataset.mode); });
-$("#optGroup").onchange = e => { goSetConfig({grouped: e.target.checked}); renderList(); };
-
-/* 검토표: 한글·엑셀에 표로 붙여넣기 */
-$("#btnTable").onclick = async () => {
-  const rows = [];
-  cited.forEach(r => rows.push({...r, 구분: "글에 나온 조문"}));
-  results.filter(r => inHit(r) && (filter===null || r["법령명"]===filter) && (typeFilter===null || lawType(r["법령명"])===typeFilter))
-    .forEach(r => { if (!rows.some(x => norm(x["법령명"])===norm(r["법령명"]) && norm(x["조문"])===norm(r["조문"]))) rows.push({...r, 구분: "관련 조문"}); });
-  if (!rows.length){ toast("복사할 결과가 없어요"); return; }
-  const head = ["순번","법령명","조문","제목","주요 내용(요지)","시행일","구분"];
-  const vals = rows.map((r,i) => [i+1, r["법령명"], r["조문"], r["조문제목"]||"", (passText(r["요지"])||r["본문"]||"").replace(/\s+/g," ").slice(0,400), fmtDate(r["시행일자"]||r.ef_yd), r.구분]);
-  const q = $("#q").value.trim().slice(0,120);
-  const tsv = [head, ...vals].map(v => v.join("\t")).join("\r\n");
-  const html = `<p><b>관련 법령 검토</b> — 검토 내용: ${esc(q)} (자료: 법제처 국가법령정보, ${new Date().toLocaleDateString("ko-KR")} 기준)</p>` +
-    `<table border="1" style="border-collapse:collapse;font-size:10pt"><tr>${head.map(x=>`<th style="background:#e8eff6;padding:3px 6px">${x}</th>`).join("")}</tr>` +
-    vals.map(v => `<tr>${v.map(x=>`<td style="padding:3px 6px;vertical-align:top">${esc(x)}</td>`).join("")}</tr>`).join("") + `</table>`;
-  try { await goCopy(tsv, html); } catch(e) { toast("복사 실패: " + e); return; }
-  toast(`검토표 ${rows.length}행 복사 — 한글·엑셀에 붙여넣기 하세요`);
-};
-
-function renderArticle(a){
-  let h = "";
-  const walk = (node, depth) => {
-    for (const key of ["항","호","목"]){
-      if (Array.isArray(node[key])) node[key].forEach(c => { if (c["내용"]) h += `<div class="p l${depth}">${textHTML(c["내용"])}</div>`; walk(c, depth+1); });
-    }
-  };
-  const hasChildren = Array.isArray(a["항"]) || Array.isArray(a["호"]);
-  if (a["본문"] && (!hasChildren || a["본문"].length > (a["조문"]||"").length + (a["제목"]||"").length + 4)) h += `<div class="p">${textHTML(a["본문"])}</div>`;
-  walk(a, 1);
-  if (a["참고자료"]) h += `<div class="ref">${esc(a["참고자료"])}</div>`;
-  if (a["법령명_주의"]) h += `<div class="ref" style="color:var(--warn)">⚠ ${esc(a["법령명_주의"])}</div>`;
-  h += `<div class="ref">시행 ${esc(fmtDate(a["시행일자"]||a["법령_시행일자"]))}${a["출처"]?` · <a href="#" data-url="${esc(a["출처"])}">출처: 국가법령정보센터</a>`:""}</div>`;
+function textHTML(d){
+  if (d.table !== undefined) return d.table ? rich(d.table) : "";
+  const L = d.lines || []; if (!L.length) return "";
+  const show = d.show && d.show.length ? d.show : [];
+  const full = d.full || !show.length || show.length >= L.length, on = new Set(show);
+  const gap = `<p class="gap" aria-hidden="true">⋯</p>`;
+  let h = "", prev = -1;
+  L.forEach((l, i) => {
+    if (!full && !on.has(i)) return;
+    if (!full && i !== prev + 1) h += gap;
+    h += lineHTML(l, full && show.length && show.length < L.length && on.has(i)); prev = i;
+  });
+  if (!full && prev < L.length - 1) h += gap;
   return h;
 }
-function loadFull(prefix, r, btn){
-  const k = keyOf(prefix, r["법령명"], r["조문"]);
-  const el = document.getElementById("f_"+k); if (!el) return;
-  if (el.style.display === "none"){
-    el.style.display = "block"; if (btn) btn.textContent = "접기";
-    if (!el.dataset.loaded){
-      el.dataset.loaded = "1";
-      if (r.article){ el.innerHTML = renderArticle(r.article); return; }
-      el.innerHTML = `<div class="status"><div class="spin"></div> 조문 전문을 불러오는 중…</div>`;
-      const n = r["조문번호"] ? {no:+r["조문번호"], branch:String(r["가지번호"]||"")} : artNo(r["조문"]);
-      goArticle(k, String(r.mst||""), String(r.ef_yd||""), String(r.law_id||""), String(r["법령명"]||""), n.no, n.branch);
-    }
-  } else { el.style.display = "none"; if (btn) btn.textContent = "전문 보기"; }
+
+/* ───────── 조문 한 건 ───────── */
+function put(v, extra){
+  if (!v || !v.key) return null;
+  const d = docs.get(v.key) || {};
+  for (const k in v) if (v[k] !== undefined && !(k === "role" || k === "note") && !(k === "lines" && d.fixed) && !(k === "show" && d.fixed)) d[k] = v[k];
+  Object.assign(d, extra || {}); docs.set(v.key, d); return d;
+}
+const isForm = k => /\|(별표|서식)\|/.test(k);
+function stateHTML(d){
+  const ef = d.ef ? `시행 ${esc(date(d.ef))}` : "";
+  const s = d.state, t = {
+    ok: `<span class="ok" title="법제처의 지금 조문과 글이 같아요">현행 조문 확인함</span>`,
+    filled: `<span class="ok">법제처에서 받은 현행 조문</span>`,
+    changed: `<span class="no">그사이 개정되어 지금 시행 중인 글로 바꿨어요</span>`,
+    offline: `<span class="no">법제처에서 확인하지 못했어요 (${esc(cfg.asof || "")} 기준 글)</span>`,
+    gone: `<span class="no">${esc(d.msg || "현행 법령에 없는 조문이에요.")}</span>`,
+    missing: `<span class="no">${esc(d.msg || "현행 법령에 없는 조문이에요.")}</span>`}[s];
+  return [ef, t || (d.check ? "현행 조문인지 확인하는 중" : "")].filter(Boolean).join(", ");
+}
+function actsHTML(d){
+  const L = d.lines || [], cut = d.show && d.show.length && d.show.length < L.length;
+  return (cut ? `<button class="txt" data-a="full">${d.full ? "관련 부분만 보기" : `전문 보기 (${L.length - d.show.length}줄 더)`}</button>` : "") +
+    (d.pdf ? `<button class="txt" data-url="${esc(d.pdf)}">원문 PDF 열기</button>` : "") +
+    (L.length || d.table ? `<button class="txt" data-a="copy">복사</button>` : "") +
+    `<button class="txt" data-a="open">법제처에서 보기</button>`;
+}
+function bodyHTML(d){
+  if (d.err) return `<div class="text"><span style="color:var(--seok)">${esc(d.err)}</span></div><div class="acts"><button class="txt" data-a="retry">다시 불러오기</button><button class="txt" data-a="open">법제처에서 보기</button></div>`;
+  const t = textHTML(d);
+  if (!t && d.table === undefined && !["gone", "missing", "offline"].includes(d.state)) return `<div class="text"><span class="now"><span class="spin"></span>${isForm(d.key) ? "법제처에서 표를 받는 중" : "조문을 불러오는 중"}</span></div>`;
+  return `<div class="text">${t || (d.table === "" ? "이 별표는 글로 제공되지 않아요. 원문 PDF로 확인해 주세요." : "")}</div><div class="acts">${actsHTML(d)}</div>`;
+}
+/* key 가 같은 모든 자리를 다시 그린다 */
+function redraw(key){
+  const d = docs.get(key); if (!d) return;
+  $$("[data-body]").forEach(e => { if (e.dataset.body === key) e.innerHTML = bodyHTML(d); });
+  $$("[data-state]").forEach(e => { if (e.dataset.state === key) e.innerHTML = stateHTML(d); });
+}
+function favKey(d){ return norm(d.law) + "|" + norm(d.art); }
+function starHTML(d){ const on = isFavArt(d.law, d.art); return `<button class="star ${on ? "on" : ""}" data-a="star" data-star="${esc(favKey(d))}" aria-label="${on ? "저장한 조문에서 빼기" : "조문 저장하기"}" title="${on ? "저장한 조문에서 빼기" : "조문 저장하기"}">${on ? "★" : "☆"}</button>`; }
+const tagHTML = (t, cls) => t ? `<span class="tag ${cls || (t === "벌칙" ? "pen" : "")}">${esc(t)}</span>` : "";
+
+function rowHTML(v, opt){
+  opt = opt || {}; const id = uid(), open = !!opt.open;
+  const d = put(v), tag = opt.tag || v.role || v.kind;
+  return `<div class="row" data-key="${esc(v.key)}"><button class="rh" aria-expanded="${open}" aria-controls="${id}" data-a="row">${tagHTML(tag, opt.tag ? "base" : "")}
+    <span class="rt">${opt.law ? esc(v.short || v.law) + " " : ""}<b>${esc(v.art)}</b> ${esc(v.title)}${v.nick ? ` <span class="nick">${esc(v.nick)}</span>` : ""}${v.note ? ` <span class="rn">${esc(v.note)}</span>` : ""}</span></button>
+    <div class="rb" id="${id}" ${open ? "" : "hidden"}>${open ? rowBody(d) : ""}</div></div>`;
+}
+function rowBody(d){ return `<p class="state" data-state="${esc(d.key)}">${stateHTML(d)}</p><div data-body="${esc(d.key)}">${bodyHTML(d)}</div>${linkRows(d)}`; }
+/* 하위 규정과 이어지는 조문 */
+function linkRows(d, subs, openN){
+  const ks = subs || d.kids || [], rs = d.rels || []; let h = "";
+  const lawTag = x => x.kind;
+  if (ks.length){
+    const cap = 6, a = ks.slice(0, Math.max(cap, openN || 0)), b = ks.slice(a.length);
+    h += `<div class="rows"><h4>이 조문을 이어받은 하위 규정</h4>${a.map((k, i) => rowHTML(k, {open: i < (openN || 0)})).join("")}${b.length ? `<div class="more"><button class="txt" data-a="morerows">하위 규정 ${b.length}개 더 보기</button><div hidden>${b.map(k => rowHTML(k)).join("")}</div></div>` : ""}</div>`;
+  }
+  if (rs.length){
+    const cap = 5, a = rs.slice(0, cap), b = rs.slice(cap);
+    h += `<div class="rows"><h4>함께 걸리는 조문</h4>${a.map(k => rowHTML(k)).join("")}${b.length ? `<div class="more"><button class="txt" data-a="morerows">${b.length}개 더 보기</button><div hidden>${b.map(k => rowHTML(k)).join("")}</div></div>` : ""}</div>`;
+  }
+  return h;
+}
+function docHTML(v, o){
+  o = o || {}; const d = put(v, {check: o.check});
+  return `<article class="doc" data-key="${esc(v.key)}"><div class="dh"><button class="lawname" data-law="${esc(v.law)}" title="이 법령에서 할 수 있는 일">${esc(v.law)}</button>${tagHTML(v.role)}${o.tag ? tagHTML(o.tag, "base") : ""}
+    <h3><b>${esc(v.art)}</b>${esc(v.title)}${v.nick ? ` <span class="nick">${esc(v.nick)}</span>` : ""}</h3>${starHTML(v)}</div>
+    <p class="state" data-state="${esc(v.key)}">${stateHTML(d)}</p>
+    ${v.note ? `<p class="state"><span class="no">${esc(v.note)}</span></p>` : ""}
+    <div data-body="${esc(v.key)}">${bodyHTML(d)}</div>${o.base ? `<div class="rows"><h4>이 규정의 근거</h4>${rowHTML(o.base, {tag: o.base.kind})}</div>` : ""}${linkRows(d, o.kids, o.open)}</article>`;
+}
+function groupHTML(g, i){
+  let main = g.hub, kids = (g.kids || []).slice(), open = i ? 0 : Math.min(g.open || 0, 1), base = null; // 하위 규정은 첫 카드에서 하나만 펴 둔다
+  if (g.swap && kids.length && !isForm(kids[0].key)){ base = g.hub; main = kids.shift(); open = 0; } // 하위 조문이 답에 더 가깝다
+  main = Object.assign({}, main, {rels: g.rels || []});
+  return docHTML(main, {kids, open, base, check: true});
 }
 
-/* ───────── 간단 답변 ───────── */
-function renderAnswer(a){
-  let h = a.headline ? `<div class="hl">${esc(a.headline)}</div>` : "";
-  (a.groups||[]).forEach(g => {
-    h += `<div class="g-h">${esc(g.role)}</div>` + g.points.map(p => `<div style="margin:4px 0"><span class="pt-h" data-goto="${p.cited?"c":"r"}" data-law="${esc(p.law)}" data-art="${esc(p.art)}">「${esc(p.law)}」 ${esc(p.art)}${p.title?"("+esc(p.title)+")":""}</span>${p.cited?' <span class="via">글에 적힌 조문</span>':""}<div class="pt-s">${passHTML((p.pass||[]).slice(0,1))}</div></div>`).join("");
-  });
-  if (a.checks && a.checks.length) h += `<div class="g-h">더 확인할 점</div><ul>` + a.checks.map(c => `<li>${esc(c)}</li>`).join("") + `</ul>`;
-  $("#ansBody").innerHTML = h;
-  $("#answer").style.display = h ? "block" : "none";
+/* ───────── 결과 그리기 ───────── */
+const sec = (t, s, r) => `<h2 class="sec">${esc(t)}${s ? ` <small>${esc(s)}</small>` : ""}${r ? `<span class="r">${r}</span>` : ""}</h2>`;
+function drawKnow(){
+  const r = S.res; if (!r){ $("#know").hidden = true; return; }
+  const ws = (r.terms || []), h = [];
+  if (ws.length || S.drops.length || (r.lost || []).length){
+    if (ws.length || S.drops.length) h.push(`<span>이렇게 이해했어요</span>`);
+    ws.forEach(w => h.push(`<span class="word">${esc(w)}<button data-drop="${esc(w)}" aria-label="${esc(w)} 빼고 다시 찾기" title="빼고 다시 찾기">×</button></span>`));
+    S.drops.forEach(w => h.push(`<span class="word off">${esc(w)}<button data-undrop="${esc(w)}" aria-label="${esc(w)} 다시 넣기" title="다시 넣기">＋</button></span>`));
+    if ((r.lost || []).length) h.push(`<span title="이 말은 법령 본문에 없어서 빼고 찾았어요">법령에 없는 말 <span class="miss">${esc(r.lost.join(", "))}</span></span>`);
+    if ((r.intents || []).length) h.push(`<span>묻는 것 <span class="ask4">${esc(r.intents.join(", "))}</span></span>`);
+    h.push(`<input type="text" id="addWord" placeholder="낱말 더하기" aria-label="낱말을 더해 다시 찾기">`);
+  }
+  $("#know").innerHTML = h.join(""); $("#know").hidden = !h.length;
 }
-function aiFormat(t){ return esc(t).split(/\n{2,}/).map(p => "<p>" + p.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>") + "</p>").join(""); }
-function gotoCard(prefix, law, art){
-  if (prefix === "r" && inQ) { inQ = ""; $("#inQ").value = ""; }
-  if (prefix === "r" && !results.some(r => norm(r["법령명"])===norm(law) && norm(r["조문"])===norm(art))) setResMode("all");
-  if (prefix === "r" && (filter!==null || typeFilter!==null || !showAll)) { filter=null; typeFilter=null; showAll=true; renderChips(); renderList(); }
-  const el = document.getElementById("card_"+keyOf(prefix, law, art));
-  if (el){ el.scrollIntoView({behavior:"smooth", block:"center"}); el.classList.remove("hi"); void el.offsetWidth; el.classList.add("hi"); }
+function drawPoints(){
+  const r = S.res, b = (r && r.brief) || [], any = r && (r.groups.length || S.cited.some(c => c.view));
+  if (!any){ $("#points").innerHTML = ""; return; }
+  const acts = `<button class="btn2" id="btnPrompt" title="질문과 조문 전문을 복사하고 claude.ai 를 엽니다">Claude에 붙여넣어 검토받기</button>${cfg.hasKey && !cfg.autoAI ? `<button class="btn2" id="btnAI">여기서 AI 검토받기</button>` : ""}<button class="btn2" id="btnTable" title="한글·엑셀에 표로 붙여넣을 수 있어요">검토표 복사</button>`;
+  if (!b.length){ $("#points").innerHTML = `<div class="slim">${acts}</div><div class="points" id="aiWrap" hidden><div class="ai" id="aiBox"></div></div>`; return; }
+  $("#points").innerHTML = sec("요점", "조문에서 그대로 옮긴 구절이에요") + `<div class="points"><dl>${b.map(x => {
+      const pen = x.label === "어기면", m = pen ? x.text.split(" — ") : null;
+      return `<div class="pt ${pen ? "pen" : ""}"><dt>${esc(x.label)}</dt><dd>${pen ? `<b>${esc(m[0])}</b>${m[1] ? "<br>" + esc(m[1]) : ""}` : hl(x.text)} <button class="from" data-goto="${esc(x.key)}">${esc(x.art)}</button></dd></div>`; }).join("")}</dl>
+    <div class="ai" id="aiBox" hidden></div>
+    <footer>${acts}<p>괄호 속 풀이와 긴 앞부분은 줄였어요. 법률 자문이 아니니 적용하기 전에 원문과 우리 사안을 맞춰 보세요.</p></footer></div>`;
+}
+function drawGroups(){
+  const gs = S.res.groups || [], near = gs.filter(g => g.near), also = gs.filter(g => !g.near);
+  $("#near").innerHTML = near.length ? sec("가장 가까운 조문") + near.map(groupHTML).join("") : "";
+  drawAlso(also); autoload();
+}
+/* 처음부터 펴 둔 줄 가운데 글이 없는 것(별표)은 바로 불러온다 */
+function autoload(){ $$(".row").forEach(r => { const b = r.querySelector(".rb"), d = docs.get(r.dataset.key); if (!b.hidden && d && !(d.lines && d.lines.length)) load(r.dataset.key); }); }
+function drawAlso(also){
+  if (!also.length){ $("#also").innerHTML = ""; return; }
+  const a = also.slice(0, S.showAlso), rest = also.length - a.length;
+  $("#also").innerHTML = sec("함께 볼 조문", "눌러서 펼쳐요") + `<div class="list">${a.map(g => { put(g.hub, {rels: g.rels, kids: g.kids, check: false}); return rowHTML(g.hub, {law: true}); }).join("")}${rest > 0 ? `<div class="more"><button class="txt" id="btnAlso">관련이 조금 덜한 조문 ${rest}개 더 보기</button></div>` : ""}</div>`;
+}
+function drawExtra(x){
+  const item = i => `<li><button class="lk" data-url="${esc(i.url)}">${esc(i.name)}</button> <small>${esc([i.kind, i.date ? date(i.date) : ""].filter(Boolean).join(", "))}</small></li>`;
+  const part = (t, xs, note) => xs && xs.length || note ? `<h4>${esc(t)}</h4><ul>${(xs || []).map(item).join("")}</ul>${note ? `<p>${esc(note)}</p>` : ""}` : "";
+  const h = part(`${x.siteName || "이 유산"} 이름이 든 고시`, x.site, x.bundled ? `「${x.siteName}」 이름이 든 고시는 찾지 못했어요. 허용기준은 “○○ 등 4건”처럼 여러 유산을 묶어 고시하기도 하니 국가유산청 고시를 따로 확인해 보세요.` : "") +
+    part("고시·예규·지침", x.rules) + part(`${x.region} 조례`, x.ords) + part("법제처 법령해석", x.interps);
+  $("#extra").innerHTML = h ? sec("함께 볼 자료", "누르면 법제처에서 열려요") + `<div class="src">${h}</div>` : "";
+}
+function drawCited(){
+  const cs = S.cited; if (!cs.length){ $("#cited").innerHTML = ""; return; }
+  $("#cited").innerHTML = sec("글에 적힌 조문") + cs.map(c => {
+    const v = c.view || {key: c.key, law: c.law, short: c.law, art: c.label.replace(/^「[^」]*」\s*/, ""), title: "", lines: []};
+    return docHTML(Object.assign({}, v, {rels: c.rels || [], kids: c.kids || []}), {kids: c.kids || [], open: 0, check: true});
+  }).join("");
+}
+function clearAll(){ ["#laws", "#tocArt", "#cited", "#points", "#near", "#also", "#more", "#extra", "#notice"].forEach(s => $(s).innerHTML = ""); $("#toc").hidden = true; $("#hello").hidden = true; $("#know").hidden = true; }
+function finish(){
+  S.busy = false; const c = S.checks, n = c.ok + c.changed;
+  const r = S.res, asked = r && (r.terms || []).length > 0; // 조문 번호만 적은 글은 범위를 따질 것이 없다
+  const wide = !asked || r.scope === "전체 법령" || !r.groups.length && !r.narrowed ? "" : `<span>${esc(r.scope)} 안에서 찾았어요</span>` + (r.narrowed && !r.beyond ? `<button class="txt" data-wide>전체 법령에서 찾기</button>` : "");
+  const chk = c.off && !n ? `<span style="color:var(--seok)">법제처에 연결되지 않아 ${esc(cfg.asof || "")} 기준 글로 보여줘요</span>` : c.changed ? `<span>조문 ${n}건을 법제처 현행 조문과 맞춰 봤어요. ${c.changed}건은 개정된 글로 바꿨어요</span>` : n ? `<span>조문 ${n}건을 법제처 현행 조문과 맞춰 봤어요</span>` : "";
+  now([wide, chk].filter(Boolean).join(""));
 }
 
-/* ───────── Go → JS ───────── */
+/* ───────── 프로그램이 부르는 함수 ───────── */
+const mine = id => id === 0 || id === S.id;
 window.app = {
-  onSearchStart(q, terms, fromCapture, scopeLabel){
-    showTab("search");
-    $("#q").value = q; if (terms!==undefined && terms!==null) $("#terms").value = terms;
-    results=[]; coreResults=[]; allResults=[]; cited=[]; extra=[]; kws=[]; inQ=""; $("#inQ").value=""; filter=null; typeFilter=null; showAll=false; lastTerms=terms||"";
-    ["#resBar","#resTitle","#answer","#aiBox","#citedWrap","#toc"].forEach(x => $(x).style.display="none");
-    ["#chips","#typeChips","#list","#aiBox","#cited","#lawCards","#tocArt"].forEach(x => $(x).innerHTML="");
-    setStatus(`<div class="spin"></div> <span class="scopebadge">${esc(scopeLabel||"전체 법령")}</span> 법제처에서 관련 조문을 찾는 중…`);
-    $("#btnGo").disabled = true;
-    if (fromCapture){ $("#qbox").classList.add("flash"); setTimeout(()=>$("#qbox").classList.remove("flash"),1000); }
+  onSearchStart(id, o){
+    S = fresh(id); S.q = o.q; S.adds = (o.terms || "").split(/\s*,\s*/).filter(Boolean); S.drops = o.drop || []; S.wide = !!o.wide; S.busy = true;
+    docs = new Map(); showTab("search"); clearAll(); $("#q").value = o.q; $("#main").scrollTop = 0;
+    now(`<span class="spin"></span><span>${o.ready ? "찾는 중" : "법령 자료를 펼치는 중 (처음 한 번)"}</span>`);
+    if (o.capture){ const a = $("#ask"); a.classList.remove("flash"); void a.offsetWidth; a.classList.add("flash"); }
   },
-  on_laws(ls){
-    ls = ls || [];
-    $("#lawCards").innerHTML = ls.slice(0,8).map(l => `<div class="lawcard"><div class="nm">${isFavLaw(l.name)?"★ ":""}${esc(l.name)}<small>${esc([l.short?"약칭 "+l.short:"", l.type, l.ministry, l.ef_yd?"시행 "+fmtDate(l.ef_yd):""].filter(Boolean).join(" · "))}</small></div>
-      <button class="ghost" data-toc="${esc(l.name)}">조문 목차</button><button class="ghost" data-family="${esc(l.name)}">${isFavLaw(l.name)?"★ 해제":"☆ 즐겨찾기"}</button><button class="ghost" data-openlaw="${esc(l.name)}">법제처</button></div>`).join("");
+  on_status(id, t){ if (mine(id)) now(`<span class="spin"></span><span>${esc(t)}</span>`); },
+  on_laws(id, ls){
+    if (!mine(id)) return;
+    $("#laws").innerHTML = (ls || []).slice(0, 5).map(lawRow).join("");
   },
-  on_cited(list){
-    cited = []; const warn = [];
-    (list||[]).forEach(c => { if (c.row) cited.push(c.row); else warn.push(`${c.label}: ${c.error||"찾지 못했어요"}`); });
-    $("#citedWrap").style.display = cited.length || warn.length ? "block" : "none";
-    $("#cited").innerHTML = cited.map((r,i) => cardHTML(r, i, "c")).join("") + (warn.length ? `<div class="note" style="color:var(--warn)">${warn.map(esc).join("<br>")}</div>` : "");
+  on_cited(id, cs){ if (!mine(id)) return; S.cited = cs || []; drawCited(); },
+  on_result(id, r){
+    if (!mine(id)) return;
+    r.groups = r.groups || []; S.res = r; setMarks(r.marks); drawKnow();
+    const far = r.beyond;
+    $("#notice").innerHTML = (r.notice ? `<p class="notice">${esc(r.notice)}</p>` : "") + (far ? `<p class="notice">${esc(r.scope)} 밖에 있는 ${esc(far.short || far.law)} ${esc(far.art)}(${esc(far.title)})${josa(far.title, "이", "가")} 이 글에 더 가까워요. <button class="txt" data-wide>전체 법령에서 찾기</button></p>` : "");
+    if (S.cited.length) drawCited();
+    drawPoints(); drawGroups();
+    now(`<span class="spin"></span><span>법제처 현행 조문과 맞춰 보는 중</span>`);
+    if (r.toc) openTOC(r.toc);
   },
-  on_result(d){
-    const done = d["단계"] === "끝";
-    if (done) $("#btnGo").disabled = false;
-    kws = d["키워드"] || []; hlw = d["강조"] || kws;
-    coreResults = d["결과"] || []; allResults = d["전체결과"] || [];
-    const und = (d["이해"]||[]).length ? `<div class="kwline"><b>${d["이해"].map(esc).join(", ")}</b> 제도로 이해하고 근거 조문부터 찾았어요.</div>` : "";
-    const chips = und + (kws.length ? `<div class="kwline">핵심어 ${kws.map(k => `<span class="chip" data-kw="${esc(k)}" title="이 낱말이 든 조문만 보기">${esc(k)}</span>`).join("")}</div>` : "");
-    setStatus((done ? "" : `<div class="spin"></div> 조문 전문을 읽고 순위를 다시 매기는 중… `) + `<span class="scopebadge">${esc(d["범위"])} 안에서 찾음</span>` +
-      (d["좁힘"] && kws.length ? ` <button class="ghost" id="btnWide">전체 법령에서 찾기</button>` : "") + (d["안내"] ? ` <span>${esc(d["안내"])}</span>` : "") + chips);
-    const any = allResults.length > 0;
-    $("#resTitle").style.display = any ? "block" : "none"; $("#resBar").style.display = any ? "flex" : "none";
-    if (any) setResMode(coreResults.length ? "core" : "all"); else $("#list").innerHTML = "";
-    if (d["목차법령"]) openTOC(d["목차법령"]);
-  },
-  on_answer(a){ renderAnswer(a); $("#btnAI").style.display = cfg.hasKey && !cfg.autoAI ? "" : "none"; },
-  on_error(msg){ $("#btnGo").disabled=false; setStatus("⚠ " + esc(msg), "err"); },
-  onLinked(key, d, err){
-    const el = document.getElementById("l_"+key); if (!el) return;
-    if (err){ el.dataset.loaded = ""; el.innerHTML = `<span style="color:var(--warn)">⚠ ${esc(err)}</span>`; return; }
-    const it = d.items || [];
-    el.innerHTML = (it.length ? it.map(r => { extra.push(r); return `<div class="li"><span class="role">${esc(r["구분"])}</span> <a data-extra="${extra.length-1}">「${esc(r["법령명"])}」 ${esc(r["조문"])}(${esc(r["조문제목"]||"")})</a><div>${passHTML((r["요지"]||[]).slice(0,1))}</div><div class="full" style="display:none"></div></div>`; }).join("")
-      : `이 조문을 직접 가리키는 시행령·시행규칙·벌칙 조문을 찾지 못했어요.`) + (d.partial ? `<div class="note">일부 요청이 응답하지 않아 빠진 조문이 있을 수 있어요.</div>` : "");
-  },
-  onTOC(law, off, items, err){
-    if (law !== tocLaw) return;
-    if (err || (!off && !(items||[]).length)){ $("#tocList").innerHTML = `<div class="note">${err ? "⚠ "+esc(err) : "목차를 불러오지 못했어요. 법제처 버튼으로 원문을 확인해 주세요."}</div>`; return; }
-    items = items || []; const known = new Set(tocItems.map(x => x.art)); const fresh = items.filter(x => !known.has(x.art));
-    tocItems = tocItems.concat(fresh); renderTOC();
-    if (items.length >= 200 && fresh.length && tocItems.length < 2000) goTOC(law, off + items.length);
-  },
-  onCaptureEmpty(msg){ toast(msg); setStatus(esc(msg)); },
-  onArticle(key, json){
-    const el = document.getElementById("f_"+key); if (!el) return;
-    try { el.innerHTML = renderArticle(JSON.parse(json)); } catch(e){ el.innerHTML = `<div class="p" style="white-space:pre-wrap">${esc(json)}</div>`; }
-  },
-  onArticleError(key, msg){ const el=document.getElementById("f_"+key); if (el) el.innerHTML = `<div class="p" style="color:var(--warn)">⚠ ${esc(msg)}</div>`; },
-  onAIStart(){ $("#answer").style.display="block"; $("#aiBox").style.display="block"; $("#aiBox").innerHTML=`<div class="status"><div class="spin"></div> AI가 답변을 정리하는 중…</div>`; },
-  onAIResult(t){ $("#aiBox").style.display="block"; $("#aiBox").innerHTML = `<b style="font-size:12.5px;color:#7a5b06">🤖 AI 답변</b>` + aiFormat(t); },
-  onAIError(msg){ $("#aiBox").style.display="block"; $("#aiBox").innerHTML = `<span style="color:var(--warn)">⚠ ${esc(msg)}</span>`; },
-  onLawSuggest(q, json, err){
-    if (err){ $("#sugg").innerHTML = `<div class="note" style="color:var(--warn)">⚠ ${esc(err)}</div>`; return; }
-    let d = {}; try { d = JSON.parse(json); } catch(e){}
-    const rs = Array.isArray(d["결과"]) ? d["결과"] : [];
-    $("#sugg").innerHTML = rs.length ? rs.map((r,i) => `<div class="fav-item"><div class="nm">${esc(r["법령명"])}<small>${esc(r["법령구분"]||"")}${r["약칭"]?" · 약칭 "+esc(r["약칭"]):""}${r["소관부처"]?" · "+esc(r["소관부처"]):""}</small></div>
-      <button class="ghost" data-add-law="${esc(r["법령명"])}">${isFavLaw(r["법령명"])?"★ 추가됨":"+ 추가"}</button></div>`).join("")
-      : `<div class="note">'${esc(q)}' 이름의 법령을 찾지 못했어요.</div>`;
-  },
-};
-
-function openTOC(law){
-  tocLaw = law; tocItems = []; $("#toc").style.display = "block"; $("#tocName").textContent = law; $("#tocQ").value = "";
-  $("#tocList").innerHTML = `<div class="status"><div class="spin"></div> 목차를 불러오는 중…</div>`; goTOC(law, 0);
-}
-function renderTOC(){
-  const q = norm($("#tocQ").value), xs = tocItems.filter(x => !q || norm(x.art + x.title).includes(q) || norm(x.art).replace(/^제/,"").startsWith(q));
-  $("#tocList").innerHTML = xs.map(x => `<button data-tocart="${esc(x.art)}"><b>${esc(x.art)}</b><span>${esc(x.title)}</span></button>`).join("") || `<div class="note">맞는 제목이 없어요. 본문까지 찾으려면 위 검색창에 '${esc(tocLaw)} ${esc($("#tocQ").value)}' 처럼 넣으세요.</div>`;
-}
-$("#tocQ").oninput = renderTOC;
-$("#tocClose").onclick = () => { $("#toc").style.display = "none"; tocLaw = ""; };
-$("#inQ").oninput = () => { inQ = $("#inQ").value.trim(); if (inQ && resMode === "core") { const p = inQ; setResMode("all"); inQ = p; } renderList(); };
-$("#btnPrompt").onclick = async () => {
-  try { const ok = await goPromptCopy(); toast(ok ? "질문과 조문을 복사했어요. 열린 Claude 창에 Ctrl+V 하세요" : "검색이 끝난 뒤에 눌러 주세요"); } catch(e) { toast("복사 실패: " + e); }
-};
-
-/* ───────── 이벤트 ───────── */
-function showTab(t){ document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab===t)); document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id==="pane-"+t)); }
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab==="set") fillSettings(); });
-
-function doSearch(wide){
-  const q = $("#q").value.trim(); if (!q){ $("#q").focus(); return; }
-  applyScope();
-  goSearch(q, $("#terms").value.trim(), wide === true);
-}
-$("#btnGo").onclick = () => doSearch();
-$("#q").addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doSearch(); } });
-$("#terms").addEventListener("keydown", e => { if (e.key==="Enter"){ e.preventDefault(); doSearch(); } });
-$("#scopeLaw").addEventListener("keydown", e => { if (e.key==="Enter"){ e.preventDefault(); doSearch(); } });
-$("#btnAI").onclick = () => { $("#btnAI").style.display="none"; goAI(); };
-
-$("#typeChips").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; typeFilter = c.dataset.type || null; filter = null; renderChips(); renderList(); });
-$("#chips").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; filter = c.dataset.law ? c.dataset.law : null; renderChips(); renderList(); });
-
-const menu = $("#menu");
-function openLawMenu(btn, law){
-  menu.innerHTML = `<button data-m="fav">${isFavLaw(law)?"☆ 법령 즐겨찾기 해제":"★ 법령 즐겨찾기 추가"}</button>
-    <button data-m="scope">🔍 이 법령 안에서만 다시 찾기</button>
-    <button data-m="open">↗ 법제처에서 법령 전체 보기</button>`;
-  menu.dataset.law = law;
-  const r = btn.getBoundingClientRect();
-  menu.style.left = Math.min(r.left, window.innerWidth - 220) + "px";
-  menu.style.top = (r.bottom + 4) + "px";
-  menu.style.display = "block";
-}
-menu.addEventListener("click", e => {
-  const b = e.target.closest("button[data-m]"); if (!b) return;
-  const law = menu.dataset.law; menu.style.display = "none";
-  if (b.dataset.m === "fav") { toggleFavLaw(law); renderChips(); }
-  else if (b.dataset.m === "scope") { setScopeLaw(law); toast("범위: 「"+law+"」"); doSearch(); }
-  else if (b.dataset.m === "open") goOpen(lawURL(law));
-});
-
-document.addEventListener("click", e => {
-  if (!e.target.closest("#menu") && !e.target.closest("button.law")) menu.style.display = "none";
-  const a = e.target.closest("a[data-url]");
-  if (a){ e.preventDefault(); goOpen(a.dataset.url); return; }
-  const g = e.target.closest("[data-goto]");
-  if (g){ gotoCard(g.dataset.goto, g.dataset.law, g.dataset.art); return; }
-  const sl = e.target.closest("[data-scope-law]");
-  if (sl){ setScopeLaw(sl.dataset.scopeLaw); toast("범위: 「"+sl.dataset.scopeLaw+"」"); doSearch(); return; }
-  if (e.target.id === "btnWide"){ doSearch(true); return; }
-  const d1 = e.target.closest("[data-toc],[data-family],[data-openlaw],[data-kw],[data-tocart],[data-extra]");
-  if (d1){
-    const D = d1.dataset;
-    if (D.toc) openTOC(D.toc);
-    else if (D.family){ toggleFavLaw(D.family); d1.textContent = isFavLaw(D.family) ? "★ 해제" : "☆ 즐겨찾기"; }
-    else if (D.openlaw) goOpen(lawURL(D.openlaw));
-    else if (D.kw){ const on = inQ === D.kw; $("#inQ").value = on ? "" : D.kw; $("#inQ").oninput(); document.querySelectorAll("[data-kw]").forEach(c => c.classList.toggle("on", !on && c === d1)); }
-    else if (D.tocart){
-      const x = tocItems.find(t => t.art === D.tocart), n = artNo(D.tocart);
-      extra.push({"법령명": tocLaw, "조문": D.tocart, "조문제목": x ? x.title : "", "조문번호": n.no, "가지번호": n.branch});
-      $("#tocArt").innerHTML = cardHTML(extra[extra.length-1], extra.length-1, "t");
-      $("#tocArt button[data-act=full]").click(); $("#tocArt").scrollIntoView({behavior:"smooth", block:"nearest"});
+  on_verify(id, e){
+    if (!mine(id)) return;
+    const d = docs.get(e.key); if (!d) return;
+    if (id){ // 늦게 온 답은 '확인하지 못함'을 고쳐 센다
+      const k = {changed: "changed", offline: "off", gone: "none", missing: "none"}[e.state] || "ok";
+      if (!d.state) S.checks[k]++; else if (d.state === "offline" && k !== "off"){ S.checks.off--; S.checks[k]++; if (!S.busy) setTimeout(finish); }
     }
-    else if (D.extra){ const f = d1.parentElement.querySelector(".full"), open = f.style.display === "none"; f.style.display = open ? "block" : "none"; if (open) f.innerHTML = renderArticle(extra[+D.extra].article); }
-    return;
-  }
-  if (e.target.id === "btnMore"){ showAll = true; renderList(); return; }
-  const al = e.target.closest("[data-add-law]");
-  if (al){ const n = al.dataset.addLaw; if (!isFavLaw(n)) { favs.laws.push(n); saveFavs(); toast("★ 「"+n+"」 추가"); } al.textContent = "★ 추가됨"; return; }
-
-  const fb = e.target.closest("button[data-favact]");
-  if (fb){
-    const i = +fb.dataset.i, act = fb.dataset.favact;
-    if (act === "scope"){ setScopeLaw(favs.laws[i]); showTab("search"); toast("범위: 「"+favs.laws[i]+"」"); if ($("#q").value.trim()) doSearch(); else $("#q").focus(); }
-    else if (act === "openlaw") goOpen(lawURL(favs.laws[i]));
-    else if (act === "dellaw"){ favs.laws.splice(i,1); saveFavs(); }
-    else if (act === "delart"){ favs.articles.splice(i,1); saveFavs(); }
-    else if (act === "openart"){ const x = favs.articles[i]; goOpen(lawURL(x.law, x.art)); }
-    else if (act === "full"){ const x = favs.articles[i]; loadFull("fa", {"법령명":x.law, "조문":x.art}, fb); }
-    return;
-  }
-
-  const b = e.target.closest("button[data-act]"); if (!b) return;
-  const p = b.dataset.p, r = itemsOf(p)[+b.dataset.i]; if (!r) return;
-  const act = b.dataset.act;
-  if (act === "law") openLawMenu(b, r["법령명"]);
-  else if (act === "star") toggleFavArt(r);
-  else if (act === "full") loadFull(p, r, b);
-  else if (act === "linked"){
-    const k = keyOf(p, r["법령명"], r["조문"]), el = document.getElementById("l_"+k), open = el.style.display === "none";
-    el.style.display = open ? "block" : "none";
-    if (open && !el.dataset.loaded){ el.dataset.loaded = "1"; el.innerHTML = `<div class="status"><div class="spin"></div> 하위법령과 벌칙에서 ${esc(r["조문"])}를 찾는 중…</div>`; const n = artNo(r["조문"]); goLinked(k, r["법령명"], n.no, n.branch); }
-  }
-  else if (act === "copy"){
-    const full = document.getElementById("f_"+keyOf(p, r["법령명"], r["조문"]));
-    const body = (full && full.dataset.loaded && full.innerText.trim()) ? full.innerText.trim() : (r["본문"]||r["발췌"]||"");
-    goCopy(`「${r["법령명"]}」 ${r["조문"]}(${r["조문제목"]||""})\n${body}`, "").then(()=>toast("복사했어요"), e=>toast("복사 실패: "+e));
-  }
-  else if (act === "open") goOpen(lawURL(r["법령명"], r["조문"]));
-});
-
-$("#btnLawQ").onclick = () => { const q = $("#lawQ").value.trim(); if (!q) return; $("#sugg").innerHTML = `<div class="status"><div class="spin"></div> 찾는 중…</div>`; goLawSuggest(q); };
-$("#lawQ").addEventListener("keydown", e => { if (e.key==="Enter"){ e.preventDefault(); $("#btnLawQ").click(); } });
-
-$("#optWatch").onchange = e => { goSetConfig({watch: e.target.checked}); toast(e.target.checked ? "복사하면 자동으로 검색해요" : "자동 검색을 껐어요"); };
-$("#optTop").onchange = e => goSetConfig({topmost: e.target.checked});
-$("#optLimit").onchange = async e => { await goSetConfig({limit: +e.target.value}); cfg.limit = +e.target.value; toast(`핵심 조문 ${e.target.value}건으로 설정 — 다음 검색부터 적용`); };
-
-function fillSettings(){
-  $("#optLimit").value = String(cfg.limit || 8);
-  $("#key").value = ""; $("#model").value = cfg.model || "claude-sonnet-5-6"; $("#autoAI").checked = !!cfg.autoAI;
-  $("#keyState").textContent = cfg.hasKey ? "✔ 키가 저장되어 있어요. 바꾸려면 새 키를 넣으세요." : "저장된 키가 없어요. ";
-}
-$("#btnClearKey").onclick = async () => { await goSetConfig({apiKey: ""}); await loadCfg(); fillSettings(); toast("키를 삭제했어요"); };
-$("#btnSave").onclick = async () => {
-  const patch = {model: $("#model").value.trim(), autoAI: $("#autoAI").checked};
-  if ($("#key").value.trim()) patch.apiKey = $("#key").value.trim();
-  await goSetConfig(patch); await loadCfg(); fillSettings(); toast("저장했어요");
+    d.state = e.state; d.msg = e.msg; if (e.ef) d.ef = e.ef; if (e.title && !d.title) d.title = e.title;
+    if (e.lines && e.lines.length){ const same = d.lines && d.lines.length === e.lines.length; d.lines = e.lines; d.fixed = true; if (!same) d.show = pickLines(e.lines); }
+    redraw(e.key);
+    if (e.title) $$(".doc h3").forEach(h => { const a = h.closest(".doc"); if (a.dataset.key === e.key && h.childNodes.length === 1) h.insertAdjacentText("beforeend", e.title); });
+  },
+  on_more(id, xs){
+    if (!mine(id)) return;
+    $("#more").innerHTML = sec("법제처 검색에서 찾은 비슷한 조문", "뜻이 가까운 순서라 관련이 없을 수 있어요") + `<div class="list">${xs.map(x => rowHTML({key: x.key, law: x.law, short: x.short, art: x.art, title: x.title, kind: ""}, {law: true})).join("")}</div>`;
+  },
+  on_extra(id, x){ if (mine(id)) drawExtra(x); },
+  on_doc(id, x){
+    const d = docs.get(x.key); if (!d) return;
+    d.wait = false;
+    if (x.error){ d.err = x.error; redraw(x.key); return; }
+    d.err = "";
+    if (x.view){ const had = d.lines && d.lines.length; put(x.view); if (!had){ d.show = S.re && x.view.lines.length > 6 ? pickLines(x.view.lines) : []; } }
+    if (x.table !== undefined){ d.table = x.table; d.pdf = x.pdf; d.url = x.url; }
+    if (x.kids) d.kids = x.kids; if (x.rels) d.rels = x.rels;
+    // 펼친 줄은 하위 규정까지 새로 그린다
+    $$(".row").forEach(r => { if (r.dataset.key === x.key){ const b = r.querySelector(".rb"); if (b && !b.hidden) b.innerHTML = rowBody(d); } });
+    $$(".doc").forEach(r => { if (r.dataset.key === x.key && r.dataset.lazy){ r.outerHTML = docHTML(d, {kids: d.kids || []}); } });
+    redraw(x.key);
+  },
+  on_done(id){ if (mine(id)) finish(); },
+  on_error(id, m){ if (mine(id)){ S.busy = false; now(`<span>${esc(m)}</span>`, true); } },
+  onCaptureEmpty(m){ toast(m); if (!S.busy) now(`<span>${esc(m)}</span>`); },
+  onTOC(law, xs, err){
+    if (norm(law) !== norm(toc.law)) return;
+    if (err){ $("#tocList").innerHTML = `<p class="state"><span class="no">${esc(err)}</span></p>`; return; }
+    toc.items = xs || []; drawTOC();
+  },
+  onLawSuggest(q, ls){
+    if ($("#lawQ").value.trim() !== q && $("#scopeLaw").value.trim() !== q) return;
+    if ($("#scopeLaw").value.trim() === q) $("#lawList").innerHTML = (ls || []).map(l => `<option value="${esc(l.name)}">`).join("");
+    if ($("#lawQ").value.trim() !== q) return;
+    $("#sugg").innerHTML = (ls || []).length ? ls.map(l => `<div class="item"><div class="nm">${esc(l.name)}<small>${esc([l.short, l.type, l.ministry].filter(Boolean).join(", "))}</small></div><button class="btn2" data-addlaw="${esc(l.name)}">${isFavLaw(l.name) ? "넣음" : "즐겨찾기에 넣기"}</button></div>`).join("") : `<p>‘${esc(q)}’${josa(q, "이", "가")} 들어간 현행 법령이 없어요.</p>`;
+  },
+  onLibrary(o){
+    if (o.ready){ loadCfg(); return; }
+    $("#btnRefresh").disabled = !!o.busy;
+    $("#libState").textContent = o.busy ? (o.total ? `바뀐 법령을 받는 중 (${o.done}/${o.total})` : "현행 법령 목록과 맞춰 보는 중") : o.error ? o.error : o.changed ? `바뀐 법령 ${o.changed}개를 새로 받았어요` : "모두 최신이에요";
+    if (!o.busy) loadCfg();
+  },
+  onAIStart(){ const a = $("#aiBox"), w = $("#aiWrap"); if (w) w.hidden = false; if (a){ a.hidden = false; a.innerHTML = `<span class="now"><span class="spin"></span>AI가 조문을 읽고 검토하는 중</span>`; } },
+  onAIResult(t){ const a = $("#aiBox"); if (a){ a.hidden = false; a.innerHTML = esc(t).split(/\n{2,}/).map(p => "<p>" + p.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>").join(""); } },
+  onAIError(m){ const a = $("#aiBox"); if (a){ a.hidden = false; a.innerHTML = `<span style="color:var(--seok)">${esc(m)}</span>`; } else toast(m); },
 };
 
+/* ───────── 법령 줄과 목차 ───────── */
+let toc = {law: "", items: []};
+function lawRow(l){ return `<div class="lawrow"><div class="nm">${esc(l.name)}<small>${esc([l.short ? "약칭 " + l.short : "", l.type, l.ministry, l.ef_yd ? "시행 " + date(l.ef_yd) : ""].filter(Boolean).join(", "))}</small></div><button class="btn2" data-toc="${esc(l.name)}">목차 보기</button><button class="txt" data-togglelaw="${esc(l.name)}">${isFavLaw(l.name) ? "즐겨찾기에서 빼기" : "즐겨찾기에 넣기"}</button><button class="txt" data-url="${esc(lawURL(l.name))}">법제처에서 보기</button></div>`; }
+function openTOC(law){ toc = {law, items: []}; $("#toc").hidden = false; $("#tocName").textContent = law; $("#tocQ").value = ""; $("#tocList").innerHTML = `<p class="now"><span class="spin"></span>목차를 펴는 중</p>`; goTOC(law); }
+function drawTOC(){
+  const q = norm($("#tocQ").value), num = q.replace(/^제/, ""); let ch = null, h = "";
+  toc.items.forEach(x => {
+    if (q && !(norm(x.title).includes(q) || norm(x.art).replace(/^제/, "").startsWith(num) || norm(x.chap).includes(q))) return;
+    if (x.chap !== ch){ ch = x.chap; if (ch) h += `<div class="ch">${esc(ch)}</div>`; }
+    h += `<button class="ti" data-tocart="${esc(x.key)}"><b>${esc(x.art)}</b><span>${esc(x.title)}</span></button>`;
+  });
+  $("#tocList").innerHTML = h || `<p class="state">맞는 제목이 없어요. 본문까지 찾으려면 위에 ‘${esc(toc.law)} ${esc($("#tocQ").value)}’라고 적어 찾아보세요.</p>`;
+}
+$("#tocQ").oninput = drawTOC;
+$("#tocClose").onclick = () => { $("#toc").hidden = true; $("#tocArt").innerHTML = ""; toc.law = ""; };
+
+/* ───────── 즐겨찾기 ───────── */
+const isFavLaw = n => favs.laws.some(x => norm(x) === norm(n));
+const isFavArt = (law, art) => favs.articles.some(a => norm(a.law) === norm(law) && norm(a.art) === norm(art));
+function saveFavs(){ goSaveFavs(favs); drawFavs(); drawScope(); }
+function toggleFavLaw(n){ if (isFavLaw(n)){ favs.laws = favs.laws.filter(x => norm(x) !== norm(n)); toast("즐겨찾기에서 뺐어요"); } else { favs.laws.push(n); toast(`「${n}」${josa(n, "을", "를")} 즐겨찾기에 넣었어요`); } saveFavs(); }
+function toggleFavArt(d){
+  if (isFavArt(d.law, d.art)){ favs.articles = favs.articles.filter(a => !(norm(a.law) === norm(d.law) && norm(a.art) === norm(d.art))); toast("저장한 조문에서 뺐어요"); }
+  else { favs.articles.unshift({law: d.law, art: d.art, title: d.title || "", key: d.key}); toast("조문을 저장했어요"); }
+  saveFavs(); const k = favKey(d), on = isFavArt(d.law, d.art);
+  $$(".star").forEach(b => { if (b.dataset.star === k){ b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; b.title = on ? "저장한 조문에서 빼기" : "조문 저장하기"; b.setAttribute("aria-label", b.title); } });
+}
+function keyOf(a){
+  if (a.key) return a.key; // v5 부터는 key 를 함께 저장한다
+  const m = String(a.art).match(/제\s*(\d+)\s*조(?:\s*의\s*(\d+))?/), t = String(a.art).match(/^별표\s*(.*)$/);
+  return m ? `${a.law}|${m[1]}|${m[2] || 0}` : t ? `${a.law}|별표|${norm(t[1])}` : "";
+}
+function drawFavs(){
+  const n = favs.laws.length + favs.articles.length; $("#favCount").textContent = n ? `(${n})` : "";
+  $("#favLaws").innerHTML = favs.laws.length ? favs.laws.map((l, i) => `<div class="item"><div class="nm">${esc(l)}</div><button class="btn2" data-fav="scope" data-i="${i}">이 법령에서 찾기</button><button class="txt" data-fav="toc" data-i="${i}">목차</button><button class="txt warn" data-fav="dellaw" data-i="${i}">빼기</button></div>`).join("") : `<p>아직 없어요. 위에 이름을 적어 넣거나, 결과에서 법령 이름을 눌러 넣으세요.</p>`;
+  $("#favArts").innerHTML = favs.articles.length ? favs.articles.map((a, i) => { const k = keyOf(a); return `<div class="item"><div class="nm"><b>${esc(a.art)}</b> ${esc(a.title)}<small>${esc(a.law)}</small></div>${k ? `<button class="btn2" data-fav="open" data-i="${i}">펼치기</button>` : ""}<button class="txt warn" data-fav="delart" data-i="${i}">빼기</button><div class="rb" hidden></div></div>`; }).join("") : `<p>아직 없어요.</p>`;
+}
+
+/* ───────── 범위 ───────── */
+function drawScope(){
+  const s = $("#scopeSel");
+  s.innerHTML = `<option value="all">전체 법령</option><option value="fav" ${favs.laws.length ? "" : "disabled"}>즐겨찾기 법령 ${favs.laws.length}개</option>` + favs.laws.map((n, i) => `<option value="law:${i}">「${esc(n)}」</option>`).join("") + `<option value="custom">법령 하나 직접 고르기</option>`;
+  let v = "all"; if (scope.mode === "fav" && favs.laws.length) v = "fav"; else if (scope.mode === "law" && scope.law){ const i = favs.laws.findIndex(n => norm(n) === norm(scope.law)); v = i >= 0 ? "law:" + i : "custom"; }
+  s.value = v; $("#scopeLaw").hidden = v !== "custom"; if (v === "custom") $("#scopeLaw").value = scope.law || "";
+  $("#scopeSub").checked = scope.sub !== false; $("#subWrap").hidden = v === "all";
+}
+function readScope(){
+  const v = $("#scopeSel").value, sub = $("#scopeSub").checked;
+  if (v === "fav") return {mode: "fav", law: "", laws: [...favs.laws], sub};
+  if (v.startsWith("law:")) return {mode: "law", law: favs.laws[+v.slice(4)] || "", laws: [], sub};
+  if (v === "custom"){ const l = $("#scopeLaw").value.trim(); if (l) return {mode: "law", law: l, laws: [], sub}; }
+  return {mode: "all", law: "", laws: [], sub};
+}
+async function applyScope(){ scope = readScope(); await goSetScope(scope); }
+async function scopeTo(law){ scope = {mode: "law", law, laws: [], sub: $("#scopeSub").checked}; await goSetScope(scope); drawScope(); }
+$("#scopeSel").onchange = () => { const c = $("#scopeSel").value === "custom"; $("#scopeLaw").hidden = !c; $("#subWrap").hidden = $("#scopeSel").value === "all"; if (c) $("#scopeLaw").focus(); applyScope(); };
+$("#scopeLaw").onchange = applyScope; $("#scopeSub").onchange = applyScope;
+$("#scopeLaw").oninput = () => { const q = $("#scopeLaw").value.trim(); if (q.length > 1) goLawSuggest(q); };
+
+/* ───────── 찾기 ───────── */
+async function search(o){
+  o = o || {}; const q = $("#q").value.trim(); if (!q){ $("#q").focus(); return; }
+  await applyScope();
+  const same = o.keep && norm(q) === norm(S.q);
+  goSearch(q, (o.adds || (same ? S.adds : [])).join(","), o.drops || (same ? S.drops : []), o.wide === undefined ? (same && S.wide) : o.wide);
+}
+$("#btnGo").onclick = () => search();
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); search(); } });
+$("#scopeLaw").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); search(); } });
+$("#know").addEventListener("keydown", e => { if (e.target.id === "addWord" && e.key === "Enter" && !e.isComposing){ const w = e.target.value.trim(); if (w) search({keep: true, adds: [...S.adds, w]}); } });
+$("#know").addEventListener("click", e => {
+  const a = e.target.closest("[data-drop]"), b = e.target.closest("[data-undrop]");
+  if (a){ const w = a.dataset.drop; search({keep: true, adds: S.adds.filter(x => x !== w), drops: S.adds.includes(w) ? S.drops : [...S.drops, w]}); }
+  if (b) search({keep: true, drops: S.drops.filter(x => x !== b.dataset.undrop)});
+});
+["국가유산 현상변경", "약식영향진단 대상", "현상변경 허가 처리기간", "수의계약 할 수 있는 금액", "문화유산법 제35조"].forEach(t => { const b = document.createElement("button"); b.className = "btn2"; b.textContent = t; b.onclick = () => { $("#q").value = t; search(); }; $("#egs").append(b); });
+
+/* ───────── 검토표 ───────── */
+function brief4(d){ const L = d.lines || []; return ((d.show && d.show.length ? d.show.map(i => L[i]) : L.slice(0, 2)).filter(Boolean).join(" ")).replace(/\s+/g, " ").slice(0, 500); }
+async function copyTable(btn){
+  const rows = [], seen = new Set();
+  const add = (k, v, note) => { const d = docs.get(v.key) || v; if (seen.has(v.key)) return; seen.add(v.key); rows.push([k, v.law, v.art, v.title || d.title || "", note || brief4(d), date(d.ef)]); };
+  S.cited.forEach(c => { if (docs.has(c.key)) add("글에 적힌 조문", docs.get(c.key)); });
+  const gs = S.res ? S.res.groups : [];
+  gs.filter(g => g.near).forEach(g => { add(g.hub.role === "벌칙" ? "벌칙" : "근거 조문", g.hub); g.kids.slice(0, g.open).forEach(k => add("하위 규정", k, isForm(k.key) ? "별표 참조" : "")); g.rels.filter(r => r.note).slice(0, 1).forEach(r => add(r.role, r, r.note)); });
+  gs.filter(g => !g.near).slice(0, S.showAlso).forEach(g => add("함께 볼 조문", g.hub, g.hub.note));
+  if (!rows.length){ toast("복사할 조문이 없어요"); return; }
+  const head = ["순번", "구분", "법령명", "조문", "제목", "주요 내용", "시행일"], vals = rows.map((r, i) => [i + 1, ...r]);
+  const tsv = [head, ...vals].map(v => v.join("\t")).join("\r\n");
+  const html = `<p><b>관련 법령 검토</b> (검토 내용: ${esc(S.q.replace(/\s+/g, " ").slice(0, 120))}, 자료: 법제처 국가법령정보센터 ${new Date().toLocaleDateString("ko-KR")})</p><table border="1" style="border-collapse:collapse;font-size:10pt"><tr>${head.map(x => `<th style="background:#e2eeea;padding:3px 6px">${x}</th>`).join("")}</tr>${vals.map(v => `<tr>${v.map(x => `<td style="padding:3px 6px;vertical-align:top">${esc(x)}</td>`).join("")}</tr>`).join("")}</table>`;
+  try { await goCopy(tsv, html); toast(`검토표 ${rows.length}줄을 복사했어요. 한글이나 엑셀에 붙여넣으세요`); } catch (e){ toast("복사하지 못했어요. 다른 프로그램이 클립보드를 쓰고 있을 수 있어요"); }
+}
+function docText(d){ return `「${d.law}」 ${d.art}${d.title ? `(${d.title})` : ""}${d.ef ? ` [시행 ${date(d.ef)}]` : ""}\n${d.table || (d.lines || []).join("\n")}`; }
+
+/* ───────── 누르기 ───────── */
+function showTab(t){ $$(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t)); $$(".pane").forEach(p => p.classList.toggle("on", p.id === "pane-" + t)); if (t === "set") fillSettings(); }
+$$(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+const menu = $("#menu"); let menuLaw = "";
+function lawMenu(btn, law){
+  menuLaw = law; menu.innerHTML = `<button data-m="scope">이 법령 안에서만 다시 찾기</button><button data-m="toc">목차 보기</button><button data-m="fav">${isFavLaw(law) ? "즐겨찾기에서 빼기" : "즐겨찾기에 넣기"}</button><button data-m="open">법제처에서 전체 보기</button>`;
+  const r = btn.getBoundingClientRect(); menu.hidden = false; menu.style.left = Math.max(8, Math.min(r.left, innerWidth - 226)) + "px"; menu.style.top = Math.min(r.bottom + 4, innerHeight - 150) + "px";
+}
+menu.onclick = async e => {
+  const b = e.target.closest("[data-m]"); if (!b) return; menu.hidden = true; const l = menuLaw;
+  if (b.dataset.m === "scope"){ await scopeTo(l); search({keep: true}); }
+  else if (b.dataset.m === "toc"){ openTOC(l); $("#toc").scrollIntoView({block: "nearest"}); }
+  else if (b.dataset.m === "fav") toggleFavLaw(l);
+  else goOpen(lawURL(l));
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") menu.hidden = true; });
+function load(key){ const d = docs.get(key); if (d && !d.wait && (d.err || !(d.lines && d.lines.length) && d.table === undefined)){ d.wait = true; d.err = ""; goDoc(key); redraw(key); } else if (d && !d.state && !d.wait && !isForm(key)){ d.wait = true; d.check = true; goDoc(key); } }
+function goto(key){
+  let el = $$("#cited .doc, #near .doc").find(x => x.dataset.key === key) || $$("#cited .row, #near .row, #also .row").find(x => x.dataset.key === key && x.offsetParent !== null);
+  if (!el){ // 화면에 없는 조문은 요점 아래에 카드로 편다
+    const k = key.split("|"); const v = docs.get(key) || {key, law: k[0], art: isForm(key) ? `${k[1]} ${k[2]}` : `제${k[1]}조${k[2] !== "0" ? "의" + k[2] : ""}`, title: ""};
+    $("#tocArt").innerHTML = docHTML(v); el = $("#tocArt .doc"); el.dataset.lazy = "1"; load(key);
+  }
+  if (el.classList.contains("row")){ const h = el.querySelector(".rh"); if (h.getAttribute("aria-expanded") !== "true") h.click(); }
+  el.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start"}); el.classList.remove("hi"); void el.offsetWidth; el.classList.add("hi");
+}
+document.addEventListener("click", async e => {
+  const T = s => e.target.closest(s); let x;
+  if (!T("#menu") && !T(".lawname")) menu.hidden = true;
+  if (x = T("[data-url]")){ e.preventDefault(); if (x.dataset.url) goOpen(x.dataset.url); return; }
+  if (x = T("[data-goto]")) return goto(x.dataset.goto);
+  if (x = T(".lawname")) return lawMenu(x, x.dataset.law);
+  if (x = T("[data-toc]")) return openTOC(x.dataset.toc);
+  if (x = T("[data-togglelaw]")){ toggleFavLaw(x.dataset.togglelaw); x.textContent = isFavLaw(x.dataset.togglelaw) ? "즐겨찾기에서 빼기" : "즐겨찾기에 넣기"; return; }
+  if (x = T("[data-tocart]")){ const it = toc.items.find(i => i.key === x.dataset.tocart); $("#tocArt").innerHTML = docHTML({key: it.key, law: toc.law, art: it.art, title: it.title}); $("#tocArt .doc").dataset.lazy = "1"; load(it.key); $("#tocArt").scrollIntoView({block: "nearest"}); return; }
+  if (T("[data-wide]")){ if (!S.res || !S.res.narrowed){ scope = {mode: "all", law: "", laws: [], sub: scope.sub}; await goSetScope(scope); drawScope(); } return search({keep: true, wide: true}); }
+  if (T("#btnAlso")){ S.showAlso = 99; drawAlso(S.res.groups.filter(g => !g.near)); return; }
+  if (T("#btnTable")) return copyTable();
+  if (T("#btnAI")) return goAI();
+  if (T("#btnPrompt")){ try { toast(await goPromptCopy() ? "질문과 조문을 복사했어요. 열린 Claude 창에 Ctrl+V 하세요" : "찾기가 끝난 뒤에 눌러 주세요"); } catch (er){ toast("복사하지 못했어요. 잠시 뒤 다시 눌러 주세요"); } return; }
+  if (x = T("[data-addlaw]")){ if (!isFavLaw(x.dataset.addlaw)){ favs.laws.push(x.dataset.addlaw); saveFavs(); } x.textContent = "넣음"; return; }
+  if (x = T("[data-fav]")){
+    const i = +x.dataset.i, f = x.dataset.fav;
+    if (f === "scope"){ await scopeTo(favs.laws[i]); showTab("search"); if ($("#q").value.trim()) search(); else $("#q").focus(); }
+    else if (f === "toc"){ showTab("search"); openTOC(favs.laws[i]); }
+    else if (f === "dellaw"){ favs.laws.splice(i, 1); saveFavs(); }
+    else if (f === "delart"){ favs.articles.splice(i, 1); saveFavs(); }
+    else if (f === "open"){
+      const a = favs.articles[i], k = keyOf(a), box = x.parentElement.querySelector(".rb"); box.hidden = !box.hidden; x.textContent = box.hidden ? "펼치기" : "접기";
+      if (!box.hidden){ const d = put({key: k, law: a.law, art: a.art, title: a.title}); box.innerHTML = `<p class="state" data-state="${esc(k)}">${stateHTML(d)}</p><div data-body="${esc(k)}">${bodyHTML(d)}</div>`; load(k); }
+    }
+    return;
+  }
+  if (!(x = T("[data-a]"))) return;
+  const act = x.dataset.a, host = T("[data-key]"), bodyEl = T("[data-body]"), key = bodyEl ? bodyEl.dataset.body : host ? host.dataset.key : "", d = docs.get(key);
+  if (act === "row"){
+    const b = host.querySelector(".rb"), open = b.hidden; b.hidden = !open; x.setAttribute("aria-expanded", open);
+    if (open){ b.innerHTML = rowBody(docs.get(host.dataset.key)); load(host.dataset.key); }
+  }
+  else if (act === "morerows"){ x.nextElementSibling.hidden = false; x.remove(); }
+  else if (act === "star") toggleFavArt(docs.get(host.dataset.key));
+  else if (!d) return;
+  else if (act === "full"){ d.full = !d.full; redraw(key); }
+  else if (act === "retry"){ d.wait = false; load(key); }
+  else if (act === "open") goOpen(d.url && /^http/.test(d.url) ? d.url : isForm(key) ? lawURL(d.law) : lawURL(d.law, d.art));
+  else if (act === "copy") goCopy(docText(d), "").then(() => toast("조문을 복사했어요"), () => toast("복사하지 못했어요. 잠시 뒤 다시 눌러 주세요"));
+});
+
+/* ───────── 설정 ───────── */
+let sugT; $("#lawQ").oninput = () => { clearTimeout(sugT); const q = $("#lawQ").value.trim(); if (!q){ $("#sugg").innerHTML = ""; return; } sugT = setTimeout(() => goLawSuggest(q), 120); };
+$("#optWatch").onchange = e => { goSetConfig({watch: e.target.checked}); toast(e.target.checked ? "이제 복사하면 바로 찾아요" : "이제 단축키를 눌렀을 때만 찾아요"); };
+$("#optTop").onchange = e => goSetConfig({topmost: e.target.checked});
+$("#btnRefresh").onclick = () => goRefresh();
+$("#btnRegion").onclick = async () => { await goSetConfig({region: $("#region").value.trim()}); await loadCfg(); toast(cfg.region ? `이제 ${cfg.region} 조례도 함께 찾아요` : "이제 조례는 찾지 않아요"); };
+function fillSettings(){ $("#region").value = cfg.region || ""; $("#key").value = ""; $("#model").value = cfg.model || ""; $("#autoAI").checked = !!cfg.autoAI; $("#keyState").textContent = cfg.hasKey ? "키가 저장되어 있어요. 바꾸려면 새 키를 넣고 저장하세요." : "저장된 키가 없어요."; }
+$("#btnClearKey").onclick = async () => { await goSetConfig({apiKey: ""}); await loadCfg(); fillSettings(); toast("키를 지웠어요"); };
+$("#btnSave").onclick = async () => { const p = {model: $("#model").value.trim(), autoAI: $("#autoAI").checked}; if ($("#key").value.trim()) p.apiKey = $("#key").value.trim(); await goSetConfig(p); await loadCfg(); fillSettings(); toast("저장했어요"); };
 async function loadCfg(){
   try {
-    cfg = await goGetConfig();
-    $("#optWatch").checked = !!cfg.watch; $("#optTop").checked = !!cfg.topmost; $("#optGroup").checked = cfg.grouped !== false;
-    if (cfg.favorites && typeof cfg.favorites === "object") favs = {laws: cfg.favorites.laws||[], articles: cfg.favorites.articles||[]};
-    if (cfg.scope) scope = Object.assign({mode:"all", law:"", laws:[], sub:true}, cfg.scope);
-    if (cfg.hotkey){ $("#hk").textContent = cfg.hotkey; document.querySelectorAll(".hk2").forEach(x=>x.textContent=cfg.hotkey); }
-    else $("#hint").innerHTML = "단축키를 등록하지 못했어요(다른 프로그램이 사용 중). <b>Ctrl+C 로 복사</b>하면 자동 검색돼요.";
-    renderFavs(); renderScope();
-    if (scope.mode === "fav") { scope.laws = [...favs.laws]; goSetScope(scope); }
-  } catch(e){}
+    cfg = await goGetConfig() || {};
+    $("#optWatch").checked = !!cfg.watch; $("#optTop").checked = !!cfg.topmost;
+    if (cfg.favorites && typeof cfg.favorites === "object") favs = {laws: cfg.favorites.laws || [], articles: cfg.favorites.articles || []};
+    if (cfg.scope) scope = Object.assign({mode: "all", law: "", laws: [], sub: true}, cfg.scope);
+    if (cfg.hotkey) $$(".hk").forEach(x => x.textContent = cfg.hotkey);
+    else $("#hint").textContent = "단축키는 다른 프로그램이 쓰고 있어요. 복사(Ctrl+C)하면 바로 찾아요";
+    $("#foot").textContent = `자료: 법제처 국가법령정보센터. 자주 쓰는 법령 ${cfg.laws || ""}개의 조문(${cfg.asof || ""} 기준)을 프로그램에 담아 바로 찾고, 보여주는 조문은 법제처의 현행 조문과 맞춰 봐요. 담지 않은 법령은 그때그때 법제처에서 받아 와요.`;
+    $("#libInfo").textContent = `자주 쓰는 법령 ${cfg.laws || ""}개의 조문과 별표 목록을 담고 있어요(${cfg.asof || ""} 기준). 일주일에 한 번 현행 법령 목록과 맞춰 바뀐 법령을 새로 받고, 찾을 때마다 보여주는 조문을 한 번 더 확인해요. 담지 않은 법령은 필요할 때 법제처에서 받아요.`;
+    drawFavs(); drawScope();
+    if (scope.mode === "fav"){ scope.laws = [...favs.laws]; goSetScope(scope); }
+  } catch (e){}
 }
 loadCfg();
 </script>

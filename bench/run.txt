@@ -1,5 +1,7 @@
 # 폴더  모드  인자
-new games steps=420,every=3,1.6@0,shots
-new games steps=600,every=1,0.93@0
-base games steps=600,every=1,0.93@0
-new games steps=12000,every=20,0.93@0
+new games steps=420,every=3,1.0@0,shots
+new shots scale=1.25
+new wins
+new fort all
+new tarot all
+new lotto long

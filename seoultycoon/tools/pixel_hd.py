@@ -12,12 +12,12 @@ class P2:
     def zoom(s, k=1.0, c=.5, n=None): s.k = k; s.ca = s.cb = c; s.na, s.nb = n or (c, c)
     def W(s, w): return int(round(94 * w * s.k))
     def T(s, a, b): return (s.na + (a - s.ca) * s.k, s.nb + (b - s.cb) * s.k)
-    def __init__(s, k): s.Hc, s.yc = ST.canvas(k); s.A = np.zeros((s.Hc * 2, 192, 4), np.uint8)
+    def __init__(s, k): s.Hc, s.yc = ST.canvas(k); s.A = np.zeros((s.Hc * 2, 192, 4), np.uint8); s.M = np.zeros((s.Hc * 2, 192), bool); s.sharp = False          # M: 글씨 화소(harmony.fit 이 흐리지 않는다)
     def G(s, a, b, z=0):
         if s.k != 1: a, b = s.T(a, b); z = z * s.k
         return int(round(96 + 94 * (a - b))), int(round(2 * s.yc - 48 + 48 * (a + b) - z))
     def px(s, x, y, c):
-        if c is not None and 0 <= x < 192 and 0 <= y < s.A.shape[0]: s.A[y, x] = tuple(c[:3]) + (255,)
+        if c is not None and 0 <= x < 192 and 0 <= y < s.A.shape[0]: s.A[y, x] = tuple(c[:3]) + (255,); s.M[y, x] = s.sharp
     def wl(s, a0, a1, b, z0, z1, f):
         """왼쪽 앞면(오른쪽으로 갈수록 내려간다)"""
         x0, y0 = s.G(a0, b); n = s.G(a1, b)[0] - x0; z0, z1 = s.Z(z0, z1)
@@ -46,7 +46,7 @@ class P2:
         for y, x in zip(*np.nonzero(np.asarray(m))): s.px(int(x), int(y), f(int(x), int(y)))
     def out(s):
         import dotify as DT
-        im = Image.fromarray(s.A, 'RGBA'); DT.LAST_HD = im; return Image.fromarray(s.A[::2, ::2].copy(), 'RGBA')
+        im = Image.fromarray(s.A, 'RGBA'); DT.LAST_HD = im; DT.LAST_M = s.M; return Image.fromarray(s.A[::2, ::2].copy(), 'RGBA')
 def shadow(p, a0, a1, b0, b1, f=.72):
     p.top(a0, a1, b0, b1, 0, lambda a, b, x, y: mul(p.A[y, x, :3], f) if 0 <= y < p.A.shape[0] and p.A[y, x, 3] else None)
 LEAF = [H(c) for c in ('b6e64a', '86d42a', '5cb81c', '3a9620', '1f7424', '12562a')]
@@ -82,8 +82,10 @@ def text(p, s, cx, cy, size, c, sl=.5, bold=False, adv=None):
             d = round((i - (len(s) - 1) / 2) * adv); text(p, ch, cx + d, cy + int(np.floor(d * sl)), size, c, sl, bold)
         return
     g = BS.glyphs(s, size); g = g[:, np.flatnonzero(g.any(0))[0]:np.flatnonzero(g.any(0))[-1] + 1]; h, w = g.shape
+    p.sharp = True
     for y, x in zip(*np.nonzero(g)):
         for e in range(2 if bold else 1): X = cx + x - w // 2 + e; p.px(X, int(cy + y - h // 2 + np.floor((X - cx) * sl)), c)
+    p.sharp = False
 def car(p, a, b, c):
     """대각선으로 세운 작은 차"""
     x, y = p.G(a, b)

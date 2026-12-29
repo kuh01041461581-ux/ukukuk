@@ -9,6 +9,7 @@ from PIL import Image
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def sheet_sizes(pk='/tmp/pk'):
     return {int(re.findall(r'b(\d+)', os.path.basename(f))[0]): Image.open(f).size for f in glob.glob(pk + '/b*.d')}
+SHEET = {59: 63, 60: 64, 61: 59, 62: 60, 63: 61, 64: 62}          # 기록 59~64 는 시트 번호와 순서가 다르다(공사장·철거가 앞). 63 공사장, 64 철거, 59 익산천 광장, 60 서동공원, 61 미륵산 입구, 62 보석박물관
 def load(path=None):
     d = open(path or root + '/work/st2/yx.d', 'rb').read()
     pos = 1332; recs = []
@@ -22,6 +23,7 @@ def load(path=None):
     start = 0; out = {}
     for k, r in enumerate(recs):
         n = max(e[0] for f in r['frames'] for e in f) + 1
+        k = SHEET.get(k, k)
         if k in H:                                             # 쓰이지 않는 조각이 끼어 있을 수 있어, 시트 높이에 맞는 메인을 앞쪽에서 찾아 맞춘다
             for s in range(start, min(nrect, start + 8)):
                 x, y, w, h = R[s]

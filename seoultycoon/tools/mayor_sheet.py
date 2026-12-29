@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import pc_hd as PH
+import scale2x as PH
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); src = root + '/work/st2'; mod = root + '/st2android/mod'; gp = root + '/work/gpt'
 #        표정 x, 상체 (dx,dy), 시트 칸, 머리 폭, 턱이 머리 높이의 몇 할인지   (원본 화소 단위: 원본 조각을 색으로 맞춰 찾은 값)
 CFG = {0: dict(ffx=5, fb=(-27, 24), idx=0, w=65, h=82, chin=1.0), 1: dict(ffx=9, fb=(-15, 27), idx=9, w=69, h=86, chin=0.955), 2: dict(ffx=5, fb=(-22, 27), idx=6, w=64, h=82, chin=1.0)}

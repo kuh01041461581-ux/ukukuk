@@ -70,25 +70,37 @@ _ref = root + '/assets/iksan_ref'
 if os.path.exists(_ref + '/maryong_full.png'): _dot(_ref + '/maryong_full.png', 168, 180, 56).save(root + '/st2android/mod/25.m', format='PNG')
 if os.path.exists(_ref + '/iksan_logo.jpg'): _dot(_ref + '/iksan_logo.jpg', 200, 90, 40).save(root + '/st2android/mod/24.m', format='PNG')
 
-# 타이틀 그림(1.m, 176x178)은 화면(240) 가운데에만 그려져 좌우 32칸이 빈다 → 원본 구름과 같은 식(흰 몸 + 하늘빛 그늘 + 밝은 밑선)으로 구름을 이어 그린다.
-# 좌표는 원본 그림 기준(왼쪽 -32~-1, 오른쪽 176~207). 원 여러 개를 겹쳐 뭉게뭉게한 윤곽을 만들고, 이음새 줄(x=0, 175)에서 원본 구름의 높이와 맞춘다.
-_T = _np.asarray(Image.open(root + '/work/st2/1.m').convert('RGB')).astype(float).copy(); _TH = 178; _K = 8; _WH = (255, 255, 255); _SH = (181, 224, 249); _BG = _np.array([44, 164, 220.])
-_T[174:178, 171:176] = _WH                                          # 오른쪽 아래 귀퉁이의 토막 난 그늘
-_SKY = _np.array([[int(h[i:i + 2], 16) for i in (0, 2, 4)] for h, n in (('38a3da', 16), ('3ca4dc', 6), ('44a4dc', 3), ('44acdc', 2), ('4cacdc', 6), ('54acdd', 4), ('5bb4e4', 6), ('6cbbe4', 8), ('7bc4e4', 8), ('8bcbec', 5), ('95ccec', 114)) for _ in range(n)], float)      # 줄마다의 하늘색
-_yy, _xx = _np.mgrid[0:_TH * _K, 0:240 * _K]; _yy = (_yy + .5) / _K; _xx = (_xx + .5) / _K - 32
-_wide = _np.broadcast_to(_SKY[:, None], (_TH, 240, 3)).copy()
-def _put(m, c): a = m.reshape(_TH, _K, 240, _K).mean((1, 3))[..., None]; _wide[:] = _wide * (1 - a) + _np.array(c, float) * a
-def _discs(L, dy=0.): return _np.logical_or.reduce([(_xx - x) ** 2 + (_yy - y - dy) ** 2 < r * r for x, y, r in L])
-def _below(L, dy=0.): return _yy >= _np.min([_np.where(r * r > (_xx[0] - x) ** 2, y + dy - _np.sqrt(_np.maximum(r * r - (_xx[0] - x) ** 2, 0)), 1e9) for x, y, r in L], 0)[None]
-def _cloud(L, sh): _put(_discs(L, sh + 1.1), (222, 241, 251)); _put(_discs(L, sh), _SH); _put(_discs(L), _WH)      # 떠 있는 구름
-def _bank(L, rim): _put(_below(L), _WH); _put(_below(L, rim), _SH)                                                  # 뒤쪽 구름 더미: 흰 테 + 그늘
-_cloud([(-1, 50, 3.5), (-7.5, 48.2, 6), (-14.5, 50.6, 4.4), (-19.8, 52.6, 2.6), (-4, 51, 3), (-23, 54.2, 1.3)], 4)
-_cloud([(176.5, 15, 4.6), (181.5, 13.6, 6.2), (190, 15.6, 5), (196.4, 18.2, 3.2), (186, 17, 4), (200.4, 20.2, 1.7)], 5.2)
-_cloud([(176.5, 46, 2), (181, 44.6, 4), (188.5, 42.6, 6), (197, 44.4, 5), (204, 46.4, 3.4), (192, 46, 4), (208.4, 48, 1.8)], 4)
-_bank([(-6.5, 72, 9.6), (-19, 69.5, 9), (-31.5, 71.5, 8)], 6.5); _bank([(183, 68.5, 9.8), (196, 66, 9), (208, 69, 9)], 6)
-_put(_below([(2, 101, 10), (-11, 98.5, 10.5), (-26, 101, 10)]) | _below([(181, 94, 8), (193, 88.5, 9.5), (206, 92, 9)]), _WH)      # 앞쪽 흰 구름
-for _a, _b, _l in ((101.6, 104.6, 2.6), (108.6, 113.6, 3.6), (126.8, 128.6, 1.6)): _put((_xx >= 176) & (((_xx - 176) / _l) ** 2 + ((_yy - (_a + _b) / 2) / ((_b - _a) / 2)) ** 2 < 1), _SH)      # 원본의 하늘빛 홈을 둥글게 끝맺는다
-_wide[:, 32:208] = _T
-for _y in range(14):                                                # 그림 윗변이 배경 파랑과 선으로 갈라져 보이지 않게: 하늘만 배경색으로 서서히(비행기·탑·먹구름은 또렷하게)
-    _k = 1 - _y / 14; _m = _np.abs(_wide[_y] - _SKY[_y]).max(-1) < 12; _wide[_y][_m] = _wide[_y][_m] * (1 - _k) + _BG * _k
-Image.fromarray(_wide.round().clip(0, 255).astype(_np.uint8)).convert('RGBA').save(root + '/st2android/mod/1.m', format='PNG')
+# 두 배 해상도 그림을 1배 그림 뒤에 이어 붙인다(GfxLib.decode 가 읽는다)
+import io as _io
+def _hd(name, im2, im1=None):
+    p = f'{root}/st2android/mod/{name}.m'; im1 = im1 or Image.open(p).convert('RGBA'); b, b2 = _io.BytesIO(), _io.BytesIO(); im1.save(b, format='PNG', optimize=True); assert im2.size == (im1.width * 2, im1.height * 2), (name, im1.size, im2.size); im2.save(b2, format='PNG', optimize=True); open(p, 'wb').write(b.getvalue() + b2.getvalue())
+def _disc(m, r):                                                  # 둥글게 두껍게
+    a = _np.asarray(m) > 127; P = _np.pad(a, 16); o = _np.zeros_like(P)
+    for dy in range(-int(r), int(r) + 1):
+        for dx in range(-int(r), int(r) + 1):
+            if dx * dx + dy * dy <= r * r + .6: o |= _np.roll(P, (dy, dx), (0, 1))
+    return o[16:-16, 16:-16]
+_big = lambda m: m.resize((W * 2, H * 2), Image.LANCZOS).point(lambda v: 255 if v > 118 else 0)
+_w = ImageChops.lighter(_big(text_mask('IKSAN', (6, 8, 118, 40), -1)), _big(text_mask('TYCOON', (14, 44, 110, 62), -1))); _wa = _np.asarray(_w) > 127; _L = _np.zeros((H * 2, W * 2, 4), _np.uint8)
+def _on(m, c): _L[m] = (*c, 255)
+_o6 = _disc(_w, 6); _on(_np.roll(_o6, (4, 2), (0, 1)), (84, 20, 8)); _on(_o6, (196, 14, 30)); _on(_disc(_w, 4.6), (164, 6, 14)); _on(_disc(_w, 2.4), (0, 0, 0)); _yy2 = _np.mgrid[0:H * 2, 0:W * 2][0]; _on(_wa, (255, 255, 255))
+for _d, _c in ((1, (188, 196, 214)), (2, (212, 218, 232)), (3, (232, 236, 246))): _m = _wa & ~_np.roll(_wa, -_d, 0) & (_L[..., 0] == 255); _on(_m, _c)      # 글자 밑변에 옅은 그늘
+_hd('0', Image.fromarray(_L, 'RGBA'))
+if os.path.exists(_ref + '/maryong_full.png'):
+    for _n, _f, _k, _c in (('25', 'maryong_full.png', (336, 360), 96), ('24', 'iksan_logo.jpg', (400, 180), 64)):
+        if os.path.exists(f'{_ref}/{_f}'): _i1 = Image.open(f'{root}/st2android/mod/{_n}.m').convert('RGBA'); _i2 = _dot(f'{_ref}/{_f}', *_k, _c); _cv = Image.new('RGBA', (_i1.width * 2, _i1.height * 2), (0, 0, 0, 0)); _cv.paste(_i2.crop((0, 0, min(_i2.width, _cv.width), min(_i2.height, _cv.height))), (0, 0)); _hd(_n, _cv, _i1)
+# 말풍선(PRESS ANY KEY)과 이용 등급 표시(3.m): 말풍선 칸 0~56, 등급 칸 57~76. 나머지 숫자 칸은 화소 그대로 두 배
+_m1 = Image.open(root + '/st2android/mod/3.m').convert('RGBA'); _b = _m1.resize((_m1.width * 2, _m1.height * 2), Image.NEAREST); _q = 4; _cv = Image.new('RGBA', (57 * 2 * _q, 44 * 2 * _q), (0, 0, 0, 0)); _d = ImageDraw.Draw(_cv); _z = 2 * _q; _pk = (255, 106, 255, 255)
+_d.ellipse((.2 * _z, .2 * _z, 42.8 * _z, 42.8 * _z), fill=_pk); _d.polygon([(38 * _z, 10.6 * _z), (56 * _z, 6.6 * _z), (56 * _z, 7.6 * _z), (42 * _z, 21 * _z), (36 * _z, 20 * _z)], fill=_pk)
+_f3 = ImageFont.truetype(FONT, int(10.8 * _z)); _tx = Image.new('L', _cv.size, 0); _dt = ImageDraw.Draw(_tx)
+for _t, _x, _y in (('PRESS', 21.4, 5.2), ('ANY', 22, 15.6), ('KEY', 22.6, 26)): _dt.text((_x * _z - _dt.textlength(_t, font=_f3) / 2, _y * _z), _t, font=_f3, fill=255)
+_tx = _tx.rotate(12, resample=Image.BICUBIC, center=(21.5 * _z, 21.5 * _z)); _sh2 = ImageChops.offset(_tx, int(1.1 * _z), int(1.1 * _z)); _cv.paste((96, 20, 104, 255), (0, 0), _sh2); _cv.paste((168, 60, 176, 255), (0, 0), ImageChops.subtract(ImageChops.offset(_tx, int(.5 * _z), int(.5 * _z)), _tx)); _cv.paste((255, 255, 255, 255), (0, 0), _tx)
+_c2 = _cv.resize((114, 88), Image.BOX); _a2 = _np.asarray(_c2).copy(); _a2[..., 3] = _np.where(_a2[..., 3] > 127, 255, 0); _keep = _b.crop((0, 0, 114, 88)); _b.paste(Image.new('RGBA', (113, 88), (0, 0, 0, 0)), (0, 0)); _b.paste(Image.fromarray(_a2, 'RGBA').crop((0, 0, 112, 88)), (0, 0))
+_g = Image.new('RGBA', (20 * _z, 20 * _z), (0, 0, 0, 0)); _dg = ImageDraw.Draw(_g)
+for _r, _c in ((9.9, (0, 96, 8, 255)), (9., (0, 168, 12, 255)), (8.4, (16, 224, 16, 255))): _dg.ellipse(((10 - _r) * _z, (10 - _r) * _z, (10 + _r) * _z, (10 + _r) * _z), fill=_c)
+_dg.ellipse((4 * _z, 2.4 * _z, 14 * _z, 7 * _z), fill=(148, 255, 110, 255)); _kf = root + '/android/assets/galmuri11.ttf'; _ft = ImageFont.truetype(_kf, 18 * _q); _w2 = _dg.textlength('전체', font=_ft); _dg.text(((20 * _z - _w2) / 2, 9.6 * _q), '전체', font=_ft, fill=(0, 52, 8, 255))
+_g2 = _np.asarray(_g.resize((40, 40), Image.BOX)).copy(); _g2[..., 3] = _np.where(_g2[..., 3] > 127, 255, 0); _bx = _np.asarray(_m1)[:20, 56:80, 3].any(0).nonzero()[0]; _x0 = 56 + int(_bx.min()); _b.paste(Image.new('RGBA', (40, 40), (0, 0, 0, 0)), (_x0 * 2, 0)); _b.paste(Image.fromarray(_g2, 'RGBA'), (_x0 * 2, 0))
+_hd('3', _b)
+# 제목 배경(1.m): 익산 명소로 새로 그린 그림(tools/title_hd.py)
+import subprocess
+subprocess.run([sys.executable, '-I', os.path.join(root, 'tools', 'title_hd.py')], check=True)

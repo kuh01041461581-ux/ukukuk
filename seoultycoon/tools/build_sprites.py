@@ -1,161 +1,52 @@
-"""익산 모드 도트 전체를 한 번에 만든다(빌드 스크립트가 이것만 부른다).
-건물은 게임의 조각 규칙(tools/strips.py)에 맞춰: 2:1 바닥 + 높이 H+8 로 그린 완성 그림을 조각 칸에 잘라 넣고, yx.d 의 덧조각을 끈다.
-사용: python3 -I tools/build_sprites.py [전시그림.png]"""
-import os, sys, subprocess, glob
+"""익산 모드 도트 전체를 한 번에 만든다(빌드 스크립트가 이것만 부른다). 앱과 PC 가 같은 그림을 쓴다.
+ 1) 화면 그림·배경·초상: 도구마다 st2android/mod 나 work/pak_mod 에 쓴다(서로 기다릴 필요가 없는 세 줄로 나눠 함께 돌린다)
+ 2) 익산 고유 건물: 192폭으로 바로 찍고(pixel_hd*) → 원작 색·명암에 맞춘 뒤(harmony) → 게임의 조각 규칙(strips)에 맞춰 시트로 나눈다
+ 3) 원작 건물: 모양과 색은 그대로 두고 2배 도트 층만 새로 만든다(pixup)
+모든 그림은 [1배 PNG][2배 PNG] 두 층이다. 사용: python3 -I tools/build_sprites.py [전시그림.png]"""
+import glob, io, os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
 from PIL import Image
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(here); sys.path.insert(0, here)
-out = root + '/work/pak_mod'; os.makedirs(out, exist_ok=True)
-for f in glob.glob(out + '/*.png'): os.remove(f)
-def run(tool): subprocess.run([sys.executable, '-I', f'{here}/{tool}'], check=True, stdout=subprocess.DEVNULL)
-# 1) 지형·기타(조각 규칙과 무관)
-for tool in ('make_iksan_cityhall.py', 'make_iksan_quarry3d.py', 'make_iksan_palace.py', 'make_iksan_retouch.py', 'make_iksan_minimap.py', 'make_iksan_logo.py', 'make_iksan_misc.py', 'make_iksan_secnames.py', 'make_iksan_faces.py', 'gpt_import.py', 'mayor_sheet.py', 'portrait_sheet.py', 'bust_apply.py', 'horse_race.py', 'make_maryong.py'): run(tool)
-# 2) 건물: 조각 규칙 변환
-import strips as ST
-import pixel_style as PS
-from make_iksan_buildings import Sc
-import make_iksan_buildings as MB, make_iksan_hq as HQ, make_iksan_more as MO, make_iksan_civic as CV, make_iksan_landmarks as LM, make_iksan_icons as IC, make_iksan_chunpo as CK, make_iksan_arts as AR, make_iksan_jeonsu as JS
-# 익산 고유 건물만 새 도트를 쓴다. 그 밖의 건물(소방서·경찰서·학교·아파트·버스정류장·유치원·놀이터·체육공원 등)은 원본 도트를 그대로 두고 퀄리티만 올린다(enhance_orig).
-import pixel_direct as PXD, pixel_buildings as PB, pixel_hd as PHD, pixel_hd2 as PH2, pixel_hd3 as PH3
-HDNEW = (2, 3, 9, 13, 20, 21, 30, 33, 38, 42, 43, 44, 45)                                                                     # pixel_hd: 192폭으로 바로 찍은 건물
-PIXEL = {21, 2, 30, 42, 33, 20, 13, 43, 3, 9, 38, 44, 45}                                                       # 직접 도트로 찍은 건물(평면 색 + 윤곽선)
-import dotify as DT
-TREES = os.environ.get('TREES', '1') == '1'
-def _plant(F, spots, k, hd):
-    """게임 도트 나무(시장저택 나무 틀)를 부지에 심는다. 1배로 찍고 2배 층은 Scale2x. 그림자는 바닥색을 어둡게."""
-    import numpy as np, pc_hd as PH
-    p = PXD.Px(k); q = PXD.Px(k); q.im.paste((255, 255, 255, 255), (0, 0) + q.im.size)                     # p: 나무만, q: 흰 바탕(그림자 자리를 읽는다)
-    for (a, b) in spots: PXD.tree(p, a, b); PXD.tree(q, a, b)
-    L = np.asarray(p.im).copy(); Q = np.asarray(q.im); sh = (L[..., 3] == 0) & (Q[..., 0] < 250)
-    if hd: L = np.asarray(PH.scale2x(L)); sh = sh.repeat(2, 0).repeat(2, 1)
-    A = np.asarray(F.convert('RGBA')).copy(); h, w = min(A.shape[0], L.shape[0]), min(A.shape[1], L.shape[1]); A, L, sh = A, L[:h, :w], sh[:h, :w]
-    s0 = sh & (A[:h, :w, 3] > 0); A[:h, :w][s0, :3] = (A[:h, :w][s0, :3] * 0.74).astype(np.uint8); t = L[..., 3] > 0; A[:h, :w][t] = L[t]
-    return Image.fromarray(A, 'RGBA')
-def _dot_orig(fn, k, spots, mul=None, n1=24, mod=None):
-    """사진 기준 원래 그림을 도트화(2배 그림 → 2배 도트 / 고급 축소 → 1배 도트). 원래 그림의 나무는 아예 그리지 않는다(그린 뒤 지우면 회색 찌꺼기가 남는다)."""
-    def f():
-        st, sp = Sc.tree, getattr(mod, 'pine', None); Sc.tree = lambda *a, **q: None
-        if sp: mod.pine = lambda *a, **q: None
-        try: F = fn(); H = Sc.LAST_HD
-        finally:
-            Sc.tree = st
-            if sp: mod.pine = sp
-        if H is None: H = F.resize((F.width * 2, F.height * 2), Image.NEAREST)
-        A = DT.flatdot(H.resize(F.size, Image.LANCZOS), n1, mul, False); B = DT.flatdot(H, 28, mul, False)
-        if TREES and spots: A = _plant(A, spots, k, False); B = _plant(B, spots, k, True)
-        DT.LAST_HD = B; return A
-    return f
-ART, LIB, JSU = 20, 42, 43                                                    # 게임이 붙이는 이름 기준 번호: 20=익산예술의전당, 42=익산도서관, 43=익산통합전수관, 30=백제왕궁(38=부영아파트는 원본 그대로)(26=한국은행은 원본 그대로) — docs/GAME_STATE.md
-ITEMS = {2: PH3.mireuk, 13: PH2.church, LIB: PH2.library, 21: PH2.chunpo, 33: PH3.ballpark, 30: PHD.palace, 3: PHD.costco, 38: PHD.buyoung, 44: PHD.harim, 45: PHD.maryong, ART: PH2.arts, JSU: PH2.jeonsu}
-# 롯데시네마·코스트코·테슬라·하림·농협은행·공설운동장·방송국·마룡이식당은 원본 도트에 간판만 고친다(make_iksan_retouch) → 아래에서 퀄리티 보정까지 받는다
-yx = bytearray(open(root + '/work/st2/yx.d', 'rb').read()); show = []; hd_show = []
-def on_tile(F, yc, s=1):
-    """바닥 마름모의 아래쪽 변보다 밑(바닥 두께·그림자)은 지운다 → 원본처럼 타일에 딱 붙는다(공중에 뜬 것처럼 보이지 않게)."""
-    F = F.copy(); px = F.load()
-    for y in range(yc * s, F.height):
-        for x in range(F.width):
-            if y / s > yc + 24 - abs(x / s - 48) * 24 / 47.0: px[x, y] = (0, 0, 0, 0)
-    return F
-def horse(dx=0, dy=0, hd=False):
-    Hc, yc = ST.canvas(9); tmp = '/tmp/_iksan_b9.png'
-    subprocess.run([sys.executable, '-I', f'{here}/make_iksan_horse.py'], check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, IKSAN_OVR=f'{Hc},{yc}', IKSAN_OUT=tmp, IKSAN_DX=str(dx), IKSAN_DY=str(dy)))
-    return Image.open(tmp + '.hd.png' if hd else tmp).convert('RGBA')
-ITEMS[9] = PH2.horse
-for k, fn in sorted(ITEMS.items()):
-    Hc, yc = ST.canvas(k)
-    Sc.OVR = (Hc, yc); Sc.LAST_HD = None; Sc.ZS = 1.0; Sc.FS = {LIB: 1.16, 21: 1.16, 41: 1.12}.get(k, 1.0)      # 레퍼런스가 뚜렷하지 않은 건물은 규모를 키운다
-    try:
-        F = fn()
-        if k not in (9,) + HDNEW:                                          # 원작 건물처럼 캔버스 윗부분까지 쓰도록 높이를 자동으로 키운다(최대 1.5배, 미륵석탑은 1.3배)
-            ys = [y for y in range(F.height) if any(F.getpixel((x, y))[3] for x in range(F.width))]
-            if ys and ys[0] > 6:
-                Sc.ZS = max(1.0, min(1.3 if k == 2 else (1.9 if k == 13 else (2.2 if k == 21 else 1.6)), (yc - 5) / max(1.0, yc - ys[0]))); Sc.LAST_HD = None
-                if Sc.ZS > 1.02: F = fn()
-    finally: Sc.OVR = None; Sc.ZS = 1.0; Sc.FS = 1.0
-    F2 = None      # 새 건물도 원본과 같은 처리(저해상도 도트 → 벡터풍 2배 층)를 거치게 해 이질감을 없앤다                                              # 2배 해상도판(없으면 1배 그림만)
-    if F.size != (96, Hc): Fx = Image.new('RGBA', (96, Hc), (0, 0, 0, 0)); Fx.alpha_composite(F.crop((0, 0, 96, min(F.height, Hc)))); F = Fx
-    F = on_tile(F, yc)
-    if k in PIXEL:                                                     # 직접 찍은 도트·도트화한 석탑: 2배 층을 뭉개지 않고 또렷하게(석탑은 고해상도에서 도트화한 판, 나머지는 Scale2x)
-        import pc_hd as _PH, numpy as _np2
-        F2 = DT.LAST_HD if (k in HDNEW and DT.LAST_HD is not None and DT.LAST_HD.size == (192, Hc * 2)) else Image.fromarray(_PH.scale2x(_np2.asarray(F.convert('RGBA'))), 'RGBA')
-        DT.LAST_HD = None
-    if k != 9 and k not in PIXEL:
-        F = PS.stylize(F)
-        # 도트 티 내기: 색을 NCOL 개로 줄이고(디더 없음), 알파는 이진, 윤곽에 한 칸 어두운 선을 둔다 — 원본 건물처럼 또렷한 면 단위 색
-        import numpy as _np
-        _a = _np.asarray(F.convert('RGBA')).copy(); _al = _a[..., 3] > 127
-        from PIL import ImageFilter as _IF
-        _p = Image.fromarray(_a[..., :3]).quantize(colors=int(os.environ.get('NCOL', '256')), method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-        _qa = _np.asarray(_p.convert('RGB')).copy(); _out = _np.dstack([_qa, (_al * 255).astype(_np.uint8)])
-        _edge = _al & ~(_np.roll(_al, 1, 0) & _np.roll(_al, -1, 0) & _np.roll(_al, 1, 1) & _np.roll(_al, -1, 1))
-        _out[_edge, :3] = (_out[_edge, :3] * 0.62).astype(_np.uint8)
-        F = Image.fromarray(_out, 'RGBA')
-        F2 = F.resize((F.width * 2, F.height * 2), Image.NEAREST)           # 2배 층도 같은 도트를 그대로 키운다(화소가 보이게)
-    # 애니메이션 프레임: 구성물이 실제로 움직이는 변형 그림을 우선 쓰고(승마장: 말이 울타리 안을 걷는다), 없으면 불빛 변형
-    vs = [on_tile(PH2.horse(1), yc)] if k == 9 else ([PS.twinkle(F, 0, 1, 23, True), PS.twinkle(F, 1, 1, 23, True)] if k in (21, ART) else [PS.twinkle(F, 0), PS.twinkle(F, 1)])
-    S, rects, pos = ST.to_sheet(k, F, vs); ST.patch_yx(yx, k, rects, pos)
-    import io
-    buf = io.BytesIO(); S.save(buf, format='PNG'); data = buf.getvalue()
-    if F2 is not None and F2.size == (192, Hc * 2):
-        # HD 층: 색을 줄이거나 다시 깎지 않고 고해상도 그림 그대로(채도·대비만 원작에 맞춤) 같은 조각 배치로 담아 PNG 뒤에 붙인다
-        F2 = PS.grade(on_tile(F2, yc, 2)); PH2.horse(1); v2 = [PS.grade(on_tile(DT.LAST_HD, yc, 2))] if k == 9 else [PS.twinkle(F2, 0, 2, 23, True), PS.twinkle(F2, 1, 2, 23, True)] if k in (21, ART) else [PS.twinkle(F2, 0, 2), PS.twinkle(F2, 1, 2)]
-        S2 = ST.hd_sheet(k, F2, v2, rects, pos, 2); b2 = io.BytesIO(); S2.save(b2, format='PNG'); data += b2.getvalue(); hd_show.append((k, F2))
-    open(f'{out}/b{k}.png', 'wb').write(data)
-    for fi in range(len(ST.TABLE[k]['frames'])): show.append((k, F, ST.compose(k, S, rects, frame=fi, pos=pos)))
-open(root + '/st2android/mod/yx.d', 'wb').write(yx)
-import enhance_orig as EN
-# 승마장(b9): 말이 울타리 안을 천천히 도는 12단계 동작을 고해상도 층에 넣는다(작게 움직여서 튀지 않게)
-def horse_phases(N=12):
-    import io, math, vectorize as VC
-    Hc, yc = ST.canvas(9); F0 = on_tile(horse(0, 0), yc); S0, rects, pos = ST.to_sheet(9, F0, []); hds = []
-    for q in range(N):
-        a = 2 * math.pi * q / N; Fq = on_tile(horse(2.6 * math.cos(a), 1.3 * math.sin(a) - 0.5 * abs(math.sin(2 * a))), yc); Sq, _, _ = ST.to_sheet(9, Fq, [])
-        hds.append(VC.vec_sheet(Sq, list(rects) + [(0, Sq.height - 8, 64, 8), (64, Sq.height - 8, 32, 8)]))
-    b = io.BytesIO(); S0.save(b, format='PNG'); data = b.getvalue()
-    for h in hds: bb = io.BytesIO(); h.save(bb, format='PNG', optimize=True); data += bb.getvalue()
-    open(f'{out}/b9.png', 'wb').write(data); ST.patch_yx(yx, 9, rects, pos); open(root + '/st2android/mod/yx.d', 'wb').write(yx)
-# horse_phases()  # 승마장은 게임 프레임 표(커서가 올라갔을 때 2프레임)를 그대로 쓴다
-n_en = 0
-for k in sorted(ST.TABLE):
-    if k >= 59 or k in ITEMS or k == 9: continue                  # b9 승마장은 전용 도트
-    p = f'{out}/b{k}.png'; src = Image.open(p).convert('RGBA') if os.path.exists(p) else None      # 간판만 고친 원본(b8·b32·b45)은 그 위에 보정
-    EN.enhance(k, im=src).save(p); n_en += 1
-# 지형 조각(d#)·인물 초상(f#)도 같은 방식으로 일괄 보정(격자 디더 풀기·경계 보존 다듬기·약한 명암). 이미 따로 손본 조각(석산·왕궁리 등)은 건드리지 않는다.
-import glob as _gl, re as _re
-n_t = 0
-for f in sorted(_gl.glob('/tmp/pk/d*.d')):
-    n = os.path.basename(f)[:-2]
-    if not _re.match(r'^d[0-9a-f]+$', n) or os.path.exists(f'{out}/{n}.png'): continue
-    try: EN.enhance(999, im=Image.open(f).convert('RGBA')).save(f'{out}/{n}.png'); n_t += 1
-    except Exception: pass
-print('지형 조각 보정', n_t, '장')
-# ---- 벡터풍 2배 해상도 층: 건물·지형 그림 전부(이미 고해상도판이 붙은 새 건물은 그대로) ----
-import vectorize as VC, io, struct, zlib, yx_table as _YT, shutil
-def has_hd(data):
-    i = data.find(b'IEND'); return i >= 0 and data[i + 8:i + 12] == b'\x89PNG'
-T2, _ = _YT.load(root + '/st2android/mod/yx.d'); n_v = 0
-for f in sorted(_gl.glob('/tmp/pk/[bd]*.d')):
-    n = os.path.basename(f)[:-2]
-    if not _re.match(r'^[bd][0-9a-f]+$', n): continue
-    p = f'{out}/{n}.png'
-    data = open(p, 'rb').read() if os.path.exists(p) else open(f, 'rb').read()
-    if has_hd(data): continue
-    try: im = Image.open(io.BytesIO(data)).convert('RGBA')
-    except Exception: continue
-    k = int(n[1:]) if n[0] == 'b' and n[1:].isdigit() else -1
-    if 0 <= k < 59 and k in T2:
-        H = im.height; rects = list(T2[k]['rects']) + [(0, H - 8, 64, 8), (64, H - 8, 32, 8)]; hd = VC.vec_sheet(im, rects)
-    else: hd = VC.vec_hd(im)
-    b = io.BytesIO(); im.save(b, format='PNG'); b2 = io.BytesIO(); hd.save(b2, format='PNG', optimize=True)
-    open(p, 'wb').write(b.getvalue() + b2.getvalue()); n_v += 1
-print('벡터풍 2배 해상도 층', n_v, '장')
-
-print('새 도트', len(ITEMS), '종 변환, 원본 퀄리티 보정', n_en, '종')
-if len(sys.argv) > 2:
-    w = Image.new('RGBA', (len(hd_show) * 196, max(f.height for _, f in hd_show)), (150, 70, 160, 255))
-    for i, (k, f) in enumerate(hd_show): w.alpha_composite(f, (i * 196, w.height - f.height))
-    w.save(sys.argv[2])
-if len(sys.argv) > 1:
-    cols = 7; cw, ch = 100, 110; rows = (len(show) + cols - 1) // cols
-    w = Image.new('RGBA', (cols * cw, rows * ch), (150, 70, 160, 255))
-    for i, (k, F, C) in enumerate(show): w.alpha_composite(C.crop((0, max(0, C.height - ch), 96, C.height)), ((i % cols) * cw + 2, (i // cols) * ch))
-    w.resize((w.width * 3, w.height * 3), Image.NEAREST).save(sys.argv[1])
+out, mod = root + '/work/pak_mod', root + '/st2android/mod'; os.makedirs(out, exist_ok=True)
+import dotify as DT, harmony as HA, pixel_style as PS, pixup as PU, strips as ST, yx_table as YT          # strips 가 원본 그림(/tmp/pk)을 먼저 풀어 둔다
+import pixel_hd as PHD, pixel_hd2 as PH2, pixel_hd3 as PH3, pixel_hd4 as PH4, pixel_hd5 as PH5, pixel_hd6 as PH6
+LINES = (('make_iksan_quarry3d.py', 'make_iksan_palace.py', 'city_hd.py', 'inside_hd.py'),                                                    # 도시 배경(뒤 도구가 앞 도구의 조각을 쓴다)
+         ('sign_hd.py', 'make_iksan_minimap.py', 'make_iksan_logo.py', 'make_iksan_misc.py', 'make_iksan_secnames.py', 'horse_race.py', 'make_maryong.py', 'sprites_hd.py'),
+         ('make_iksan_faces.py', 'gpt_import.py', 'mayor_sheet.py', 'portrait_sheet.py', 'bust_apply.py'))
+def line(tools):
+    for t in tools: subprocess.run([sys.executable, '-I', f'{here}/{t}'], check=True, stdout=subprocess.DEVNULL)
+def on_tile(F, yc, s=2):
+    """바닥 마름모의 아래쪽 변보다 밑(바닥 두께·그림자)은 지운다 → 원본처럼 타일에 딱 붙는다."""
+    a = np.asarray(F).copy(); y, x = np.mgrid[:a.shape[0], :a.shape[1]]; a[(y >= yc * s) & (y / s > yc + 24 - np.abs(x / s - 48) * 24 / 47.)] = 0; return Image.fromarray(a, 'RGBA')
+def png(im): b = io.BytesIO(); im.save(b, format='PNG', optimize=True); return b.getvalue()
+half = lambda im: Image.fromarray(np.asarray(im)[::2, ::2].copy(), 'RGBA')
+# 건물 번호는 게임이 붙이는 이름 기준(docs/GAME_STATE.md)
+ITEMS = {2: PH3.mireuk, 3: PHD.costco, 9: PH2.horse, 13: PH2.church, 15: PH6.tesla, 20: PH2.arts, 21: PH2.chunpo, 30: PHD.palace, 33: PH3.ballpark, 38: PHD.buyoung, 42: PH2.library, 43: PH2.jeonsu, 44: PHD.harim, 45: PHD.maryong, 62: PH4.museum}
+WIDE = {59: PH5.cheon, 60: PH5.seodong, 61: PH5.mireuksan}                                                                          # 부지 밖 배경(저수지·산)까지 이어지는 곳
+def wide(k, yx):
+    C, M, parts, rep = WIDE[k](); F2 = HA.building(C, M); S, S2 = ST.custom(k, F2, parts, rep, yx); open(f'{out}/b{k}.png', 'wb').write(png(S) + png(S2))
+def building(k, yx):
+    Hc, yc = ST.canvas(k); two = k in (9, 62); ITEMS[k](); raw, keep = DT.LAST_HD, DT.LAST_M; cut = lambda im, m=None: on_tile(HA.building(im, m), yc)
+    F2 = cut(raw, keep); v2 = []
+    if two: ITEMS[k](1); v2 = [cut(DT.LAST_HD, DT.LAST_M)]                                                                       # 커서가 올라갔을 때의 둘째 동작: 따로 그린 그림, 없으면 창문 불빛
+    else: v2 = [cut(PS.twinkle(raw, i, 2, 23, True) if k in (20, 21) else PS.twinkle(raw, i, 2), keep) for i in (0, 1)]
+    S, rects, pos = ST.to_sheet(k, half(F2), [half(v) for v in v2]); ST.patch_yx(yx, k, rects, pos); open(f'{out}/b{k}.png', 'wb').write(png(S) + png(ST.hd_sheet(k, F2, v2, rects, pos, 2))); return F2
+def main():
+    for f in glob.glob(out + '/*.png*'): os.remove(f)
+    with ThreadPoolExecutor(3) as ex:
+        jobs = [ex.submit(line, t) for t in LINES]; yx = bytearray(open(root + '/work/st2/yx.d', 'rb').read()); show = [(k, building(k, yx)) for k in sorted(ITEMS)]; [wide(k, yx) for k in WIDE]; open(mod + '/yx.d', 'wb').write(yx); [j.result() for j in jobs]
+    T, _ = YT.load(); n = 0
+    for f in sorted(glob.glob('/tmp/pk/b*.d'), key=lambda f: int(os.path.basename(f)[1:-2])):
+        k = int(os.path.basename(f)[1:-2]); p = f'{out}/b{k}.png'
+        if k in ITEMS or k in WIDE: continue
+        im = Image.open(p if os.path.exists(p) else f).convert('RGBA'); hd = p + '.hd'                                               # 간판을 고친 원본은 그 그림을, 2배 층을 따로 손본 것은 그 층을 쓴다
+        open(p, 'wb').write(png(im) + (open(hd, 'rb').read() if os.path.exists(hd) else png(PU.sheet(im, T[k]['rects'])))); n += 1
+        if os.path.exists(hd): os.remove(hd)
+    left = [os.path.basename(f) for f in glob.glob('/tmp/pk/*.d') if not os.path.exists(f"{out}/{os.path.basename(f)[:-2]}.png")]; assert not left, left
+    print('새 건물', len(show) + len(WIDE), '채, 원작 건물 2배 층', n, '채')
+    if len(sys.argv) > 1:
+        W = Image.new('RGBA', (7 * 196, -(-len(show) // 7) * 230), (112, 118, 120, 255))
+        for i, (k, f) in enumerate(show): W.alpha_composite(f.crop((0, max(0, f.height - 226), 192, f.height)), (i % 7 * 196, (i // 7 + 1) * 230 - min(226, f.height) - 2))
+        W.convert('RGB').save(sys.argv[1])
+if __name__ == '__main__': main()

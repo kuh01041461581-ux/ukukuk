@@ -1,6 +1,6 @@
 """서울타이쿤2 data1.pak 재패킹. work/st2/data1.pak 의 항목 중 work/pak_mod/<이름>.png 가 있는 것만 바꿔
 st2android/mod/data1.pak 로 쓴다(앱은 assets st2mod/data1.pak 를 먼저 읽는다). 포맷은 tools/extract_pak.py 참고.
-사용: python3 -I tools/make_iksan_cityhall.py && python3 -I tools/st2_pak_build.py"""
+사용: python3 -I tools/build_sprites.py && python3 -I tools/st2_pak_build.py"""
 import struct, os, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src, modd, dst = root + '/work/st2/data1.pak', os.environ.get('PAK_MOD', root + '/work/pak_mod'), os.environ.get('PAK_DST', root + '/st2android/mod/data1.pak')

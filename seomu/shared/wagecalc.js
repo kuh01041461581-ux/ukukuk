@@ -3,7 +3,7 @@
    규칙은 사용자가 준 2026.10 지급명세서에서 그대로 읽어 냈다.
      일급        = 최저시급 × 1일 소정근로시간(7)                     75,180 = 10,740 × 7
      주휴수당    = 주 소정근로시간/40 × 8 × 시급 (10원 미만 절사)       28h/주 → 60,140
-                   · 주 15시간 이상일 때만, 그 주의 소정근로일이 모두 이 달 안에 있고 개근한 주만 센다
+                   · 주 15시간 이상이고 소정근로일을 개근한 주만 센다. 두 달에 걸친 주는 그 주가 시작한 달에 넣는다
      월차수당    = 주휴 대상자가 한 달 소정근로일을 모두 채우면 1일(단가는 주휴와 같음), 근속 1년 미만일 때만
      지방소득세  = 소득세의 10% (10원 미만 절사)                       12,020 → 1,200
    주 15시간 미만(예: 주말 이틀 14h)은 주휴·월차 없음.
@@ -110,15 +110,16 @@ var WAGE = (function () {
     if (holidayName(d.iso)) { var m = holidayMode(S); return m === 'premium' ? 'W' : m === 'paid' ? 'P' : m === 'off' ? '' : 'O'; }
     return 'O';
   }
+  function codeOn(w, S, d, dows, rng) {
+    var c = defaultCode(w, S, d, dows, rng), codes = w.codes || {};
+    if ((w.off || []).indexOf(d.iso) >= 0) c = c ? 'X' : '';      // 예전 방식(휴무 표시) 호환
+    if ((w.on || []).indexOf(d.iso) >= 0) c = 'O';
+    if (codes[d.iso] != null) c = codes[d.iso] === '-' ? '' : codes[d.iso];
+    return c;
+  }
   function dayCodes(w, S) {
-    var dows = scheduledDow(w, S), rng = contractRange(w, S), codes = w.codes || {}, off = w.off || [], on = w.on || [], out = {};
-    monthDates(S.ym).forEach(function (d) {
-      var c = defaultCode(w, S, d, dows, rng);
-      if (off.indexOf(d.iso) >= 0) c = c ? 'X' : '';      // 예전 방식(휴무 표시) 호환
-      if (on.indexOf(d.iso) >= 0) c = 'O';
-      if (codes[d.iso] != null) c = codes[d.iso] === '-' ? '' : codes[d.iso];
-      out[d.iso] = c;
-    });
+    var dows = scheduledDow(w, S), rng = contractRange(w, S), out = {};
+    monthDates(S.ym).forEach(function (d) { out[d.iso] = codeOn(w, S, d, dows, rng); });
     return out;
   }
   /* 출근한 날(도장 찍는 날): 정상·지각·조퇴·반차·휴일근무 */
@@ -132,23 +133,26 @@ var WAGE = (function () {
   }
   /* 결근(개근을 깨는 날): Ｘ 또는 소정근로일인데 근무 없음. 지각·조퇴·연차·반차·병가는 결근이 아님 */
   function isAbsent(code) { return !code || codeKey(code) === 'X'; }
-  /* 주휴수당 받는 주 수: 그 주의 소정근로일이 전부 이 달 안에 있고 결근이 없는 주 */
-  function countJoo(w, S, codes) {
-    var dows = scheduledDow(w, S); if (!dows.length) return 0;
-    var p = parseYm(S.ym), first = new Date(p.y, p.m - 1, 1), last = new Date(p.y, p.m - 1, daysInMonth(p.y, p.m));
+  /* 주휴수당 받는 주: 소정근로일을 결근 없이 채운 주(월~일). 두 달에 걸친 주는 첫 소정근로일이 있는 달에 한 번만 넣는다.
+     다음 달 날짜는 아직 모르므로 기호를 적지 않았으면 출근으로 본다.
+     over = 다음 달로 넘어가는 주 {days, ok}, back = 지난달에 시작한 주 {days, absent: 이 달에 들어 처음 결근해 깨졌으면 그 날짜} */
+  function jooWeeks(w, S) {
+    var dows = scheduledDow(w, S), rng = contractRange(w, S), ym = S.ym, r = { n: 0, over: null, back: null }; if (!dows.length) return r;
+    var p = parseYm(ym), first = new Date(p.y, p.m - 1, 1), last = new Date(p.y, p.m - 1, daysInMonth(p.y, p.m));
     var ws = new Date(first); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));   // 그 주 월요일
-    var ym = S.ym, n = 0, rng = contractRange(w, S);
     for (; ws <= last; ws.setDate(ws.getDate() + 7)) {
-      var sched = [];
+      var days = [], absent = [];
       for (var k = 0; k < 7; k++) {
-        var d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + k), s = isoOf(d);
-        var dc = defaultCode(w, S, { iso: s, dow: d.getDay() }, dows, rng);
-        if (dc && dc !== 'P') sched.push(s);
+        var t = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + k), d = { iso: isoOf(t), dow: t.getDay() }, dc = defaultCode(w, S, d, dows, rng);
+        if (!dc || dc === 'P') continue;
+        days.push(d.iso); if (isAbsent(codeOn(w, S, d, dows, rng))) absent.push(d.iso);
       }
-      if (!sched.length) continue;
-      if (sched.every(function (s) { return s.slice(0, 7) === ym && !isAbsent(codes[s]); })) n++;
+      if (!days.length) continue;
+      var from = days[0].slice(0, 7), to = days[days.length - 1].slice(0, 7);
+      if (from === ym) { if (!absent.length) r.n++; if (to !== ym) r.over = { days: days, ok: !absent.length }; }
+      else if (from < ym && to === ym) r.back = { days: days, absent: absent.length && absent[0].slice(0, 7) === ym ? absent : [] };
     }
-    return n;
+    return r;
   }
   function yearsBetween(fromIso, toIso) {
     var a = new Date(fromIso), b = new Date(toIso); var y = b.getFullYear() - a.getFullYear();
@@ -192,7 +196,7 @@ var WAGE = (function () {
     var wd = scheduledDow(w, S).length, weeklyHours = wd * hpd;
     var juEligible = weeklyHours >= 15;
     var juUnit = juEligible ? floor10(Math.min(weeklyHours, 40) / 40 * 8 * hourly) : 0;
-    var joo = juEligible ? countJoo(w, S, codes) : 0;
+    var weeks = juEligible ? jooWeeks(w, S) : { n: 0, over: null, back: null }, joo = weeks.n;
     var full = sched.length > 0 && sched.every(function (s) { return !isAbsent(codes[s]); });
     var p = parseYm(S.ym), monthEnd = iso(p.y, p.m, daysInMonth(p.y, p.m));
     var firstYear = !(w.hire) || yearsBetween(w.hire, monthEnd) < 1;
@@ -256,7 +260,7 @@ var WAGE = (function () {
     var erTotal = er.health + er.pension + er.employ + er.accident;
     var care = ins && ins.care != null ? Math.min(ins.care, ded.health) : null;
     return {
-      full: full, firstYear: firstYear, juRaw: Math.min(weeklyHours, 40) / 40 * 8 * hourly,
+      full: full, firstYear: firstYear, jooOver: weeks.over, jooBack: weeks.back, juRaw: Math.min(weeklyHours, 40) / 40 * 8 * hourly,
       hourly: hourly, hoursPerDay: hpd, dayRate: dayRate, worked: worked, days: days, weeklyDays: wd, weeklyHours: weeklyHours,
       juEligible: juEligible, juUnit: juUnit, joo: joo, wolcha: wolcha, wolchaPaidDays: wolchaPaidDays, extraHours: extraHours,
       basePay: basePay, juPay: juPay, wolchaPay: wolchaPay, extraPay: extraPay, gross: gross,

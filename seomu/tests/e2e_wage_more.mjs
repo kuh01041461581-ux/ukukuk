@@ -57,9 +57,9 @@ await T('엉뚱한 엑셀을 고지서 상자에', async mk => {
 });
 await T('다른 달 스캔', async mk => {
   const t = await mk('2026-12'); await t.put('f1', ROSTER); const was = await t.st(); await t.put('f4', SCAN); const now = await t.st();
-  ok(J(now) === J(was) && now[0].gross === 1729120, '12월 근무일을 건드리지 않음', now[0]);
+  ok(J(now) === J(was) && now[0].gross === 1789260, '12월 근무일을 건드리지 않음', now[0]);
   await t.f.click('#scanYm'); await t.p.waitForTimeout(200); const o = await t.st(); ok(o[0].days === 17 && o[1].days === 9 && (await t.f.inputValue('#ym')) === '2026-10', '10월로 바꾸면 도장대로 17일', o[0]);
-  await t.ym('2026-12'); ok((await t.st())[0].gross === 1729120, '다시 12월로 오면 12월 그대로');
+  await t.ym('2026-12'); ok((await t.st())[0].gross === 1789260, '다시 12월로 오면 12월 그대로');
 });
 await T('달을 바꾸면 그 달에 고친 값은 따라오지 않음', async mk => {
   const t = await mk(); await t.put('f1', ROSTER); await t.set(1, { days: 16, extra: 5, tax: 3000 }); const oct = (await t.st())[0];
@@ -191,5 +191,17 @@ await T('열 이름을 모르는 고지서', async mk => {
 await T('달을 바꾸면 그 달에만 쓰는 값', async mk => {
   const t = await mk(); await t.put('f1', one('평일', { '소득세': 12340 })); ok((await t.st())[0].tax === 12340, '명부의 소득세를 쓴다'); await t.ym('2026-11'); const say = await t.toast(); ok((await t.st())[0].tax !== 12340 && /홍길동/.test(say) && /10월/.test(say), '다음 달에는 쓰지 않고, 그렇다고 알려 준다', say);
   await t.ym('2026-10'); ok((await t.st())[0].tax === 12340, '달을 되돌리면 그대로 있다'); const u = await mk(); await u.put('f1', one()); await u.ym('2026-11'); ok(!/홍길동/.test(await u.toast()), '고친 값이 없으면 알리지 않는다', await u.toast());
+});
+await T('두 달에 걸친 주의 주휴수당', async mk => {
+  const t = await mk('2026-12'); await t.put('f1', one()); let D = await t.open1(); const joo = async () => (await t.st())[0].joo, why = () => t.f.$eval(D + '[data-b="why"]', e => e.innerText.replace(/\s+/g, ' '));
+  ok(await joo() === 5 && /12월 29일~1월 1일 주는 12월에 시작해 여기에 넣었습니다\. 1월 1일에 결근하면 빼야 합니다/.test(await why()), '12/29~1/1 주는 12월분에 넣고 까닭을 보여 준다', [await joo(), await why()]);
+  ok(!/시작한 주/.test(await t.checks()), '결근이 없으면 확인 목록에 올리지 않는다', await t.checks());
+  await t.set(1, { joo: 4 }); ok(!/여기에 넣었습니다/.test(await why()), '주수를 직접 적으면 그 설명은 사라진다', await why()); await t.set(1, { joo: '' });
+  await t.ym('2027-01'); await t.f.fill('#hourly', '10740'); D = await t.open1(); ok(await joo() === 4 && /1월 1일은 12월에 시작한 주라 12월분에 넣습니다/.test(await why()), '1월은 4주이고 1/1 은 12월분이라고 알린다', [await joo(), await why()]);
+  await t.pick(1, '2027-01-01', 'X'); const c = await t.checks(); ok(/홍길동: 1월 1일 결근으로 12월에 시작한 주\(12월 29일~1월 1일\)를 다 채우지 못했습니다/.test(c) && await joo() === 4, '1/1 결근을 적으면 12월분에 넣은 주휴수당을 빼라고 알린다', c);
+  await t.f.locator('#checks li', { hasText: '시작한 주' }).locator('[data-fix]').click(); await t.p.waitForTimeout(150); ok(await t.f.evaluate(() => document.activeElement.getAttribute('data-o')) === 'joo', '고치러 가기 → 주휴 주수 칸');
+  await t.set(1, { joo: 3 }); ok(!/시작한 주/.test(await t.checks()), '주수를 적으면 알림이 없어진다', await t.checks());
+  await t.ym('2026-12'); ok(await joo() === 4, '아직 12월분을 만들기 전이면 12월에서 바로 빠진다', await joo());
+  const u = await mk('2026-12'); await u.put('f1', one('주말')); D = await u.open1(); ok((await u.st())[0].joo === 0 && !/시작한 주|시작해/.test(await u.f.$eval(D + '[data-b="why"]', e => e.innerText)), '주말 근로자(주 14시간)에게는 나오지 않는다');
 });
 await b.close(); console.log(fails ? 'WAGE MORE FAIL ' + fails : 'WAGE MORE OK'); process.exit(fails ? 1 : 0);

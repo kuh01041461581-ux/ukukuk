@@ -131,6 +131,19 @@ r = C({}, {}, { end: '2026-10-20' }); assert.strictEqual(r.days, 11);           
 const young = W.calcWorker(Object.assign({}, b, { ins: null }), S); assert.strictEqual(young.ded.employ, Math.floor(676620 * 0.009 / 10) * 10); // 고지서 없을 때 고용보험 어림
 const old65 = W.calcWorker(Object.assign({}, A0, { ins: null }), S); assert.strictEqual(old65.ded.employ, 0);                       // 65세 이상 고용보험 0
 r = C({ '2026-10-08': 'A', '2026-10-13': 'A' }, { leaveMode: 'accrue' }, { leaveBefore: 3 }); assert.deepStrictEqual([r.wolchaPay, r.leaveBalance], [0, 3 + 1 - 2]); // 적립 방식
+// 두 달에 걸친 주: 주휴수당은 그 주의 첫 근무일이 있는 달에 넣는다(사용자가 정함, 2026-12). 평일 근로자는 월요일 휴관이라 화~금
+{ const M = (ym, codes, extraW, extraS) => W.calcWorker(Object.assign({}, A0, { codes: codes || {}, ins: null }, extraW || {}), Object.assign({}, S, { ym, hourlyByYear: { 2026: 10740, 2027: 10740 } }, extraS || {}));
+  assert.deepStrictEqual(['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01'].map(m => M(m).joo), [4, 5, 4, 4, 5, 4]);   // 9/29~10/2 는 9월, 12/29~1/1 은 12월. 8/31(월)은 휴관이라 그 주는 9월에 시작한다
+  let m = M('2026-09'); assert.deepStrictEqual([m.juPay, m.jooOver.ok, m.jooOver.days], [60140 * 5, true, ['2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02']]); assert.strictEqual(m.jooBack, null);
+  m = M('2026-10'); assert.deepStrictEqual([m.jooOver, m.jooBack.days, m.jooBack.absent], [null, ['2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02'], []]);
+  assert.deepStrictEqual([M('2026-09', { '2026-09-30': 'X' }).joo, M('2026-09', { '2026-10-02': 'X' }).joo, M('2026-09', { '2026-10-02': 'A' }).joo], [4, 4, 5]);   // 다음 달 날짜의 결근도 알면 빼고, 연차는 결근이 아니다
+  m = M('2026-10', { '2026-10-02': 'X' }); assert.deepStrictEqual([m.joo, m.jooBack.absent], [4, ['2026-10-02']]);                                          // 10월 주수는 그대로, 9월에 넣은 주가 깨진 것만 알린다
+  assert.deepStrictEqual([M('2026-10', {}, { hire: '2026-10-01' }).joo, M('2026-10', {}, { hire: '2026-10-01' }).jooBack], [5, null]);                      // 10/1 에 들어온 사람의 첫 주는 10월에 시작한다
+  assert.deepStrictEqual([M('2026-10', {}, {}, { closedDates: ['2026-10-01', '2026-10-02'] }).jooBack, M('2026-09', {}, {}, { closedDates: ['2026-10-01', '2026-10-02'] }).jooOver], [null, null]);   // 다음 달 날이 모두 휴관이면 걸친 주가 아니다
+  assert.strictEqual(M('2026-12', {}, {}, { holidayMode: 'paid' }).joo, 5);                                                                                  // 1/1 을 쉬어도 12/29~31 을 채웠으면 12월
+  // 어느 근무 요일이든 한 주는 꼭 한 달에 한 번만 들어간다: 2026~2027년을 달마다 더한 주수 = 달력에서 직접 센 주수
+  const count = (dows, from, to) => { let n = 0; for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 7)) { const k = dows.map(x => { const e = new Date(d); e.setDate(e.getDate() + (x + 6) % 7); return e; }).sort((p, q) => p - q)[0]; if (k.getFullYear() === 2026 || k.getFullYear() === 2027) n++; } return n; };
+  [[1, 2, 3, 4, 5], [2, 3, 4, 5], [0, 5, 6], [1, 3, 5], [0, 1, 2, 3, 4, 5, 6]].forEach(dow => { let sum = 0; for (let y = 2026; y < 2028; y++) for (let k = 1; k <= 12; k++) sum += M(y + '-' + String(k).padStart(2, '0'), {}, { kind: 'custom', dow, hire: '' }, { closedDow: [] }).joo; assert.strictEqual(sum, count(dow, new Date(2025, 11, 29), new Date(2028, 0, 2)), '요일 ' + dow); }); }
 // 5) 2026-12 에 고친 것
 r = C({ '2026-10-13': 'A' }); const r17 = C({ '2026-10-13': 'A' }, {}, { ovr: { days: 17 } }); assert.deepStrictEqual([r.days, r17.basePay], [17, r.basePay]);   // 자동과 같은 날수를 적으면 금액도 같다(연차는 그대로 유급)
 r = C({}, { snackPerDay: 5000 }, { ovr: { days: 10 } }); assert.strictEqual(r.snack, 50000);

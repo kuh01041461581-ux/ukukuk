@@ -14,7 +14,7 @@ import pixel_hd as PHD, pixel_hd2 as PH2, pixel_hd3 as PH3, pixel_hd4 as PH4, pi
 LINES = (('make_iksan_quarry3d.py', 'make_iksan_palace.py', 'city_hd.py', 'inside_hd.py'),                                                    # 도시 배경(뒤 도구가 앞 도구의 조각을 쓴다)
          ('sign_hd.py', 'make_iksan_minimap.py', 'make_iksan_logo.py', 'make_iksan_misc.py', 'make_iksan_secnames.py', 'horse_race.py', 'make_maryong.py', 'sprites_hd.py', 'scene_sheet.py', 'news_studio.py', 'walk_hd.py'),
          ('make_iksan_faces.py', 'gpt_import.py', 'mayor_sheet.py', 'portrait_sheet.py', 'bust_apply.py', 'people_sheet.py'))
-LAST = (('people_sheet.py', 'tables'), ('scene_sheet.py', 'photo'))          # 여러 줄이 만든 파일을 이어서 고치는 것: 세 줄이 모두 끝난 뒤에
+LAST = (('people_sheet.py', 'tables'), ('scene_sheet.py', 'photo'), ('event_names.py',))          # 여러 줄이 만든 파일을 이어서 고치는 것: 세 줄이 모두 끝난 뒤에
 def line(tools):
     for t in tools: subprocess.run([sys.executable, '-I', f'{here}/{t}'], check=True, stdout=subprocess.DEVNULL)
 def on_tile(F, yc, s=2):

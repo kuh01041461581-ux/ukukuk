@@ -51,9 +51,9 @@ internal sealed partial class TarotForm : Form
 	private static string Body(int id, bool rev, int topic)
 	{
 		if (topic == 0) return Meaning(id, rev) + Act(id);
-		if (id < 22) return Meaning(id, rev) + " ▶ " + MajTopic[id][topic - 1] + Act(id) + (rev ? " 다만 역방향이라 서두르지 말고 점검하며 가세요." : "");
+		if (id < 22) return Meaning(id, rev) + (rev ? "\n▶ 바로 섰다면 '" + MajTopic[id][topic - 1].TrimEnd('.', '!') + "'라는 뜻의 카드예요. 지금은 그 기운이 늦거나 막혀 있으니 하나씩 점검해 보세요." : "\n▶ " + MajTopic[id][topic - 1]) + Act(id);
 		int m = id - 22, sidx = m / 14; if (rev) return MinorRv[m] + Act(id); bool rel = Array.IndexOf(TopicSuits[topic], sidx) >= 0;
-		return (rel ? "● 이 주제와 직접 맞닿은 카드예요. " : "") + MinorUp[m] + " ▶ " + SuitTopic[sidx][topic - 1] + Act(id);
+		return (rel ? "● 이 주제와 직접 맞닿은 카드예요. " : "") + MinorUp[m] + "\n▶ " + SuitTopic[sidx][topic - 1] + Act(id);
 	}
 
 	// ───────── 색 · 상태 ─────────
@@ -422,7 +422,7 @@ internal sealed partial class TarotForm : Form
 				int y = YesScore(s.Card, s.Rev); title = Verdict(y) + " (예 쪽 " + YesPct(y) + "%) · " + CardName(s.Card) + (s.Rev ? " (역)" : "");
 				body = VerdictText(y) + "\n" + Meaning(s.Card, s.Rev);
 			}
-			else { title = (mode >= 3 && mode != 8 ? (i + 1) + ". " : "") + posN[i] + " · " + CardName(s.Card) + Dir(s) + " · " + CardKw(s.Card); body = Body(s.Card, s.Rev, topic); string rl = RoleLine(i); if (rl != "") body += "\n▶ 이 자리에서는 · " + rl; }
+			else { title = (mode >= 3 && mode != 8 ? (i + 1) + ". " : "") + posN[i] + " · " + CardName(s.Card) + Dir(s) + " · " + Kw(s); body = Body(s.Card, s.Rev, topic); string rl = RoleLine(i); if (rl != "") body += "\n▶ 이 자리에서는 · " + rl; }
 			L.Add(MkEnt(title, frame, body, s.Rev, (mode == 6 && i == 9) || (mode == 3 && i == 4) || (mode == 10 && i == 6)));
 		}
 		string syn = Synth(); if (syn != null) L.Add(MkEnt("카드 조합 세부 포인트", null, syn, false, false));
@@ -473,7 +473,7 @@ internal sealed partial class TarotForm : Form
 		Slot s = slots[zoom]; using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(205 * zoomT), 16, 14, 12))) g.FillRectangle(b, 0, 0, LW, LH);
 		float k = 0.8f + 0.2f * zoomT, w = 190f * k, h = w / CAR; RectangleF r = new RectangleF((LW - w) / 2, 40f, w, h); DrawCard(g, Face(s.Card, s.Rev), r, 1f);
 		FUi.Text(g, posN[zoom] + " · " + CardName(s.Card) + Dir(s), FUi.F(11.5f, 1), Color.White, new RectangleF(20, r.Bottom + 10, 380, 24), StringAlignment.Center, StringAlignment.Center, false);
-		FUi.Text(g, "키워드 · " + CardKw(s.Card), FUi.F(9.5f, 1), Color.FromArgb(240, 214, 140), new RectangleF(20, r.Bottom + 34, 380, 20), StringAlignment.Center, StringAlignment.Center, false);
+		FUi.Text(g, "키워드 · " + Kw(s), FUi.F(9.5f, 1), Color.FromArgb(240, 214, 140), new RectangleF(20, r.Bottom + 34, 380, 20), StringAlignment.Center, StringAlignment.Center, false);
 		{ string zb = Body(s.Card, s.Rev, topic); float zp = 9.5f * textMul, avail = LH - 34f - (r.Bottom + 60f); List<string> zl = Wrap(zb, zp, 340f); while (zp > 7.5f && LinesH(zl, zp) > avail) { zp -= 0.5f; zl = Wrap(zb, zp, 340f); } DrawLines(g, zl, zp, Color.FromArgb(238, 232, 220), 30f, r.Bottom + 60f, StringAlignment.Near, 360f); }
 		FUi.Text(g, "아무 곳이나 누르면 닫혀요", FUi.F(8.5f, 0), Color.FromArgb(180, 174, 164), new RectangleF(20, LH - 26, 380, 16), StringAlignment.Center, StringAlignment.Center, false);
 	}

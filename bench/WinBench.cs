@@ -27,6 +27,7 @@ internal static class WinBench
 			else if (mode == "scene") Scenes(arg);
 			else if (mode == "fort") Fort(arg);
 			else if (mode == "tarot") Tarot(arg);
+			else if (mode == "lotto") Lotto(arg);
 			else if (mode == "wins") Wins(arg);
 		}
 		catch (Exception ex) { W("FATAL " + ex); }
@@ -246,6 +247,23 @@ internal static class WinBench
 	private static bool Fld2(object o, string n) { try { Fld(o.GetType(), n); return true; } catch { return false; } }
 	private static void Pump(object f, double sec) { Stopwatch w = Stopwatch.StartNew(); while (w.Elapsed.TotalSeconds < sec) { Application.DoEvents(); System.Threading.Thread.Sleep(4); } }
 	private static void Shot(Form fm, string name) { using (Bitmap b = new Bitmap(fm.ClientSize.Width, fm.ClientSize.Height)) { fm.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(outDir, name + ".png"), ImageFormat.Png); } }
+	private static void Lotto(string arg)
+	{
+		Directory.CreateDirectory(Program.DataDir); Type t = typeof(MaryongGame).Assembly.GetType("LottoForm"); object f = Activator.CreateInstance(t, true); Form fm = (Form)f; fm.Show(); Application.DoEvents(); Call(Get(f, "tm"), "Stop"); W("창 " + fm.ClientSize);
+		MethodInfo st = null, rs = null; foreach (MethodInfo m in t.GetMethods(BF)) { if (m.Name == "Step") st = m; if (m.Name == "Reset") rs = m; } Action<float> step = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), f, st); Action reset = (Action)Delegate.CreateDelegate(typeof(Action), f, rs); FieldInfo run = Fld(t, "running"), fin = Fld(t, "finished"), drf = Fld(t, "drawn"), cd = Fld(t, "pullCd"); Fld(typeof(Sfx), "GameOn");
+		bool neu = Fld2(f, "keep"); Action paint = delegate { using (Graphics fg = fm.CreateGraphics()) using (BufferedGraphics bg = BufferedGraphicsManager.Current.Allocate(fg, fm.ClientRectangle)) { Stopwatch w = Stopwatch.StartNew(); Call(f, "OnPaint", new PaintEventArgs(bg.Graphics, fm.ClientRectangle)); pt.Add(w.Elapsed.TotalMilliseconds); } };
+		reset(); paint(); Shot(fm, "l_idle"); pt.Clear(); run.SetValue(f, true); cd.SetValue(f, 1f); int k = 0; double secs = 0; for (; k < 3000 && !(bool)fin.GetValue(f); k++) { step(0.0083f); step(0.0083f); secs += 0.0166; if (k % 3 == 0) paint(); if (k == 60) Shot(fm, "l_mix"); if (((List<int>)drf.GetValue(f)).Count == 3 && !File.Exists(Path.Combine(outDir, "l_tube.png"))) Shot(fm, "l_tube"); }
+		pt.Sort(); W("추첨 한 번 " + secs.ToString("0.0") + "초 · 그리기 평균 " + pt.Average().ToString("0.00") + "ms · 95% " + pt[(int)(pt.Count * 0.95)].ToString("0.00") + " · 최대 " + pt[pt.Count - 1].ToString("0.0")); for (k = 0; k < 260; k++) step(0.0166f); Shot(fm, "l_result");
+		if (neu)
+		{
+			Set(f, "five", true); Call(f, "MakeExtra"); Shot(fm, "l_five"); Set(f, "five", false); reset(); Set(f, "panel", 1); HashSet<int> kp = (HashSet<int>)Get(f, "keep"), bn = (HashSet<int>)Get(f, "ban"); kp.Add(7); kp.Add(33); bn.Add(4); bn.Add(13); bn.Add(44); Set(f, "panelT", 1f); Shot(fm, "l_pick"); Set(f, "panel", 2); Shot(fm, "l_hist"); Set(f, "panel", 0); reset(); Shot(fm, "l_keep"); kp.Clear(); bn.Clear(); reset();
+		}
+		// 공정함: 여러 번 추첨해서 번호마다 나온 횟수를 재요 (카이제곱, 자유도 44 → 95% 기준 60.5)
+		int N = 0; int[] all = new int[46], first = new int[46]; Stopwatch sw = Stopwatch.StartNew(); double lim = arg.Contains("long") ? 60 : 12; while (sw.Elapsed.TotalSeconds < lim) { reset(); run.SetValue(f, true); cd.SetValue(f, 0.15f); for (k = 0; k < 4000 && !(bool)fin.GetValue(f); k++) step(0.012f); List<int> d = (List<int>)drf.GetValue(f); if (d.Count < 7) { W("끝나지 않은 추첨"); break; } if (d.Distinct().Count() != 7) W("겹친 번호!"); first[d[0]]++; foreach (int x in d) all[x]++; N++; }
+		double e1 = N / 45.0, e7 = N * 7 / 45.0, c1 = 0, c7 = 0; for (int x = 1; x <= 45; x++) { c1 += (first[x] - e1) * (first[x] - e1) / e1; c7 += (all[x] - e7) * (all[x] - e7) / e7; } W("모의 추첨 " + N + "번 · 첫 공 카이제곱 " + c1.ToString("0.0") + " · 일곱 공 " + (c7 * 44 / 38.0).ToString("0.0") + " (44 안팎이면 고름, 60.5 를 넘으면 치우침 의심) · 번호별 " + all.Skip(1).Min() + "~" + all.Max() + "번 (기대 " + e7.ToString("0.0") + ")");
+		fm.Close(); if (File.Exists(LogPath)) W("error.log " + File.ReadAllText(LogPath)); else W("== error.log 없음");
+	}
+	private static readonly List<double> pt = new List<double>();
 	private static object Call0(string type, string m) { return typeof(MaryongGame).Assembly.GetType(type).GetMethod(m, BF).Invoke(null, null); }
 	private static string Mem0() { using (Process p = Process.GetCurrentProcess()) { p.Refresh(); return "전용 " + p.PrivateMemorySize64 / 1048576 + "MB · 작업집합 " + p.WorkingSet64 / 1048576 + "MB · GDI " + GetGuiResources(p.Handle, 0) + " · USER " + GetGuiResources(p.Handle, 1); } }
 	[System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetGuiResources(IntPtr h, int f);

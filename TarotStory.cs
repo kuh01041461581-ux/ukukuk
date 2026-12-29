@@ -6,11 +6,11 @@ using System.Text;
 internal sealed partial class TarotForm
 {
 	private static string FS(string t) { if (string.IsNullOrEmpty(t)) return ""; int i = t.IndexOf('.'); return i > 0 ? t.Substring(0, i + 1) : t; }
-	private string Cd(int i) { Slot s = slots[i]; return "'" + CardName(s.Card) + (s.Rev ? "(역)" : "") + "' 카드(" + CardKw(s.Card) + ")"; }
+	private string Cd(int i) { Slot s = slots[i]; return "'" + CardName(s.Card) + (s.Rev ? "(역)" : "") + "' 카드(" + Kw(s) + ")"; }
 	private string CdS(int i) { Slot s = slots[i]; return "'" + CardName(s.Card) + (s.Rev ? "(역)" : "") + "'"; }
 	private string Intro(int i, int k, int g)
 	{
-		string c = CdS(i) + " 카드", kw = CardKw(slots[i].Card), p = posN[i]; int v = (i + g) % 3;
+		string c = CdS(i) + " 카드", kw = Kw(slots[i]), p = posN[i]; int v = (i + g) % 3;
 		if (k == 0) return v == 0 ? p + " 자리에는 " + c + "가 놓였어요." : (v == 1 ? p + " 자리를 차지한 " + c + "는 '" + kw + "'의 기운이에요." : p + " 자리에서는 " + c + "가 중심에 서요. 키워드는 '" + kw + "'예요.");
 		return v == 0 ? "여기에 " + p + " 자리의 " + c + "가 더해져요." : (v == 1 ? "곁에는 " + p + " 자리의 " + c + "가 있어요." : "그리고 " + p + " 자리의 " + c + "는 '" + kw + "' 쪽의 이야기예요.");
 	}
@@ -107,7 +107,7 @@ internal sealed partial class TarotForm
 			int a = q * 3; qa[q] = (sc[a] + sc[a + 1] + sc[a + 2]) / 3.0; int pk = a, dp = a; for (int i = a; i < a + 3; i++) { if (sc[i] > sc[pk]) pk = i; if (sc[i] < sc[dp]) dp = i; }
 			sb.Append("[").Append(qn[q]).Append(" · ").Append(qs[q]).Append("] ");
 			if (q == 0) sb.Append("한 해는 ").Append(Cd(0)).Append("로 문을 열어요. "); else { double d = qa[q] - qa[q - 1]; sb.Append(d >= 0.8 ? "앞선 석 달보다 분위기가 한층 밝아져요. " : (d <= -0.8 ? "앞선 석 달보다 힘이 한 풀 꺾여요. " : "앞의 흐름이 비슷한 결로 이어져요. ")); }
-			sb.Append(a + 1).Append("월에는 ").Append(CdS(a)).Append("(").Append(CardKw(slots[a].Card)).Append(")의 기운으로 시작해, ").Append(a + 2).Append("월에는 ").Append(CdS(a + 1)).Append("(").Append(CardKw(slots[a + 1].Card)).Append(")의 기운을 지나, ").Append(a + 3).Append("월에는 ").Append(CdS(a + 2)).Append("(").Append(CardKw(slots[a + 2].Card)).Append(")의 기운에 닿아요. ");
+			sb.Append(a + 1).Append("월에는 ").Append(CdS(a)).Append("(").Append(Kw(slots[a])).Append(")의 기운으로 시작해, ").Append(a + 2).Append("월에는 ").Append(CdS(a + 1)).Append("(").Append(Kw(slots[a + 1])).Append(")의 기운을 지나, ").Append(a + 3).Append("월에는 ").Append(CdS(a + 2)).Append("(").Append(Kw(slots[a + 2])).Append(")의 기운에 닿아요. ");
 			sb.Append(q == 0 ? "한 해의 흐름으로 보면 씨앗을 뿌리는 시기예요. " : (q == 1 ? "한 해의 흐름으로 보면 가꾸고 키우는 시기예요. " : (q == 2 ? "한 해의 흐름으로 보면 무르익어 가는 시기예요. " : "한 해의 흐름으로 보면 거두고 정리하는 시기예요. ")));
 			sb.Append(qa[q] >= 0.6 ? "힘을 모아 올라타기 좋은 석 달이에요. " : (qa[q] <= -0.4 ? "속도를 줄이고 기반을 점검하는 석 달이에요. " : "기회와 걸림돌이 섞여 있어 선택이 중요한 석 달이에요. "));
 			if (sc[pk] >= 1) sb.Append("특히 ").Append(pk + 1).Append("월의 ").Append(CdS(pk)).Append(" 카드가 이 구간의 열쇠예요. ").Append(Say(pk)).Append(' ');

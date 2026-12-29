@@ -141,7 +141,7 @@ internal sealed partial class TarotForm
 		int[] sc = new int[N]; int best = 0, worst = 0; for (int i = 0; i < N; i++) { sc[i] = YesScore(slots[i].Card, slots[i].Rev); if (sc[i] > sc[best]) best = i; if (sc[i] < sc[worst]) worst = i; }
 		List<string> L = new List<string>(); int h = Math.Max(1, N / 2); double a0 = 0, a1 = 0; for (int i = 0; i < h; i++) a0 += sc[i]; for (int i = N - h; i < N; i++) a1 += sc[i]; a0 /= h; a1 /= h;
 		string fn = CardName(slots[0].Card), ln = CardName(slots[N - 1].Card);
-		if (sc[best] > sc[worst]) L.Add("● " + TopicLine[topic].Replace("{B}", CardName(slots[best].Card)).Replace("{bk}", CardKw(slots[best].Card)).Replace("{W}", CardName(slots[worst].Card)).Replace("{wk}", CardKw(slots[worst].Card)) + " (" + posN[best] + " ↔ " + posN[worst] + ")");
+		if (sc[best] > sc[worst]) L.Add("● " + TopicLine[topic].Replace("{B}", CardName(slots[best].Card)).Replace("{bk}", Kw(slots[best])).Replace("{W}", CardName(slots[worst].Card)).Replace("{wk}", Kw(slots[worst])) + " (" + posN[best] + " ↔ " + posN[worst] + ")");
 		int shown = 0; for (int p = 0; p < PairMaj.Length && shown < 3; p++) { int ia = -1, ib = -1; for (int i = 0; i < N; i++) { if (slots[i].Card == PairMaj[p][0]) ia = i; if (slots[i].Card == PairMaj[p][1]) ib = i; } if (ia >= 0 && ib >= 0) { L.Add("● " + PairTx[p]); shown++; } }
 		int[] su = new int[4]; foreach (Slot s in slots) if (s.Card >= 22) su[(s.Card - 22) / 14]++;
 		string[] pr = new string[6]; int[][] pc = { new[] { 0, 3 }, new[] { 0, 1 }, new[] { 0, 2 }, new[] { 1, 3 }, new[] { 1, 2 }, new[] { 2, 3 } }; int bp = -1, bv = 0;
@@ -164,7 +164,7 @@ internal sealed partial class TarotForm
 			int ca = sc[i] >= 1 ? 0 : (sc[i] <= -1 ? 2 : 1), cb = sc[i + 1] >= 1 ? 0 : (sc[i + 1] <= -1 ? 2 : 1); string el = "";
 			if (slots[i].Card >= 22 && slots[i + 1].Card >= 22) { int xa = (slots[i].Card - 22) / 14, xb = (slots[i + 1].Card - 22) / 14; if (xa == xb) el = " 같은 계열이라 이 이야기가 한 가지 주제로 깊어져요."; else for (int k = 0; k < 6; k++) if ((pc[k][0] == xa && pc[k][1] == xb) || (pc[k][0] == xb && pc[k][1] == xa)) el = " " + ElPair[k]; }
 			for (int p = 0; p < PairMaj.Length; p++) if ((PairMaj[p][0] == slots[i].Card && PairMaj[p][1] == slots[i + 1].Card) || (PairMaj[p][1] == slots[i].Card && PairMaj[p][0] == slots[i + 1].Card)) { S.Add("● " + posN[i] + " '" + CardName(slots[i].Card) + "' + " + posN[i + 1] + " '" + CardName(slots[i + 1].Card) + "' → " + PairTx[p].Substring(PairTx[p].IndexOf(". ") + 2)); goto nextPair; }
-			S.Add("● " + posN[i] + " '" + CardName(slots[i].Card) + (slots[i].Rev ? "(역)" : "") + "'(" + CardKw(slots[i].Card) + ") 뒤에 " + posN[i + 1] + " '" + CardName(slots[i + 1].Card) + (slots[i + 1].Rev ? "(역)" : "") + "'(" + CardKw(slots[i + 1].Card) + ") 카드가 이어져요 → " + Trans[ca * 3 + cb] + el + (slots[i].Card < 22 && slots[i + 1].Card < 22 ? " 둘 다 메이저라 인생의 큰 주제예요." : (slots[i].Card >= 22 && slots[i + 1].Card >= 22 ? " 둘 다 마이너라 일시적인 상황이니 노력으로 바꿀 수 있어요." : "")));
+			S.Add("● " + posN[i] + " '" + CardName(slots[i].Card) + (slots[i].Rev ? "(역)" : "") + "'(" + Kw(slots[i]) + ") 뒤에 " + posN[i + 1] + " '" + CardName(slots[i + 1].Card) + (slots[i + 1].Rev ? "(역)" : "") + "'(" + Kw(slots[i + 1]) + ") 카드가 이어져요 → " + Trans[ca * 3 + cb] + el + (slots[i].Card < 22 && slots[i + 1].Card < 22 ? " 둘 다 메이저라 인생의 큰 주제예요." : (slots[i].Card >= 22 && slots[i + 1].Card >= 22 ? " 둘 다 마이너라 일시적인 상황이니 노력으로 바꿀 수 있어요." : "")));
 			nextPair:;
 		}
 		double av = 0; for (int i = 0; i < N; i++) av += sc[i]; av /= N;

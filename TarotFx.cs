@@ -135,6 +135,6 @@ internal sealed partial class TarotForm
 		for (int k = 0; k < 5; k++) { double an = fxClock * 1.3 + k * 1.2566; Star(g, d.X + d.Width / 2f + (float)Math.Cos(an) * (d.Width * 0.62f), d.Y + d.Height / 2f + (float)Math.Sin(an) * (d.Height * 0.55f), 4.5f + 1.5f * (float)Math.Sin(fxClock * 4 + k), fxClock * 60f, Color.FromArgb((int)(220 * a), Gold)); }
 		Slot s = slots[hoverShown]; RectangleF lb = new RectangleF(d.X - 20f, d.Bottom + 6f, d.Width + 40f, 22f); if (lb.Bottom > LH - 4f) lb.Y = d.Y - 28f;
 		using (GraphicsPath gp = Gfx.Round(lb, 11)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(225 * a), 34, 24, 52))) g.FillPath(b, gp);
-		FUi.Text(g, CardName(s.Card) + (s.Rev ? " (역)" : "") + " · " + CardKw(s.Card), FUi.F(9f, 1), Color.FromArgb((int)(255 * a), 255, 236, 190), lb, StringAlignment.Center, StringAlignment.Center, false);
+		FUi.Text(g, CardName(s.Card) + (s.Rev ? " (역)" : "") + " · " + Kw(s), FUi.F(9f, 1), Color.FromArgb((int)(255 * a), 255, 236, 190), lb, StringAlignment.Center, StringAlignment.Center, false);
 	}
 }

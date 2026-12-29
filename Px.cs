@@ -10,7 +10,7 @@ using System.IO;
 //   실측(윈도우 서버 2025): 배경 한 장 1:1 = 0.05ms, 1.01배 = 17~20ms, 1.5배 = 37~45ms · 100×100 그림 한 장 1:1 = 0.026ms, 크기 바꾸면 0.7ms
 // 그래서 배경은 화면 크기에 꼭 맞춘 그림을 한 번만 만들어 그대로 붙이고(Bg), 움직이는 그림은 여기서 직접 계산해 그려요(Img·Core).
 // 문제가 생기면 데이터 폴더에 px.off 파일을 만들어 예전 방식(GDI+)으로 되돌릴 수 있어요.
-internal static unsafe class Px
+internal static unsafe partial class Px
 {
 	private static Graphics tg; private static byte* bits; private static int bw, bh, bst;
 	internal static bool Off = CheckOff();

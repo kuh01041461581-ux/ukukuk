@@ -15,7 +15,7 @@ internal static class Arcade
 		get { if (diff < 0) { diff = 1; try { int v; if (File.Exists(DiffPath) && int.TryParse(File.ReadAllText(DiffPath).Trim(), out v) && v >= 0 && v <= 2) diff = v; } catch { } } return diff; }
 		set { diff = Math.Max(0, Math.Min(2, value)); try { Directory.CreateDirectory(Program.DataDir); File.WriteAllText(DiffPath, diff.ToString()); } catch { } }
 	}
-	// 저사양 모드: 내장 그래픽·보안 프로그램이 많은 PC용 — 게임을 1배까지만 그리고(큰 창에서는 늘려 보여요), 폭죽을 끄고, 오락실을 닫으면 메모리를 바로 돌려줘요
+	// 저사양 모드: 내장 그래픽·보안 프로그램이 많은 PC용 — 게임을 1.25배까지만 그리고(더 큰 창에서는 늘려 보여요), 폭죽을 끄고, 오락실을 닫으면 메모리를 바로 돌려줘요
 	private static int low = -1;
 	private static string LowPath { get { return Path.Combine(Program.DataDir, "arcade_lowspec.txt"); } }
 	public static bool LowSpec

@@ -1465,7 +1465,7 @@ internal sealed partial class MaryongGame : Form
 		Shown += delegate { sw.Restart(); last = 0; tm.Start(); };
 		try { Icon = MascotIcon(); ShowIcon = true; } catch { }
 		FormClosing += delegate { SaveLayout(); };
-		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { FreeOld(null); Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } try { if (dib != null) dib.Dispose(); if (off != null) off.Dispose(); if (sideBmp != null) sideBmp.Dispose(); DropMenu(); dib = null; off = null; sideBmp = null; } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
+		FormClosed += delegate { Anim.GameBusy = false; tm.Stop(); cur = null; Sfx.Stop(); try { FreeOld(null); Spr.ReleaseAll(); MiniGame.ClearTxt(); } catch { } try { if (dib != null) dib.Dispose(); if (big != null) big.Dispose(); big = null; if (off != null) off.Dispose(); if (sideBmp != null) sideBmp.Dispose(); DropMenu(); dib = null; off = null; sideBmp = null; } catch { } if (Arcade.LowSpec) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { System.Threading.Thread.Sleep(2500); Mem.Trim(); } catch { } }); Mem.Later(2500); };
 	}
 
 	// 이 버전을 처음 켤 때 한 번만, 이 PC에 저장된 게임 기록(순위표·최고 점수·보내지 못한 기록)을 비워요
@@ -1530,7 +1530,7 @@ internal sealed partial class MaryongGame : Form
 		try
 		{
 			// 실제 게임과 같은 크기·같은 방식으로 그려 봐야 배경과 그림이 딱 맞게 준비돼요
-			float rs = Math.Min(S, Arcade.LowSpec ? 1f : 1.5f); int w = Math.Max(1, rs == S ? (int)Math.Round(m.LW * S) : (int)Math.Round(m.LW * rs)), h = Math.Max(1, (int)Math.Round(MiniGame.H * rs)); MiniGame.PS = rs; MiniGame.curLW = m.LW; MiniGame.curOX = m.PlayOX;
+			float rs = Math.Min(S, PlayCap); int w = Math.Max(1, rs == S ? (int)Math.Round(m.LW * S) : (int)Math.Round(m.LW * rs)), h = Math.Max(1, (int)Math.Round(MiniGame.H * rs)); MiniGame.PS = rs; MiniGame.curLW = m.LW; MiniGame.curOX = m.PlayOX;
 			using (MemBuf b = new MemBuf(w, h))
 			{
 				b.Bmp.SetResolution(96f * rs, 96f * rs);
@@ -1730,9 +1730,11 @@ internal sealed partial class MaryongGame : Form
 		eg.DrawImageUnscaled(sideBmp, gw, 0);
 	}
 	private readonly List<MiniGame.DefT> defList = new List<MiniGame.DefT>();
-	private void FlushText(Graphics g, float k)
+	private static float PlayCap { get { return Arcade.LowSpec ? 1.25f : 2f; } }
+	private GdiBuf big;   // 낮은 해상도로 그렸을 때 화면 크기로 늘려 담는 곳 (글씨도 여기에 또렷하게 얹어요)
+	private void FlushText(Graphics g, float k, float gx, float gy)
 	{
-		GraphicsState st = g.Save(); g.SetClip(new Rectangle(gx, gy, GW, GH));
+		GraphicsState st = g.Save(); if (gx != 0f || gy != 0f) g.SetClip(new RectangleF(gx, gy, GW, GH));
 		foreach (MiniGame.DefT d in defList)
 		{
 			using (Matrix m = new Matrix(d.el[0] * k, 0, 0, d.el[3] * k, d.el[4] * k + gx, d.el[5] * k + gy)) g.Transform = m;
@@ -1751,8 +1753,8 @@ internal sealed partial class MaryongGame : Form
 		{ int cwN = CW; if (cwN != lastCW) { bool grow = cwN > lastCW; lastCW = cwN; try { Rectangle wa = Screen.FromControl(this).WorkingArea; if (grow && !wide && WindowState == FormWindowState.Normal) { int nw = (int)(cwN * S), nh = (int)(MiniGame.H * S); if (nw > wa.Width - 20) { float k = (wa.Width - 20f) / nw; nw = (int)(nw * k); nh = (int)(nh * k); } ClientSize = new Size(nw, nh); if (Right > wa.Right) Left = Math.Max(wa.Left, wa.Right - Width); autoWide = true; } else if (!grow && autoWide && WindowState == FormWindowState.Normal) { ClientSize = new Size((int)(MiniGame.W * S), (int)(MiniGame.H * S)); autoWide = false; } } catch { } Relayout(); } }
 		try { PaintAround(e.Graphics); } catch (Exception ex) { Program.LogErr(ex); }
 		// 그림은 화면 크기 그대로 그려요 (Px 가 배율에 상관없이 빠르게 그려서, 1.01배·0.93배 같은 창에서도 1배와 속도가 같아요)
-		// 고해상도 화면에서는 게임 중 1.5배까지만 직접 그리고 그 위는 늘려 보여요. 저사양 모드는 1배까지. 메뉴·설명·결과는 글씨가 또렷하게 2배까지
-		float cap = state == 2 ? (Arcade.LowSpec ? 1f : 1.5f) : 2f; if (state == 2 && ql > 0) cap = Math.Min(cap, ql == 1 ? 1.25f : (ql == 2 ? 1f : (ql == 3 ? 0.85f : (ql == 4 ? 0.7f : (ql == 5 ? 0.55f : 0.45f)))));
+		// 고해상도 화면에서도 2배까지는 직접 그려요 (늘리는 것보다 그대로 그리는 게 더 빨라요). 저사양 모드는 게임 중 1.25배까지
+		float cap = state == 2 ? PlayCap : 2f; if (state == 2 && ql > 0) cap = Math.Min(cap, ql == 1 ? 1.25f : (ql == 2 ? 1f : (ql == 3 ? 0.85f : (ql == 4 ? 0.7f : (ql == 5 ? 0.55f : 0.45f)))));
 		if (sizing && state == 2 && lastRs > 0f) cap = lastRs; float rs = Math.Min(S, cap); if (!sizing) lastRs = rs;   // 창 크기를 끌어 바꾸는 동안에는 배경을 매번 새로 만들지 않고 늘려 보여요
 		double tInner = 0, tBlit = 0; long tq = Stopwatch.GetTimestamp(); bool done = false;
 		bool lowRes = state == 2 && !paused && rs < S - 0.01f; defList.Clear(); float defK = 1f; MiniGame.Defer = lowRes ? defList : null;
@@ -1764,8 +1766,16 @@ internal sealed partial class MaryongGame : Form
 				if (dib == null || dib.W != ow || dib.H != oh) { if (dib != null) dib.Dispose(); dib = null; dib = new GdiBuf(ow, oh); dib.Bmp.SetResolution(96f * rs, 96f * rs); }
 				using (Graphics og = Graphics.FromImage(dib.Bmp)) { MiniGame.PS = rs; paintScale = rs; Px.Begin(og, dib.Bits, ow, oh); try { OnPaintInner(og); DrawIcons(og); } catch (Exception ex) { PaintErr(ex); } finally { Px.End(); } }
 				MiniGame.PS = 0; MiniGame.Defer = null; defK = GW / (float)ow; long tm1 = Stopwatch.GetTimestamp(); tInner = (tm1 - tq) * 1000.0 / Stopwatch.Frequency;
+				GdiBuf outb = dib;
+				if (ow != GW || oh != GH)
+				{
+					if (big == null || big.W != GW || big.H != GH) { if (big != null) big.Dispose(); big = null; big = new GdiBuf(GW, GH); big.Bmp.SetResolution(96f * S, 96f * S); }
+					dib.Flush(); Px.Upscale(dib.Bits, ow, oh, big.Bits, GW, GH); outb = big;
+					if (defList.Count > 0) { using (Graphics bt = Graphics.FromImage(big.Bmp)) { Gfx.HQ(bt); Px.Begin(bt, big.Bits, GW, GH); try { FlushText(bt, defK, 0f, 0f); } catch (Exception ex) { PaintErr(ex); } finally { Px.End(); } } defList.Clear(); }
+				}
+				else if (big != null && !sizing) { big.Dispose(); big = null; }
 				IntPtr hdc = e.Graphics.GetHdc();
-				try { done = dib.Blit(hdc, gx, gy, GW, GH, ow != GW || oh != GH, ql >= 3); }
+				try { done = outb.Blit(hdc, gx, gy, GW, GH, false, false); }
 				finally { e.Graphics.ReleaseHdc(hdc); }
 				tBlit = (Stopwatch.GetTimestamp() - tm1) * 1000.0 / Stopwatch.Frequency;
 				if (!done) { useGdi = false; Anim.PerfNote("GDI 출력 실패 → 예전 방식으로 전환"); }
@@ -1785,7 +1795,7 @@ internal sealed partial class MaryongGame : Form
 			}
 		}
 		MiniGame.Defer = null;
-		if (defList.Count > 0) { try { FlushText(e.Graphics, defK); } catch (Exception ex) { Program.LogErr(ex); } defList.Clear(); }
+		if (defList.Count > 0) { try { FlushText(e.Graphics, defK, gx, gy); } catch (Exception ex) { Program.LogErr(ex); } defList.Clear(); }
 		pInner += tInner; pBlit += tBlit;
 		// 그리기가 오래 걸리는 PC(큰 창·고해상도)에서는 스스로 화질을 한 단계씩 낮춰서 끊김을 줄여요 (창 크기를 바꾸면 다시 처음부터 재 봐요)
 		if (state == 2 && g != null && !paused)
@@ -1898,6 +1908,7 @@ internal sealed class GdiBuf : IDisposable
 		hbm = CreateDIBSection(dc, ref bi, 0, out bits, IntPtr.Zero, 0); if (hbm == IntPtr.Zero || bits == IntPtr.Zero) { DeleteDC(dc); throw new InvalidOperationException("dib"); }
 		old = SelectObject(dc, hbm); Bits = bits; Bmp = new Bitmap(w, h, w * 4, System.Drawing.Imaging.PixelFormat.Format32bppPArgb, bits);
 	}
+	public void Flush() { GdiFlush(); }
 	public bool Blit(IntPtr hdc, int x, int y, int cw, int ch, bool stretch, bool fast)
 	{
 		GdiFlush(); bool ok;

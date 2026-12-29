@@ -169,6 +169,20 @@ internal static unsafe partial class Px
 		for (int r = ya; r < yb; r++) { float k = (r + 0.5f - a0) / (a1 - a0); int xa = Math.Max(0, (int)Math.Round((l0 + (l1 - l0) * k) * e[0] + e[4])), xb = Math.Min(bw, (int)Math.Round((r0 + (r1 - r0) * k) * e[0] + e[4])); uint* d = (uint*)(bits + r * (long)bst) + xa, q = d + Math.Max(0, xb - xa); while (d < q) { uint v = *d; *d++ = 0xFF000000u | ((((v & 0xFF00FFu) * ia >> 8) & 0xFF00FFu) + (((v & 0x00FF00u) * ia >> 8) & 0x00FF00u) + add); } }
 	}
 
+	// ── 늘리기 ── 작은 화면(src)을 큰 화면(dst)에 부드럽게 채워요. 윈도우의 '곱게 늘리기'(StretchBlt HALFTONE)보다 몇 배 빨라요
+	private static int[] upI; private static uint[] upW, upR; private static int upS, upD;
+	public static void Upscale(IntPtr src, int sw, int sh, IntPtr dst, int dw, int dh)
+	{
+		if (upI == null || upS != sw || upD != dw) { upS = sw; upD = dw; upI = new int[dw]; upW = new uint[dw]; for (int x = 0; x < dw; x++) { long f = Math.Max(0L, (2L * x + 1) * sw * 128 / dw - 128); int k = (int)(f >> 8); if (k >= sw - 1) { k = sw - 1; f = 0; } upI[x] = k; upW[x] = (uint)(f & 255); } } if (upR == null || upR.Length < sw + 1) upR = new uint[sw + 1];
+		fixed (int* xi = upI) fixed (uint* xw = upW) fixed (uint* row = upR)
+			for (int y = 0; y < dh; y++)
+			{
+				long fy = Math.Max(0L, (2L * y + 1) * sh * 128 / dh - 128); int y0 = (int)(fy >> 8); uint wy = (uint)(fy & 255), iy = 256 - wy; if (y0 >= sh - 1) { y0 = sh - 1; wy = 0; } uint* a = (uint*)src + (long)y0 * sw, b = a + sw, d = (uint*)dst + (long)y * dw;
+				if (wy == 0) for (int x = 0; x < sw; x++) row[x] = a[x]; else for (int x = 0; x < sw; x++) { uint p = a[x], q = b[x]; row[x] = p == q ? p : (((p & 0xFF00FFu) * iy + (q & 0xFF00FFu) * wy) >> 8 & 0xFF00FFu) | (((p & 0xFF00u) * iy + (q & 0xFF00u) * wy) >> 8 & 0xFF00u); }
+				row[sw] = row[sw - 1]; for (int x = 0; x < dw; x++) { uint* r = row + xi[x]; uint p = r[0], q = r[1], w = xw[x]; d[x] = p == q ? p | 0xFF000000u : 0xFF000000u | (((p & 0xFF00FFu) * (256 - w) + (q & 0xFF00FFu) * w) >> 8 & 0xFF00FFu) | (((p & 0xFF00u) * (256 - w) + (q & 0xFF00u) * w) >> 8 & 0xFF00u); }
+			}
+	}
+
 	// ── 돋보기(저격총 조준경) ── 지금까지 그려진 화면을 (cx,cy) 중심으로 zoom 배 키워서 반지름 r 동그라미 안에 그려요. 장면을 두 번 그리지 않아서 가벼워요
 	private static uint[] lensBuf;
 	public static bool Lens(Graphics g, float cx, float cy, float r, float zoom)

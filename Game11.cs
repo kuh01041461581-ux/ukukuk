@@ -407,7 +407,7 @@ internal sealed class CoverGame : MiniGame
 		{
 			float bt = WallTop + 82f + (454f - (WallTop + 82f)) * e1 - hop; float sq = 1f - 0.08f * (1f - e1);
 			{ int sf = Over ? 4 : (hurtT > 0f ? 3 : (reloading ? 2 : (peek > 0.12f ? 1 : 0))); string sfn = "ms_sc" + sf; if (sf == 3 && Spr.Get("ms_sh0") != null) { float hp0 = 1f - hurtT / 0.7f; sfn = "ms_sh" + (hp0 < 0.22f ? 0 : (hp0 < 0.5f ? 1 : (hp0 < 0.78f ? 2 : 3))); if (hp0 < 0.1f && Spr.Get("ms_s_hit") != null) sfn = "ms_s_hit"; } float ssc = 0.42f * (sf == 0 ? sq : 1f); float stl = Over ? 0f : (hurtT > 0f ? (float)Math.Sin(t * 40.0) * 3f : (float)Math.Sin(t * 3.0) * 1.4f); if (!Spr.Frame(g, sfn, OX, bt, ssc, stl, false)) DrawSpr(g, "k_front", OX, bt, 80f * sq, stl);  if (hurtT > 0f) Spr.Draw(g, "ms_dizzy", OX, bt - 118f + (float)Math.Sin(t * 12.0) * 2f, 54f, 30f, (float)(t * 90.0) % 360f * 0f); }
-			if (reloading) { using (Pen p = new Pen(Color.FromArgb(230, 255, 230, 120), 3f)) g.DrawArc(p, OX - 30, bt - 128, 60, 60, -90, 360f * reloadP); using (Pen p = new Pen(Color.FromArgb(70, 255, 255, 255), 3f)) g.DrawEllipse(p, OX - 30, bt - 128, 60, 60); Txt(g, "장전", 9f, 700, Color.White, OX - 30, bt - 112, 60, 18, StringAlignment.Center); }
+			if (reloading) { using (Pen p = new Pen(Color.FromArgb(230, 255, 230, 120), 3f)) if (reloadP > 0.002f) g.DrawArc(p, OX - 30, bt - 128, 60, 60, -90, 360f * reloadP); using (Pen p = new Pen(Color.FromArgb(70, 255, 255, 255), 3f)) g.DrawEllipse(p, OX - 30, bt - 128, 60, 60); Txt(g, "장전", 9f, 700, Color.White, OX - 30, bt - 112, 60, 18, StringAlignment.Center); }
 		}
 		else
 		{

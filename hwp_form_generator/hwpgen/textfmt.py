@@ -350,14 +350,77 @@ _B2 = "▸‣·ㆍ▷►▶◆"
 _B3 = "-–—"
 
 
+DAY_NAME = r"\d{1,2}[.·]\d{1,2}\s*(?:절|민주|광복|항쟁|전쟁|의거|혁명|운동|기념|만세|독립|경축|참전|정신)"          # '3.1절' · '8.15 광복절' 은 날짜가 아니라 이름
 # '1. 제목' · '1.제목' 은 큰 제목, '11. 4.(수)' · '2026. 11. 4.' · '1.5배' 는 아니다
-_NUM_HEAD = re.compile(r"^\d{1,2}\.(?:\s+(?!\d{1,2}\s*\.)|(?=[^\W\d_]|[「『“\"(\[]))")
+_NUM_HEAD = re.compile(r"^\d{1,2}\.(?:\s+(?:(?=%s)|(?!\d{1,2}\s*\.))|(?=[^\W\d_]|[「『“\"(\[]))" % DAY_NAME)
+_GND = "[가나다라마바사아자차카타파하]"
+# 공문서 항목 번호의 차례(행정업무규정 시행규칙 제2조): 1. → 가. → 1) → 가) → (1) → (가)   (Ⅰ. 은 그 위)
+_NUMBERS = [("Ⅰ", re.compile(r"^[Ⅰ-Ⅻ]\s*\.?\s*(?=\S)")), ("1.", _NUM_HEAD), ("가.", re.compile(r"^%s\.\s*(?=[^\s.])(?!%s\.)" % (_GND, _GND))),
+            ("1)", re.compile(r"^\d{1,2}\)\s*(?=\S)")), ("가)", re.compile(r"^%s\)\s*(?=\S)" % _GND)),
+            ("(1)", re.compile(r"^\(\d{1,2}\)\s*(?=\S)")), ("(가)", re.compile(r"^\((?!사\))%s\)\s*(?=\S)" % _GND))]     # '(사)한국예총' 은 번호가 아니다
+_LEVELS = ["□ ", "◦ ", "▸ ", "- "]
+
+
+def _number_mark(s):
+    """줄 앞의 항목 번호 → (종류, 번호를 뺀 글) / 없으면 None"""
+    for kind, rx in _NUMBERS:
+        m = rx.match(s)
+        if m:
+            return kind, s[m.end():].strip()
+    return None
+
+
+def _indent(line):
+    return len(line[:len(line) - len(line.lstrip())].replace("\t", "    ").replace("\u3000", "  "))
+
+
+def _mark_kind(s):
+    """줄 앞 기호의 종류: 'h'(□) · 'b'(○) · 'd'(· ▸) · '-' / 없으면 ''"""
+    c = s[:1]
+    if c and c in _H1:
+        return "h"
+    if c == "▪" or c and c in _B1 and not (c == "o" and s[1:].strip()[:1].isalpha() and not s[1:2].isspace()):
+        return "b"
+    return "d" if c and c in _B2 else "-" if c and c in _B3 else ""
+
+
+# 보고서에 흔히 쓰는 큰 제목 — 맨 앞에 있어도 보고서 제목이 아니다
+_HEADING = re.compile(r"^(?:사업|행사|회의|공사|추진|조성|교육|대회)?\s*(?:개\s*요|배\s*경|목\s*적|필요성|근거|경과|현\s*황|실적|상황|방향|계획|일정|내용|예산)$|"
+                      r"^(?:향후\s*계획|지난\s*실적|주요\s*내용|참고\s*(?:자료|사항)|기대\s*효과|소요\s*예산|문제점|건의\s*사항|협조\s*사항|식\s*순|시간\s*계획)$")
+
+
+def _plain(s):
+    """기호도 번호도 없는 짧은 줄(문장이 아닌 것) — 큰 제목으로 쓸 만한 글인지"""
+    return bool(s) and len(s) <= 40 and s[0] not in "※|" and not re.search(r"[:：\t]|[.。]$|다$", s) and not _mark_kind(s) and not _number_mark(s)
+
+
+def _bare_heads(rows, kinds):
+    """기호 없이 적은 큰 제목 줄의 자리: □ 도 1. 도 없는 글에서 바로 아래에 ◦ 줄이 오는 짧은 줄"""
+    if any(k in ("h", "Ⅰ", "1.", "가.") for k in kinds):
+        return set()
+    return {i for i, (s, ind) in enumerate(rows[:-1]) if kinds[i + 1] == "b" and ind <= rows[i + 1][1] and _plain(s)}
+
+
+def _rows(text):
+    """빈 줄을 뺀 줄 → ([(글, 들여쓰기)], [기호·번호 종류])"""
+    rows = [(x.strip(), _indent(x.rstrip())) for x in (text or "").replace("\r", "").split("\n") if x.strip()]
+    return rows, [_mark_kind(s) or (_number_mark(s) or ("",))[0] for s, _i in rows]
 
 
 def normalize_outline(text):
     """이미 다른 서식으로 쓴 글(한글에서 읽어 온 글자)을 □ ◦ ▸ - 개요 글로 바꾼다.
-    기호가 있으면 그 단계로, 없으면 들여쓴 줄은 ▸ 아니면 ◦. '1. 제목' 은 □. 탭으로 나뉜 줄은 표 줄(| a | b |)."""
-    out = []
+    기호가 있으면 그 단계로, 없으면 들여쓴 줄은 ▸ 아니면 ◦. 탭으로 나뉜 줄은 표 줄(| a | b |).
+    번호(1. 가. 1) 가) …)로 단계를 나눈 글은 번호 차례대로 □ ◦ ▸ - 가 되고, '○ 방법' 아래에 순서를 매긴 1) 2) 는 번호를 남긴다.
+    기호 없이 적은 큰 제목(바로 아래가 ◦ 줄)은 □ 가 된다."""
+    rows, kinds = _rows(text)
+    heads = _bare_heads(rows, kinds)
+    big = "h" in kinds or bool(heads)                                     # □ 로 나눈 글이면 1. 은 그 아래 항목이다
+    first = next((k for k, _rx in _NUMBERS if k in kinds), "")
+    base = 1 if big or first not in ("Ⅰ", "1.") and not any(k not in ("", first) for k in kinds) else 0
+    three = "▸" not in (text or "") and any(a == "-" and b == "d" and rows[i + 1][1] > rows[i][1] for i, (a, b) in enumerate(zip(kinds, kinds[1:])))
+    dash, dot = (2, 3) if three else (3, 2)                               # ○ - · 세 단계로 쓴 글은 ◦ ▸ - 로
+    at, prev, numbered = {}, None, True                                   # at: 번호 종류 → (단계, 들여쓰기, 번호를 뺄지)
+    out, n = [], -1
     for raw in (text or "").replace("\r", "").split("\n"):
         line = raw.rstrip()
         s = line.strip()
@@ -365,27 +428,34 @@ def normalize_outline(text):
             if out and out[-1] != "":
                 out.append("")
             continue
+        n += 1
+        if n in heads:
+            at, prev, numbered = {}, 0, True
+            out.append("□ " + s)
+            continue
         if "\t" in s and len([c for c in s.split("\t") if c.strip()]) >= 2:
             out.append("| " + " | ".join(c.strip() for c in s.split("\t")) + " |")
             continue
-        lead = line[:len(line) - len(line.lstrip())]
-        indent = len(lead.replace("\t", "    ").replace("\u3000", "  "))
-        c = s[0]
-        rest = s[1:].strip()
-        if c in _H1:
-            out.append("□ " + rest)
-        elif c == "▪":
-            out.append("▪ " + rest)
-        elif c in _B2 and c != "o":
-            out.append("▸ " + rest)
-        elif c in _B1 and not (c == "o" and rest[:1].isalpha() and not s[1:2].isspace()):
-            out.append("◦ " + rest)
-        elif c in _B3 and s[1:2] in (" ", "") or (c in _B3 and len(s) > 1):
-            out.append("- " + rest)
-        elif c == "※":
+        indent = _indent(line)
+        kind = _mark_kind(s)
+        num = None if kind else _number_mark(s)
+        if kind:
+            prev = {"h": 0, "b": 1, "d": dot, "-": dash}[kind]
+            numbered = kind == "h"
+            at = {k: v for k, v in at.items() if v[0] < prev} if prev else {}
+            out.append(("▪ " if s[0] == "▪" else _LEVELS[prev]) + s[1:].strip())
+        elif s[0] == "※":
             out.append("▸ " + s)
-        elif _NUM_HEAD.match(s) and indent == 0:
-            out.append("□ " + _NUM_HEAD.sub("", s, count=1))
+        elif num:
+            key = num[0]
+            if key in at and indent > at[key][1] + 1:                     # 같은 번호를 더 들여 다시 1부터 쓴 것
+                key += "+"
+            if key not in at:
+                at[key] = (min(3, base if prev is None else prev + 1), indent, numbered)
+            lv, _i, bare = at[key]
+            at = {k: v for k, v in at.items() if v[0] < lv or k == key}
+            prev, numbered = lv, bare
+            out.append(_LEVELS[lv] + (num[1] if bare else s))
         else:
             out.append(("▸ " if indent >= 4 else "◦ ") + s)
     while out and out[-1] == "":
@@ -393,16 +463,23 @@ def normalize_outline(text):
     return "\n".join(out)
 
 
+_CIRCLED = re.compile("^[\U000f02b1-\U000f02ff]\\s*")                      # 한글의 번호 기호(❶ 꼴) — 국가예산 양식의 제목 앞
+
+
 def split_title(text):
-    """글 맨 앞의 기호 없는 짧은 한 줄은 제목으로 떼어 낸다 → (제목, 나머지)"""
+    """글 맨 앞의 기호 없는 짧은 한 줄은 제목으로 떼어 낸다 → (제목, 나머지). '사업개요' 같은 큰 제목이면 떼지 않는다"""
     lines = (text or "").replace("\r", "").split("\n")
     for i, ln in enumerate(lines):
         s = ln.strip()
         if not s:
             continue
-        if len(s) <= 60 and s[0] not in _H1 + _B1 + _B2 + _B3 + "※|" and not _NUM_HEAD.match(s) and ":" not in s:
-            return s, "\n".join(lines[i + 1:])
-        break
+        s = _CIRCLED.sub("", s) or s
+        if len(s) > 60 or s[0] in _H1 + _B1 + _B2 + _B3 + "※|" or _number_mark(s) or ":" in s or _HEADING.match(s):
+            break
+        heads = _bare_heads(*_rows("\n".join(lines[i:])))
+        if 0 in heads and len(heads) > 1 and "".join(lines[i + 1:i + 2]).strip():
+            break                                                         # 바로 아래에 ◦ 줄이 오고 뒤에도 같은 꼴이 있다 → 여러 큰 제목 가운데 첫째
+        return s, "\n".join(lines[i + 1:])
     return "", text
 
 
@@ -421,7 +498,10 @@ def extract_report(text):
             vals = {"dept": m[1].strip(), "team": m[2].strip(), "date": m[3].strip(), "head": m[4].strip(), "lead": m[5].strip(), "staff": m[6].strip()}
             if pos > 0:
                 vals["title"] = lines[nz[pos - 1]].strip()
-            return vals, "\n".join(lines[i + 1:]).lstrip("\n")
+            body = lines[i + 1:]                            # 이 양식의 큰 제목은 앞의 □ 가 도형이라 ' 사업개요' 처럼 한 칸 띈 글만 읽힌다
+            if not any(_mark_kind(x.strip()) == "h" for x in body):
+                body = ["□" + x if re.match(r" [^\s]", x) and _plain(x.strip()) else x for x in body]
+            return vals, "\n".join(body).lstrip("\n")
     # 시장님 보고: 라벨 줄 다음 줄이 값
     vals, i, last = {}, 0, -1
     while i < min(len(lines), 40):

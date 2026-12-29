@@ -1261,7 +1261,7 @@ def _head(line):
 
 
 # '8.15 광복절 경축식' 처럼 날짜 이름으로 시작하는 제목
-_DAY_TITLE = re.compile(r"^\d{1,2}[.·]\d{1,2}\s*(?:절|민주|광복|항쟁|전쟁|의거|혁명|운동|기념|만세|독립|경축|참전|정신)")
+_DAY_TITLE = re.compile("^" + T.DAY_NAME)
 
 
 def _starts_with_date(t):

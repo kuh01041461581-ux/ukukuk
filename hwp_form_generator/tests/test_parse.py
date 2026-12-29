@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from hwpgen import registry, textfmt as T, weekly as W  # noqa: E402
-from hwpgen.package import HP, ptext  # noqa: E402
+from hwpgen.package import HP, own_text, ptext  # noqa: E402
 
 ROOTS = [os.path.join(ROOT, "forms")]
 MON = datetime.date(2026, 12, 28)                       # 해가 바뀌는 주의 월요일(2026. 12. 28. ~ 2027. 1. 3.)
@@ -320,6 +320,72 @@ class ImportFromDocumentTests(unittest.TestCase):
         r = W.parse_rough_plan("관광 캠페인\n일시 11. 10. 14:00\n관광과 협조\n장소 시청", year=self.MON)
         self.assertEqual((r[0]["dept"], r[0]["place"]), ("", "시청"))
         self.assertIn("관광과 협조", str(r[0]))
+
+
+class OtherStyleTests(unittest.TestCase):
+    """다른 서식으로 쓴 글을 보고 양식의 □ ◦ ▸ - 단계로"""
+
+    def check(self, src, want):
+        self.assertEqual(T.normalize_outline(src).split("\n"), want.split("\n"))
+
+    def test_official_numbers_become_levels(self):
+        self.check("1. 추진 배경\n  가. 지역 먹거리 홍보\n  나. 시민 화합\n2. 사업 개요\n  가. 기간: 2027. 1. 7.(목) ~ 1. 9.(토)\n  나. 내용\n    1) 먹거리 부스\n    2) 체험 부스\n"
+                   "      가) 공예\n      나) 놀이\n3. 향후 계획",
+                   "□ 추진 배경\n◦ 지역 먹거리 홍보\n◦ 시민 화합\n□ 사업 개요\n◦ 기간: 2027. 1. 7.(목) ~ 1. 9.(토)\n◦ 내용\n▸ 먹거리 부스\n▸ 체험 부스\n- 공예\n- 놀이\n□ 향후 계획")
+        self.check("1. 추진 배경\n1) 먹거리 홍보\n - 세부\n2) 시민 화합\n2. 예산", "□ 추진 배경\n◦ 먹거리 홍보\n- 세부\n◦ 시민 화합\n□ 예산")
+        self.check("Ⅰ. 추진배경\n 1. 홍보\n  가. 신문\nⅡ. 추진계획\n ❍ 일시 : 1. 7.", "□ 추진배경\n◦ 홍보\n▸ 신문\n□ 추진계획\n◦ 일시 : 1. 7.")
+        self.check("가. 배경\n 1) 홍보\n나. 계획", "□ 배경\n◦ 홍보\n□ 계획")
+        self.check("가. 홍보\n나. 접수", "◦ 홍보\n◦ 접수")
+
+    def test_numbers_under_marks(self):
+        self.check("□ 추진 계획\n1. 홍보: 1. 4.(월)\n2. 접수\n□ 예산\n1. 총액 3,000만원", "□ 추진 계획\n◦ 홍보: 1. 4.(월)\n◦ 접수\n□ 예산\n◦ 총액 3,000만원")
+        self.check("□ 안내\n ○ 참여 방법\n   1) 신청서 작성\n   2) 이메일 제출\n ○ 문의", "□ 안내\n◦ 참여 방법\n▸ 1) 신청서 작성\n▸ 2) 이메일 제출\n◦ 문의")     # 순서를 매긴 번호는 남긴다
+        self.check("1. 안내\n ○ 참여 방법\n   1. 신청서 작성\n   2. 이메일 제출\n2. 예산", "□ 안내\n◦ 참여 방법\n▸ 1. 신청서 작성\n▸ 2. 이메일 제출\n□ 예산")
+
+    def test_dash_and_dot(self):
+        self.check("□ 배경\n ○ 홍보\n   - 세부\n     · 더 아래\n ○ 화합", "□ 배경\n◦ 홍보\n▸ 세부\n- 더 아래\n◦ 화합")
+        self.check("□ 배경\n ○ 홍보\n   - 세부\n ○ 화합\n   · 점", "□ 배경\n◦ 홍보\n- 세부\n◦ 화합\n▸ 점")
+
+    def test_empty_marks_stay(self):
+        self.check("□ 추진 방향\n- \n-\n○ ", "□ 추진 방향\n- \n- \n◦ ")
+
+    def test_headings_without_marks(self):
+        """행사·사업 보고의 큰 제목 앞 □ 는 도형이라 글로 읽으면 사라진다 / 기호 없이 쓴 큰 제목"""
+        src = " 사업개요\n ◦ 사업기간 : 2027. 1. 7.(목)\n    ▸세부\n      -더 아래\n 향후 계획\n ◦ 홍보"
+        self.check(src, "□ 사업개요\n◦ 사업기간 : 2027. 1. 7.(목)\n▸ 세부\n- 더 아래\n□ 향후 계획\n◦ 홍보")
+        self.assertEqual(T.split_title(src), ("", src))                                         # 첫 큰 제목을 보고서 제목으로 떼어 가지 않는다
+        self.assertEqual(T.split_title("사업개요\n◦ 일시: 1. 7.")[0], "")
+        self.assertEqual(T.split_title("Ⅰ. 추진배경\n1. 홍보")[0], "")
+        self.assertEqual(T.split_title("가을 축제 추진계획\n○ 일시: 1. 7.\n○ 장소: 시청")[0], "가을 축제 추진계획")
+        self.assertEqual(T.split_title("가을 축제 추진계획\n\n○ 일시: 1. 7.\n추진배경\n○ 홍보")[0], "가을 축제 추진계획")
+        self.assertEqual(T.split_title("\U000f02ea 익산 고도보존\n사업개요\n  ◦ 홍보"), ("익산 고도보존", "사업개요\n  ◦ 홍보"))
+        self.check("□ 배경\n먹거리 안내\n○ 홍보", "□ 배경\n◦ 먹거리 안내\n◦ 홍보")                      # □ 로 나눈 글의 맨 줄은 큰 제목이 아니다
+        self.check("시민 화합을 위해 추진한다.\n○ 일시: 1. 7.", "◦ 시민 화합을 위해 추진한다.\n◦ 일시: 1. 7.")
+
+    def test_a_report_moves_to_another_form_as_it_is(self):
+        """보고 양식에 쓴 글을 문서에서 다시 읽으면 제목·단계가 그대로다"""
+        def inner(el):
+            for x in el:
+                if x.tag == HP + "subList":
+                    yield x
+                else:
+                    yield from inner(x)
+
+        def lines(p):
+            t = own_text(p)
+            subs = [q for run in p.findall(HP + "run") for x in run for q in ([x] if x.tag == HP + "subList" else inner(x))]
+            return ([t] if t.strip() or not subs else []) + [y for sub in subs for q in sub.findall(HP + "p") for y in lines(q)]
+        body = "□ 추진 배경\n◦ 지역 먹거리 홍보\n▸ 신문·방송 안내\n- 1월 둘째 주\n◦ 시민 화합\n□ 식순\n□ 향후 계획\n◦ 결과 보고"
+        for fid in ("report_event", "report_project", "report_mayor"):
+            f = registry.load_form(fid, ROOTS)
+            pkg = f.render({"title": "가을 축제 추진계획", "dept": "문화유산과", "team": "문화계", "date": "2027. 1. 7.", "head": "김하나", "lead": "이둘", "staff": "박셋"}, body)
+            got, rest = T.extract_report("\r\n".join(y for p in pkg.section(0).findall(HP + "p") for y in lines(p)))
+            self.assertEqual((got["title"], got["dept"], got["staff"]), ("가을 축제 추진계획", "문화유산과", "박셋"), fid)
+            self.assertEqual([x for x in T.normalize_outline(rest).split("\n") if x], body.split("\n"), fid)
+
+    def test_dates_and_names_are_not_numbers(self):
+        self.check("1. 7.(목) 개회식\n1. 9.(토) 폐회식\n1.5배 확대\n(사)한국예총\n가.나.다 순", "◦ 1. 7.(목) 개회식\n◦ 1. 9.(토) 폐회식\n◦ 1.5배 확대\n◦ (사)한국예총\n◦ 가.나.다 순")
+        self.check("1. 2027년 사업\n2. 3.1절 행사\n3. 8.15 광복절", "□ 2027년 사업\n□ 3.1절 행사\n□ 8.15 광복절")
 
 
 class NothingIsLostTests(unittest.TestCase):

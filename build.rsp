@@ -1075,6 +1075,8 @@ Game15.cs
 Game16.cs
 Fortune.cs
 SajuUi.cs
+SajuPeople.cs
+SajuMatch.cs
 SajuText.cs
 SajuCore.cs
 Fortune2.cs

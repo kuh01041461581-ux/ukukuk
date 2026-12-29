@@ -27,7 +27,7 @@ internal sealed partial class FortuneForm
 	{
 		int yr = tY4, idx = Saju.Calc(new DateTime(yr, 6, 1, 12, 0, 0), false, true, 0).Y; Saju.LuckR r = Saju.Luck(pil, bg, idx); int dm = pil.D % 10, me = Saju.SE(dm);
 		FUi.Text(g, yr + "년 " + Saju.Name(idx) + "(" + Saju.Hanja(idx) + ")년 · " + Saju.Animal(idx) + "의 해", FUi.F(11f, 1), PInk, new RectangleF(26, 146, 372, 22), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, "내 일간 " + Saju.SK[dm] + "(" + Saju.EN[me] + ") 기준 · 천간 " + r.G1 + " · 지지 " + r.G2 + " · " + (r.Strong ? "신강" : "신약") + " 사주", FUi.F(8.5f, 0), PMut, new RectangleF(26, 168, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, Mine("{A의} 일간 ") + Saju.SK[dm] + "(" + Saju.EN[me] + ") 기준 · 천간 " + r.G1 + " · 지지 " + r.G2 + " · " + (r.Strong ? "신강" : "신약") + " 사주", FUi.F(8.5f, 0), PMut, new RectangleF(26, 168, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
 		float y = 192f; FUi.Text(g, "총운", FUi.F(11f, 1), PInk, new RectangleF(26, y, 60, 24), StringAlignment.Near, StringAlignment.Center, false); Star(g, 76, y + 1, r.Total);
 		FUi.Text(g, new[] { "", "조심조심", "차분하게", "무난한", "좋아요", "아주 좋아요!" }[r.Total], FUi.F(10f, 1), r.Total >= 4 ? Theme.Green : (r.Total <= 2 ? Theme.Red : PSub), new RectangleF(200, y, 190, 24), StringAlignment.Far, StringAlignment.Center, false);
 		y = 222f;
@@ -58,7 +58,7 @@ internal sealed partial class FortuneForm
 	private static readonly string[] TGJob = { "독립 사업·전문직·프리랜서처럼 자기 주도로 하는 일", "영업·스포츠·승부가 있는 분야 (동업은 신중히)", "요리·교육·서비스·콘텐츠 등 꾸준히 베푸는 일", "기획·방송·예술·IT 등 창의와 표현이 필요한 일", "무역·영업·투자·유통 등 활동적인 사업", "회계·금융·공공 등 안정적인 관리·재무 분야", "군·경·법조·의료 등 책임과 카리스마가 필요한 일", "공직·대기업·행정 등 조직 안의 정통 커리어", "연구·기술·상담·예술 등 독창적인 전문 분야", "교육·학문·출판·복지 등 가르치고 돌보는 일" };
 	private void DrawLife(Graphics g, DateTime now)
 	{
-		int age = now.Year - sM.Year + 1, dm = pil.D % 10; List<int[]> rows = new List<int[]>();
+		int age = now.Year - solar.Year + 1, dm = pil.D % 10; List<int[]> rows = new List<int[]>();
 		if (pil.StartAge > 1) rows.Add(new[] { 1, pil.StartAge - 1, pil.M }); for (int k = 0; k < 8; k++) rows.Add(new[] { pil.StartAge + k * 10, pil.StartAge + k * 10 + 9, pil.Dae[k] });
 		List<Saju.LuckR> LL = LifeLuck(); FUi.Text(g, "평생 사주 · 대운 흐름", FUi.F(11f, 1), PInk, new RectangleF(26, 146, 250, 22), StringAlignment.Near, StringAlignment.Center, false);
 		FUi.Text(g, "대운 " + pil.StartAge + "세부터 " + (pil.Fwd ? "순행" : "역행") + " · 지금 " + age + "세 · 애 재 출 건 = 애정·재물·출세·건강", FUi.F(8.5f, 0), PMut, new RectangleF(26, 168, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
@@ -124,70 +124,5 @@ internal sealed partial class FortuneForm
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(112, y + 5, 150f * s / 100f, 10), 5)) using (SolidBrush b = new SolidBrush(s >= 80 ? Theme.Green : (s < 55 ? Theme.Amber : PRed))) g.FillPath(b, gp);
 		FUi.Text(g, s + "점", FUi.F(8.5f, 1), PSub, new RectangleF(266, y, 40, 20), StringAlignment.Near, StringAlignment.Center, false);
 		FUi.Text(g, note, FUi.F(8f, 0), PMut, new RectangleF(306, y, 92, 20), StringAlignment.Near, StringAlignment.Center, false);
-	}
-	// 두 사람의 여덟 글자를 서로 맞대어 합(+)과 충·형·원진(−)을 더해요. 일주끼리의 관계는 더 크게 봐요
-	private static int Cross(Saju.Pil A, Saju.Pil B, List<string> L)
-	{
-		int[] a = { A.Y, A.M, A.D, A.H }, b = { B.Y, B.M, B.D, B.H }; string[] n = { "연", "월", "일", "시" }; double s = 0; List<KeyValuePair<double, string>> R = new List<KeyValuePair<double, string>>();
-		for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++)
-		{
-			if (a[i] < 0 || b[j] < 0) continue; double w = (i == 2 ? 1.4 : 1) * (j == 2 ? 1.4 : 1) * 0.8; int x = a[i] % 12, y = b[j] % 12, p = a[i] % 10, q = b[j] % 10; string at = "내 " + n[i], bt = "상대 " + n[j]; Action<double, string> add = (v, t) => { s += v * w; R.Add(new KeyValuePair<double, string>(Math.Abs(v * w), t)); };
-			if (Math.Abs(p - q) == 5) add(4, "● " + at + "간 " + Saju.SK[p] + " + " + bt + "간 " + Saju.SK[q] + " 합: 생각이 자연스럽게 맞아떨어져요."); else if (Math.Abs(p - q) == 6) add(-2, "● " + at + "간 " + Saju.SK[p] + " ↔ " + bt + "간 " + Saju.SK[q] + " 충: 의견이 갈릴 때 한 걸음씩 물러나요.");
-			if (Saju.Yuk(x, y)) add(4, "● " + at + "지 " + Saju.BK[x] + " + " + bt + "지 " + Saju.BK[y] + " 육합: 함께 있으면 마음이 놓여요."); else if (Saju.Chung(x, y)) add(-4, "● " + at + "지 " + Saju.BK[x] + " ↔ " + bt + "지 " + Saju.BK[y] + " 충: 생활 방식이 부딪히기 쉬워요."); else if (x % 4 == y % 4 && x != y) add(2.5, "● " + at + "지 " + Saju.BK[x] + " + " + bt + "지 " + Saju.BK[y] + " 삼합: 같은 목표를 볼 때 힘이 나요."); else if (Saju.Wonjin(x, y)) add(-2.5, "● " + at + "지 " + Saju.BK[x] + " ↔ " + bt + "지 " + Saju.BK[y] + " 원진: 서운함이 쌓이기 전에 말해요."); else if (Saju.Hyeong(x, y)) add(-2, "● " + at + "지 " + Saju.BK[x] + " ↔ " + bt + "지 " + Saju.BK[y] + " 형: 약속과 규칙을 분명히 해요.");
-		}
-		R.Sort((u, v) => v.Key.CompareTo(u.Key)); for (int i = 0; i < R.Count && i < 5; i++) L.Add(R[i].Value); return Math.Max(35, Math.Min(97, (int)Math.Round(66 + (s - 6.3) * 1.35)));
-	}
-	private void DrawMatch(Graphics g, DateTime now)
-	{
-		g.TranslateTransform(0, 98f); Saju.Pil A = pM, B = pP; int a = A.D % 10, b = B.D % 10, ea = Saju.SE(a), eb = Saju.SE(b); int dA = A.D % 12, dB = B.D % 12, yA = A.Y % 12, yB = B.Y % 12;
-		FUi.Text(g, "나 ♥ 상대 궁합", FUi.F(11f, 1), PInk, new RectangleF(26, 146, 200, 22), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, pSet ? "위 칸의 상대방 정보를 바꾸면 바로 다시 계산해요" : "먼저 위 칸에서 상대방의 생일·성별을 골라 주세요", FUi.F(8.5f, 0), pSet ? PMut : PRed, new RectangleF(26, 168, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
-		MiniPil(g, 24, 190, A, "나 · " + Saju.SK[a] + "(" + Saju.EN[ea] + ") 일간", true); MiniPil(g, 214, 190, B, "상대 · " + Saju.SK[b] + "(" + Saju.EN[eb] + ") 일간", false);
-		// 1 일간(성향)
-		int s1; string n1; int r1 = Saju.Rel(ea, eb);
-		if (Math.Abs(a - b) == 5) { s1 = 95; n1 = "일간끼리 합 · 서로 끌리는 천생연분 기운이에요"; }
-		else if (r1 == 4) { s1 = 85; n1 = "상대가 나를 도와주는(생해 주는) 관계예요"; }
-		else if (r1 == 1) { s1 = 82; n1 = "내가 상대에게 베푸는 관계예요"; }
-		else if (r1 == 0) { s1 = 72; n1 = "비슷한 기운이라 편하지만 고집 대결도 있어요"; }
-		else if (r1 == 2) { s1 = 58; n1 = "내가 상대를 이끄는 관계예요 · 밀어붙이지 않기"; }
-		else { s1 = 55; n1 = "상대가 나를 이끄는 관계예요 · 긴장감이 있어요"; }
-		int dd = ((a - b) % 10 + 10) % 10; if (dd == 4 || dd == 6) { s1 -= 10; n1 = "일간이 충 · 성향 차이가 커서 서로 배려가 필요해요"; }
-		// 2 일지(배우자궁)
-		int q2 = Saju.BRel(dA, dB); if ((q2 == 0 || q2 == 4) && Saju.Wonjin(dA, dB)) q2 = 6; int[] sc2 = { 65, 95, 35, 45, 85, 70, 48 }; int s2 = sc2[q2];
-		string[] nt2 = { "일지(배우자궁) 관계는 무난해요", "일지가 육합 · 마음이 잘 통하고 정이 깊어요", "일지가 충 · 의견 충돌이 잦으니 대화로 풀어요", "일지가 해 · 작은 오해를 조심해요", "일지가 삼합 · 함께하면 힘이 커져요", "일지가 같아요 · 닮은 점이 많아요", "일지가 원진 · 까닭 없이 서운할 때가 있어요" };
-		// 3 띠(년지)
-		int q3 = Saju.BRel(yA, yB); if ((q3 == 0 || q3 == 4) && Saju.Wonjin(yA, yB)) q3 = 6; int[] sc3 = { 65, 90, 40, 50, 82, 72, 48 }; int s3 = sc3[q3];
-		string[] nt3 = { "무난한 띠궁합", "찰떡 띠궁합", "정반대 띠 · 다름을 인정해요", "오해가 생기기 쉬운 띠", "잘 맞는 띠궁합", "같은 띠 · 통하는 게 많아요", "원진 띠 · 말 한마디를 아껴요" };
-		// 4 필요한 기운: 상대의 사주에 내 용신이 얼마나 있는지, 나는 상대에게 얼마나 채워 주는지
-		Saju.An aA = Saju.Look(A), aB = Saju.Look(B); double gA = aB.E[aA.Yong] - 20, gB = aA.E[aB.Yong] - 20, load = Math.Max(0, aB.E[aA.Gi] - 28) + Math.Max(0, aA.E[aB.Gi] - 28); int fe = gA >= gB ? (gA > 3 ? aA.Yong : -1) : (gB > 3 ? aB.Yong : -1), bothLack = 0;
-		int s4 = Math.Max(35, Math.Min(97, (int)Math.Round(66 + gA * 0.95 + gB * 0.95 - load * 0.55))); string n4 = gA > 3 && gB > 3 ? "서로에게 필요한 기운을 나눠 줘요 (나는 " + Saju.EN[aA.Yong] + ", 상대는 " + Saju.EN[aB.Yong] + ")" : (gA > 3 ? "상대가 내게 꼭 필요한 " + Saju.EN[aA.Yong] + " 기운을 채워 줘요" : (gB > 3 ? "내가 상대에게 필요한 " + Saju.EN[aB.Yong] + " 기운을 채워 줘요" : "서로에게 필요한 기운은 각자 채워야 해요"));
-		// 네 기둥끼리의 합·충
-		List<string> cross = new List<string>(); int s6 = Cross(A, B, cross);
-		// 5 MBTI
-		bool hasM = mM != "" && mP != ""; int s5 = 0; string n5 = "";
-		if (hasM) { int ns = mM[1] == mP[1] ? 1 : 0, tf = mM[2] == mP[2] ? 1 : 0, jp = mM[3] == mP[3] ? 1 : 0, ei = mM[0] != mP[0] ? 1 : 0; s5 = 55 + ns * 15 + tf * 10 + jp * 8 + ei * 7; n5 = (ns == 1 ? "생각 방식이 닮았고" : "생각 방식이 달라 신선하고") + (tf == 1 ? " 감정 코드가 같아요" : " 표현 방식은 맞춰 가요"); }
-		double tot = hasM ? s1 * .23 + s2 * .23 + s3 * .09 + s4 * .2 + s6 * .13 + s5 * .12 : s1 * .26 + s2 * .26 + s3 * .11 + s4 * .22 + s6 * .15; int score = Math.Max(30, Math.Min(98, (int)Math.Round(tot)));
-		string[] lv = { "서로 맞춰 가는 궁합", "노력이 필요한 궁합", "무난한 궁합", "좋은 궁합", "아주 좋은 궁합", "천생연분!" }; int li = score >= 90 ? 5 : (score >= 80 ? 4 : (score >= 70 ? 3 : (score >= 60 ? 2 : (score >= 50 ? 1 : 0))));
-		// 종합 점수 링
-		float cy = 296f; using (Pen pb = new Pen(PLine, 10f)) g.DrawEllipse(pb, 24 + 14, cy + 4, 72, 72);
-		using (Pen pa = new Pen(li >= 3 ? Theme.Green : (li <= 1 ? Theme.Amber : PRed), 10f)) { pa.StartCap = LineCap.Round; pa.EndCap = LineCap.Round; g.DrawArc(pa, 24 + 14, cy + 4, 72, 72, -90, 360f * score / 100f); }
-		FUi.Text(g, score + "", FUi.F(20f, 2), PInk, new RectangleF(38, cy + 18, 72, 30), StringAlignment.Center, StringAlignment.Center, false); FUi.Text(g, "점", FUi.F(9f, 1), PSub, new RectangleF(38, cy + 48, 72, 16), StringAlignment.Center, StringAlignment.Center, false);
-		FUi.Text(g, lv[li], FUi.F(13f, 1), li >= 3 ? Theme.Green : (li <= 1 ? PRed : PInk), new RectangleF(130, cy + 6, 266, 26), StringAlignment.Near, StringAlignment.Center, false);
-		string sumTx = li >= 4 ? "함께하면 서로의 운이 올라가는 사이예요. 고마움을 자주 표현해요!" : (li == 3 ? "대체로 편안하고 든든한 사이예요. 작은 배려가 큰 힘이 돼요." : (li == 2 ? "무난하게 이어지는 사이예요. 서로의 리듬을 존중하면 좋아져요." : "다른 점이 많아 맞춰 가야 하는 사이예요. 대화와 양보가 열쇠예요."));
-		FUi.Text(g, sumTx, FUi.F(9f, 0), PSub, new RectangleF(130, cy + 34, 266, 42), StringAlignment.Near, StringAlignment.Near, true);
-		float y = 388f; MatchBar(g, y, "성향 (일간)", s1, ""); y += 24f; MatchBar(g, y, "배우자궁(일지)", s2, ""); y += 24f; MatchBar(g, y, "띠 궁합", s3, Saju.AnA[yA] + "×" + Saju.AnA[yB]); y += 24f; MatchBar(g, y, "필요한 기운", s4, ""); y += 24f; MatchBar(g, y, "네 기둥 어울림", s6, "");
-		if (hasM) { y += 24f; MatchBar(g, y, "MBTI 케미", s5, mM + "×" + mP); }
-		y += 30f;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(24, y, 372, 112), 10)) using (SolidBrush br = new SolidBrush(PSoft)) g.FillPath(br, gp);
-		FUi.Text(g, "● " + n1, FUi.F(8.5f, 0), PInk, new RectangleF(34, y + 6, 356, 18), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, "● " + nt2[q2], FUi.F(8.5f, 0), PInk, new RectangleF(34, y + 26, 356, 18), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, "● " + Saju.AnA[yA] + "띠 × " + Saju.AnA[yB] + "띠 · " + nt3[q3], FUi.F(8.5f, 0), PInk, new RectangleF(34, y + 46, 356, 18), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, "● " + n4, FUi.F(8.5f, 0), PInk, new RectangleF(34, y + 66, 356, 18), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, hasM ? "● " + n5 : "● MBTI를 둘 다 고르면 마음 케미도 함께 봐요", FUi.F(8.5f, 0), PInk, new RectangleF(34, y + 86, 356, 18), StringAlignment.Near, StringAlignment.Center, false);
-		y += 120f;
-		FUi.Text(g, "상대는 나에게 '" + Saju.TenGod(a, b) + "' · " + TGMean[Saju.TGIndex(a, b)], FUi.F(8.5f, 1), PSub, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false); y += 20f;
-		FUi.Text(g, "나는 상대에게 '" + Saju.TenGod(b, a) + "' · " + TGMean[Saju.TGIndex(b, a)], FUi.F(8.5f, 1), PSub, new RectangleF(26, y, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, "▼ 스크롤하면 자세한 궁합 풀이가 나와요", FUi.F(8f, 1), PRed, new RectangleF(26, 718, 372, 18), StringAlignment.Near, StringAlignment.Center, false);
-		contentH = MatchDetail(g, 746f, a, b, ea, eb, q2, q3, s1, s2, s3, s4, hasM ? s5 : -1, score, li, fe, bothLack, s6, n4, cross) + 98f;
 	}
 }

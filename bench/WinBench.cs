@@ -26,6 +26,8 @@ internal static class WinBench
 			else if (mode == "shots") Shots(arg);
 			else if (mode == "scene") Scenes(arg);
 			else if (mode == "fort") Fort(arg);
+			else if (mode == "people") People(arg);
+			else if (mode == "dist") Dist(arg);
 			else if (mode == "tarot") Tarot(arg);
 			else if (mode == "lotto") Lotto(arg);
 			else if (mode == "wins") Wins(arg);
@@ -217,16 +219,76 @@ internal static class WinBench
 		Directory.CreateDirectory(Program.DataDir); string[] pf = { "0|1990|5|14|7|20|0|0|1|ENFP", "0|1988|7|9|23|10|1|0|1|", "1|1958|8|20|-1|0|0|0|10|ISTJ" };
 		for (int k = 0; k < pf.Length; k++)
 		{
-			if (arg.Contains("one") && k > 0) break; File.WriteAllText(Path.Combine(Program.DataDir, "saju2.txt"), pf[k]); File.WriteAllText(Path.Combine(Program.DataDir, "saju2b.txt"), "0|1992|11|3|13|40|1|0|1|ISTJ");
+			if (arg.Contains("one") && k > 0) break; File.WriteAllText(Path.Combine(Program.DataDir, "saju2.txt"), pf[k]); File.WriteAllText(Path.Combine(Program.DataDir, "saju2b.txt"), "0|1992|11|3|13|40|1|0|1|ISTJ"); try { File.Delete(Path.Combine(Program.DataDir, "saju_people.txt")); } catch { }
 			Type t = typeof(MaryongGame).Assembly.GetType("FortuneForm"); object f = Activator.CreateInstance(t, true); ((Form)f).Show(); Application.DoEvents();
 			for (int tab = 0; tab < 9; tab++)
 			{
-				try { Call(f, "SwitchProfile", tab == 8 ? 1 : 0); Set(f, "tab", tab); Stopwatch w = Stopwatch.StartNew(); using (Bitmap b = (Bitmap)Call(f, "RenderFull")) { b.Save(Path.Combine(outDir, "f" + k + "_" + tab + ".png"), ImageFormat.Png); W("탭 " + tab + " " + b.Width + "x" + b.Height + " " + w.ElapsedMilliseconds + "ms"); } } catch (Exception ex) { W("탭 " + tab + " 오류 " + (ex.InnerException ?? ex)); }
+				try { Set(f, "tab", tab); Stopwatch w = Stopwatch.StartNew(); using (Bitmap b = (Bitmap)Call(f, "RenderFull")) { b.Save(Path.Combine(outDir, "f" + k + "_" + tab + ".png"), ImageFormat.Png); W("탭 " + tab + " " + b.Width + "x" + b.Height + " " + w.ElapsedMilliseconds + "ms"); } } catch (Exception ex) { W("탭 " + tab + " 오류 " + (ex.InnerException ?? ex)); }
 			}
 			((Form)f).Close(); W("한 줄: " + Call0("FortuneForm", "TodayLine"));
 		}
 		if (File.Exists(LogPath)) W("error.log " + File.ReadAllText(LogPath)); else W("== error.log 없음");
 	}
+	// ── 사주 여러 명: 옮겨 오기 → 추가 → 고치기 → 지우기 → 궁합을 마우스로 눌러 가며 확인 ──
+	private static void Clk(Form f, float x, float y) { float s = (float)Get(f, "sc"); typeof(Control).GetMethod("OnMouseDown", BF).Invoke(f, new object[] { new MouseEventArgs(MouseButtons.Left, 1, (int)(x * s), (int)(y * s), 0) }); Application.DoEvents(); }
+	private static void Whl(Form f, float x, float y, int d) { float s = (float)Get(f, "sc"); typeof(Control).GetMethod("OnMouseWheel", BF).Invoke(f, new object[] { new MouseEventArgs(MouseButtons.None, 0, (int)(x * s), (int)(y * s), d) }); Application.DoEvents(); }
+	private static void Ctr(Form f, string fld, int i) { object o = Get(f, fld); RectangleF r = i < 0 ? (RectangleF)o : (o is RectangleF[] ? ((RectangleF[])o)[i] : ((List<RectangleF>)o)[i]); if (r.IsEmpty) { W("!! 빈 단추 " + fld + " " + i); fails++; return; } Clk(f, r.X + r.Width / 2f, r.Y + r.Height / 2f); }
+	private static int fails, oks; private static void Ck(string n, bool ok) { if (ok) oks++; else { fails++; W("!! 틀림: " + n); } }
+	private static string Names(object f) { StringBuilder b = new StringBuilder(); foreach (object m in (System.Collections.IEnumerable)Get(f, "men")) b.Append(b.Length > 0 ? "," : "").Append(Get(m, "Name")).Append(Get(m, "Kin")); return b.ToString(); }
+	private static string Nam(object f, string fld) { object m = Get(f, fld); return m == null ? "-" : (string)Get(m, "Name"); }
+	private static Form NewFort() { Type t = typeof(MaryongGame).Assembly.GetType("FortuneForm"); Form f = (Form)Activator.CreateInstance(t, true); f.Show(); f.Refresh(); Application.DoEvents(); return f; }
+	private static void PickOp(Form f, int fld, int idx) { Ctr(f, "fR", fld); f.Refresh(); Ck("목록 열림 " + fld, (int)Get(f, "pk") == fld); Set(f, "pkScroll", Math.Max(0, idx - 2)); f.Refresh(); RectangleF r = (RectangleF)Call(f, "PkRect", fld); Clk(f, r.X + r.Width / 2f, r.Y + 6 + (idx - (int)Get(f, "pkScroll")) * 30f + 15f); f.Refresh(); Ck("목록 닫힘 " + fld, (int)Get(f, "pk") == -1); }
+	private static void AddMan(Form f, string name, int kin, int year, int mon, int day, int hour, int min, int gender, bool lunar, int mb, string shot)
+	{
+		f.Refresh(); Ctr(f, "chAdd", -1); f.Refresh(); Ck("입력 화면 열림", Get(f, "ed") != null); if (Get(f, "ed") == null) return; TextBox tb = (TextBox)Get(f, "edBox"); if (shot != null) Shot(f, shot + "_0"); tb.Text = name; Ctr(f, "edK", kin - 1); if (lunar) PickOp(f, 0, 1);
+		PickOp(f, 5, DateTime.Now.Year - year); PickOp(f, 6, mon - 1); PickOp(f, 7, day - 1); if (hour >= 0) { PickOp(f, 8, hour + 1); PickOp(f, 9, min); } Ctr(f, "edG", gender); if (mb > 0) PickOp(f, 3, mb); f.Refresh(); if (shot != null) { Shot(f, shot + "_1"); Grab(f, shot + "_real"); W("이름 칸 " + tb.Bounds + " 글꼴 " + tb.Font.Name + " " + tb.Font.Height + " 포커스 " + tb.Focused); } Ctr(f, "edB", 2); f.Refresh(); Ck("저장 뒤 닫힘", Get(f, "ed") == null);
+	}
+	private static void Grab(Form f, string name) { try { f.TopMost = true; f.Activate(); f.Refresh(); for (int i = 0; i < 12; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(25); } Rectangle r = f.Bounds; using (Bitmap b = new Bitmap(r.Width, r.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size); b.Save(Path.Combine(outDir, name + ".png"), ImageFormat.Png); } } catch (Exception ex) { W("화면 찍기 실패 " + ex.Message); } }
+	private static void People(string arg)
+	{
+		string dd = Program.DataDir; Directory.CreateDirectory(dd); foreach (string n in new[] { "saju2.txt", "saju2b.txt", "saju_people.txt" }) try { File.Delete(Path.Combine(dd, n)); } catch { }
+		// 1) 처음 켠 사람: 내 생일 넣기 화면이 먼저
+		Form f = NewFort(); Ck("처음엔 입력 화면", Get(f, "ed") != null); Shot(f, "p_first"); PickOp(f, 5, DateTime.Now.Year - 1990); PickOp(f, 6, 4); PickOp(f, 7, 13); PickOp(f, 8, 8); PickOp(f, 9, 20); f.Refresh(); Shot(f, "p_first1"); Ctr(f, "edB", 2); f.Refresh();
+		Ck("내 정보 저장", File.Exists(Path.Combine(dd, "saju2.txt")) && File.ReadAllText(Path.Combine(dd, "saju2.txt")).Trim() == "0|1990|5|14|7|20|0|0|1|"); W("내 정보 " + File.ReadAllText(Path.Combine(dd, "saju2.txt")).Trim()); Shot(f, "p_me"); Set(f, "tab", 8); f.Refresh(); Shot(f, "p_empty"); f.Close();
+		// 2) 예전 버전에서 온 사람: 상대방 한 명을 옮겨 와요
+		File.Delete(Path.Combine(dd, "saju_people.txt")); File.WriteAllText(Path.Combine(dd, "saju2b.txt"), "0|1992|11|3|13|40|1|0|1|ISTJ"); File.WriteAllText(Path.Combine(dd, "saju2.txt"), "0|1990|5|14|7|20|0|0|1|ENFP"); f = NewFort(); Ck("옮겨 오기", Names(f) == "나0,상대1" && Get(f, "ed") == null); W("사람 " + Names(f)); Shot(f, "p_mig");
+		// 3) 추가
+		AddMan(f, "엄마", 2, 1965, 3, 2, 5, 30, 1, true, 0, "p_add"); Ck("추가1", Names(f) == "나0,상대1,엄마2" && Nam(f, "man") == "엄마"); Shot(f, "p_mom"); AddMan(f, "김과장", 4, 1975, 8, 21, -1, 0, 0, false, 13, null); AddMan(f, "박주무관", 4, 1994, 1, 9, 23, 50, 1, false, 5, null); AddMan(f, "단짝 친구", 3, 1990, 12, 31, 12, 0, 0, false, 11, null); W("사람 " + Names(f)); Ck("추가4", Names(f) == "나0,상대1,엄마2,김과장4,박주무관4,단짝 친구3"); f.Refresh(); Shot(f, "p_many");
+		// 4) 모든 탭
+		for (int tab = 0; tab < 8; tab++) { Ctr2(f, tab); f.Refresh(); if (tab == 5 || tab == 3) Shot(f, "p_tab" + tab); }
+		// 5) 궁합: 이름 줄에서 고르기, 관계 바꾸기, 두 사람 다 다른 사람으로
+		Ctr2(f, 8); f.Refresh(); W("궁합 " + Nam(f, "mA") + " × " + Nam(f, "mB")); for (int i = 0; i < 5; i++) { Set(f, "chSc", i < 3 ? 0f : 999f); f.Refresh(); Ctr(f, "chR", i); f.Refresh(); Shot(f, "m" + i); W("궁합 " + i + " " + Nam(f, "mA") + " × " + Nam(f, "mB")); using (Bitmap b = (Bitmap)Call(f, "RenderFull")) b.Save(Path.Combine(outDir, "mf" + i + ".png"), ImageFormat.Png); f.Refresh(); }
+		PickOp(f, 10, 2); f.Refresh(); W("A 바꿈 → " + Nam(f, "mA") + " × " + Nam(f, "mB")); Ck("A 바꾸기", Nam(f, "mA") == "엄마"); Shot(f, "m_ab"); Set(f, "chSc", 0f); f.Refresh(); Ctr(f, "chR", 1); f.Refresh(); W("→ " + Nam(f, "mA") + " × " + Nam(f, "mB")); PickOp(f, 11, 0); f.Refresh(); Shot(f, "m_kin"); W("사람 " + Names(f)); W(File.ReadAllText(Path.Combine(dd, "saju_people.txt"), Encoding.UTF8));
+		Whl(f, 200, 400, -1200); f.Refresh(); Shot(f, "m_scroll"); int rk = ((List<RectangleF>)Get(f, "rkR")).Count; Ck("순서 줄", rk == 5); { RectangleF r = ((List<RectangleF>)Get(f, "rkR"))[0]; float cy = r.Y + 16 - (float)Get(f, "ySc") + 38f; string want = (string)Get(((System.Collections.IList)Get(f, "rkM"))[0], "Name"); if (cy > 180 && cy < 770) { Clk(f, r.X + 100, cy); Ck("순서 눌러 고르기", Nam(f, "mB") == want); } else W("순서 줄이 화면 밖 " + cy); }
+		// 6) 다시 열어도 그대로
+		string n0 = Names(f), raw0 = File.ReadAllText(Path.Combine(dd, "saju_people.txt")); f.Close(); f = NewFort(); Ck("다시 열기", Names(f) == n0); Call(f, "SaveMen"); Ck("다시 저장", raw0 == File.ReadAllText(Path.Combine(dd, "saju_people.txt")));
+		// 7) 고치기 · 지우기
+		Ctr(f, "chR", 3); f.Refresh(); Ck("고르기", Nam(f, "man") == "김과장"); Ctr(f, "edR", -1); f.Refresh(); Shot(f, "p_edit"); Grab(f, "p_edit_real"); ((TextBox)Get(f, "edBox")).Text = "이|국~장/님"; Ctr(f, "edB", 2); f.Refresh(); Ck("이름 정리", Nam(f, "man") == "이국장님"); W("고친 뒤 " + Names(f));
+		Ctr(f, "edR", -1); f.Refresh(); Ctr(f, "edB", 0); f.Refresh(); Ck("한 번 더 묻기", Get(f, "ed") != null && Names(f).Contains("이국장님")); Shot(f, "p_del"); Ctr(f, "edB", 0); f.Refresh(); Ck("지우기", Get(f, "ed") == null && !Names(f).Contains("이국장님") && Nam(f, "man") == "나"); W("지운 뒤 " + Names(f));
+		Ctr(f, "edR", -1); f.Refresh(); Ck("나는 지우기 없음", ((RectangleF[])Get(f, "edB"))[0].IsEmpty); Shot(f, "p_editme"); Ctr(f, "edB", 1); f.Refresh();
+		// 8) 많이 저장
+		{ System.Collections.IList ML = (System.Collections.IList)Get(f, "men"); Type mt = ML[0].GetType(); for (int i = 0; ML.Count <= 30; i++) { object m = Activator.CreateInstance(mt, true); Set(m, "Name", new[] { "홍길동", "이", "김수한무거북이", "Kim", "최팀장", "A1", "강아지", "선생님" }[i % 8]); Set(m, "Kin", 1 + i % 4); Set(m, "Y", 1950 + i); Set(m, "M", 1 + i % 12); Set(m, "D", 1 + i % 28); Set(m, "H", i % 24); Set(m, "Min", i); Set(m, "G", i % 2); Set(m, "Cal", i % 3 == 0 ? 1 : 0); Call(m, "Calc"); ML.Add(m); } Set(f, "man", ML[30]); Set(f, "chShow", true); Call(f, "SaveMen"); }
+		W("많이 " + ((System.Collections.ICollection)Get(f, "men")).Count + "명"); f.Refresh(); Shot(f, "p_full"); Ctr(f, "chAdd", -1); f.Refresh(); Ck("30명 제한", Get(f, "ed") == null); W("알림 " + Call0Fld("FHist", "Note")); Ctr2(f, 8); f.Refresh(); Shot(f, "m_full"); { RectangleF r = (RectangleF)Get(f, "rkMore"); Ck("더 보기 줄", !r.IsEmpty); Set(f, "ySc", r.Y - 500f); f.Refresh(); Shot(f, "m_more"); Clk(f, r.X + 100, r.Y + 15 - (float)Get(f, "ySc") + 38f); f.Refresh(); Ck("모두 보기", ((List<RectangleF>)Get(f, "rkR")).Count == 30); Set(f, "ySc", 0f); f.Refresh(); } Ctr(f, "chL", -1); f.Refresh(); Ctr(f, "chL", -1); f.Refresh(); Shot(f, "m_full2"); Whl(f, 200, 78, -480); f.Refresh();
+		Stopwatch sw = Stopwatch.StartNew(); for (int i = 0; i < 20; i++) f.Refresh(); W("30명 궁합 화면 한 번 " + (sw.ElapsedMilliseconds / 20.0).ToString("0.0") + "ms"); f.Close();
+		// 9) 망가진 파일
+		File.WriteAllText(Path.Combine(dd, "saju_people.txt"), "이상한 줄\n|||\n가|9|0|1990|1|1|-1|0|0|0|1|\n나나|2|0|3000|1|1|-1|0|0|0|1|\n~|2|1|99\n~|2|x|1\n끝사람|3|1|1980|2|30|25|0|0|0|1|\n정상|3|1|1980|2|30|5|0|0|1|1|ABCD\n"); f = NewFort(); W("망가진 파일 → " + Names(f)); Ck("망가진 파일", Names(f) == "나0,가4,정상3"); Ctr2(f, 8); f.Refresh(); f.Close();
+		if (File.Exists(LogPath)) { fails++; W("error.log " + File.ReadAllText(LogPath)); } else W("== error.log 없음"); W("== 확인 " + oks + "가지 통과 · 틀림 " + fails);
+	}
+	// 관계별 점수가 어떻게 퍼지는지 + 아무 두 사람이나 그려도 오류가 없는지
+	private static void Dist(string arg)
+	{
+		string dd = Program.DataDir; Directory.CreateDirectory(dd); File.WriteAllText(Path.Combine(dd, "saju2.txt"), "0|1990|5|14|7|20|0|0|1|ENFP"); Form f = NewFort(); System.Collections.IList ML = (System.Collections.IList)Get(f, "men"); Type mt = ML[0].GetType(); Random r = new Random(5); string[] mb = (string[])Fld(f.GetType(), "MB").GetValue(null); int N = arg.Contains("big") ? 6000 : 2500;
+		Func<object> rnd = delegate { object m = Activator.CreateInstance(mt, true); Set(m, "Name", new[] { "엄마", "김철수", "과장님", "Kim" }[r.Next(4)]); Set(m, "Kin", 1 + r.Next(4)); Set(m, "Y", 1945 + r.Next(65)); Set(m, "M", 1 + r.Next(12)); Set(m, "D", 1 + r.Next(28)); Set(m, "H", r.Next(25) - 1); Set(m, "Min", r.Next(60)); Set(m, "G", r.Next(2)); Set(m, "Cal", r.Next(2)); Set(m, "Reg", r.Next(13)); if (r.Next(2) == 0) Set(m, "Mb", mb[r.Next(16)]); Call(m, "Calc"); return m; };
+		for (int k = 1; k <= 4; k++)
+		{
+			double s = 0, q = 0; int[] h = new int[6]; int lo = 100, hi = 0; double[] ps = new double[6]; for (int i = 0; i < N; i++) { object R = Call(f, "MatchOf", rnd(), rnd(), k); int v = (int)Get(R, "Score"); s += v; q += v * v; h[(int)Get(R, "Lv")]++; lo = Math.Min(lo, v); hi = Math.Max(hi, v); int z = 0; foreach (string n in new[] { "S1", "S2", "S3", "S4", "S6" }) ps[z++] += (int)Get(R, n); }
+			double m0 = s / N; W("관계 " + k + " 평균 " + m0.ToString("0.0") + " 흩어짐 " + Math.Sqrt(q / N - m0 * m0).ToString("0.0") + " 범위 " + lo + "~" + hi + " 단계별 % " + string.Join(" / ", h.Select(x => (x * 100.0 / N).ToString("0.0")).ToArray()) + " · 항목 평균 " + string.Join(" ", ps.Take(5).Select(x => (x / N).ToString("0")).ToArray()));
+		}
+		Set(f, "tab", 8); int bad = 0; for (int i = 0; i < 160; i++) { object a = rnd(), b = rnd(); while (ML.Count > 1) ML.RemoveAt(1); ML.Add(a); ML.Add(b); Set(f, "mA", i % 3 == 0 ? ML[0] : a); Set(f, "mB", b); Set(f, "man", a); Set(f, "tab", 8); using (Bitmap bm = (Bitmap)Call(f, "RenderFull")) if (bm.Height < 2000) bad++; }
+		W("아무나 160쌍 그리기 끝 · 이상 " + bad); f.Close(); if (File.Exists(LogPath)) W("error.log " + File.ReadAllText(LogPath)); else W("== error.log 없음");
+	}
+	private static void Ctr2(Form f, int tab) { RectangleF r = ((RectangleF[])Get(f, "tabR"))[tab]; Clk(f, r.X + r.Width / 2f, r.Y + 38f + 14f); Ck("탭 " + tab, (int)Get(f, "tab") == tab); }
+	private static object Call0Fld(string type, string fld) { return typeof(MaryongGame).Assembly.GetType(type).GetField(fld, BF).GetValue(null); }
 	private static void Tarot(string arg)
 	{
 		Directory.CreateDirectory(Program.DataDir); Type t = typeof(MaryongGame).Assembly.GetType("TarotForm"); object f = Activator.CreateInstance(t, true); Form fm = (Form)f; fm.Show(); Application.DoEvents(); int[][] run = { new[] { 1, 1 }, new[] { 3, 2 }, new[] { 6, 0 }, new[] { 5, 3 }, new[] { 4, 0 }, new[] { 9, 1 }, new[] { 10, 4 }, new[] { 7, 0 }, new[] { 8, 0 } };

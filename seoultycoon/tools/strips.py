@@ -32,7 +32,7 @@ def entries(k):
 def compose(k, S, rects=None, frame=-1, pos=None):
     r, main, MY = info(k); rs = rects or r['rects']; H = S.size[1]; Hc = MY + main[3] + 16
     C = Image.new('RGBA', (max(96, S.size[0]) + 8, Hc), (0, 0, 0, 0))
-    C.alpha_composite(S.crop((64, H - 8, 96, H)), (32, MY + main[3] + 8)); C.alpha_composite(S.crop((0, H - 8, 64, H)), (16, MY + main[3]))
+    W = S.size[0]; C.alpha_composite(S.crop((W - 32, H - 8, W, H)), (32, MY + main[3] + 8)); C.alpha_composite(S.crop((W - 96, H - 8, W - 32, H)), (16, MY + main[3]))
     for (i, x, y) in r['frames'][frame]:
         q = rs[i]
         if q[2] <= 1: continue
@@ -90,7 +90,7 @@ def hd_sheet(k, F2, variants2, new, pos, s=2):
 def custom(k, F2, parts, rep, yx, s=2):
     """부지 밖까지 이어지는 넓은 건물(b59·b60·b61). F2: 조립 그림 좌표 그대로의 2배 그림(폭 자유), parts: {조각: (x, y, 폭, 높이)}(1배, 메인 0 은 표에 있는 자리 그대로),
     rep: (조각, 2배 그림, [자리…]) — 커서를 올렸을 때 여러 곳에 겹쳐 그리는 작은 조각. 안 쓰는 조각은 끈다. yx 를 고치고 (1배 시트, 2배 시트) 를 돌려준다.
-    시트 칸: 왼쪽 줄 = [빈 줄][폭 96 이하 조각들][메인][바닥 끝 8줄], 오른쪽 줄(x=97) = 왼쪽에 다 못 넣는 조각·반복 조각. 좌표는 모두 127 이하(부호 있는 1바이트)."""
+    시트 칸: 왼쪽 줄 = [빈 줄][폭 96 이하 조각들][메인][바닥 끝 8줄(시트 오른쪽 끝에 맞춤)], 오른쪽 줄(x=97) = 왼쪽에 다 못 넣는 조각·반복 조각. 좌표는 모두 127 이하(부호 있는 1바이트)."""
     r = TABLE[k]; rs = r['rects']; main = rs[0]; e0 = [e for e in r['frames'][-1] if e[0] == 0][0]; MX, MY, mh = e0[1], e0[2], main[3]; new = [(95, 0, 1, 1)] * len(rs); pos = {}; put = []; ly, ry = 1, 1
     room = 126 - mh - sum(q[3] for q in parts.values() if q[2] >= 96)
     for i, (x, y, w, h) in sorted(parts.items(), key=lambda t: -t[1][2]):
@@ -101,7 +101,7 @@ def custom(k, F2, parts, rep, yx, s=2):
     ly = max(ly, ry - mh); assert ly <= 127 and ry <= 127, (k, ly, ry); new[0] = (0, ly, 96, mh); H = ly + mh + 8; W = max(q[0] + q[2] for q in new); S2 = Image.new('RGBA', (W * s, H * s), (0, 0, 0, 0))
     put.append((F2.crop((MX * s, MY * s, (MX + 96) * s, (MY + mh) * s)), new[0]))
     for im, q in put: S2.paste(im, (q[0] * s, q[1] * s))
-    S2.paste(F2.crop(((MX + 16) * s, (MY + mh) * s, (MX + 80) * s, (MY + mh + 8) * s)), (0, (H - 8) * s)); S2.paste(F2.crop(((MX + 32) * s, (MY + mh + 8) * s, (MX + 64) * s, (MY + mh + 16) * s)), (64 * s, (H - 8) * s))
+    S2.paste(F2.crop(((MX + 16) * s, (MY + mh) * s, (MX + 80) * s, (MY + mh + 8) * s)), ((W - 96) * s, (H - 8) * s)); S2.paste(F2.crop(((MX + 32) * s, (MY + mh + 8) * s, (MX + 64) * s, (MY + mh + 16) * s)), ((W - 32) * s, (H - 8) * s))          # 바닥 끝은 시트의 오른쪽 끝에서 잰다
     import itertools; patch_yx(yx, k, new, pos); it = itertools.cycle(spots)
     for f, offs in zip(r['frames'], r['offs']):
         for e, o in zip(f, offs):

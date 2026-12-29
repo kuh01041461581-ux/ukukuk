@@ -12,8 +12,9 @@ out, mod = root + '/work/pak_mod', root + '/st2android/mod'; os.makedirs(out, ex
 import dotify as DT, harmony as HA, pixel_style as PS, pixup as PU, strips as ST, yx_table as YT          # strips 가 원본 그림(/tmp/pk)을 먼저 풀어 둔다
 import pixel_hd as PHD, pixel_hd2 as PH2, pixel_hd3 as PH3, pixel_hd4 as PH4, pixel_hd5 as PH5, pixel_hd6 as PH6
 LINES = (('make_iksan_quarry3d.py', 'make_iksan_palace.py', 'city_hd.py', 'inside_hd.py'),                                                    # 도시 배경(뒤 도구가 앞 도구의 조각을 쓴다)
-         ('sign_hd.py', 'make_iksan_minimap.py', 'make_iksan_logo.py', 'make_iksan_misc.py', 'make_iksan_secnames.py', 'horse_race.py', 'make_maryong.py', 'sprites_hd.py'),
-         ('make_iksan_faces.py', 'gpt_import.py', 'mayor_sheet.py', 'portrait_sheet.py', 'bust_apply.py'))
+         ('sign_hd.py', 'make_iksan_minimap.py', 'make_iksan_logo.py', 'make_iksan_misc.py', 'make_iksan_secnames.py', 'horse_race.py', 'make_maryong.py', 'sprites_hd.py', 'scene_sheet.py', 'news_studio.py', 'walk_hd.py'),
+         ('make_iksan_faces.py', 'gpt_import.py', 'mayor_sheet.py', 'portrait_sheet.py', 'bust_apply.py', 'people_sheet.py'))
+LAST = (('people_sheet.py', 'tables'), ('scene_sheet.py', 'photo'))          # 여러 줄이 만든 파일을 이어서 고치는 것: 세 줄이 모두 끝난 뒤에
 def line(tools):
     for t in tools: subprocess.run([sys.executable, '-I', f'{here}/{t}'], check=True, stdout=subprocess.DEVNULL)
 def on_tile(F, yc, s=2):
@@ -36,6 +37,7 @@ def main():
     for f in glob.glob(out + '/*.png*'): os.remove(f)
     with ThreadPoolExecutor(3) as ex:
         jobs = [ex.submit(line, t) for t in LINES]; yx = bytearray(open(root + '/work/st2/yx.d', 'rb').read()); show = [(k, building(k, yx)) for k in sorted(ITEMS)]; [wide(k, yx) for k in WIDE]; open(mod + '/yx.d', 'wb').write(yx); [j.result() for j in jobs]
+    for t in LAST: subprocess.run([sys.executable, '-I', f'{here}/{t[0]}', *t[1:]], check=True, stdout=subprocess.DEVNULL)
     T, _ = YT.load(); n = 0
     for f in sorted(glob.glob('/tmp/pk/b*.d'), key=lambda f: int(os.path.basename(f)[1:-2])):
         k = int(os.path.basename(f)[1:-2]); p = f'{out}/b{k}.png'

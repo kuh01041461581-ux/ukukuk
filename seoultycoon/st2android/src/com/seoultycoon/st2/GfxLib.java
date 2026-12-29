@@ -25,7 +25,8 @@ final class GfxLib {
             int bx = (short) (((d[i + 4] & 0xff) << 8) | (d[i + 5] & 0xff)), by = (short) (((d[i + 6] & 0xff) << 8) | (d[i + 7] & 0xff)); int[] wh3 = new int[2];
             int[] p3 = H.pf.decodePng(java.util.Arrays.copyOfRange(d, i + 8, d.length), wh3); if (p3 != null) { s.big = p3; s.bigW = wh3[0]; s.bigH = wh3[1]; s.bigX = bx; s.bigY = by; } break; }
         if (s.big != null && d.length > 13 && d[d.length - 5] == 'M' && d[d.length - 4] == 'A' && d[d.length - 3] == 'Y' && d[d.length - 2] == 'R') s.mayor = d[d.length - 1] - '0';
-        if (s.big != null && ((s.w == 24 && s.h == 26) || (s.w == 53 && s.h == 49))) for (int i = 8; i + 13 <= d.length; i++) if (d[i] == 'B' && d[i + 1] == 'I' && d[i + 2] == 'G' && d[i + 3] == 'K' && d[i + 4] >= 1 && d[i + 4] <= 2) {      // 성형 얼굴·폭탄머리: 시장별 그림
+        s.scene = (s.w == 98 && s.h == 43) || (s.w == 56 && s.h == 45) || (s.w == 98 && s.h == 49);                                    // 사건 장면·결말 그림·차 마시는 순간(ex8): 시장이 나오는 그림
+        if (s.big != null && (s.scene || (s.w == 24 && s.h == 26) || (s.w == 53 && s.h == 49))) for (int i = 8; i + 13 <= d.length; i++) if (d[i] == 'B' && d[i + 1] == 'I' && d[i + 2] == 'G' && d[i + 3] == 'K' && d[i + 4] >= 1 && d[i + 4] <= 2) {      // 성형 얼굴·폭탄머리: 시장별 그림
             java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(d); int k = d[i + 4], bx = bb.getShort(i + 5), by = bb.getShort(i + 7), n = bb.getInt(i + 9); if (n <= 0 || i + 13 + n > d.length) continue; int[] wh4 = new int[2];
             int[] p4 = H.pf.decodePng(java.util.Arrays.copyOfRange(d, i + 13, i + 13 + n), wh4); if (p4 == null) continue;
             if (s.bigs == null) { s.bigs = new int[][]{s.big, s.big, s.big}; int[] z = {s.bigW, s.bigH, s.bigX, s.bigY}; s.bigAt = new int[][]{z, z, z}; }
@@ -34,6 +35,12 @@ final class GfxLib {
         return s;
     }
     static Surf digitSheet;
+    /** 지금 하는 게임의 시장 번호(0·2 남자, 1 여자). 게임의 정적 칸 af.u(시장 정보) → 필드 B(바이트 배열)의 첫 칸. 게임을 시작하기 전이면 0 */
+    static int mayorNow(Host H) {
+        try {
+            int o = H.vm.r32(Host.BASE + 0xac560); if (o == 0) return 0; int a = H.vm.r32(H.vm.r32(o) + 0x70); if (a == 0) return 0;
+            int m = H.vm.u8(H.vm.r32(a) + 8); return m <= 2 ? m : 0;
+        } catch (IllegalStateException e) { return 0; } }
     static void install(final Host H) {
         H.regS("org/kwis/msp/lcdui/Display", "()Lorg/kwis/msp/lcdui/Display;+getDefaultDisplay", (t, a) -> H.single("org/kwis/msp/lcdui/Display"));
         H.reg("org/kwis/msp/lcdui/Display", "(Lorg/kwis/msp/lcdui/Card;)V+pushCard", (t, a) -> { H.currentCard = (int) a[0]; return 0; });
@@ -93,7 +100,7 @@ final class GfxLib {
             if (LOGALL && src.w >= 16 && src.w <= 140 && x > 40 && x < 200 && y > 100 && y < 200) H.pf.log("ALL " + src.w + "x" + src.h + " at " + x + "," + y + " p0=" + Integer.toHexString(src.px[src.px.length / 2]) + " p1=" + Integer.toHexString(src.px[src.px.length / 3]));
             if (src.skip) return 0;
             if (src.mayor >= 0) Surf.curMayor = src.mayor;
-            if (src.bigs != null) { int k = Surf.curMayor; src.big = src.bigs[k]; src.bigW = src.bigAt[k][0]; src.bigH = src.bigAt[k][1]; src.bigX = src.bigAt[k][2]; src.bigY = src.bigAt[k][3]; }
+            if (src.bigs != null) { int k = src.scene ? mayorNow(H) : Surf.curMayor; src.big = src.bigs[k]; src.bigW = src.bigAt[k][0]; src.bigH = src.bigAt[k][1]; src.bigX = src.bigAt[k][2]; src.bigY = src.bigAt[k][3]; }
             if (src.big != null) { dst.drawBig(src, x, y); return 0; }
             if (LOGFACE && ((src.w == 24 && src.h == 26) || (src.w >= 32 && src.w <= 34 && src.h >= 13 && src.h <= 15) || (src.w == 53 && src.h == 49) || (src.h >= 19 && src.h <= 23 && src.w >= 56 && src.w <= 70))) H.pf.log("FACE " + src.w + "x" + src.h + " at " + x + "," + y + " h=" + java.util.Arrays.hashCode(src.px));
             if (DILOG && ((src.w == 37 && src.h == 31) || (src.w == 77 && src.h == 11))) H.pf.log("L" + src.w + " at " + x + "," + y + " clip=" + dst.cx + "," + dst.cy + "," + dst.cw + "," + dst.ch);

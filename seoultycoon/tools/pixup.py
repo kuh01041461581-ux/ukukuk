@@ -95,7 +95,7 @@ def up(im, gl=.22, cr=.4, sig=26., k=1.3, tex=.32, lim=150, blend=.5):
 def sheet(im, rects, f=up):
     """건물 시트: 게임이 조각으로 잘라 쓰므로 조각마다 따로 키운다(경계 너머 화소가 섞이지 않게). rects = yx.d 의 조각 칸"""
     im = im.convert('RGBA'); H = im.height; out = Image.new('RGBA', (im.width * 2, H * 2), (0, 0, 0, 0)); done = set()
-    for q in sorted(set(map(tuple, rects)) | {(0, H - 8, 64, 8), (64, H - 8, 32, 8)}, key=lambda r: -r[2] * r[3]):
+    for q in sorted(set(map(tuple, rects)) | {(im.width - 96, H - 8, 64, 8), (im.width - 32, H - 8, 32, 8)}, key=lambda r: -r[2] * r[3]):
         x, y, w, h = q
         if w < 2 or h < 2: continue
         c = im.crop((x, y, min(im.width, x + w), min(H, y + h))); out.paste(c.resize((c.width * 2, c.height * 2), 0) if min(c.size) < 3 else f(c), (x * 2, y * 2))

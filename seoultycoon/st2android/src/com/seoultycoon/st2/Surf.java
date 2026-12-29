@@ -8,6 +8,7 @@ public final class Surf {
     public static final int K = 2;
     public int[] hp; public boolean smooth;     // smooth: 불러온 그림(건물·지형·인물 등)은 HD 층을 Scale2x 로 계단 모서리를 다듬어 만든다(화면 버퍼는 제외)
     public int mayor = -1; public int[][] bigs, bigAt;                          // 얼굴 바탕(fd)의 시장 번호 / 성형 얼굴(ff9~17)의 시장별 그림과 {w,h,x,y}
+    public boolean scene;                                                             // 시장이 나오는 장면 그림(시장 번호를 게임에서 읽어 고른다)
     static int curMayor = 0;
     public int[] big; public int bigW, bigH, bigX, bigY; public boolean skip;     // 시장 통머리(표정 조각 자리에 머리까지 한 장으로 그림) / 조립용 바탕·머리 조각은 그리지 않음
     public int[][] hps;     // 동작 단계가 여러 장인 그림(승마장 등): 시간에 따라 단계를 돌려 가며 보여 준다(게임 로직과 무관한 장식 애니메이션)

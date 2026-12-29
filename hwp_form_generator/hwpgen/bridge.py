@@ -11,27 +11,55 @@
 (한컴 자동화용 FilePathCheckerModule DLL 을 레지스트리에 등록해 두면 창이 뜨지 않는다 — README 참고)
 """
 import os
+import re
 import sys
 
 IS_WIN = sys.platform == "win32"
+
+
+# 한글이 대화 상자를 띄우고 있는 등 지금은 명령을 받지 못한다는 COM 오류(연결이 끊긴 것은 아니다)
+_BUSY = {-2147418111, -2147417846}                        # RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER
 
 
 class BridgeError(Exception):
     pass
 
 
+def security_modules():
+    """이 PC 에 등록된 한글 자동화 보안 승인 모듈 이름들 — 있으면 파일을 넣을 때 뜨는 승인 창이 뜨지 않는다"""
+    names = []
+    try:
+        import winreg
+    except ImportError:
+        return names
+    for path in (r"Software\HNC\HwpAutomation\Modules", r"Software\Hnc\HwpUserAction\Modules"):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as k:
+                names += [winreg.EnumValue(k, i)[0] for i in range(winreg.QueryInfoKey(k)[1])]
+        except OSError:
+            pass
+    return names or ["FilePathCheckerModule", "FilePathCheckerModuleExample"]
+
+
 class HwpBridge:
     def __init__(self):
         self.hwp = None
+        self.busy = False                                 # 연결돼 있지만 지금은 명령을 받지 못하는 상태
+        self._conn = 0                                    # 몇 번째 연결인지(한글을 껐다 켜면 문서 번호가 다시 처음부터 매겨진다)
+        self._insert_true = False                         # 이 한글이 InsertFile 성공을 참값으로 알려 주는지
 
     @property
     def connected(self):
+        self.busy = False
         if self.hwp is None:
             return False
         try:
             _ = self.hwp.Version
             return True
-        except Exception:
+        except Exception as e:                             # noqa: BLE001
+            if getattr(e, "hresult", None) in _BUSY:
+                self.busy = True
+                return True
             self.hwp = None
             return False
 
@@ -61,9 +89,9 @@ class HwpBridge:
                 hwp = wc.Dispatch("HWPFrame.HwpObject")
             except Exception as e:
                 raise BridgeError("한글을 연결하지 못했어요: %s" % e)
-        for name in ("FilePathCheckerModule", "FilePathCheckerModuleExample"):
+        for name in security_modules():
             try:
-                if hwp.RegisterModule("FilePathCheckerModuleExample", name):
+                if hwp.RegisterModule("FilePathCheckDLL", name):
                     break
             except Exception:
                 pass
@@ -72,6 +100,8 @@ class HwpBridge:
         except Exception:
             pass
         self.hwp = hwp
+        self._conn += 1
+        self._insert_true = False
         return True
 
     @property
@@ -85,14 +115,21 @@ class HwpBridge:
     def _need(self):
         if not self.connected:
             raise BridgeError("한글에 연결되어 있지 않아요")
+        if self.busy:
+            raise BridgeError("한글이 지금은 명령을 받지 못해요. 한글에 열려 있는 대화 상자를 닫고 다시 눌러 주세요")
         return self.hwp
 
     def insert_file(self, path, keep_section=False):
         """열린 문서의 커서 위치에 파일을 끼워 넣는다. 글자·문단 모양·스타일을 원본 그대로 유지(InsertFile 동작).
-        keep_section=True 면 파일의 쪽 설정(용지·여백)도 가져온다(빈 문서에 첫 양식을 넣을 때). 한 번만 넣는다(성공을 거짓값으로 알려 주는 경우가 있어 재시도하지 않음)."""
+        keep_section=True 면 파일의 쪽 설정(용지·여백)도 가져온다(빈 문서에 첫 양식을 넣을 때).
+        성공을 거짓값으로 알려 주는 한글이 있어, 거짓값이면 문서 끝 위치가 달라졌는지 보고 이미 들어갔으면 다시 넣지 않는다."""
         hwp = self._need()
         path = os.path.abspath(path)
         err = None
+        before = None if self._insert_true else self._end_pos()
+
+        def already_in():
+            return before is not None and self._end_pos() not in (None, before)
         try:
             ps = hwp.HParameterSet.HInsertFile
             hwp.HAction.GetDefault("InsertFile", ps.HSet)
@@ -102,9 +139,12 @@ class HwpBridge:
             ps.KeepParashape = 1
             ps.KeepStyle = 1
             if hwp.HAction.Execute("InsertFile", ps.HSet):
+                self._insert_true = True
                 return True
         except Exception as e:                             # noqa: BLE001
             err = e
+        if already_in():
+            return True
         try:                                               # 참고 프로그램이 쓰는 방식: 동작 만들기 → 항목 하나(FileName)만 지정
             act = hwp.CreateAction("InsertFile")
             st = act.CreateSet()
@@ -114,12 +154,25 @@ class HwpBridge:
                 return True
         except Exception as e:                             # noqa: BLE001
             err = e
+        if already_in():
+            return True
         try:                                               # 위가 안 될 때만 한 번: 옛 방식 Insert (오류 없으면 성공으로 본다)
             hwp.Insert(path, "HWPX", "")
             return True
         except Exception as e:                             # noqa: BLE001
             err = e
         raise BridgeError("한글에 끼워 넣지 못했어요%s" % (" (%s)" % err if err else ""))
+
+    def _end_pos(self):
+        """문서 맨 끝 위치(커서는 제자리로 돌려놓는다). 알 수 없으면 None"""
+        try:
+            p0 = self.hwp.GetPos()
+            self.hwp.HAction.Run("MoveDocEnd")
+            end = tuple(self.hwp.GetPos())
+            self.hwp.SetPos(*p0)
+            return end
+        except Exception:                                  # noqa: BLE001
+            return None
 
     def move_doc_end(self):
         """커서를 문서 맨 끝으로 — 조각을 차례로 넣을 때 순서가 뒤집히지 않게 매번 끝에 붙인다"""
@@ -143,57 +196,79 @@ class HwpBridge:
         except Exception:                                  # noqa: BLE001
             return False
 
+    def _text_file(self, option):
+        """문서 전체(option="") 또는 선택한 부분("saveblock")의 글자. "TEXT" 로 읽으면 ◦ ▸ ❶ 같은 기호가 사라지므로 "UNICODE" 로도 읽어 보고,
+        글자·숫자가 빠짐없이 같은 차례로 들어 있을 때만(= 제대로 읽혔을 때) 그쪽을 쓴다."""
+        hwp = self._need()
+        plain = hwp.GetTextFile("TEXT", option) or ""
+        if not plain.strip():
+            return plain
+        try:
+            uni = (hwp.GetTextFile("UNICODE", option) or "").lstrip("\ufeff")
+            it = iter(uni)
+            if all(c in it for c in re.sub(r"[^0-9A-Za-z가-힣]", "", plain)):
+                return uni
+        except Exception:                                  # noqa: BLE001
+            pass
+        return plain
+
     def get_selection_text(self):
         """지금 선택(블록)한 글자. 선택이 없으면 빈 글"""
-        hwp = self._need()
+        self._need()
         try:
-            t = hwp.GetTextFile("TEXT", "saveblock")
+            t = self._text_file("saveblock")
             if t:
                 return t
         except Exception:                                  # noqa: BLE001
             pass
-        return self._scan_selection()
-
-    def _scan_selection(self):
-        """선택한 글을 한글의 '훑기'(InitScan/GetText)로 읽는다 — 참고 프로그램이 쓰는 방식. 상태 0·1 이면 끝, 2 이어짐, 3 문단 끝"""
-        hwp = self._need()
-        parts = []
-        try:
-            hwp.InitScan(1, 255)
-            for _ in range(5000):
-                r = hwp.GetText()
-                st, tx = (r[0], r[1]) if isinstance(r, (tuple, list)) and len(r) >= 2 else (0, "")
-                if tx:
-                    parts.append(tx + ("\r\n" if st == 3 else ""))
-                if st in (0, 1):
-                    break
+        try:                                               # 한글의 '훑기'(선택 부분만) — 참고 프로그램이 쓰는 방식
+            return "".join(t + ("\r\n" if st == 3 and t and not t.endswith("\n") else "") for st, t in self._scan(1, 255))
         except Exception:                                  # noqa: BLE001
             return ""
+
+    def _scan(self, *how):
+        """한글의 '훑기'(InitScan → GetText 되풀이) → [(상태, 글)]. 상태 0·1 은 끝(1 은 마지막 글이 함께 올 수 있다), 101·102 는 읽지 못함"""
+        hwp = self._need()
+        out, blank = [], 0
+        try:
+            hwp.InitScan(*how)
+            while blank < 20000:                           # 끝 상태가 오지 않아도 멈춘다
+                r = hwp.GetText()
+                st, t = (r[0], r[1] or "") if isinstance(r, (tuple, list)) and len(r) >= 2 else (0, "")
+                blank = 0 if t else blank + 1
+                if t:
+                    out.append((st, t))
+                if st in (0, 1) or st > 100:
+                    return out
+            return out
         finally:
             try:
                 hwp.ReleaseScan()
             except Exception:                              # noqa: BLE001
                 pass
-        return "".join(parts)
 
     def get_all_text(self):
-        """문서 전체 글자(줄바꿈 유지)"""
-        hwp = self._need()
+        """문서 전체 글자(줄바꿈 유지, 표 칸 안의 글 포함)"""
+        self._need()
         try:
-            return hwp.GetTextFile("TEXT", "") or ""
+            return self._text_file("")
         except Exception:                                  # noqa: BLE001
             return self.get_text()
 
     def clear_target(self, whole):
-        """바꿔 넣기 전에 지우기: whole=True 면 문서 전체, 아니면 지금 선택한 부분"""
+        """바꿔 넣기 전에 지우기: whole=True 면 문서 전체, 아니면 지금 선택한 부분. 지운 뒤 정말 비었는지 보고 아니면 False"""
         hwp = self._need()
         try:
             if whole:
+                hwp.HAction.Run("MoveDocBegin")            # 커서가 표 칸 안이면 '모두 선택'이 그 칸만 잡는다 → 본문으로 나와서
                 hwp.HAction.Run("SelectAll")
             hwp.HAction.Run("Delete")
-            return True
         except Exception:                                  # noqa: BLE001
             return False
+        try:
+            return self.is_empty_doc() if whole else not self.get_selection_text().strip()
+        except Exception:                                  # noqa: BLE001
+            return True                                    # 확인할 방법이 없으면 지운 것으로 본다
 
     def replace_selection(self, text):
         """지금 선택한 글을 text 로 바꾼다(줄바꿈은 문단 나눔으로). 선택한 부분이 없으면 오류"""
@@ -467,8 +542,7 @@ class HwpBridge:
     def scratch_build(self, recipe_, images, page, out_path):
         """새 문서를 열어 레시피를 명령으로 만들고 out_path(hwpx)로 저장한 뒤 그 문서를 닫는다 — 지금 열어 둔 문서는 건드리지 않는다"""
         from .recipe import Player
-        hwp = self._need()
-        hwp.HAction.Run("FileNew")
+        before = self._new_doc()
         try:
             if page:
                 self.apply_page_setup(page)
@@ -476,14 +550,7 @@ class HwpBridge:
             if not self.save_hwpx(out_path):
                 raise BridgeError("검증용 파일을 저장하지 못했어요")
         finally:
-            try:
-                hwp.Clear(1)                               # 저장 여부를 묻지 않고 비운 뒤 닫는다
-            except Exception:                              # noqa: BLE001
-                pass
-            try:
-                hwp.HAction.Run("FileClose")
-            except Exception:                              # noqa: BLE001
-                pass
+            self._leave_new_doc(before)
 
     def insert_table(self, rows, cols):
         """커서 위치에 rows × cols 표 만들기(한글 표 만들기 명령)"""
@@ -533,9 +600,40 @@ class HwpBridge:
     def doc_key(self):
         """지금 열려 있는 문서를 가리키는 값(문서가 바뀌었는지 알아보는 용). 알 수 없으면 None"""
         try:
-            return str(self._need().XHwpDocuments.Active_XHwpDocument.DocumentID)
+            return "%d:%s" % (self._conn, self._need().XHwpDocuments.Active_XHwpDocument.DocumentID)
         except Exception:                                  # noqa: BLE001
             return None
+
+    def _new_doc(self):
+        """빈 문서를 새 탭에 열고 그 문서로 옮겨 간다 → 원래 문서의 번호.
+        옮겨 간 것이 확실하지 않으면 오류를 낸다 — 이어서 하는 열기·저장·닫기가 쓰고 있던 문서에 일어나면 안 된다."""
+        hwp = self._need()
+        try:
+            docs = hwp.XHwpDocuments
+            n, before, doc = docs.Count, docs.Active_XHwpDocument.DocumentID, None
+            try:
+                doc = docs.Add(1)                          # 0: 새 창, 1: 새 탭
+            except Exception:                              # noqa: BLE001
+                hwp.HAction.Run("FileNew")
+            if docs.Count > n and doc is not None and docs.Active_XHwpDocument.DocumentID == before:
+                doc.SetActive_XHwpDocument()
+            if docs.Count > n and docs.Active_XHwpDocument.DocumentID != before:
+                return before
+        except Exception as e:                             # noqa: BLE001
+            raise BridgeError("한글에서 새 문서를 열지 못했어요: %s" % e)
+        raise BridgeError("한글에서 새 문서를 열지 못했어요")
+
+    def _leave_new_doc(self, before):
+        """_new_doc 으로 연 문서를 저장하지 않고 닫고 원래 문서로 돌아간다. 지금 문서가 원래 문서면 아무것도 닫지 않는다"""
+        docs = self._need().XHwpDocuments
+        try:
+            doc = docs.Active_XHwpDocument
+            if doc.DocumentID != before:
+                doc.Close(False)                           # False: 바뀐 내용을 버리고 닫는다
+            if docs.Active_XHwpDocument.DocumentID != before:
+                docs.FindItem(before).SetActive_XHwpDocument()
+        except Exception:                                  # noqa: BLE001
+            pass
 
     def at_page_top(self):
         """커서가 어떤 쪽의 맨 위에 있는지. '쪽 처음으로'(MovePageBegin)를 해 보고 위치가 그대로면 맨 위다(바로 원래 자리로 되돌린다).
@@ -572,11 +670,27 @@ class HwpBridge:
             pass
 
     def is_empty_doc(self):
-        """지금 문서가 비어 있는지(새 문서) — 그럴 때만 샘플의 용지·여백을 적용한다"""
+        """지금 문서가 비어 있는지(새 문서) — 그럴 때만 샘플의 용지·여백을 적용한다. 글이 없어도 표·그림이 있으면 빈 문서가 아니다
+        ('시장님 보고'처럼 글이 모두 표 안에 있는 양식이 있다)"""
         try:
-            return not self.get_text().strip()
+            if self.get_text().strip():
+                return False
         except Exception:                                  # noqa: BLE001
             return False
+        try:
+            c = self.hwp.HeadCtrl
+            for _ in range(500):
+                if not c:
+                    break
+                if str(c.CtrlID).strip() not in self._SETTING_CTRLS:
+                    return False
+                c = c.Next
+        except Exception:                                  # noqa: BLE001
+            pass
+        return True
+
+    # 내용이 아니라 설정인 컨트롤: 구역·단 정의(모든 문서에 있다), 쪽 번호 위치·감추기·새 번호, 머리말·꼬리말, 책갈피
+    _SETTING_CTRLS = {"secd", "cold", "pgnp", "pghd", "pgct", "nwno", "head", "foot", "bokm"}
 
     def at_doc_end(self):
         """커서 뒤에 글자가 하나도 없는지(= 사실상 문서 끝). 한글은 끼워 넣은 뒤 커서 바로 뒤에 빈 문단이 남아 있어서
@@ -642,13 +756,17 @@ class HwpBridge:
         """커서 위치에 글자(기호) 넣기. 지금 글자 모양을 그대로 따른다."""
         hwp = self._need()
         try:
+            p0 = hwp.GetPos()
+        except Exception:                                  # noqa: BLE001
+            p0 = None
+        try:
             act = hwp.CreateAction("InsertText")
             ps = act.CreateSet()
             act.GetDefault(ps)
             ps.SetItem("Text", text)
-            if act.Execute(ps):
+            if act.Execute(ps) or p0 is not None and tuple(hwp.GetPos()) != tuple(p0):      # 거짓값이어도 커서가 움직였으면 들어간 것
                 return True
-        except Exception:
+        except Exception:                                  # noqa: BLE001
             pass
         try:
             hwp.HAction.GetDefault("InsertText", hwp.HParameterSet.HInsertText.HSet)
@@ -662,98 +780,85 @@ class HwpBridge:
         """글자 겹치기(네모·원 안의 글자). 참고 프로그램과 같은 방식: 글자를 먼저 입력해 그 글자를 블록으로 잡고
         ComposeChars(CircleType=모양, CheckCompose=0)를 실행한다. 이 방식이 안 되면 예전 방식들을 차례로 시도한다."""
         hwp = self._need()
-        errs = []
+        errs, undo, done = [], "", False
         try:                                               # 1) 입력 → 방금 쓴 글자 블록 → 겹치기 (참고 프로그램 방식)
             self.insert_text(text)
+            undo = "Undo"
             for _ in range(len(text)):
                 hwp.HAction.Run("MoveSelLeft")
+            undo = "Delete"
             act = hwp.CreateAction("ComposeChars")
             st = act.CreateSet()
             act.GetDefault(st)
             st.SetItem("CircleType", shape_no)
             st.SetItem("CheckCompose", 0)
-            if act.Execute(st) is not False:
-                try:
-                    hwp.HAction.Run("MoveRight")           # 블록을 풀고 겹친 글자 뒤로
-                except Exception:                          # noqa: BLE001
-                    pass
+            done = act.Execute(st) is not False
+            if done:
+                hwp.HAction.Run("MoveRight")               # 블록을 풀고 겹친 글자 뒤로
                 return True
             errs.append("ComposeChars 가 거절했어요")
-            try:                                           # 되지 않았다면 입력해 둔 글자를 지운다
-                hwp.HAction.Run("Delete")
-            except Exception:                              # noqa: BLE001
-                pass
+        except Exception as e:                             # noqa: BLE001
+            if done:
+                return True                                # 겹치기는 됐고 커서만 못 옮겼다
+            errs.append(str(e))
+        try:                                               # 겹치려고 써 넣은 글자를 지운다(블록이면 지우기, 아니면 입력 취소) — 다음 방법이 글자를 또 넣는다
+            if undo:
+                hwp.HAction.Run(undo)
+        except Exception:                                  # noqa: BLE001
+            pass
+        try:                                               # 2) 예전 방식: 글자·크기를 직접 지정
+            ps = hwp.HParameterSet.HChCompose
+            hwp.HAction.GetDefault("ComposeChars", ps.HSet)
+            ps.Chars = text
+            ps.CharSize = char_size
+            ps.CircleType = shape_no
+            if hwp.HAction.Execute("ComposeChars", ps.HSet) is not False:
+                return True
+            errs.append("ComposeChars(글자 지정)도 거절했어요")
         except Exception as e:                             # noqa: BLE001
             errs.append(str(e))
-            try:
-                hwp.HAction.Run("Cancel")
-            except Exception:                              # noqa: BLE001
-                pass
-        for use_hset in (True, False):                     # 2) 예전 방식: 글자·크기를 직접 지정
-            try:
-                if use_hset:
-                    ps = hwp.HParameterSet.HChCompose
-                    hwp.HAction.GetDefault("ComposeChars", ps.HSet)
-                    ps.Chars = text
-                    ps.CharSize = char_size
-                    ps.CircleType = shape_no
-                    return bool(hwp.HAction.Execute("ComposeChars", ps.HSet))
-                act = hwp.CreateAction("ComposeChars")
-                st = act.CreateSet()
-                act.GetDefault(st)
-                st.SetItem("Chars", text)
-                st.SetItem("CharSize", char_size)
-                st.SetItem("CircleType", shape_no)
-                return bool(act.Execute(st))
-            except Exception as e:                         # noqa: BLE001
-                errs.append(str(e))
         raise BridgeError("글자 겹치기 명령을 쓰지 못했어요: %s" % "; ".join(errs))
 
     def convert_to_hwpx(self, src, dst):
-        """옛 형식(.hwp)을 한글이 직접 열어 .hwpx 로 저장한다(서식이 가장 정확). 열었던 문서는 닫는다."""
+        """옛 형식(.hwp)을 한글이 직접 열어 .hwpx 로 저장한다(서식이 가장 정확). 새 탭에서 열고, 끝나면 그 탭만 닫는다"""
         hwp = self._need()
         src, dst = os.path.abspath(src), os.path.abspath(dst)
+        before = self._new_doc()
         try:
             if not hwp.Open(src, "HWP", "forceopen:true"):
                 raise BridgeError("한글에서 파일을 열지 못했어요")
-            ok = hwp.SaveAs(dst, "HWPX", "")
-            try:
-                hwp.XHwpDocuments.Active_XHwpDocument.Close(False)
-            except Exception:                              # noqa: BLE001
-                pass
-            if not ok or not os.path.exists(dst):
+            if not hwp.SaveAs(dst, "HWPX", "") or not os.path.exists(dst):
                 raise BridgeError("hwpx 로 저장하지 못했어요")
             return dst
         except BridgeError:
             raise
         except Exception as e:                             # noqa: BLE001
             raise BridgeError("한글로 변환하지 못했어요: %s" % e)
+        finally:
+            self._leave_new_doc(before)
 
     def open_file(self, path):
+        """파일을 새 탭에 연다(쓰고 있던 문서 자리에 열지 않는다)"""
         hwp = self._need()
         path = os.path.abspath(path)
         last = None
+        before = self._new_doc()
         for fmt in ("HWPX", ""):
             try:
                 if hwp.Open(path, fmt, "forceopen:true"):
                     return True
-            except Exception as e:
+            except Exception as e:                         # noqa: BLE001
                 last = e
+        self._leave_new_doc(before)
         raise BridgeError("한글에서 열지 못했어요%s" % (" (%s)" % last if last else ""))
 
     def get_text(self):
-        hwp = self._need()
+        """본문만 훑은 글자(표 칸·글상자 안의 글은 빠진다)"""
         try:
-            hwp.InitScan(0x0000, 0x0077, 0, 0, 0, 0)
-            out = []
-            while True:
-                state, text = hwp.GetText()
-                if state in (0, 1):
-                    break
-                out.append(text)
-            hwp.ReleaseScan()
-            return "".join(out)
-        except Exception as e:
+            return "".join(t for _st, t in self._scan(0x0000, 0x0077, 0, 0, 0, 0))
+        except BridgeError:
+            raise
+        except Exception as e:                             # noqa: BLE001
             raise BridgeError("한글 문서 글자를 읽지 못했어요: %s" % e)
 
 

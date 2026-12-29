@@ -25,12 +25,33 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python -m pytest -q tests --ignore=tests/test_gui.py
+      - name: 화면 시험 (윈도우)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m pytest -q -o faulthandler_timeout=60 tests/test_gui.py
+      - name: 버전 표시
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import datetime, os
+          t = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
+          v = "%d. %d. %d. %02d:%02d (%s)" % (t.year, t.month, t.day, t.hour, t.minute, os.environ["GITHUB_SHA"][:7])
+          open("assets/version.txt", "w", encoding="utf-8").write(v)
+          print(v.encode("ascii", "replace").decode())
+          EOF
       - name: 양식 공통 파일 정리(용량)
         env:
           PYTHONIOENCODING: utf-8
         run: python tools/dedupe_forms.py
       - name: Build exe
         run: python -m PyInstaller -F -w --icon assets/app.ico --name HwpFormGenerator --add-data "forms;forms" --add-data "assets;assets" --hidden-import lxml.etree --hidden-import win32com.client --hidden-import pythoncom --hidden-import pystray._win32 --exclude-module unittest --exclude-module sqlite3 --exclude-module setuptools --exclude-module pkg_resources --exclude-module distutils --exclude-module lib2to3 app.py
+      - name: 만든 exe 점검 (모든 양식·화면이 열리는지)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/HwpFormGenerator.exe -ArgumentList "check","--out","check.json" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host "exe did not finish"; exit 1 }
+          Get-Content check.json -Encoding utf8
+          if ($p.ExitCode -ne 0) { Write-Host "exit code $($p.ExitCode)"; exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: HwpFormGenerator

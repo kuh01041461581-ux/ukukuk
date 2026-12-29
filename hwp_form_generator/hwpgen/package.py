@@ -204,7 +204,6 @@ class Package:
     def fix_sec_count(self):
         """머리(header.xml)의 구역 수(secCnt)를 실제 구역 파일 수에 맞춘다 — 2구역 샘플에서 한 구역만 떼어 만든 양식이
         secCnt=2 로 남으면 한글이 '파일이 손상되었습니다'라고 한다"""
-        n = len([k for k in list(self.files) + list(self._xml) if re.fullmatch(r"Contents/section\d+\.xml", k)])
         n = len({k for k in list(self.files) + list(self._xml) if re.fullmatch(r"Contents/section\d+\.xml", k)})
         if "Contents/header.xml" in self._xml:
             self._xml["Contents/header.xml"].set("secCnt", str(max(1, n)))
@@ -214,7 +213,24 @@ class Package:
             head = re.sub(rb'(secCnt=")\d+(")', rb"\g<1>%d\g<2>" % max(1, n), head, count=1)
             self.files["Contents/header.xml"] = head + tail
 
+    def tidy_bodies(self):
+        """본문을 쓰기 전 마지막 손질: 글 속의 날것 탭·줄바꿈을 요소로 바꾸고, 표·그림의 겹친 번호를 새로 매긴다."""
+        for n, root in self._xml.items():
+            if not re.fullmatch(r"Contents/section\d+\.xml", n):
+                continue
+            for t in list(root.iter(HP + "t")):
+                if any(re.search(r"[\t\r\n]", x or "") for x in [t.text] + [c.tail for c in t]):
+                    _refill(t, _pieces(t))
+            seen, gen = set(), None
+            for e in root.iter():
+                if isinstance(e.tag, str) and local(e) in _ID_TAGS and e.get("id"):
+                    if e.get("id") in seen:
+                        gen = gen or IdGen(root)
+                        e.set("id", gen.next())
+                    seen.add(e.get("id"))
+
     def to_bytes(self):
+        self.tidy_bodies()
         self.fix_secpr_refs()
         self.prune_header()
         self.fix_sec_count()
@@ -248,18 +264,80 @@ class Package:
 
 
 # ---------------------------------------------------------------- 문단/글자 도우미
+_T_CHILD = {"tab": "\t", "lineBreak": "\n", "fwSpace": "\u3000", "nbSpace": "\u00a0", "hyphen": "-"}
+
+
+def t_text(t):
+    """글 조각 <hp:t> 의 글 전체. 탭·줄바꿈·묶음빈칸은 자식 요소라, 그 뒤의 글은 t.text 가 아니라 자식의 tail 에 들어 있다."""
+    out = [t.text or ""]
+    for c in t:
+        if isinstance(c.tag, str):
+            out.append(_T_CHILD.get(local(c), ""))
+        out.append(c.tail or "")
+    return "".join(out)
+
+
+def _refill(t, parts):
+    """<hp:t> 를 글과 요소의 목록으로 다시 채운다. 글 속의 날것 탭·줄바꿈은 한글이 쓰는 요소로 바꾼다."""
+    for c in list(t):
+        t.remove(c)
+    t.text = ""
+    last = None
+
+    def add(txt):
+        if last is None:
+            t.text += txt
+        else:
+            last.tail = (last.tail or "") + txt
+    for x in parts:
+        if not isinstance(x, str):
+            x.tail = None
+            t.append(x)
+            last = x
+            continue
+        for seg in re.split(r"(\t|\r\n|\r|\n)", x):
+            if seg == "\t":
+                last = etree.SubElement(t, HP + "tab", width="4000", leader="0", type="1")
+            elif seg in ("\r\n", "\r", "\n"):
+                last = etree.SubElement(t, HP + "lineBreak")
+            elif seg:
+                add(seg)
+
+
+def _pieces(t):
+    """<hp:t> 의 내용을 [글, 요소, 글, 요소, 글 …] 로"""
+    out = [t.text or ""]
+    for c in t:
+        out += [c, c.tail or ""]
+    return out
+
+
+def set_t(t, text):
+    """<hp:t> 의 글을 통째로 바꾼다 — 탭·묶음빈칸 같은 자식과 그 뒤에 붙은 글까지 없앤다."""
+    _refill(t, [text or ""])
+
+
+def edit_t(t, fn):
+    """<hp:t> 안의 글 조각마다 fn(글)→글 을 적용한다. 샘플의 탭(너비·점선)은 그대로 두고, 새로 들어온 탭·줄바꿈만 요소로 바꾼다."""
+    old = _pieces(t)
+    new = [fn(x) if isinstance(x, str) else x for x in old]
+    if new != old:
+        _refill(t, new)
+
+
 def ptext(el):
     """문단(또는 칸) 안의 글자 전부 (표 안 글자 포함)."""
-    return "".join(t.text or "" for t in el.iter(HP + "t"))
+    return "".join(t_text(t) for t in el.iter(HP + "t"))
 
 
 def own_text(p):
     """문단 자기 글자만 (안에 든 표·글상자 글자는 빼고)."""
-    out = []
-    for run in p.findall(HP + "run"):
-        for t in run.findall(HP + "t"):
-            out.append(t.text or "")
-    return "".join(out)
+    return "".join(t_text(t) for run in p.findall(HP + "run") for t in run.findall(HP + "t"))
+
+
+def run_text(run):
+    """글 묶음(run) 하나의 글"""
+    return "".join(t_text(t) for t in run.findall(HP + "t"))
 
 
 def direct_runs(p):
@@ -284,19 +362,15 @@ def set_run_text(run, text):
     if not ts:
         t = etree.SubElement(run, HP + "t")
         ts = [t]
-    ts[0].text = text
+    set_t(ts[0], text)
     for extra in ts[1:]:
         run.remove(extra)
-    # t 안에 낀 부호(탭 등) 제거
-    for c in list(ts[0]):
-        ts[0].remove(c)
 
 
 def make_run(charpr, text):
     run = etree.Element(HP + "run")
     run.set("charPrIDRef", str(charpr))
-    t = etree.SubElement(run, HP + "t")
-    t.text = text
+    set_t(etree.SubElement(run, HP + "t"), text)
     return run
 
 
@@ -374,20 +448,24 @@ def serialize_fragment(el):
     return s
 
 
-def derive_charpr(pkg, cid, bold=None, shade_none=False):
-    """글자 모양 cid 를 바탕으로 굵게 켜기/끄기(·바탕색 제거)만 다른 새 글자 모양을 header.xml 에 더하고 번호를 돌려준다."""
+def derive_charpr(pkg, cid, bold=None, shade_none=False, max_height=None):
+    """글자 모양 cid 를 바탕으로 굵게 켜기/끄기(·바탕색 제거·크기 줄이기)만 다른 새 글자 모양을 header.xml 에 더하고 번호를 돌려준다."""
     hdr = pkg.header()
     props = next(hdr.iter(HH + "charProperties"))
     items = props.findall(HH + "charPr")
     src = next(c for c in items if c.get("id") == cid)
     has_bold = src.find(HH + "bold") is not None
     need_shade = shade_none and src.get("shadeColor") not in (None, "none")
-    if (bold is None or bold == has_bold) and not need_shade:
+    need_small = max_height is not None and int(src.get("height", "1000")) > max_height
+    if (bold is None or bold == has_bold) and not need_shade and not need_small:
         return cid
-    for c in items:                                   # 이미 같은 파생이 있으면 재사용
-        if c.get("_src") == cid and (c.find(HH + "bold") is not None) == (has_bold if bold is None else bold):
-            return c.get("id")
+    made = pkg.__dict__.setdefault("_derived", {})     # 이미 만든 같은 파생이 있으면 재사용
+    key = (cid, bold, shade_none, max_height)
+    if key in made:
+        return made[key]
     new = clone(src)
+    if need_small:
+        new.set("height", str(max_height))
     nid = str(max(int(c.get("id")) for c in items) + 1)
     new.set("id", nid)
     if shade_none:
@@ -396,10 +474,7 @@ def derive_charpr(pkg, cid, bold=None, shade_none=False):
     if bold is False and b is not None:
         new.remove(b)
     if bold is True and b is None:
-        new.insert(0, etree.Element(HH + "bold"))
-        # bold 는 fontRef/ratio/spacing/relSz/offset 뒤, underline 앞이 원칙이지만 한글은 자식 순서를 관대하게 읽는다
-        new.remove(new[0])
-        ul = new.find(HH + "underline")
+        ul = new.find(HH + "underline")                # bold 자리는 underline 바로 앞
         el = etree.Element(HH + "bold")
         if ul is not None:
             ul.addprevious(el)
@@ -407,6 +482,56 @@ def derive_charpr(pkg, cid, bold=None, shade_none=False):
             new.append(el)
     props.append(new)
     props.set("itemCnt", str(len(props.findall(HH + "charPr"))))
+    made[key] = nid
+    return nid
+
+
+def solid_border(pkg):
+    """네 변이 가는 실선이고 바탕색이 없는 테두리 번호. 없으면 header.xml 에 더한다."""
+    sides = ("leftBorder", "rightBorder", "topBorder", "bottomBorder")
+    group = next(pkg.header().iter(HH + "borderFills"))
+    items = group.findall(HH + "borderFill")
+    for b in items:
+        es = [b.find(HH + k) for k in sides]
+        if all(e is not None and e.get("type") == "SOLID" and e.get("width") in ("0.1 mm", "0.12 mm") for e in es) and not list(b.iter(HC + "fillBrush")):
+            return b.get("id")
+    new = clone(items[0])
+    for e in list(new):
+        if local(e) == "fillBrush":
+            new.remove(e)
+    for k in sides:
+        e = new.find(HH + k)
+        if e is not None:
+            e.set("type", "SOLID")
+            e.set("width", "0.12 mm")
+            e.set("color", "#000000")
+    nid = str(max(int(b.get("id")) for b in items) + 1)
+    new.set("id", nid)
+    group.append(new)
+    group.set("itemCnt", str(len(items) + 1))
+    return nid
+
+
+def center_parapr(pkg):
+    """가운데 맞춤이고 여백·들여쓰기·문단 간격이 없는 문단 모양 번호. 없으면 header.xml 에 더한다."""
+    group = next(pkg.header().iter(HH + "paraProperties"))
+    items = group.findall(HH + "paraPr")
+
+    def margins(pp):
+        return [e for m in pp.iter(HH + "margin") for e in m]
+    for pp in items:
+        al, hd = pp.find(HH + "align"), pp.find(HH + "heading")
+        if al is not None and al.get("horizontal") == "CENTER" and not any(int(e.get("value", "0")) for e in margins(pp)) and (hd is None or hd.get("type") in (None, "NONE")):
+            return pp.get("id")
+    new = clone(next((pp for pp in items if pp.find(HH + "heading") is None or pp.find(HH + "heading").get("type") in (None, "NONE")), items[0]))
+    if new.find(HH + "align") is not None:
+        new.find(HH + "align").set("horizontal", "CENTER")
+    for e in margins(new):
+        e.set("value", "0")
+    nid = str(max(int(pp.get("id")) for pp in items) + 1)
+    new.set("id", nid)
+    group.append(new)
+    group.set("itemCnt", str(len(items) + 1))
     return nid
 
 
@@ -426,7 +551,7 @@ def page_setup_of(pkg):
 
 
 def _has_content(p):
-    if any((t.text or "").strip() for t in p.iter(HP + "t")):
+    if ptext(p).strip():
         return True
     return any(local(e) in ("tbl", "pic", "container", "ole", "equation", "video", "chart") for e in p.iter())
 
@@ -500,7 +625,7 @@ _OBJ_TAGS = ("tbl", "pic", "rect", "ellipse", "container", "line", "polygon", "c
 
 def _is_blank_para(p):
     """글자도 표·그림·도형도 없는 빈 문단(구역 설정·단 설정 같은 숨은 설정은 있어도 빈 것으로 본다)"""
-    if "".join(t.text or "" for t in p.iter(HP + "t")).strip():
+    if ptext(p).strip():
         return False
     return not any(True for _ in (e for t in _OBJ_TAGS for e in p.iter(HP + t)))
 
@@ -605,7 +730,7 @@ def with_tail_blank(pkg):
     if not ps:
         return pkg
     last = ps[-1]
-    if "".join(t.text or "" for t in last.iter(HP + "t")).strip() == "" and not list(last.iter(HP + "tbl")):
+    if not ptext(last).strip() and not list(last.iter(HP + "tbl")):
         return pkg
     if list(last.iter(HP + "tbl")):          # 표로 끝나는 양식(표지·카드 등)은 쪽을 꽉 채우는 일이 많아, 빈 줄이 새 쪽으로 넘어가 빈 쪽이 되므로 붙이지 않는다
         return pkg

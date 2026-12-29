@@ -10,6 +10,7 @@ import re
 import os
 import shutil
 import sys
+import tempfile
 
 from . import report, weekly
 
@@ -27,10 +28,23 @@ def app_dir():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def version():
+    """이 프로그램이 만들어진 때와 커밋: '2026. 12. 29. 14:05 (a1b2c3d)'. 빌드할 때 assets/version.txt 로 넣는다 / 없으면 '개발용'"""
+    try:
+        with open(os.path.join(app_dir(), "assets", "version.txt"), encoding="utf-8") as f:
+            return " ".join(f.read().split()) or "개발용"
+    except OSError:
+        return "개발용"
+
+
 def user_dir():
     base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
     d = os.path.join(base, "HwpFormGenerator")
-    os.makedirs(d, exist_ok=True)
+    try:
+        os.makedirs(d, exist_ok=True)
+    except OSError:                                       # 쓸 수 없는 폴더면 임시 폴더라도 써서 프로그램은 열리게
+        d = os.path.join(tempfile.gettempdir(), "HwpFormGenerator_data")
+        os.makedirs(d, exist_ok=True)
     return d
 
 
@@ -41,17 +55,45 @@ def form_roots(extra=None):
     return roots
 
 
+_broken = {}
+
+
+def broken_forms():
+    """마지막으로 목록을 읽을 때 건너뛴 양식 {폴더: 까닭}"""
+    return dict(_broken)
+
+
+def _read_meta(folder):
+    """양식 폴더의 form.json → 내용. 쓸 수 없는 양식이면 ValueError"""
+    with open(os.path.join(folder, "form.json"), encoding="utf-8") as f:
+        meta = json.load(f)
+    if not isinstance(meta, dict):
+        raise ValueError("form.json 의 꼴이 달라요")
+    for k in ("id", "name", "kind"):
+        if not isinstance(meta.get(k), str) or not meta[k]:
+            raise ValueError("form.json 에 %s 가 없어요" % k)
+    if meta["kind"] not in KINDS:
+        raise ValueError("모르는 종류의 양식이에요: %s" % meta["kind"])
+    if not os.path.isfile(os.path.join(folder, "template.hwpx")):
+        raise ValueError("양식의 틀(template.hwpx)이 없어요")
+    return meta
+
+
 def list_forms(roots=None):
-    """[(id, 폴더, form.json 내용)] — 사용자 폴더가 기본 양식을 덮어쓴다."""
+    """[(id, 폴더, form.json 내용)] — 사용자 폴더가 기본 양식을 덮어쓴다. 깨진 양식은 건너뛴다(broken_forms 로 알 수 있다)."""
     found = {}
+    _broken.clear()
     for root in (roots or form_roots()):
         if not os.path.isdir(root):
             continue
         for name in sorted(os.listdir(root)):
             fj = os.path.join(root, name, "form.json")
             if os.path.isfile(fj):
-                with open(fj, encoding="utf-8") as f:
-                    meta = json.load(f)
+                try:
+                    meta = _read_meta(os.path.join(root, name))
+                except (OSError, ValueError) as e:            # 양식 하나가 깨졌다고 전체가 안 열리면 안 된다
+                    _broken[os.path.join(root, name)] = str(e)
+                    continue
                 if meta.get("audience") == "문화교육국 보고":              # 옛 이름으로 저장된 사용자 양식도 같은 묶음에
                     meta["audience"] = "문화유산과 보고"
                 found[meta["id"]] = (meta["id"], os.path.join(root, name), meta)

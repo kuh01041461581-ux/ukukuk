@@ -109,7 +109,7 @@ def para_height(p, st, width):
             pos, sz = e.find(HP + "pos"), e.find(HP + "sz")
             if sz is not None and (pos is None or pos.get("treatAsChar") == "1"):
                 objs.append(int(sz.get("height", "0")))
-    own = "".join(t.text or "" for r in runs for t in r.findall(HP + "t"))
+    own = P.own_text(p)
     avail = max(4000, width - ps.get("left", 0) - ps.get("right", 0))
     cw = h * 0.55
     lines = max(1, math.ceil(len(own) * cw / avail)) if own else 1

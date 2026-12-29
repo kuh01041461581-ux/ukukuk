@@ -2,14 +2,13 @@
 """양식 추가 마법사의 계산 부분(화면과 분리): 샘플 hwpx 를 '쪽 단위 덩어리'로 나누고, 바뀌는 칸 이름을 추천한다."""
 import re
 
-from .package import HP
-from .report import own_text
+from .package import HP, ptext
 
 _BIG_TABLE = 52000
 
 
 def _ptext(p):
-    return "".join(t.text or "" for t in p.iter(HP + "t")).strip()
+    return ptext(p).strip()
 
 
 def segments(pkg):

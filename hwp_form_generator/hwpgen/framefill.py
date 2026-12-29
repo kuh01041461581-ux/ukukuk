@@ -61,17 +61,19 @@ def parse_source(text):
     return labels, sections
 
 
-def _own(p):
-    return "".join(t.text or "" for r in p.findall(HP + "run") for t in r.findall(HP + "t"))
+_own = P.own_text
 
 
 def _append(p, text):
     runs = [r for r in p.findall(HP + "run") if r.findall(HP + "t")]
     cp = runs[-1].get("charPrIDRef") if runs else (p.find(HP + "run").get("charPrIDRef") if p.find(HP + "run") is not None else "0")
-    P.set_par_runs(p, [(r.get("charPrIDRef"), "".join(t.text or "" for t in r.findall(HP + "t"))) for r in runs] + [(cp, text)])
+    P.set_par_runs(p, [(r.get("charPrIDRef"), P.run_text(r)) for r in runs] + [(cp, text)])
 
 
 _LABEL_LINE = re.compile(r"^(\s*[%s]?\s*)\(?([가-힣][가-힣\s/·]{0,12}?)\)?\s*[:：]?\s*$" % re.escape(_BUL))
+
+
+_BLANK_ITEM = re.compile(r"(\s*[%s]?)\s*[:：]?\s*" % re.escape(_BUL))      # 내용이 아직 없는 글머리 줄
 
 
 def fill_frame(pkg, text):
@@ -108,22 +110,24 @@ def fill_frame(pkg, text):
                 n += 1
                 continue
             items = [x for x in sections.get(key, []) if not re.match(r"^\(?[가-힣][가-힣\s/·]{0,12}?\)?\s*[:：]", x)] if key not in used_sec else []
-            nxt = paras[i + 1] if i + 1 < len(paras) else None
-            if items and nxt is not None and re.fullmatch(r"\s*[%s]?\s*" % re.escape(_BUL), _own(nxt) or ""):
+            below = []                                        # 제목 아래의 빈 줄들
+            for q in paras[i + 1:]:
+                if not _BLANK_ITEM.fullmatch(_own(q)):
+                    break
+                below.append(q)
+            slots = [q for q in below if _own(q).strip()] or below[:1]      # 빈 글머리 줄('◦', '◦<탭> : '), 없으면 첫 빈 줄
+            if items and slots:
                 used_sec.add(key)
-                base = nxt
-                _append(base, (" " if _own(base).strip() else "") + items[0])
-                last = base
-                for extra in items[1:]:
-                    q = copy.deepcopy(base)
-                    P.set_par_runs(q, [])
-                    q2 = copy.deepcopy(nxt)
-                    last.addnext(q)
-                    runs = [r for r in base.findall(HP + "run") if r.findall(HP + "t")]
-                    cp = runs[0].get("charPrIDRef") if runs else "0"
-                    lead = re.match(r"^\s*[%s]?\s*" % re.escape(_BUL), _own(q2)).group(0)
-                    P.set_par_runs(q, [(cp, lead + extra)])
-                    last = q
+                lead = _BLANK_ITEM.match(_own(slots[0])).group(1)          # 글머리('◦')는 첫 줄의 것을 모든 줄에
+                for k, item in enumerate(items):
+                    if k >= len(slots):                       # 빈 줄보다 내용이 많으면 마지막 줄을 본떠 줄을 더한다
+                        q = copy.deepcopy(slots[-1])
+                        slots[-1].addnext(q)
+                        slots.append(q)
+                    q = slots[k]
+                    runs = [r for r in q.findall(HP + "run") if r.findall(HP + "t")]
+                    cp = runs[0].get("charPrIDRef") if runs else (q.find(HP + "run").get("charPrIDRef") if q.find(HP + "run") is not None else "0")
+                    P.set_par_runs(q, [(cp, lead + (" " if lead.strip() else "") + item)])
                 n += 1
             continue
         m = _LABEL_LINE.match(own)                            # '◦ 사업기간 :' / 'ㅇ (사업내용)' — 값이 빈 항목 칸

@@ -738,7 +738,7 @@ class BlockToolTests(unittest.TestCase):
         from hwpgen import blocktools as BT
         self.assertEqual(BT.comma_add("304441020원 12"), "304,441,020원 12")
         self.assertEqual(BT.comma_del("1,234,567"), "1234567")
-        self.assertEqual(BT.money_korean("304,441,020원"), "삼억사백사십사만천이십원")
+        self.assertEqual(BT.money_korean("304,441,020원"), "삼억사백사십사만일천이십원")
         self.assertEqual(BT.date_fmt("2026-11-20 및"), "2026. 11. 20.(금) 및")
         self.assertEqual(BT.join_lines("가\n나\n\n다"), "가 나\n\n다")
         self.assertEqual(BT.number_lines("◦ 가\n- 나", "①"), "① 가\n② 나")
@@ -762,7 +762,6 @@ class ScheduleRangeTests(unittest.TestCase):
     def test_period_goes_start_day_and_end_in_note(self):
         """기간(수거기간·점검기간 …)은 시작 날짜·시각을 일정으로, 끝나는 날은 비고에. 이름 모를 항목도 날짜가 나오면 일시로, MEMO 이후는 읽지 않음"""
         from hwpgen import weekly
-        weekly._YEAR[0] = 2026
         txt = ("1 폐기물 수거 (문화유산과 홍길동 5708)\n◦ 수거기간 : 2026. 11. 7~8.(토~일) 09:00 / 중앙동\n"
                "2 장비 점검 (문화관광과 김철수 1234)\n◦ 점검기간: 2026. 11. 14.(토) 13:00 ~ 11. 16.(월) / 박물관\n"
                "3 전시\n◦ 개최 : 2026. 11. 20.(금) 10:00\nM E M O\n4 메모\n◦ 일시 : 2026. 11. 21.\n")

@@ -1,0 +1,487 @@
+# -*- coding: utf-8 -*-
+"""글 읽기(날짜·시각·기간·담당 부서·개요)가 사람이 쓰는 여러 꼴을 제대로 읽는지."""
+import datetime
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from hwpgen import registry, textfmt as T, weekly as W  # noqa: E402
+from hwpgen.package import HP, ptext  # noqa: E402
+
+ROOTS = [os.path.join(ROOT, "forms")]
+MON = datetime.date(2026, 12, 28)                       # 해가 바뀌는 주의 월요일(2026. 12. 28. ~ 2027. 1. 3.)
+
+
+def when(value, base=2026):
+    it = {"title": "t", "lines": []}
+    W._fill_when(it, value, base)
+    return it
+
+
+class DateInputTests(unittest.TestCase):
+    def test_many_ways_to_write_a_date(self):
+        d = datetime.date(2026, 11, 9)
+        for s in ("2026-11-09", "2026.11.9", "2026. 11. 9.", "2026. 11. 9.(월)", "2026. 11. 9. (월)", "2026. 11. 9 (월요일)", "2026/11/9",
+                  "26. 11. 9.", "'26. 11. 9.", "’26. 11. 9.(월)", "2026년 11월 9일", "2026년 11월 9일(월)", "20261109", "261109",
+                  "11. 9.", "11.9", "11/9", "11월 9일", "11월 9일(월)", " 11. 9.(월) "):
+            self.assertEqual(T.parse_date(s, datetime.date(2026, 11, 1)), d, s)
+        for s in ("", "bad", "2026-13-45", "11. 31.", "2026. 11. 9. 10:00", "13", "2026"):
+            with self.assertRaises(ValueError, msg=s):
+                T.parse_date(s, datetime.date(2026, 11, 1))
+
+    def test_date_without_year_takes_nearest_year(self):
+        self.assertEqual(T.parse_date("1. 5.", datetime.date(2026, 12, 29)), datetime.date(2027, 1, 5))
+        self.assertEqual(T.parse_date("12. 30.", datetime.date(2027, 1, 3)), datetime.date(2026, 12, 30))
+        self.assertEqual(T.parse_date("6. 1.", datetime.date(2026, 11, 1)), datetime.date(2026, 6, 1))
+        self.assertEqual(T.parse_date("2. 29.", datetime.date(2027, 12, 1)), datetime.date(2028, 2, 29))
+
+    def test_cover_period_has_year_when_it_changes(self):
+        self.assertEqual(T.fmt_range_short(datetime.date(2026, 11, 9), datetime.date(2026, 11, 15)), "26. 11. 9. ~ 11. 15.")
+        self.assertEqual(T.fmt_range_short(MON, datetime.date(2027, 1, 3)), "26. 12. 28. ~ 27. 1. 3.")
+
+
+class TimeInputTests(unittest.TestCase):
+    def test_times(self):
+        for s, want in (("10:00", ("10:00", "")), ("9:30", ("09:30", "")), ("14시 30분", ("14:30", "")), ("14시", ("14:00", "")),
+                        ("오후 2시", ("14:00", "")), ("오후 2시 30분", ("14:30", "")), ("오후 2시 반", ("14:30", "")), ("오전 10시 ~ 12시", ("10:00", "12:00")),
+                        ("오후 2시~4시", ("14:00", "16:00")), ("오전 11시 ~ 오후 1시", ("11:00", "13:00")), ("오전 11시~1시", ("11:00", "13:00")),
+                        ("낮 12시", ("12:00", "")), ("저녁 7시", ("19:00", "")), ("14:00~16:00", ("14:00", "16:00")), ("14:00 - 16:00", ("14:00", "16:00")),
+                        ("오후 2:00 ~ 4:00", ("14:00", "16:00")), ("10시부터 12시까지", ("10:00", "12:00")), ("14 : 00", ("14:00", "")),
+                        ("", ("", "")), ("미정", ("", "")), ("14시간", ("", "")), ("3:1", ("", "")), ("1:100", ("", "")), ("25:00", ("", ""))):
+            self.assertEqual(T.read_times(s), want, s)
+
+    def test_when_line_reads_korean_times(self):
+        for s, want in (("2026. 11. 14.(토) 14시 30분", ("14:30", None)), ("2026. 11. 14.(토) 오후 2시", ("14:00", None)),
+                        ("2026. 11. 14.(토) 오전 10시 ~ 12시", ("10:00", "12:00")), ("2026. 11. 14.(토) 14시", ("14:00", None)),
+                        ("2026년 11월 14일(토) 오후 2시 / 시청", ("14:00", None))):
+            it = when(s)
+            self.assertEqual((it.get("date"), it.get("time"), it.get("end_time")), ("2026-11-14",) + want, s)
+
+    def test_plan_and_schedule_are_sorted_by_real_time(self):
+        items = [{"title": "나중", "date": "2026-11-10", "time": "10:00"}, {"title": "먼저", "date": "2026-11-10", "time": "9:30"},
+                 {"title": "오후", "date": "2026-11-10", "time": "오후 2시"}, {"title": "시각 없음", "date": "2026-11-10"}]
+        f = registry.load_form("weekly_plan", ROOTS)
+        txt = ptext(f.render({"org": "국", "items": items}).section(0))
+        self.assertEqual(sorted(("먼저", "나중", "오후 ", "시각 없음"), key=txt.index), ["먼저", "나중", "오후 ", "시각 없음"])
+        self.assertIn("2026. 11. 10.(화) 09:30", txt)
+        self.assertIn("2026. 11. 10.(화) 14:00", txt)
+        self.assertEqual([(e["title"], e["time"]) for e in W.extract_events(items)],
+                         [("먼저", "09:30"), ("나중", "10:00"), ("오후", "14:00"), ("시각 없음", "")])
+
+
+class PeriodTests(unittest.TestCase):
+    def test_slash_dates_are_not_taken_for_place(self):
+        it = when("11/14(토)~11/16(월) 10:00")
+        self.assertEqual((it["date"], it.get("end_date"), it.get("time"), it.get("place_from_when")), ("2026-11-14", "2026-11-16", "10:00", None))
+        it = when("11/14(토) 10:00 / 예술의전당")
+        self.assertEqual((it["date"], it.get("end_date"), it.get("time"), it.get("place_from_when")), ("2026-11-14", None, "10:00", "예술의전당"))
+        it = when("11/14(토) ~ 11/16(월) / 예술의전당 1/2층")
+        self.assertEqual((it.get("end_date"), it.get("place_from_when")), ("2026-11-16", "예술의전당 1/2층"))
+
+    def test_two_digit_year_and_dot_forms(self):
+        it = when("26. 11. 9.(월) 10:00 ~ 12:00")
+        self.assertEqual((it["date"], it["time"], it["end_time"]), ("2026-11-09", "10:00", "12:00"))
+        it = when("11. 7. 10:00")
+        self.assertEqual((it["date"], it["time"], it.get("end_date")), ("2026-11-07", "10:00", None))
+        it = when("11. 7. ~ 8. 10:00")
+        self.assertEqual((it["date"], it["end_date"], it["time"]), ("2026-11-07", "2026-11-08", "10:00"))
+        it = when("11. 7.(토) ~ 8.(일)")
+        self.assertEqual(it["end_date"], "2026-11-08")
+
+    def test_plan_keeps_the_end_of_a_period(self):
+        """기간 일정은 주간업무계획에도 끝나는 날이 나와야 한다"""
+        it = when("2026. 11. 14.(토) ~ 11. 16.(월) 10:00 ~ 18:00")
+        self.assertEqual(W.when_text(it), "2026. 11. 14.(토) ~ 11. 16.(월) 10:00 ~ 18:00")
+        it = when("2026. 11. 14.(토) 10:00 ~ 11. 16.(월) 18:00")
+        self.assertEqual(W.when_text(it), "2026. 11. 14.(토) 10:00 ~ 11. 16.(월) 18:00")
+        it = when("12. 30.(수) ~ 1. 3.(일)", MON)
+        self.assertEqual((it["date"], it["end_date"]), ("2026-12-30", "2027-01-03"))
+        self.assertEqual(W.when_text(it), "2026. 12. 30.(수) ~ 2027. 1. 3.(일)")
+
+    def test_words_after_the_time_are_not_lost(self):
+        it = when("2026. 11. 14.(토) 10:00 예정")
+        self.assertEqual(dict(W.item_lines(it))["일시"], "2026. 11. 14.(토) 10:00 예정")
+        it = when("11. 14.(토), 11. 21.(토) 10:00")                     # 날짜가 여럿이면 적은 그대로
+        self.assertEqual(dict(W.item_lines(it))["일시"], "11. 14.(토), 11. 21.(토) 10:00")
+        self.assertEqual((it["date"], it["time"]), ("2026-11-14", "10:00"))
+
+    def test_invalid_dates_do_not_raise(self):
+        for v in ("2026. 13. 45. 10:00", "2. 30.(월)", "99. 99.", "추후 공지"):
+            it = when(v)
+            self.assertIsNone(it.get("date"), v)
+            self.assertIn(("일시", v), it["lines"])
+
+
+class YearBoundaryTests(unittest.TestCase):
+    TEXT = ("1 종무식 (문화유산과 홍길동 5708)\n◦ 일시 : 12. 31.(목) 17:00\n◦ 장소 : 시청\n"
+            "2 해맞이 행사 (문화유산과 김철수 5709)\n◦ 일시 : 1. 1.(금) 07:00\n◦ 장소 : 미륵산\n"
+            "3 기획전\n◦ 기간 : 12. 30. ~ 1. 3.\n")
+
+    def _check(self, its):
+        self.assertEqual([(i["title"], i["date"], i.get("end_date")) for i in its],
+                         [("종무식", "2026-12-31", None), ("해맞이 행사", "2027-01-01", None), ("기획전", "2026-12-30", "2027-01-03")])
+        ev = W.extract_events(its)
+        sun = MON + datetime.timedelta(days=6)
+        self.assertEqual(len([e for e in ev if MON <= W.safe_date(e["date"]) <= sun]), 3)
+
+    def test_january_events_in_the_last_week_of_december(self):
+        self._check(W.parse_plan_lines(self.TEXT.split("\n"), MON))
+        self._check(W.parse_rough_plan(self.TEXT, "", "", "", MON))
+
+    def test_year_does_not_leak_between_calls(self):
+        """앞서 읽은 다른 해가 다음 읽기에 남지 않는다"""
+        W.parse_plan_lines(["1 가 행사", "◦ 일시 : 11. 9."], 2023)
+        self._check(W.parse_rough_plan(self.TEXT, "", "", "", MON))
+        self.assertEqual(W.parse_rough_plan("1 가 행사\n◦ 일시 : 11. 9.\n◦ 장소 : 시청", "", "", "", 2026)[0]["date"], "2026-11-09")
+
+    def test_december_events_in_the_first_week_of_january(self):
+        its = W.parse_plan_lines(["1 전시", "◦ 기간 : 12. 30.(수) ~ 1. 5.(화)"], datetime.date(2027, 1, 4))
+        self.assertEqual((its[0]["date"], its[0]["end_date"]), ("2026-12-30", "2027-01-05"))
+
+
+class DeptInTitleTests(unittest.TestCase):
+    def test_only_departments_move_to_dept_column(self):
+        for tail, dept in (("문화유산과", "문화유산과"), ("문화유산과 홍길동 5708", "문화유산과"), ("관광팀", "관광팀"), ("보건소 김철수", "보건소"),
+                           ("농업기술센터", "농업기술센터"), ("상설팀", "상설팀"), ("여성가족과", "여성가족과"), ("환경과", "환경과"), ("교통과", "교통과"),
+                           ("여성과", "여성과"), ("안전과", "안전과"), ("민원봉사과", "민원봉사과"), ("홍보담당관", "홍보담당관"), ("감사위원회 이영희", "감사위원회"),
+                           ("문화유산과 문화재활용계 홍길동", "문화유산과"), ("문화유산과·관광과", "문화유산과·관광과"), ("상하수도사업단", "상하수도사업단"),
+                           ("왕도역사관 홍길동 5708", "왕도역사관"), ("예술의전당 홍길동", "예술의전당"), ("자치행정과 이 순신 1234", "자치행정과"),
+                           ("도시재생과 외 3개 부서", "도시재생과 외"), ("문화재과, 관광과", "문화재과·관광과")):
+            self.assertEqual(W._split_title_dept("백제 야행 (%s)" % tail), ("백제 야행", dept), tail)
+
+    def test_other_parentheses_stay_in_the_title(self):
+        for tail in ("1단계", "2차 보고회 결과", "중국", "명단", "4단계 3차분", "전국", "결과", "5개소", "12개소", "효과", "성과", "지붕 및 기단", "4개국",
+                     "추진단계", "실시설계", "참석명단", "특별회계", "기대효과", "모현동 주민센터", "실내체육관", "시청 대회의실", "12개팀", "대표단", "중고장터"):
+            title = "왕궁리 유적 정비 (%s)" % tail
+            self.assertEqual(W._split_title_dept(title), (title, ""), tail)
+            its = W.parse_plan_lines(["\U000f02ce " + title, "◦ 일시 : 2026. 11. 9."], 2026)
+            self.assertEqual((its[0]["title"], its[0]["dept"]), (title, ""), tail)
+
+    def test_header_line_keeps_who(self):
+        its = W.parse_plan_lines(["\U000f02ce 패밀리마켓(중고장터) 시즌5 (문화유산과 홍길동 5802)", "◦ 일시 : 2026. 11. 9."], 2026)
+        self.assertEqual([its[0][k] for k in ("title", "dept", "staff", "phone")], ["패밀리마켓(중고장터) 시즌5", "문화유산과", "홍길동", "5802"])
+
+
+class TitleNumberTests(unittest.TestCase):
+    def test_titles_that_start_with_a_number(self):
+        for t in ("3.1절 기념행사", "5.18 민주화운동 기념식", "8.15 광복절 경축식", "2026 익산 방문의 해 선포식", "100인 토론회"):
+            its = W.parse_rough_plan(t + "\n시민의 날 행사", "과", "", "", 2026)
+            self.assertEqual([i["title"] for i in its], [t, "시민의 날 행사"], t)
+        its = W.parse_rough_plan("3.1절 기념행사\n일시 2026. 3. 1. 10:00\n장소 시청", "과", "", "", 2026)
+        self.assertEqual([(i["title"], i["date"]) for i in its], [("3.1절 기념행사", "2026-03-01")])
+        its = W.parse_rough_plan("1. 시민 축제\n2) 음악회\n◦ 간담회", "과", "", "", 2026)
+        self.assertEqual([i["title"] for i in its], ["시민 축제", "음악회", "간담회"])
+
+
+class OneLineTests(unittest.TestCase):
+    def test_date_title_and_place_on_one_line(self):
+        its = W.parse_rough_plan("1월 1일(금) 07:00 해맞이 행사 / 미륵산\n신년 하례식 12. 30. 10:00 시청\n3/4분기 보고회\n10-20대 청년 간담회\n8.15 광복절 경축식", "과", "", "", MON)
+        self.assertEqual([(i["title"], i.get("date"), i.get("time"), i.get("place", "")) for i in its],
+                         [("해맞이 행사", "2027-01-01", "07:00", "미륵산"), ("신년 하례식", "2026-12-30", "10:00", "시청"), ("3/4분기 보고회", None, None, ""),
+                          ("10-20대 청년 간담회", None, None, ""), ("8.15 광복절 경축식", None, None, "")])
+
+    def test_title_then_date_and_place(self):
+        its = W.parse_rough_plan("해넘이\n12.31~1.1 / 웅포\n\n시간 여행 축제\n일시: 12/30 14시\n장소: 고도리", "과", "", "", MON)
+        self.assertEqual([(i["title"], i["date"], i.get("end_date"), i["place"]) for i in its],
+                         [("해넘이", "2026-12-31", "2027-01-01", "웅포"), ("시간 여행 축제", "2026-12-30", None, "고도리")])
+
+
+class AttendanceTests(unittest.TestCase):
+    def test_market_is_not_the_mayor(self):
+        for v, want in (("전통시장 상인회 30명", ("", "")), ("시장 상인", ("", "")), ("도시장식 관계자", ("", "")), ("북부시장 상인", ("", "")),
+                        ("중앙시장, 매일시장 상인", ("", "")), ("문화원 사무국장 등", ("", "")),
+                        ("시장님, 국장님", ("참석", "시장 참석")), ("부시장님 외", ("", "부시장 참석")), ("익산시장, 시의장", ("", "시장 참석")),
+                        ("시장, 부시장, 국장", ("참석", "시장, 부시장 참석")), ("시장 및 시민 100명", ("", "시장 참석")), ("문화교육국장", ("참석", ""))):
+            self.assertEqual(W._attendance({"lines": [("참석", v)]}), want, v)
+
+
+class OutlineTests(unittest.TestCase):
+    def test_clock_time_is_not_a_label(self):
+        for s in ("14:00 ~ 15:00 개회식", "14:00 개회식", "비율 3:1 로 배분", "(12:30) 점심", "(사)한국예총 익산지회 주최", "(재)익산문화관광재단", "(11. 4.) 현장 점검"):
+            self.assertEqual(T.parse_outline("◦ " + s), [("item1", s)], s)
+        self.assertEqual(T.parse_outline("▸ 14:00 개회식"), [("item2", "14:00 개회식")])
+        self.assertEqual(T.parse_outline("◦ 일시:14:00"), [("kv", "일시", "14:00")])
+        self.assertEqual(T.parse_outline("◦ (일시) 2026. 11. 9."), [("kv", "일시", "2026. 11. 9.")])
+
+    def test_empty_table_rows_and_cells_stay(self):
+        self.assertEqual(T.parse_outline("| 가 | 나 | 다 |\n| | | |\n| | | |"), [("table", [["가", "나", "다"], ["", "", ""], ["", "", ""]])])
+        self.assertEqual(T.parse_outline("||가|나|"), [("table", [["", "가", "나"]])])
+        self.assertEqual(T.parse_outline("| 가 | 나 |\n|---|:-:|\n| 1 | 2 |"), [("table", [["가", "나"], ["1", "2"]])])
+
+    def test_normalize_does_not_eat_dates(self):
+        n = T.normalize_outline
+        self.assertEqual(n("2026. 11. 4.(수) 13:00"), "◦ 2026. 11. 4.(수) 13:00")
+        self.assertEqual(n("11. 4.(수) 13:00 시청"), "◦ 11. 4.(수) 13:00 시청")
+        self.assertEqual(n("1. 사업개요\n2.추진계획\n3. 2026년 계획"), "□ 사업개요\n□ 추진계획\n□ 2026년 계획")
+        self.assertEqual(n("1.5배 증가\n10. 5% 증가"), "◦ 1.5배 증가\n□ 5% 증가")
+        self.assertEqual(n("가 나\n\t세부 글"), "◦ 가 나\n▸ 세부 글")
+
+
+class ImportFromDocumentTests(unittest.TestCase):
+    """계획과 주요일정 표가 한 문서에 있어도 표 칸 글('문화유산과', '(화)', '~ 11. 14.(토)')이 일정으로 섞이지 않는다"""
+    MON = datetime.date(2026, 11, 9)
+    TITLES = ["제석사 특별전 개막식", "가을 음악회", "문화재 점검"]
+
+    @classmethod
+    def setUpClass(cls):
+        items = [
+            {"title": "제석사 특별전 개막식", "dept": "문화유산과", "staff": "홍길동", "phone": "5708", "date": "2026-11-09", "time": "10:00",
+             "place": "국립익산박물관", "extra": "주최: 익산시"},
+            {"title": "가을 음악회", "dept": "문화관광산업과", "staff": "김하나", "phone": "5711", "date": "2026-11-11", "time": "19:00", "place": "예술의전당"},
+            {"title": "문화재 점검", "dept": "문화유산과", "staff": "홍길동", "phone": "5708", "date": "2026-11-12", "end_date": "2026-11-14", "place": "관내 일원"}]
+        cls.plan = lambda s, org="문화교육국": registry.load_form("weekly_plan", ROOTS).render({"org": org, "items": [dict(i) for i in items]})
+        cls.sched = lambda s, org="문화교육국": registry.load_form("weekly_schedule", ROOTS).render(
+            {"org": org, "start": "2026-11-09", "events": W.extract_events(items)})
+
+    def whole(self, *pkgs):
+        """한글이 돌려주는 전체 글(표 칸마다 한 줄) / 본문만 훑은 글"""
+        every, body = [], []
+        for pkg in pkgs:
+            sec = pkg.section(0)
+            in_tbl = {q for t in sec.iter(HP + "tbl") for q in t.iter(HP + "p")}
+            for p in sec.iter(HP + "p"):
+                t = W.own_text(p)
+                every.append(t)
+                if p not in in_tbl:
+                    body.append(t)
+        return "\r\n".join(body), "\r\n".join(every)
+
+    def check(self, items, titles=None):
+        self.assertEqual([i["title"] for i in items], titles or self.TITLES)
+        self.assertEqual([i.get("place") for i in items[:3]], ["국립익산박물관", "예술의전당", "관내 일원"])
+        for i in items:
+            for _k, v in i["lines"]:
+                self.assertNotIn("주요일정", v)
+
+    def test_file_with_schedule_table(self):
+        plan, sched = self.plan(), self.sched()
+        for p in list(sched.section(0).findall(HP + "p")):
+            plan.section(0).append(p)
+        lines = W.plan_text_lines(plan)
+        self.assertIn("문화교육국", lines)                                    # 표 안의 국 이름표는 남는다
+        self.assertNotIn("(화)", lines)
+        items, others = W.read_plan(lines, "문화교육국", self.MON)
+        self.assertEqual(others, [])
+        self.check(items)
+
+    def test_open_document_with_schedule_table(self):
+        body, whole = self.whole(self.plan(), self.sched())
+        self.assertNotIn("문화교육국\r\n", body)                              # 본문만 훑으면 국 이름표가 없다
+        self.check(W.read_plan(W.doc_lines(body, whole, "문화교육국"), "문화교육국", self.MON)[0])
+
+    def test_open_document_takes_our_bureau(self):
+        one = registry.load_form("weekly_plan", ROOTS)
+        other = one.render({"org": "복지국", "items": [{"title": "복지 행사", "dept": "복지정책과", "staff": "가나다", "phone": "1", "date": "2026-11-10"}]})
+        last = one.render({"org": "건설국", "items": [{"title": "도로 점검", "dept": "도로과", "staff": "라마바", "phone": "2", "date": "2026-11-10"}]})
+        body, whole = self.whole(other, self.sched("복지국"), self.plan(), self.sched(), last)
+        lines = W.doc_lines(body, whole, "문화교육국")
+        self.check(W.read_plan(lines, "문화교육국", self.MON)[0])
+        items, others = W.read_plan(lines, "녹색도시환경국", self.MON)
+        self.assertEqual((items, others), ([], ["복지국", "문화교육국", "건설국"]))
+        self.assertEqual(len(W.read_plan(lines, "녹색도시환경국", self.MON, every=True)[0]), 5)
+
+    def test_text_read_two_ways_may_differ_a_little(self):
+        """기호·빈칸이 다르게 읽혀도(전체 글에서는 ❶·◦ 가 '?' 로 바뀌기도 한다) 이름표 자리를 찾는다"""
+        body, whole = self.whole(self.plan("복지국"), self.plan())
+        whole = "".join("?" if ord(c) > 0xF0000 or c == "◦" else c for c in whole).replace("일    시", "일 시")
+        items = W.read_plan(W.doc_lines(body, whole, "문화교육국"), "문화교육국", self.MON)[0]
+        self.check(items)
+        self.assertEqual(items[0]["dept"], "문화유산과")
+
+    def test_only_one_reading_works(self):
+        body, whole = self.whole(self.plan(), self.sched())
+        self.assertEqual([i["title"] for i in W.read_plan(W.doc_lines(body, "", "문화교육국"), "문화교육국", self.MON)[0]], self.TITLES)
+        self.assertEqual([i["title"] for i in W.read_plan(W.doc_lines("", whole, "문화교육국"), "문화교육국", self.MON)[0]], self.TITLES)
+
+    def test_items_written_inside_a_table_box(self):
+        """항목을 표 상자 안에 쓴 문서: 본문에는 글이 없으니 전체 글로 읽는다"""
+        whole = "문화교육국\r\n1. 가을 음악회 (문화유산과 홍길동 5708)\r\n◦ 일시 : 2026. 11. 10.(화) 14:00\r\n◦ 장소 : 시청\r\n"
+        for body in ("", "\r\n\r\n", "작성 : 문화유산과\r\n"):
+            items = W.read_plan(W.doc_lines(body, whole, "문화교육국"), "문화교육국", self.MON)[0]
+            self.assertEqual([(i["title"], i["place"]) for i in items], [("가을 음악회", "시청")], body)
+
+    def test_document_titles_are_not_items(self):
+        keep = ["1. 가을 음악회 일정", "업무계획 보고회", "2026년 관광 마케팅 추진계획", "일시 : 2026. 11. 9.", "(11. 9. ~ 11. 15.)", "가을 여행 주간 일정 안내"]
+        drop = ["주간업무계획", "주 간 업 무 계 획", "문화교육국 주간 주요일정", "문화유산과 주간업무계획", "【2026. 11. 9.(월) ~ 11. 15.(일)】", "순 서", "ㅍ", "……"]
+        self.assertEqual(W.clean_plan_lines(keep + drop), keep)
+
+    def test_who_line_belongs_to_the_item(self):
+        """제목 아래에 따로 적은 '문화유산과 홍길동 5708' 은 내용이 아니라 담당 / 떨어져 있는 부서 이름은 그 아래 항목들의 부서"""
+        r = W.parse_rough_plan("가을 음악회\n문화유산과 홍길동 5708\n11. 10. 14:00\n시청", year=self.MON)
+        self.assertEqual([(i["title"], i["dept"], i["staff"], i["phone"], i["date"], i["place"], i["lines"]) for i in r],
+                         [("가을 음악회", "문화유산과", "홍길동", "5708", "2026-11-10", "시청", [])])
+        r = W.parse_rough_plan("문화유산과\n\n가을 음악회\n일시 11. 10. 14:00\n장소 시청\n\n문화재 점검\n일시 11. 12.\n\n관광과\n\n축제\n일시 11. 13.", year=self.MON)
+        self.assertEqual([(i["title"], i["dept"]) for i in r], [("가을 음악회", "문화유산과"), ("문화재 점검", "문화유산과"), ("축제", "관광과")])
+        r = W.parse_rough_plan("관광 캠페인\n일시 11. 10. 14:00\n관광과 협조\n장소 시청", year=self.MON)
+        self.assertEqual((r[0]["dept"], r[0]["place"]), ("", "시청"))
+        self.assertIn("관광과 협조", str(r[0]))
+
+
+class PressDraftTests(unittest.TestCase):
+    """보도자료 초안: 적은 사실이 빠지거나 바뀌지 않고, 조사가 맞아야 한다"""
+
+    def draft(self, text, **k):
+        from hwpgen import press
+        r = press.draft_full(text, **k)
+        return r, "\n".join(r["paras"])
+
+    def test_period_keeps_end(self):
+        r, t = self.draft("가을 문화제\n기간: 2026. 11. 20.(금) ~ 11. 22.(일)\n장소: 익산역 광장")
+        self.assertIn("익산시는 11월 20일(금)부터 22일(일)까지 익산역 광장에서 ‘가을 문화제’를 개최한다고 밝혔다.", t)
+        self.assertEqual(r["sub1"], "– 11월 20일(금)~22일(일) 익산역 광장 개최 –")
+        _, t = self.draft("겨울 전시\n기간: 2026. 12. 28. ~ 2027. 1. 3.\n장소: 미술관")
+        self.assertIn("12월 28일(월)부터 2027년 1월 3일(일)까지", t)
+        _, t = self.draft("전시\n기간: 2026. 11. 28. ~ 12. 2.\n장소: 미술관")
+        self.assertIn("11월 28일(토)부터 12월 2일(수)까지", t)
+
+    def test_times(self):
+        for when, want in (("2026. 11. 21.(토) 14:00 ~ 16:00", "11월 21일(토) 오후 2시부터 4시까지"),
+                           ("2026. 11. 21.(토) 10:30 ~ 16:00", "11월 21일(토) 오전 10시 30분부터 오후 4시까지"),
+                           ("2026. 11. 20. ~ 11. 22. 10:00 ~ 18:00", "11월 20일(금)부터 22일(일)까지 매일 오전 10시부터 오후 6시까지"),
+                           ("2026. 11. 14. 10:00 ~ 11. 16. 18:00", "11월 14일(토) 오전 10시부터 16일(월) 오후 6시까지"),
+                           ("2026-11-21 14:00", "11월 21일(토) 오후 2시"),
+                           ("2026. 11. 21.(토) 12:00", "11월 21일(토) 낮 12시"),
+                           ("매주 토요일 14:00", "매주 토요일 14:00"),
+                           ("11월 중", "11월 중")):
+            _, t = self.draft("가을 음악회\n일시: %s\n장소: 시청" % when)
+            self.assertIn("익산시는 %s 시청에서 ‘가을 음악회’를" % want, t, when)
+
+    def test_split_date_and_time_lines(self):
+        _, t = self.draft("가을 음악회\n일자: 2026. 11. 21.(토)\n시간: 14:00\n장소: 시청")
+        self.assertIn("11월 21일(토) 오후 2시 시청에서", t)
+        self.assertNotIn("14:00", t)
+
+    def test_labels(self):
+        r, t = self.draft("제목: 가을 음악회\n일시 및 장소: 2026. 11. 21.(토) 14:00 / 시청\n주최/주관: 익산시 / 문화재단")
+        self.assertEqual(r["title"], "가을 음악회")
+        self.assertIn("11월 21일(토) 오후 2시 시청에서", t)
+        self.assertIn("익산시가 주최하고 문화재단이 주관한다", t)
+        r, t = self.draft("가을 음악회\n일시 2026. 11. 21.(토) 14:00\n장소 익산예술의전당\n문의 063-859-5710")
+        self.assertEqual(r["title"], "가을 음악회")
+        self.assertIn("11월 21일(토) 오후 2시 익산예술의전당에서", t)
+        self.assertIn("063-859-5710으로 문의하면 된다", t)
+        r, _ = self.draft("대상 수상작 전시회\n일시: 2026. 11. 21.\n장소: 미술관")                     # 항목 이름과 같은 말로 시작하는 제목
+        self.assertEqual(r["title"], "대상 수상작 전시회")
+
+    def test_host_is_not_organizer(self):
+        _, t = self.draft("가을 음악회\n일시: 2026. 11. 21.\n장소: 시청\n주최: 익산시")
+        self.assertIn("익산시가 주최한다", t)
+        self.assertNotIn("주관", t)
+
+    def test_place_is_not_cut(self):
+        _, t = self.draft("교통안전 지원사업\n기간: 2026. 11. 2. ~ 11. 13.\n장소: 익산경찰서")
+        self.assertIn("지원 기간은 11월 2일(월)부터 13일(금)까지이며, 장소는 익산경찰서다.", t)
+
+    def test_everyone_and_apply(self):
+        _, t = self.draft("문화해설사 모집\n기간: 2026. 11. 2. ~ 11. 13.\n대상: 시민 누구나\n신청: 이메일")
+        self.assertIn("시민 누구나 참여할 수 있으며, 신청은 이메일로 하면 된다.", t)
+
+    def test_josa(self):
+        _, t = self.draft("가을 음악회\n장소: 시청", org="익산문화재단", dept="문화유산과", tel="063-859-5708")
+        self.assertIn("익산문화재단은 시청에서", t)
+        self.assertNotIn("시는 ", t)
+        self.assertIn("문화유산과(063-859-5708)로 문의하면 된다", t)
+
+    def test_support_is_not_a_program(self):
+        _, t = self.draft("청년 월세 지원\n내용: 월 20만원 지원\n내용: 최대 12개월")
+        self.assertIn("주요 내용은 △월 20만원 지원 △최대 12개월 등이다.", t)
+
+    def test_time_written_twice(self):
+        for when in ("2026. 11. 21.(토) 14:00 / 시청", "2026. 11. 21.(토) / 시청"):
+            _, t = self.draft("가을 음악회\n일시 및 장소: %s\n시간: 14:00" % when)
+            self.assertIn("익산시는 11월 21일(토) 오후 2시 시청에서 ‘가을 음악회’를", t)
+            self.assertNotIn("14:00", t)
+
+    def test_one_sentence_request(self):
+        """AI 에게 부탁하듯 한 문장으로 적은 글(화면의 예문) — AI 를 쓰지 못하면 이 글로 초안을 만든다"""
+        r, t = self.draft("11월 20일 금요일 오후 2시 중앙체육관에서 열리는 익산 푸드 페스티벌 보도자료. 시민 누구나 참여,\n먹거리 부스 30개와 체험행사, 지역 가수 공연. 담당 문화관광과")
+        self.assertEqual(r["title"], "익산 푸드 페스티벌")
+        self.assertRegex(t, r"익산시는 11월 20일\(.\) 오후 2시 중앙체육관에서 ‘익산 푸드 페스티벌’을 개최한다고 밝혔다\.")
+        self.assertIn("먹거리 부스 30개와 체험행사, 지역 가수 공연", t)
+        self.assertIn("시민 누구나 참여할 수 있다.", t)
+        self.assertIn("문화관광과로 문의하면 된다", t)
+        self.assertNotIn("보도자료", t)
+        self.assertEqual(self.draft("익산 음악회 보도자료 써줘")[0]["title"], "익산 음악회")
+
+    def test_report_text(self):
+        """보고서 글을 골라 보도자료로: 묶음 제목은 내용이 아니고, 달만 적은 기간도 문장이 된다"""
+        r, t = self.draft("□ 사업개요\n ◦ 사 업 명 : 미륵사지 야간경관 조성\n ◦ 사업기간 : 2026. 1. ~ 12.\n ◦ 사 업 비 : 500백만원\n ◦ 사업내용 : 경관조명 설치\n"
+                          "□ 추진상황\n ◦ 2026. 3. : 실시설계 완료\n□ 기대효과\n ◦ 야간 관광 활성화")
+        self.assertEqual(r["title"], "미륵사지 야간경관 조성")
+        self.assertIn("추진 기간은 2026년 1월부터 12월까지다.", t)
+        self.assertIn("야간 관광 활성화로 이어질 것으로 기대하고 있다", t)
+        self.assertNotIn("추진상황", t)
+
+    def test_open_verb(self):
+        _, t = self.draft("익산시립도서관 개관")
+        self.assertIn("익산시는 ‘익산시립도서관’을 개관한다고 밝혔다.", t)
+
+    def test_long_items_are_listed(self):
+        _, t = self.draft("가을 문화제\n- 개막식\n- 길놀이 공연과 시민 참여 퍼레이드가 어우러지는 거리 행진 프로그램\n- 전시")
+        self.assertIn("주요 프로그램은 △개막식 △길놀이 공연과 시민 참여 퍼레이드가 어우러지는 거리 행진 프로그램 △전시 등으로 구성된다.", t)
+
+    def test_extra_note_is_kept(self):
+        _, t = self.draft("가을 음악회\n일시: 2026. 11. 21.(토) 14:00 (우천 시 취소)\n장소: 시청")
+        self.assertIn("우천 시 취소", t)
+
+
+class BlockToolTests(unittest.TestCase):
+    """글 다듬기: 바꾸라고 한 것만 바꾼다(날짜·전화번호·소수·음수는 그대로)"""
+
+    def check(self, fn, pairs):
+        for a, b in pairs:
+            self.assertEqual(fn(a), b, a)
+
+    def test_comma_add(self):
+        from hwpgen import blocktools as BT
+        same = ("2026.11.20", "2026. 11. 20.", "2026-11-20", "2026년", "2026학년도", "(문화유산과 홍길동 5708)", "제1234호", "063-859-5708", "1503호", "0123", "010 1234 5678")
+        self.check(BT.comma_add, [(x, x) for x in same] + [
+            ("1234", "1,234"), ("2000명", "2,000명"), ("2026년 3000명", "2026년 3,000명"), ("30000천원", "30,000천원"), ("12345.678", "12,345.678"),
+            ("2026.11.20 예산 5000000원", "2026.11.20 예산 5,000,000원"), ("304441020원(2026)", "304,441,020원(2026)")])
+
+    def test_comma_del(self):
+        from hwpgen import blocktools as BT
+        self.check(BT.comma_del, [("1,234,567", "1234567"), ("2026,2027", "2026,2027"), ("3,000원, 5,000원", "3000원, 5000원"), ("1,2,3", "1,2,3")])
+
+    def test_money_korean(self):
+        from hwpgen import blocktools as BT
+        self.check(BT.money_korean, [
+            ("금113,560원", "금일십일만삼천오백육십원"),                                  # 공문서 규정(시행규칙 제2조)의 예시
+            ("2026. 11. 20. 지급 30,000원", "2026. 11. 20. 지급 삼만원"), ("30,000천원", "삼천만원"), ("250백만원", "이억오천만원"), ("3.5억원", "삼억오천만원"),
+            ("3건 5,000원", "3건 오천원"), ("1억 2,000만원", "일억이천만원"), ("10%", "10%"), ("1.234원", "1.234원"), ("30,000\n50,000", "삼만\n오만")])
+
+    def test_spoken_money(self):
+        from hwpgen import blocktools as BT
+        self.check(BT.parse_money, [("1억2천", 120000000), ("3억 5천", 350000000), ("3억 5천만", 350000000), ("2억 3천5백", 235000000), ("1억", 100000000),
+                                    ("1억 2,000원", 100002000), ("5천원", 5000), ("304,441,020원", 304441020), ("250백만원", 250000000), ("억 단위", None)])
+        self.check(BT.money_korean, [("1억 2천원", "1억 2천원"), ("1억 2천만원", "일억이천만원")])
+
+    def test_strip_bullets(self):
+        from hwpgen import blocktools as BT
+        same = ("10.5% 증가", "2026. 11. 1. 다", "11. 20. 행사", "-5도", "네. 알겠습니다", "ㅇㅇㅇ 과장", "○○○ 시장", "3.1절 행사", "8.15 광복절", "12:30 점심")
+        self.check(BT.strip_bullets, [(x, x) for x in same] + [
+            ("◦ 가", "가"), ("1. 나", "나"), ("2.제목", "제목"), ("- 하위", "하위"), ("-하위", "하위"), ("(1) 제목", "제목"), ("❶ 제목", "제목"), ("가. 제목", "제목"),
+            ("1. 2026년 예산", "2026년 예산"), ("1. 5.2% 증가", "5.2% 증가"), ("ㅇ 과장", "과장"), ("2) 제목", "제목"), ("① 제목", "제목")])
+
+    def test_number_lines(self):
+        from hwpgen import blocktools as BT
+        self.check(lambda t: BT.number_lines(t, "1."), [("10.5% 증가\n- 나", "1. 10.5% 증가\n2. 나")])
+
+    def test_date_fmt(self):
+        from hwpgen import blocktools as BT
+        self.check(BT.date_fmt, [("2026-11-20(금요일)", "2026. 11. 20.(금)"), ("’26. 11. 20.", "2026. 11. 20.(금)"), ("2026.11.20~11.22", "2026. 11. 20.(금) ~ 11. 22.(일)"),
+                                 ("2026. 11. 20.(금) ~ 11. 22.(일)", "2026. 11. 20.(금) ~ 11. 22.(일)"), ("2026.11.20 14:00", "2026. 11. 20.(금) 14:00"),
+                                 ("2026-11-20 및", "2026. 11. 20.(금) 및"), ("2026-13-20", "2026-13-20"), ("2026년 11월 20일 금요일", "2026. 11. 20.(금)"), ("2026.11.20.1", "2026.11.20.1"), ("2026.11.20~2027.1.3", "2026. 11. 20.(금) ~ 2027. 1. 3.(일)"),
+                                 ("2026.11.20~22", "2026. 11. 20.(금)~22")])
+
+    def test_join_and_sort(self):
+        from hwpgen import blocktools as BT
+        self.check(BT.join_lines, [("가\n나\n\n다", "가 나\n\n다"), ("◦ 가\n  이어짐\n◦ 나", "◦ 가 이어짐\n◦ 나")])
+        self.check(BT.sort_lines, [("10. 나\n2. 가", "2. 가\n10. 나"), ("나\n가", "가\n나")])
+
+
+if __name__ == "__main__":
+    unittest.main()

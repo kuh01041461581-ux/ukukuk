@@ -20,26 +20,21 @@ import re
 import tempfile
 
 from . import package as P
-from .package import HH, HP, local
+from .package import HP, local
 
 HC = "{http://www.hancom.co.kr/hwpml/2011/core}"
 
 
 # ===================================================================== 변환기
-from .pagecheck import Styles as _Styles, _hex, _mm  # noqa: E402,F401
+from .pagecheck import Styles as _Styles  # noqa: E402
 
 
 def _text_of(t):
-    out = [t.text or ""]
-    for ch in t:
-        n = local(ch)
-        out.append({"tab": "\t", "lineBreak": "\n", "fwSpace": "　", "nbSpace": " "}.get(n, ""))
-        out.append(ch.tail or "")
-    return "".join(out)
+    return P.t_text(t).replace("\u00a0", " ")
 
 
 def _flat_text(el):
-    return " ".join(x for x in ("".join(t.text or "" for t in el.iter(HP + "t")).split()) if x)
+    return " ".join(P.ptext(el).split())
 
 
 def _paras(pkg, st, plist, images, in_cell=False):
@@ -70,7 +65,7 @@ def _para(pkg, st, p, images, in_cell):
                         newp()
                     cur["runs"].append({"text": tx, "cs": cs})
             elif n == "tbl":
-                if in_cell:                                # 칸 안의 표는 글만(한 줄로)
+                if in_cell and not getattr(st, "nested", False):       # 칸 안의 표는 글만(한 줄로)
                     tx = _flat_text(ch)
                     if tx:
                         if cur is None:
@@ -160,9 +155,10 @@ def unsupported_parts(pkg):
     return out
 
 
-def extract(pkg):
-    """양식 묶음 → (레시피, {그림이름: 바이트})"""
+def extract(pkg, nested=False):
+    """양식 묶음 → (레시피, {그림이름: 바이트}). nested: 칸 안의 표도 표로 읽는다(미리보기용)"""
     st = _Styles(pkg)
+    st.nested = nested
     images = {}
     steps = []
     for name in pkg.section_names()[:1]:

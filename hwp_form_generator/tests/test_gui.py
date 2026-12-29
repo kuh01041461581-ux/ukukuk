@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 try:
     import tkinter as tk
-    HAVE_TK = bool(os.environ.get("DISPLAY"))
+    HAVE_TK = sys.platform == "win32" or bool(os.environ.get("DISPLAY"))
 except ImportError:
     HAVE_TK = False
 
@@ -62,6 +62,9 @@ class FakeBridge:
     def get_text(self):
         return self.text
 
+    def doc_key(self):
+        return getattr(self, "doc", "1:1")
+
     def get_selection_text(self):
         return getattr(self, "selection", "")
 
@@ -108,11 +111,16 @@ class FakeBridge:
 
 @unittest.skipUnless(HAVE_TK, "tk/DISPLAY 없음")
 class GuiTests(unittest.TestCase):
+    boxes = []
+
     @classmethod
     def setUpClass(cls):
         os.environ["APPDATA"] = tempfile.mkdtemp()
         from hwpgen import gui
         cls.gui = gui
+        from tkinter import messagebox as mb
+        for n in ("showinfo", "showwarning", "showerror", "askyesno"):       # 뜻밖의 메시지 창에서 시험이 멈춰 서지 않게(내용은 cls.boxes 에)
+            setattr(mb, n, lambda t="", m="", _n=n, **k: cls.boxes.append((_n, str(t), str(m))) or _n == "askyesno")
         cls.br = FakeBridge()
         cls.widget = gui.Widget(cls.br)
         cls.widget.update()
@@ -125,6 +133,8 @@ class GuiTests(unittest.TestCase):
         self.widget.ui["insert_delay"] = 0
         self.br.__dict__.pop("is_empty_doc", None)
         self.br.at_end = True
+        self.br.selection = self.br.text = ""
+        self.widget.last_insert = self.widget.single_doc = None
         self.widget.ask_rough = lambda *a, **k: ""
 
     @classmethod
@@ -276,6 +286,189 @@ class GuiTests(unittest.TestCase):
         finally:
             ai.generate_press = orig
             w.ui["ai_key"] = ""
+
+    def _dialogs(self):
+        return [x for x in self.widget.winfo_children() if isinstance(x, tk.Toplevel) and x.title() == "AI 작성"]
+
+    def _with_ai(self, fake, run):
+        """가짜 AI(fake)로 run() 을 해 본다"""
+        from hwpgen import ai
+        orig, self.widget.ui["ai_key"] = ai.generate_press, "sk-test"
+        ai.generate_press = fake
+        try:
+            run()
+        finally:
+            ai.generate_press = orig
+            self.widget.ui["ai_key"] = ""
+
+    def test_window_stays_alive_while_ai_writes(self):
+        """AI 가 쓰는 동안 창이 멈추지 않고, 기관은 익산시·전화는 859-내선으로 넘긴다"""
+        import time
+        w, br, seen = self.widget, self.br, {}
+        w.ask_rough = lambda *a, **k: "익산 음악회 보도자료 써줘"
+        self.gui.PR.save_profile(dict(self.gui.PR.load_profile(), org="문화교육국", dept="문화유산과", staff_ext="5708"))
+
+        def slow(*a, **k):
+            seen["args"] = a
+            for _ in range(60):
+                if seen.get("tick"):
+                    break
+                time.sleep(0.05)
+            return {"title": "AI 제목", "sub1": "", "sub2": "", "paras": ["AI가 쓴 본문 문단"]}
+        w.after(100, lambda: seen.update(tick=True, dialogs=len(self._dialogs())))
+        self._with_ai(slow, lambda: w.make_report("press_release"))
+        self.assertEqual((seen.get("tick"), seen.get("dialogs")), (True, 1))
+        self.assertEqual(seen["args"][1:4], ("익산시", "문화유산과", "859-5708"))
+        self.assertIn("AI가 쓴 본문 문단", br.last_text)
+        self.assertEqual(self._dialogs(), [])
+
+    def test_ai_can_be_skipped_or_stopped(self):
+        import threading
+        w, br, hold = self.widget, self.br, threading.Event()
+        w.ask_rough = lambda *a, **k: "익산 음악회 보도자료 써줘"
+
+        def never(*a, **k):
+            hold.wait(5)
+            return {"title": "늦은 답", "sub1": "", "sub2": "", "paras": ["늦은 답"]}
+        try:
+            n = len(br.inserted)
+            w.after(100, lambda: self._dialogs()[0].close("skip"))
+            self._with_ai(never, lambda: w.make_report("press_release"))         # 기본 초안으로
+            self.assertEqual(len(br.inserted), n + 1)
+            self.assertIn("익산 음악회", br.last_text)
+            self.assertNotIn("늦은 답", br.last_text)
+            w.after(100, lambda: self._dialogs()[0].close("stop"))
+            self._with_ai(never, lambda: w.make_report("press_release"))         # 그만두기
+            self.assertEqual(len(br.inserted), n + 1)
+        finally:
+            hold.set()
+
+    def test_selection_moved_while_ai_writes(self):
+        """AI 가 쓰는 사이 한글에서 다른 글을 고르면, 그 글을 지우지 않고 커서 자리에 넣는다"""
+        w, br = self.widget, self.br
+        for change, cleared in ((False, [False]), (True, [])):
+            br.selection, br.cleared = "익산 음악회 보도자료 써줘", []
+
+            def fake(*a, **k):
+                if change:
+                    br.selection = "지우면 안 되는 글"
+                return {"title": "AI 제목", "sub1": "", "sub2": "", "paras": ["AI가 쓴 본문 문단"]}
+            try:
+                self._with_ai(fake, lambda: w.make_report("press_release"))
+            finally:
+                br.selection = ""
+            self.assertIn("AI가 쓴 본문 문단", br.last_text)
+            self.assertEqual(br.cleared, cleared)
+
+    def test_target_moved_while_preview_is_open(self):
+        """미리보기를 보는 사이 한글에서 다른 글·다른 문서로 옮겨 갔으면 지우지도 넣지도 않는다"""
+        w, br = self.widget, self.br
+        src = "미륵사지 정비\n□ 사업개요\n◦ 사업기간 : 2026. 1. ~ 12."
+        real = w.show_preview
+
+        def run(go, change):
+            w.show_preview = lambda *a, **k: (change(), True)[1]
+            br.cleared, n = [], len(br.inserted)
+            try:
+                go()
+            finally:
+                w.show_preview = real
+            return br.cleared, len(br.inserted) - n
+        try:
+            for go in (lambda: w.make_report("report_project", preview=True), lambda: w.make_week("plan", preview=True)):
+                br.selection = src
+                self.assertEqual(run(go, lambda: None), ([False], 1))
+                self.assertEqual(run(go, lambda: setattr(br, "selection", "지우면 안 되는 글")), ([], 0))
+            br.selection, br.text, w.ui["convert"] = "", src, True                                     # 문서 전체 바꾸기
+            go = lambda: w.make_report("report_project", preview=True)                                  # noqa: E731
+            self.assertEqual(run(go, lambda: None), ([True], 1))
+            br.doc = "1:1"
+            self.assertEqual(run(go, lambda: setattr(br, "doc", "1:2")), ([], 0))
+            br.doc = "1:1"
+            self.assertEqual(run(go, lambda: setattr(br, "text", src + "\n그사이 더 쓴 글")), ([], 0))
+        finally:
+            br.selection, br.text, br.doc, w.ui["convert"] = "", "", "1:1", False
+
+    def test_example_text_stays_until_typing(self):
+        """보도자료 입력창의 예시는 창이 뜨자마자 사라지지 않고, 쓰기 시작하면 사라진다"""
+        w, seen = self.widget, {}
+        w.__dict__.pop("ask_rough", None)
+
+        def look():
+            dlg = [x for x in w.winfo_children() if isinstance(x, tk.Toplevel) and x.title() == "입력 시험"][0]
+            box = [x for x in dlg.winfo_children() if isinstance(x, tk.Text)][0]
+            box.event_generate("<FocusIn>")
+            seen["focus"] = box.get("1.0", "end").strip()
+            box.focus_force()
+            box.update()
+            box.event_generate("<Key>", keysym="a")
+            seen["typed"] = box.get("1.0", "end").strip()
+            dlg.destroy()
+        w.after(100, look)
+        self.assertIsNone(w.ask_rough("입력 시험", "안내", "예) 예시 글"))
+        self.assertEqual(seen["focus"], "예) 예시 글")
+        self.assertNotIn("예시", seen["typed"])
+
+    def test_small_windows_do_not_cover_the_widget(self):
+        w = self.widget
+        old = w.geometry()
+        try:
+            for x in (0, 40, w.winfo_screenwidth() - w.winfo_width()):
+                w.geometry("+%d+20" % x)
+                w.update()
+                dlg = tk.Toplevel(w)
+                tk.Label(dlg, text="가" * 20, width=40, height=8).pack()
+                w.beside(dlg)
+                dlg.update()
+                a0, a1, b0, b1 = w.winfo_rootx(), w.winfo_rootx() + w.winfo_width(), dlg.winfo_rootx(), dlg.winfo_rootx() + dlg.winfo_width()
+                dlg.destroy()
+                self.assertTrue(b1 <= a0 or b0 >= a1, (x, a0, a1, b0, b1))
+                self.assertGreaterEqual(b0, 0)
+                self.assertLessEqual(b1, w.winfo_screenwidth())
+        finally:
+            w.geometry(old)
+            w.update()
+
+    def test_other_version_running(self):
+        """다른 버전이 켜져 있으면 물어보고, '예'면 켜져 있던 것이 스스로 끝난다"""
+        import time
+        from tkinter import messagebox as mb
+        from hwpgen.single import SingleInstance
+        import socket
+        with socket.socket() as s0:
+            s0.bind(("127.0.0.1", 0))
+            port = s0.getsockname()[1]
+        w, gone = self.widget, []
+        a, b = SingleInstance(port=port, version="옛 버전"), SingleInstance(port=port, version="새 버전")
+        old_destroy, old_ask, asked = w.destroy, mb.askyesno, []
+        w.destroy = lambda: gone.append(1)
+        try:
+            self.assertTrue(a.acquire())
+            w.attach_single(a)
+            self.assertFalse(b.acquire())
+            mb.askyesno = lambda t, m, **k: asked.append(m)                                # '아니요'
+            self.assertFalse(self.gui.ask_replace(b))
+            self.assertIn("옛 버전", asked[0])
+            self.assertIn("새 버전", asked[0])
+            real = b.replace
+
+            def replace():                                                                # 시험에서는 두 프로그램이 한 줄기라서, 기다리는 동안 켜져 있던 쪽을 움직여 준다
+                import threading
+                got = {}
+                t = threading.Thread(target=lambda: got.update(ok=real(5)))
+                t.start()
+                while t.is_alive():
+                    w.update()
+                    time.sleep(0.02)
+                return got["ok"]
+            b.replace, mb.askyesno = replace, lambda t, m, **k: True                       # '예'
+            self.assertTrue(self.gui.ask_replace(b))
+            self.assertEqual(gone, [1])
+        finally:
+            w.destroy, mb.askyesno = old_destroy, old_ask
+            w._single = None
+            a.close()
+            b.close()
 
     def test_convert_selection_into_frame_form(self):
         """틀만 있는 양식(사고이월)도 글을 선택하고 누르면 항목 칸에 옮겨 넣는다"""
@@ -643,25 +836,576 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(len(wt.data["items"]), 2)
         self.assertEqual(wt.data["items"][1]["place"], "시청") if wt.data["items"][1]["title"] == "가져온 행사" else None
 
-    def test_add_form_dialog(self):
-        from tkinter import messagebox
+    def test_added_form_shows_in_detail_window(self):
+        """내가 추가한 양식이 상세 창 목록에 나오고, 지우면 빠진다"""
         from hwpgen import registry
         import test_render as TR
-        messagebox.showinfo = messagebox.showerror = lambda *a, **k: None      # 대화상자 막힘 방지
+        self.dialogs()
         sample = os.path.join(os.environ["APPDATA"], "s.hwpx")
         registry.load_form("report_event", TR.ROOTS).render({"title": "내 제목 XYZ"}, TR.OUTLINE_DEPT).save(sample)
-        dlg = self.gui.AddFormDialog(self.app, sample)
-        self.app.update()
-        for iid in dlg.tv.get_children():
-            if dlg.tv.item(iid, "values")[0] == "내 제목 XYZ":
-                dlg.tv.item(iid, values=("내 제목 XYZ", "제목"))
-        dlg.name.set("시험양식")
-        dlg.ok()
-        self.assertTrue(dlg.done)
-        self.app.forms_tab.refresh()
-        self.app.report_tab.reload()
-        names = [self.app.report_tab.tree.item(i, "text") for i in self.app.report_tab.form_ids]
-        self.assertIn("시험양식", names)
+        registry.add_report_form(sample, "u_test1", "시험양식", "내가 추가한 양식", [{"key": "title", "label": "제목", "sample": "내 제목 XYZ"}])
+        rt, ft = self.app.report_tab, self.app.forms_tab
+        rt.reload()
+        ft.refresh()
+        self.assertIn("시험양식", [rt.tree.item(i, "text") for i in rt.form_ids])
+        ft.tv.selection_set("u_test1")
+        ft.remove()
+        self.assertNotIn("시험양식", [rt.tree.item(i, "text") for i in rt.form_ids])
+
+    # ------------------------------------------------------------ 일정 목록·상세 창
+    def dialogs(self, yes=True, path=""):
+        """메시지 창을 띄우지 않고 내용만 모은다(시험이 끝나면 되돌림) → 모은 목록"""
+        from tkinter import filedialog, messagebox as mb
+        shown = []
+        names = ("showinfo", "showwarning", "showerror", "askyesno")
+        old = {n: getattr(mb, n) for n in names}
+        old_fd = (filedialog.askopenfilename, filedialog.asksaveasfilename)
+        for n in names:
+            setattr(mb, n, lambda t="", m="", _n=n, **k: shown.append((_n, str(t), str(m))) or (yes if _n == "askyesno" else None))
+        filedialog.askopenfilename = filedialog.asksaveasfilename = lambda **k: path
+
+        def back():
+            for n in names:
+                setattr(mb, n, old[n])
+            filedialog.askopenfilename, filedialog.asksaveasfilename = old_fd
+        self.addCleanup(back)
+        return shown
+
+    def tab_(self, items=()):
+        tab = self.gui.WeeklyTab(self.widget, self.widget)
+        self.addCleanup(tab.destroy)
+        tab.data["items"] = [dict(i) for i in items]
+        tab.refresh()
+        return tab
+
+    def test_unreadable_date_does_not_lock_the_list(self):
+        """날짜 하나가 엉뚱해도(2026-13-45) 목록과 상세 창이 열리고, 적힌 글이 그대로 보인다"""
+        tab = self.tab_([{"title": "가", "date": "2026-13-45"}, {"title": "나", "date": "2026-11-10", "time": "10:00"}, {"title": "다"}])
+        self.assertEqual([tab.tv.set(i, "title") for i in tab.tv.get_children()], ["나", "가", "다"])
+        self.assertIn("2026-13-45", [tab.tv.set(i, "date") for i in tab.tv.get_children()])
+
+    def test_list_is_sorted_by_real_time_and_shows_periods(self):
+        tab = self.tab_([{"title": "열시", "date": "2026-11-10", "time": "10:00"}, {"title": "아홉시반", "date": "2026-11-10", "time": "9:30"},
+                         {"title": "전시", "date": "2026-11-10", "end_date": "2026-11-15"}])
+        self.assertEqual([tab.tv.set(i, "title") for i in tab.tv.get_children()], ["아홉시반", "열시", "전시"])
+        self.assertIn("~", tab.tv.set(tab.tv.get_children()[2], "date"))
+
+    def test_checks_do_not_leak_into_another_week(self):
+        """체크해 두고 다른 주로 넘어가면 그 주의 일정이 체크된 것처럼 보이거나 지워지면 안 된다"""
+        import datetime
+        from hwpgen import profile as PR
+        tab = self.tab_()
+        other = tab.monday + datetime.timedelta(days=7)
+        PR.save_week(other, {"items": [{"title": "다음%d" % i, "date": other.isoformat()} for i in range(40)]})
+        tab.data["items"] = [{"title": "지금%d" % i, "date": tab.monday.isoformat()} for i in range(40)]
+        tab.refresh()
+        tab.toggle_all()
+        tab.shift(7)
+        self.assertEqual({tab.tv.set(i, "chk") for i in tab.tv.get_children()}, {"☐"})
+        shown = self.dialogs()
+        tab.delete_checked()
+        self.assertEqual(len(tab.data["items"]), 40)
+        self.assertEqual(shown[-1][0], "showinfo")
+        tab.shift(-7)
+        PR.save_week(other, {"items": []})
+
+    def test_week_moves_together(self):
+        """위젯에서 주를 바꾸면 상세 창도, 상세 창에서 바꾸면 위젯도 같은 주가 된다(다른 주 자료로 만들어지지 않게)"""
+        w, wt = self.widget, self.app.weekly_tab
+        w.show_tab("week")
+        self.assertEqual(w.detail, self.app)
+        w.shift_week(1)
+        self.assertEqual(wt.monday, w.target_monday())
+        wt.shift(-7)
+        wt.shift(-7)
+        self.assertEqual(wt.monday, w.target_monday())
+        w.shift_week(1)
+        self.assertEqual(wt.monday, w.target_monday())
+        w.show_tab("report")
+
+    def test_item_dialog_keeps_period_and_note(self):
+        """기간 일정의 제목만 고쳐도 끝나는 날짜·주석이 사라지지 않는다"""
+        import datetime
+        mon = datetime.date(2026, 11, 9)
+        it = {"title": "전시", "date": "2026-11-14", "end_date": "2026-11-16", "time": "10:00", "end_time": "18:00", "time_split": True,
+              "when_note": "*우천 시 취소", "place": "전시관", "extra": "주최: 시"}
+        d = self.gui.ItemDialog(self.app, it, mon)
+        d.v["title"].set("특별 전시")
+        d.ok()
+        r = d.result
+        self.assertEqual((r["title"], r["date"], r["end_date"], r["time"], r["end_time"], r["when_note"], r["time_split"], r["extra"]),
+                         ("특별 전시", "2026-11-14", "2026-11-16", "10:00", "18:00", "*우천 시 취소", True, "주최: 시"))
+
+    def test_item_dialog_reads_free_dates_and_times(self):
+        import datetime
+        mon = datetime.date(2026, 12, 28)
+        shown = self.dialogs()
+        d = self.gui.ItemDialog(self.app, None, mon)
+        d.v["title"].set("신년 행사")
+        d.v["date"].set("1. 2.(토) 오후 2시 ~ 4시")
+        d.ok()
+        self.assertEqual((d.result["date"], d.result["time"], d.result["end_time"]), ("2027-01-02", "14:00", "16:00"))
+        d = self.gui.ItemDialog(self.app, None, mon)
+        d.v["title"].set("전시")
+        d.v["date"].set("2026-12-29")
+        d.v["end_date"].set("1. 3.")
+        d.v["time"].set("오전 9시 반")
+        d.ok()
+        self.assertEqual((d.result["date"], d.result["end_date"], d.result["time"]), ("2026-12-29", "2027-01-03", "09:30"))
+        self.assertEqual(shown, [])
+        for k, v in (("date", "내일쯤"), ("end_date", "2026. 12. 1.")):                 # 못 읽는 날짜, 시작보다 앞선 끝 날짜는 알려 주고 닫지 않는다
+            d = self.gui.ItemDialog(self.app, None, mon)
+            d.v["title"].set("행사")
+            d.v[k].set(v)
+            d.ok()
+            self.assertIsNone(d.result)
+            self.assertEqual(len(shown), 1, k)
+            shown.clear()
+            d.destroy()
+
+    def test_editing_the_date_drops_the_old_raw_text(self):
+        """여러 날짜가 적힌 글(when_raw)로 읽은 일정의 날짜를 고치면 고친 날짜가 문서에 나온다"""
+        import datetime
+        from hwpgen import weekly
+        it = {"title": "점검", "date": "2026-11-10", "when_raw": "2026. 11. 10.(화), 11. 12.(목)"}
+        d = self.gui.ItemDialog(self.app, it, datetime.date(2026, 11, 9))
+        d.ok()
+        self.assertIn("11. 12.", dict(weekly.item_lines(d.result))["일시"])
+        d = self.gui.ItemDialog(self.app, it, datetime.date(2026, 11, 9))
+        d.v["date"].set("2026-11-11")
+        d.ok()
+        self.assertEqual(dict(weekly.item_lines(d.result))["일시"], "2026. 11. 11.(수)")
+
+    def test_import_uses_the_written_week_for_the_year(self):
+        """해가 바뀌는 주(12. 28. ~ 1. 3.)의 '1. 2.' 는 다음 해 날짜로 읽는다"""
+        import datetime
+        tab = self.tab_()
+        self.dialogs()
+        tab.monday = datetime.date(2026, 12, 28)
+        tab._import_lines(["1. 신년 음악회 (문화유산과 홍길동 5708)", "◦ 일시 : 1. 2.(토) 14:00", "◦ 장소 : 예술의전당"])
+        self.assertEqual(tab.data["items"][-1]["date"], "2027-01-02")
+
+    def test_import_takes_only_our_bureau(self):
+        """시 전체 계획: 국 이름표가 표 안에 있어 본문 훑기에는 안 나와도 우리 국 일정만 가져온다"""
+        tab = self.tab_()
+        shown = self.dialogs(yes=False)
+        items = "1. %s 행사 (문화유산과 홍길동 5708)\r\n◦ 일시 : 2026. 11. 10.(화) 14:00\r\n"
+        whole = "복지국\r\n" + items % "복지" + "문화교육국\r\n" + items % "문화" + "건설국\r\n" + items % "건설"
+        self.br.text, all_ = "".join(items % x for x in ("복지", "문화", "건설")), self.br.get_all_text
+        self.br.get_all_text = lambda: whole
+        try:
+            tab.import_open()
+            self.assertEqual([i["title"] for i in tab.data["items"]], ["문화 행사"])
+            tab.data["items"] = []
+            self.br.get_all_text = lambda: whole.replace("문화교육국", "안전국")               # 우리 국이 없는 문서: 남의 국 일정을 말없이 넣지 않는다
+            tab.import_open()
+            self.assertEqual(tab.data["items"], [])
+            self.assertIn("문화교육국", shown[-1][2])
+        finally:
+            self.br.get_all_text = all_
+            self.br.text = ""
+
+    def test_import_errors_are_shown(self):
+        tab = self.tab_()
+        shown = self.dialogs()
+
+        def boom():
+            raise RuntimeError("한글이 응답하지 않아요")
+        old, old_all = self.br.get_text, self.br.get_all_text
+        self.br.get_text = self.br.get_all_text = boom
+        try:
+            tab.import_open()
+        finally:
+            self.br.get_text, self.br.get_all_text = old, old_all
+        self.assertTrue(shown and "응답하지" in shown[-1][2])
+
+    def test_import_old_encoding_text_file(self):
+        """메모장에서 ANSI(cp949)로 저장한 글 파일도 읽는다"""
+        text = "1. 가을 음악회 (문화유산과 홍길동 5708)\r\nㅇ 일시 : 2026. 11. 10.(화) 14:00\r\nㅇ 장소 : 시청\r\n"
+        for enc in ("cp949", "utf-8-sig", "utf-8", "utf-16"):
+            p = os.path.join(tempfile.mkdtemp(), "일정.txt")
+            with open(p, "wb") as f:
+                f.write(text.encode(enc))
+            tab = self.tab_()
+            shown = self.dialogs(path=p)
+            tab.import_file()
+            self.assertEqual([(i["title"], i["place"]) for i in tab.data["items"]], [("가을 음악회", "시청")], (enc, shown))
+
+    def test_switching_forms_keeps_what_was_written(self):
+        """상세 입력에서 본문을 쓴 뒤 다른 양식을 눌러도 쓴 글과 제목이 사라지지 않는다(안 고쳤으면 새 양식의 기본 틀)"""
+        rt = self.app.report_tab
+        by = {fid: iid for iid, fid in rt.form_ids.items()}
+
+        def pick(fid):
+            rt.tree.selection_set(by[fid])
+            rt.on_select()
+            self.app.update()
+        pick("report_event")
+        self.assertIn("행사개요", rt.body.get("1.0", "end"))
+        pick("report_project")
+        self.assertIn("사업개요", rt.body.get("1.0", "end"))
+        rt.body.delete("1.0", "end")
+        rt.body.insert("1.0", "□ 내가 쓴 글\n◦ 일시: 내일")
+        rt.vars["title"].set("내 제목")
+        pick("report_event")
+        self.assertIn("내가 쓴 글", rt.body.get("1.0", "end"))
+        self.assertEqual(rt.vars["title"].get(), "내 제목")
+
+    # ------------------------------------------------------------ 위젯 화면
+    def test_unexpected_errors_are_logged_and_told(self):
+        """단추를 눌러 난 예상 밖의 오류가 말없이 사라지지 않는다"""
+        from hwpgen import registry
+        w = self.widget
+        log = os.path.join(registry.user_dir(), "error.log")
+        w.after(1, lambda: 1 / 0)
+        import time
+        time.sleep(0.05)
+        w.update()
+        with open(log, encoding="utf-8") as f:
+            self.assertIn("ZeroDivisionError", f.read())
+        self.assertIn("⚠", w.status.cget("text"))
+
+    def test_failing_to_make_a_form_is_logged(self):
+        from hwpgen import registry
+        w = self.widget
+        shown = self.dialogs()
+        old = registry.load_form
+        registry.load_form = lambda *a, **k: (_ for _ in ()).throw(ValueError("틀이 깨졌어요 XYZ"))
+        try:
+            w.make_report("report_event")
+            w.make_week("plan")
+        finally:
+            registry.load_form = old
+        self.assertEqual(len(shown), 2)
+        with open(os.path.join(registry.user_dir(), "error.log"), encoding="utf-8") as f:
+            self.assertGreaterEqual(f.read().count("틀이 깨졌어요 XYZ"), 2)
+
+    def test_save_to_a_locked_file_tells_instead_of_crashing(self):
+        from hwpgen.package import Package
+        shown = self.dialogs(path=os.path.join(tempfile.mkdtemp(), "없는폴더", "a.hwpx"))
+        pkg = __import__("hwpgen.registry", fromlist=["x"]).load_form("report_event").render({}, "")
+        self.widget.out.save_as(pkg, "이름")
+        self.assertEqual(shown[-1][0], "showerror")
+
+    def test_temp_names_never_collide(self):
+        g = self.gui
+        a = g.tmp_hwpx('2026/11: "행사"?')
+        open(a, "w").close()
+        b = g.tmp_hwpx('2026/11: "행사"?')
+        self.assertNotEqual(a, b)
+        self.assertNotRegex(os.path.basename(a), r'[\\/:*?"<>|]')
+        os.remove(a)
+
+    def test_collapsed_window_is_small(self):
+        w = self.widget
+        w.deiconify()
+        w.update()
+        w.toggle()
+        w.update()
+        self.assertLess(w.winfo_height(), 140)
+        w.toggle()
+        w.update()
+        self.assertGreater(w.winfo_height(), 290)
+        self.assertTrue(w.body.winfo_ismapped() and w.undo_bar.winfo_ismapped())
+
+    def test_more_menu_closes_when_another_tab_is_picked(self):
+        w = self.widget
+        n0 = len(w.bind("<Button-1>") or "")
+        for _ in range(3):
+            w.head._open_more()
+            w.update()
+            self.assertIsNotNone(w.head._menu)
+            s = w.head.tiles["budget"]
+            w.head.event_generate("<ButtonPress-1>", x=s["x"] + 5, y=s["y"] + 5)
+            w.update()
+            self.assertIsNone(w.head._menu)
+            w.head.event_generate("<ButtonRelease-1>", x=s["x"] + 5, y=s["y"] + 5)
+            w.update()
+        self.assertEqual(len(w.bind("<Button-1>") or ""), n0)                                # 누를 때마다 처리기가 쌓이지 않는다
+        w.show_tab("report")
+
+    def test_tooltips_stay_on_the_screen(self):
+        w = self.widget
+        w.geometry("+%d+%d" % (w.winfo_screenwidth() - self.gui.WIDGET_W, 40))
+        w.show_tab("budget")
+        w.update()
+        tips = []
+
+        def walk(x):
+            for c in x.winfo_children():
+                if isinstance(c, self.gui.Btn) and c.winfo_ismapped():
+                    tips.append(c)
+                walk(c)
+        walk(w.body)
+        self.assertGreater(len(tips), 3)
+        for b in tips:
+            t = self.gui.Tip(b, "아주 긴 설명입니다 " * 12)
+            t.show()
+            t.tw.update_idletasks()
+            t.tw.update()
+            self.assertLessEqual(t.tw.winfo_rootx() + t.tw.winfo_width(), w.winfo_screenwidth())
+            self.assertLessEqual(t.tw.winfo_rooty() + t.tw.winfo_height(), w.winfo_screenheight())
+            t.leave()
+        w.show_tab("report")
+
+    def test_wheel_does_not_move_a_short_tab(self):
+        w = self.widget
+        w.ui["favorites"] = []
+        w.show_tab("fav")
+        w.update()
+        cv = next(c for c in w.body.winfo_children() if isinstance(c, tk.Canvas) and c.find_all() and c.cget("yscrollcommand"))
+        y0 = w.forms_box.winfo_rooty()
+        for _ in range(3):
+            cv.event_generate("<Button-4>", x=20, y=20, rootx=cv.winfo_rootx() + 20, rooty=cv.winfo_rooty() + 20)
+            w.update()
+        self.assertEqual(w.forms_box.winfo_rooty(), y0)
+        w.show_tab("report")
+
+    def test_settings_are_saved_right_away(self):
+        """즐겨찾기·설정이 끌 때만 저장되면 컴퓨터를 그냥 껐을 때 사라진다"""
+        from hwpgen import profile as PR
+        w = self.widget
+        w.ui["favorites"] = []
+        w.toggle_fav("report_event")
+        self.assertEqual(PR.load_ui().get("favorites"), ["report_event"])
+        w.ui["ai_key"] = "abc"
+        w.save_settings()
+        self.assertEqual(PR.load_ui().get("ai_key"), "abc")
+        w.ui["ai_key"] = ""
+        w.toggle_fav("report_event")
+
+    def test_date_rolls_over(self):
+        """켜 둔 채 날짜가 바뀌면 오늘 날짜 단추와 작성 주가 새 날짜로 바뀐다"""
+        import datetime
+        w, g = self.widget, self.gui
+        w.show_tab("tools")
+        real = g.datetime.date
+
+        class Tomorrow(real):
+            @classmethod
+            def today(cls):
+                return real.today() + datetime.timedelta(days=1)
+        g.datetime.date = Tomorrow
+        try:
+            w.check_date()
+            t = Tomorrow.today()
+            want = "%d년 %d월 %d일" % (t.year, t.month, t.day)
+            texts = []
+
+            def walk(x):
+                for c in x.winfo_children():
+                    texts.append(getattr(c, "text", ""))
+                    walk(c)
+            walk(w.body)
+            self.assertIn(want, texts)
+        finally:
+            g.datetime.date = real
+            w.check_date()
+            w.show_tab("report")
+
+    def test_far_week_is_not_remembered(self):
+        """지난 주·다다음 주로 옮겨 본 것은 다음에 켤 때 남지 않는다(엉뚱한 주로 만들어지지 않게). 이번 주/다음 주 선택은 남는다"""
+        f = self.gui.start_week_offset
+        self.assertEqual([f({}), f({"week_offset": 0}), f({"week_offset": 1}), f({"week_offset": 2}), f({"week_offset": -1})], [1, 0, 1, 1, 1])
+
+    def test_weekly_forms_have_preview_too(self):
+        w, br = self.widget, self.br
+        asked = []
+        old = w.show_preview
+        w.show_preview = lambda pkg, title: asked.append(title) or False
+        try:
+            n0 = len(br.inserted)
+            for k in ("cover", "plan", "schedule"):
+                w.make_week(k, preview=True)
+            self.assertEqual((len(asked), len(br.inserted)), (3, n0))
+            w.ui["preview_first"] = True
+            w.make_week("cover")
+            self.assertEqual((len(asked), len(br.inserted)), (4, n0))
+        finally:
+            w.show_preview = old
+            w.ui["preview_first"] = False
+
+    def test_weekly_forms_can_be_favorites(self):
+        w = self.widget
+        w.ui["favorites"] = ["weekly_plan"]
+        w.show_tab("fav")
+        w.update()
+        btns = [c for c in w.forms_box.winfo_children() if isinstance(c, self.gui.Btn)]
+        self.assertEqual(len(btns), 1)
+        n0 = len(self.br.inserted)
+        btns[0].cmd()
+        self.assertGreater(len(self.br.inserted), n0)
+        w.ui["favorites"] = []
+        w.show_tab("report")
+
+    def test_money(self):
+        w = self.widget
+        self.assertIn("3천원", w.money_forms(2500))                                           # 반올림(2,500원은 3천원)
+        self.assertIn("3백만원", w.money_forms(2500000))
+        self.assertIn("1.25억원", w.money_forms(124500000))
+        for s, n in (("304,441,020", 304441020), ("3억 5천만", 350000000), ("1.5억", 150000000), ("250백만원", 250000000), ("12,000천원", 12000000),
+                     ("1억2천3백만원", 123000000), ("금 5만원", 50000), ("천만원", 10000000), ("", None), ("약 3억쯤", None)):
+            self.assertEqual(w.parse_money(s), n, s)
+
+    def test_closing_the_rough_window_cancels(self):
+        """보도자료 입력 창을 X 로 닫으면 아무것도 넣지 않는다"""
+        w, br = self.widget, self.br
+        w.ask_rough = lambda *a, **k: None
+        n0 = len(br.inserted)
+        w.make_report("press_release")
+        self.assertEqual(len(br.inserted), n0)
+
+    def test_not_inserted_when_old_text_cannot_be_deleted(self):
+        """바꿔 넣기에서 먼저 쓴 글을 지우지 못하면 겹쳐 넣지 않는다"""
+        w, br = self.widget, self.br
+        shown = self.dialogs()
+        br.selection = "시험 사업\n1. 개요\n  ㅇ 일시: 가나다"
+        old = br.clear_target
+        br.clear_target = lambda whole: False
+        try:
+            n0 = len(br.inserted)
+            w.make_report("report_project")
+        finally:
+            br.clear_target = old
+            br.selection = ""
+        self.assertEqual(len(br.inserted), n0)
+        self.assertIn("⚠", w.status.cget("text"))
+
+    # ------------------------------------------------------------ 넣는 중·문서 바뀜·끝내기
+    def test_clicks_while_inserting_are_ignored(self):
+        """조각조각 넣는 중에 다른 단추를 누르면 두 양식이 섞이므로 끝날 때까지 받지 않는다"""
+        w, br = self.widget, self.br
+        w.ui["insert_mode"] = "step"
+        orig, clicked = br.insert_file, []
+
+        def insert(p, keep_section=False):
+            orig(p, keep_section)
+            if not clicked:
+                clicked.append(1)
+                w.make_report("report_mayor")
+                w.make_week("cover")
+                w.put_symbol("★")
+                w.undo_last()
+        br.insert_file = insert
+        n0, t0 = len(br.inserted), list(getattr(br, "texts", []))
+        try:
+            w.make_report("report_event")
+        finally:
+            br.insert_file = orig
+        self.assertEqual(len(br.inserted) - n0, w.last_insert["steps"] - 1)            # 행사 보고 조각만(+쪽 설정 1단계)
+        self.assertEqual(w.last_insert["fid"], "report_event")
+        self.assertEqual(list(getattr(br, "texts", [])), t0)
+        self.assertFalse(w._busy)
+
+    def test_quit_waits_until_insert_is_done(self):
+        w, br = self.widget, self.br
+        w.ui["insert_mode"] = "step"
+        orig, gone = br.insert_file, []
+        old_destroy, old_single = w.destroy, getattr(w, "_single", None)
+        w.destroy = lambda: gone.append(len(br.inserted))
+
+        def insert(p, keep_section=False):
+            orig(p, keep_section)
+            w.quit_app()
+        br.insert_file = insert
+        n0 = len(br.inserted)
+        try:
+            w.make_report("report_event")
+        finally:
+            br.insert_file, w.destroy = orig, old_destroy
+            w._quit_later = False
+        self.assertGreater(len(br.inserted) - n0, 5)
+        self.assertEqual(gone, [len(br.inserted)])                                        # 다 넣은 뒤 한 번만
+
+    def test_other_document_is_never_overwritten(self):
+        """양식을 넣은 뒤 다른 문서로 옮겨 가서 다른 보고서 양식을 눌러도 그 문서를 지우고 바꾸지 않는다"""
+        w, br = self.widget, self.br
+        for key in ("1:2", None):                                                        # 다른 문서 / 어떤 문서인지 알 수 없음
+            w.make_report("report_event")
+            br.doc, br.text, br.cleared = key, "전혀 다른 문서의 중요한 글\n□ 개요\n◦ 내용", []
+            try:
+                w.make_report("report_project")
+            finally:
+                br.doc, br.text = "1:1", ""
+            self.assertEqual(br.cleared, [], key)
+
+    def test_a_few_typed_words_are_kept_when_switching_forms(self):
+        """제목만 몇 글자 쓰고 다른 보고서 양식을 눌러도 쓴 글이 사라지지 않는다"""
+        w, br = self.widget, self.br
+        w.make_report("report_event")
+        br.text = w.single_doc["sig"].replace("행사개요", "행사개요\n◦ 특별 초청 손님", 1)
+        self.assertIn("특별", br.text)
+        n0 = len(br.all_texts)
+        try:
+            w.make_report("report_project")
+        finally:
+            br.text = ""
+        self.assertIn("특별 초청 손님", "".join(br.all_texts[n0:]))
+
+    def test_window_never_starts_off_screen(self):
+        w = self.widget
+        old = (w.ui.get("x"), w.ui.get("y"))
+        try:
+            for x, y in ((-32000, -32000), (99999, 10), (10, 5000), (None, None)):
+                w.ui["x"], w.ui["y"] = x, y
+                px, py = w._start_pos()
+                self.assertTrue(0 <= px < w.winfo_screenwidth() - 100 and 0 <= py < w.winfo_screenheight() - 100, (x, y, px, py))
+            w.ui["x"], w.ui["y"] = 300, 120
+            self.assertEqual(w._start_pos(), (300, 120))
+        finally:
+            w.ui["x"], w.ui["y"] = old
+
+    def test_broken_saved_files_are_told_once(self):
+        from hwpgen import profile as PR, registry
+        w = self.widget
+        shown = self.dialogs()
+        bad = os.path.join(registry.user_dir(), "forms", "u_bad")
+        os.makedirs(bad)
+        with open(os.path.join(bad, "form.json"), "w") as f:
+            f.write("{깨짐")
+        with open(PR.week_file(__import__("datetime").date(2020, 1, 6)), "w") as f:
+            f.write("{{")
+        try:
+            PR.load_week(__import__("datetime").date(2020, 1, 6))
+            registry.list_forms()
+            w.tell_broken()
+            w.tell_broken()
+        finally:
+            __import__("shutil").rmtree(bad)
+            registry.list_forms()
+        self.assertEqual(len(shown), 1)
+        self.assertIn("u_bad", shown[0][2])
+        self.assertIn("2020-01-06.broken", shown[0][2])
+
+    def test_every_tab_fits_the_window(self):
+        """어느 탭에서든 아래쪽 되돌리기·상태 줄이 보이고, 긴 탭은 끝까지 내려가 볼 수 있다"""
+        w = self.widget
+        w.deiconify()
+        w.geometry("%dx560" % self.gui.WIDGET_W)
+        try:
+            for key in w.TAB_LABEL:
+                w.show_tab(key)
+                for _ in range(3):
+                    w.update()
+                bottom = w.winfo_rooty() + w.winfo_height()
+                for bar in (w.undo_bar, w.status):
+                    self.assertTrue(bar.winfo_ismapped() and bar.winfo_height() > 10 and bar.winfo_rooty() + bar.winfo_height() <= bottom + 1, key)
+                last = []
+
+                def walk(x):
+                    for c in x.winfo_children():
+                        if not c.winfo_children() and c.winfo_ismapped():
+                            last.append(c)
+                        walk(c)
+                walk(w.body)
+                for c in [c for c in w.body.winfo_children() if isinstance(c, tk.Canvas) and c.cget("yscrollcommand")]:
+                    c.yview_moveto(1.0)
+                w.update()
+                low = max(c.winfo_rooty() + c.winfo_height() for c in last)
+                self.assertLessEqual(low, w.undo_bar.winfo_rooty() + 2, key)
+        finally:
+            w.geometry("%dx700" % self.gui.WIDGET_W)
+            w.show_tab("report")
 
 
 if __name__ == "__main__":

@@ -5,11 +5,15 @@
 글꼴·글자 크기·자간·들여쓰기·표가 양식 그대로 한꺼번에 들어간다.
 탭: ① 보고서  ② 주간 업무(주간업무계획·주요일정)  ③ 양식 관리(내 양식 추가)
 """
+import collections
 import datetime
+import json
 import os
 import re
 import sys
 import tempfile
+import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
@@ -20,7 +24,7 @@ from . import registry, weekly
 from .symbols import SYMBOL_GROUPS
 from . import compose as CMP
 from . import textfmt as T
-from .package import Package, HP, local, own_text
+from .package import Package, HP, ptext
 
 PANEL_W = 470
 FONT = ("맑은 고딕", 10)
@@ -29,22 +33,61 @@ FONT_S = ("맑은 고딕", 9)
 ACCENT = "#1f4e8c"
 
 
+def safe_name(text, default="양식"):
+    """파일 이름에 못 쓰는 글자(\\ / : * ? " < > | 줄바꿈)를 빼고, 너무 길면 줄인다"""
+    s = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", text or "")).strip(" .")
+    return s[:60].strip(" .") or default
+
+
 def tmp_hwpx(prefix):
+    """아직 없는 임시 파일 이름(같은 이름을 쓰면 한글이 붙잡고 있는 앞 파일과 부딪힌다)"""
     d = os.path.join(tempfile.gettempdir(), "HwpFormGenerator")
     os.makedirs(d, exist_ok=True)
-    return os.path.join(d, "%s_%s.hwpx" % (prefix, datetime.datetime.now().strftime("%H%M%S")))
+    base = os.path.join(d, "%s_%s" % (safe_name(prefix), datetime.datetime.now().strftime("%H%M%S")))
+    path, i = base + ".hwpx", 1
+    while os.path.exists(path):
+        i += 1
+        path = "%s_%d.hwpx" % (base, i)
+    return path
+
+
+def read_text_file(path):
+    """글 파일(.txt) 읽기: 메모장의 ANSI(cp949)·UTF-8·유니코드 저장을 모두 알아본다"""
+    with open(path, "rb") as f:
+        raw = f.read()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
+    for enc in ("utf-8-sig", "cp949"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            pass
+    return raw.decode("cp949", "replace")
+
+
+def to_hwpx(app, path):
+    """옛 형식(.hwp)이면 열려 있는 한글로 hwpx 로 바꾼 파일 이름을, 아니면 그대로"""
+    if not path.lower().endswith(".hwp"):
+        return path
+    try:
+        if not app.bridge.connected:
+            app.bridge.connect(launch=False)
+        return app.bridge.convert_to_hwpx(path, tmp_hwpx("convert"))
+    except Exception as e:                               # noqa: BLE001
+        write_error_log("convert", e)
+        raise ValueError("%s\n\n한글을 열어 둔 상태에서 다시 하시거나, 한글에서 '다른 이름으로 저장 → HWPX' 로 저장한 파일을 고르세요." % e)
 
 
 def write_error_log(what, exc):
     """오류가 나면 자세한 내용을 %APPDATA%\\HwpFormGenerator\\error.log 에 남긴다(어느 양식·몇 번째 조각에서 어떤 오류인지)"""
     import traceback
     try:
-        d = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "HwpFormGenerator")
-        os.makedirs(d, exist_ok=True)
-        p = os.path.join(d, "error.log")
+        p = os.path.join(registry.user_dir(), "error.log")
+        if os.path.exists(p) and os.path.getsize(p) > 1000000:      # 계속 커지지 않게 1MB 가 넘으면 앞 기록 하나만 남긴다
+            os.replace(p, os.path.join(registry.user_dir(), "error_old.log"))
         with open(p, "a", encoding="utf-8") as f:
-            f.write("[%s] %s\n%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), what,
-                                      "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))))
+            f.write("[%s] %s  (버전 %s)\n%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), what, registry.version(),
+                                              "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))))
         return p
     except Exception:                                    # noqa: BLE001
         return ""
@@ -62,11 +105,11 @@ class Output:
     def __init__(self, app):
         self.app = app
 
-    def insert(self, pkg, prefix, replace=None):
+    def insert(self, pkg, prefix, replace=None, fid=None, done=None):
         """열려 있는 한글 문서의 커서 위치에 서식째 넣는다(새 문서는 만들지 않음).
+        prefix: 파일 이름·기록에 쓸 이름 / fid: 양식 id(없으면 prefix) / done: 다 넣은 뒤 보여 줄 말
         - 샘플의 쪽 설정(secPr)은 빼서 문서 중간에서 쪽·여백이 바뀌지 않게 한다. 빈 문서일 때만 샘플 용지·여백을 적용.
         - 기본은 문단 단위로 차례대로 넣어 '입력되는' 느낌을 준다(더보기에서 '한 번에'로 바꿀 수 있음)."""
-        import time
         app, br = self.app, self.app.bridge
         if not br.connected:
             try:
@@ -77,9 +120,13 @@ class Output:
             messagebox.showwarning("한글에 넣기", "열려 있는 한글에 연결하지 못했어요.\n"
                                    "한글을 열고 문서를 띄운 뒤 다시 눌러 주세요.")
             return
+        if getattr(br, "busy", False):               # 저장·찾기 같은 창이 떠 있으면 넣다가 반만 들어갈 수 있다
+            app.say("한글에 열려 있는 대화 상자를 닫고 다시 눌러 주세요", ok=False)
+            return
         from .package import page_setup_of, strip_section_props, split_chunks, with_lead_blank, with_tail_blank
-        if replace:                                  # 이미 쓴 글을 이 양식으로 바꿔 넣기: 먼저 그 글(선택 또는 전체)을 지운다
-            br.clear_target(replace == "all")
+        if replace and br.clear_target(replace == "all") is False:       # 이미 쓴 글을 이 양식으로 바꿔 넣기: 먼저 그 글(선택 또는 전체)을 지운다
+            app.say("먼저 쓴 글을 지우지 못해서 넣지 않았어요 — 글을 지우고 다시 눌러 주세요", ok=False)
+            return
         page = page_setup_of(pkg)
         empty = br.is_empty_doc()
         keep_section = False                         # 파일의 구역 설정(secPr)은 가져오지 않는다 — 가져오면 한글이 구역을 나눠 맨 앞에 빈 쪽 한 장이 생긴다
@@ -133,21 +180,26 @@ class Output:
                     app.say("입력 중… %d/%d" % (i, n))
                     app.update()
                     time.sleep(app.ui.get("insert_delay", min(0.45, max(0.12, 3.0 / n))))
-            app.say("열려 있는 문서의 커서 위치에 넣었어요")
+            app.say(done or "열려 있는 문서의 커서 위치에 넣었어요")
             # 빈 문서에 양식 하나를 넣은 상태라면 기억해 둔다 → 다른 보고서 양식을 누르면 쓴 내용을 그 양식으로 옮겨 준다
             app.last_insert = {"fid": prefix, "steps": n + (1 if (empty and page) else 0) + (1 if replace else 0), "undone": False}
-            sig = re.sub(r"\s+", "", "".join(t.text or "" for t in pkg.section(0).iter(HP + "t")))
-            app.single_doc = {"fid": prefix, "key": br.doc_key() if hasattr(br, "doc_key") else None, "sig": sig} if (empty and not replace_partial) else None
+            sig = re.sub(r"\s+", "", ptext(pkg.section(0)))
+            app.single_doc = {"fid": fid or prefix, "key": br.doc_key() if hasattr(br, "doc_key") else None, "sig": sig} if (empty and not replace_partial) else None
         except Exception as e:                       # noqa: BLE001
             log = write_error_log("insert %s chunk %d/%d step=%s" % (prefix, i, n, step), e)
             try:                                     # 실패한 양식 파일을 그대로 남겨 두면 원인을 정확히 볼 수 있다
                 d = os.path.dirname(log) if log else tempfile.gettempdir()
-                pkg.save(os.path.join(d, "failed_%s.hwpx" % prefix))
-                chunks[max(0, i - 1)].save(os.path.join(d, "failed_%s_chunk%d.hwpx" % (prefix, i)))
+                pkg.save(os.path.join(d, "failed_%s.hwpx" % safe_name(prefix)))
+                chunks[max(0, i - 1)].save(os.path.join(d, "failed_%s_chunk%d.hwpx" % (safe_name(prefix), i)))
             except Exception:                        # noqa: BLE001
                 pass
-            if messagebox.askyesno("한글에 넣기", "%s\n\n(%s)\n\n이 양식을 새 문서로 열어 드릴까요?\n오류 기록: %s" % (
-                    e, prefix, log)):
+            left = ""
+            if replace:
+                left = "먼저 쓴 글은 지워진 상태예요. 한글에서 Ctrl+Z 를 누르면 되살아나요.\n\n"
+            elif i > 1:
+                left = "양식 앞부분만 들어갔어요. 한글에서 Ctrl+Z 로 지울 수 있어요.\n\n"
+            if messagebox.askyesno("한글에 넣기", "%s\n\n(%s)\n\n%s이 양식을 새 문서로 열어 드릴까요?\n오류 기록: %s" % (
+                    e, prefix, left, log)):
                 try:
                     self.open_new(pkg, prefix)
                 except Exception as e2:              # noqa: BLE001
@@ -170,9 +222,10 @@ class Output:
         try:
             if br.connected:
                 br.open_file(path)
-                self.app.say("새 문서로 열었어요")
+                self.app.say("새 문서로 열었어요 — '다른 이름으로 저장'으로 저장해 주세요")
                 return
         except B.BridgeError as e:
+            write_error_log("open_new %s" % prefix, e)
             messagebox.showwarning("한글에서 열기", str(e))
         if hasattr(os, "startfile"):
             os.startfile(path)            # 윈도우: 연결된 프로그램(한글)으로 열기
@@ -182,10 +235,16 @@ class Output:
 
     def save_as(self, pkg, prefix):
         path = filedialog.asksaveasfilename(defaultextension=".hwpx", filetypes=[("한글 문서", "*.hwpx")],
-                                            initialfile="%s.hwpx" % prefix)
-        if path:
+                                            initialfile="%s.hwpx" % safe_name(prefix))
+        if not path:
+            return
+        try:
             pkg.save(path)
-            self.app.say("저장했어요: %s" % path)
+        except Exception as e:                           # noqa: BLE001
+            write_error_log("save_as", e)
+            messagebox.showerror("파일로 저장", "저장하지 못했어요.\n(같은 이름의 문서가 한글에 열려 있으면 닫고 다시 해 주세요)\n\n%s" % e)
+            return
+        self.app.say("저장했어요: %s" % path)
 
 
 # ===================================================================== 보고서 탭
@@ -196,6 +255,8 @@ class ReportTab(ttk.Frame):
         self.form = None
         self.vars = {}
         self.form_ids = {}
+        self._base, self._base_body = {}, ""             # 양식이 처음에 채워 준 값(사용자가 고친 것과 구별하려고)
+        self._typed = {}                                 # 사용자가 고친 칸 {key: 값} — 다른 양식을 눌러도 잃지 않게
         ttk.Label(self, text="① 양식을 고르세요", font=FONT_B).pack(anchor="w")
         self.tree = ttk.Treeview(self, show="tree", height=6, selectmode="browse")
         self.tree.pack(fill="x", pady=(2, 6))
@@ -224,6 +285,7 @@ class ReportTab(ttk.Frame):
         self.reload()
 
     def reload(self):
+        cur = self.form.id if self.form else None
         self.tree.delete(*self.tree.get_children())
         self.form_ids.clear()
         groups = {}
@@ -236,18 +298,23 @@ class ReportTab(ttk.Frame):
             item = self.tree.insert(groups[g], "end", text=meta["name"])
             self.form_ids[item] = fid
         if self.form_ids:
-            first = next(iter(self.form_ids))
-            self.tree.selection_set(first)
+            pick = next((i for i, fid in self.form_ids.items() if fid == cur), None) or next(iter(self.form_ids))
+            self.tree.selection_set(pick)
+            self.tree.see(pick)
 
     def on_select(self, _e=None):
         sel = self.tree.selection()
         if not sel or sel[0] not in self.form_ids:
             return
-        self.form = registry.load_form(self.form_ids[sel[0]])
+        form = registry.load_form(self.form_ids[sel[0]])
+        self._typed.update({k: v.get() for k, v in self.vars.items() if v.get() != self._base.get(k)})
+        body = self.body.get("1.0", "end-1c")
+        wrote = bool(self.form) and body.strip() != self._base_body.strip() and bool(body.strip())      # 본문을 고쳐 썼으면 그대로 둔다
+        self.form = form
         self.note.config(text=self.form.meta.get("note", ""))
         for w in self.fields.winfo_children():
             w.destroy()
-        self.vars = {}
+        self.vars, self._base = {}, {}
         prof = PR.load_profile()
         for i, f in enumerate(self.form.fields):
             ttk.Label(self.fields, text=f["label"], font=FONT_S).grid(row=i, column=0, sticky="w", pady=1)
@@ -260,13 +327,17 @@ class ReportTab(ttk.Frame):
                 val = dv
             if f.get("profile") and prof.get("autofill", True):
                 val = PR.profile_value(prof, f["profile"]) or val
-            v.set(val)
+            self._base[f["key"]] = val
+            v.set(self._typed.get(f["key"], val))
             self.vars[f["key"]] = v
             ttk.Entry(self.fields, textvariable=v, width=34).grid(row=i, column=1, sticky="ew", padx=4, pady=1)
         self.fields.columnconfigure(1, weight=1)
-        self.body.delete("1.0", "end")
         plain = self.form.meta.get("style", {}).get("body_mode") == "plain"
-        self.body.insert("1.0", "" if plain else (self.form.meta.get("starter") or T.DEFAULT_STARTER))
+        self._base_body = "" if plain else (self.form.meta.get("starter") or T.DEFAULT_STARTER)
+        if not wrote:
+            self.body.delete("1.0", "end")
+            self.body.insert("1.0", self._base_body)
+            self.body.edit_reset()
 
     def insert(self, s):
         self.body.insert("insert", s)
@@ -281,7 +352,7 @@ class ReportTab(ttk.Frame):
             "| 시 간 | 내 용 |    → 표 (첫 줄이 머리, 줄마다 | 로 칸 나눔)\n"
             "| 등록 및 개회 |      → 한 칸만 쓰면 줄 전체 합친 칸\n"
             "표 칸 안에서 줄 바꿈은 <br>\n\n"
-            "※ 표 칸 수는 양식에 있는 표 모양만 쓸 수 있어요."))
+            "※ 표는 양식에 있는 표 모양을 그대로 써요. 양식에 없는 칸 수도 비슷한 모양으로 만들어져요."))
 
     def values(self):
         return {k: v.get() for k, v in self.vars.items()}
@@ -292,27 +363,35 @@ class ReportTab(ttk.Frame):
         try:
             pkg = self.form.render(self.values(), self.body.get("1.0", "end") if self.form.meta.get("has_body", True) else "")
         except Exception as e:                      # noqa: BLE001
+            write_error_log("report_tab %s" % self.form.id, e)
             messagebox.showerror("만들 수 없어요", str(e))
             return
-        title = self.vars.get("title").get() if "title" in self.vars else self.form.id
-        name = re.sub(r'[\\/:*?"<>|]', "", title or self.form.id)[:40] or self.form.id
-        out = self.app.out
-        {"insert": out.insert, "open": out.open_new, "save": out.save_as}[how](pkg, name)
+        title = self.vars["title"].get() if "title" in self.vars else ""
+        name = safe_name(title, "") [:40].strip() or safe_name(self.form.name)
+        out, fid = self.app.out, self.form.id
+        {"insert": lambda: self.app.busy(lambda: out.insert(pkg, name, fid=fid)),
+         "open": lambda: out.open_new(pkg, name), "save": lambda: out.save_as(pkg, name)}[how]()
 
 
 # ===================================================================== 주간 업무 탭
 class ItemDialog(tk.Toplevel):
+    """일정 하나를 적거나 고치는 창. week_start: 작성하는 주의 월요일(연도 없이 적은 날짜를 그 주에 가까운 해로 읽는다)"""
+
+    WHEN = ("date", "end_date", "time", "end_time")
+
     def __init__(self, master, item=None, week_start=None, org_default=""):
         super().__init__(master)
         self.title("업무 항목")
         self.transient(master)
         self.grab_set()
         self.result = None
-        it = dict(item or {})
+        self.item = dict(item or {})
+        self.base = week_start
+        it = self.item
         prof = PR.load_profile()
         self.v = {}
-        rows = [("title", "행사·업무명"), ("date", "날짜 (2026-11-09)"), ("time", "시작 시각 (10:00)"),
-                ("end_time", "끝나는 시각 (선택)"), ("place", "장소"), ("dept", "부서"), ("staff", "담당자"),
+        rows = [("title", "행사·업무명"), ("date", "날짜 (2026-11-09, 11. 9.)"), ("end_date", "끝나는 날짜 (기간이면)"), ("time", "시작 시각 (10:00)"),
+                ("end_time", "끝나는 시각 (선택)"), ("when_note", "일시 뒤에 적을 말 (예정 등)"), ("place", "장소"), ("dept", "부서"), ("staff", "담당자"),
                 ("phone", "내선"), ("attend", "국장님 (참석 등)"), ("note", "주요일정 비고")]
         defaults = {"dept": prof.get("dept", ""), "staff": prof.get("staff_name", ""), "phone": prof.get("staff_ext", ""),
                     "date": week_start.isoformat() if week_start else ""}
@@ -320,11 +399,20 @@ class ItemDialog(tk.Toplevel):
             ttk.Label(self, text=lab).grid(row=i, column=0, sticky="w", padx=8, pady=2)
             var = tk.StringVar(value=it.get(k) or (defaults.get(k, "") if not item else ""))
             self.v[k] = var
-            ttk.Entry(self, textvariable=var, width=36).grid(row=i, column=1, padx=8, pady=2)
+            e = ttk.Entry(self, textvariable=var, width=36)
+            e.grid(row=i, column=1, padx=8, pady=2)
+            e.bind("<Return>", lambda _e: self.ok())
+            if i == 0:
+                e.focus_set()
+        self._first = {k: v.get().strip() for k, v in self.v.items()}
         n = len(rows)
+        if it.get("when_raw"):                                    # 날짜가 여럿이라 옮겨 적지 못한 일정: 적힌 글 그대로 나온다
+            ttk.Label(self, text="일시는 적힌 글 그대로 나와요: %s\n(위의 날짜·시각을 고치면 고친 값으로 나와요)" % it["when_raw"], font=FONT_S, foreground="#555",
+                      wraplength=430, justify="left").grid(row=n, column=0, columnspan=2, sticky="w", padx=8, pady=2)
+            n += 1
         ttk.Label(self, text="그 밖의 줄\n(이름: 값, 한 줄씩)").grid(row=n, column=0, sticky="nw", padx=8)
         self.extra = tk.Text(self, width=36, height=6, font=FONT)
-        extra = it.get("extra") or "\n".join("%s: %s" % (l, v) for l, v in it.get("lines", []))
+        extra = it.get("extra") or "\n".join("%s: %s" % (l, v) for l, v in it.get("lines") or [])
         self.extra.insert("1.0", extra)
         self.extra.grid(row=n, column=1, padx=8, pady=2)
         self.imp = tk.BooleanVar(value=bool(it.get("important")))
@@ -334,18 +422,52 @@ class ItemDialog(tk.Toplevel):
         bar.grid(row=n + 2, column=0, columnspan=2, pady=8)
         ttk.Button(bar, text="확인", command=self.ok).pack(side="left", padx=4)
         ttk.Button(bar, text="취소", command=self.destroy).pack(side="left")
+        self.bind("<Escape>", lambda _e: self.destroy())
+
+    def _when(self, d):
+        """날짜·시각 칸을 읽어 d 를 고른다. 날짜 칸에 '11. 9.(월) 14:00 ~ 16:00' 처럼 한꺼번에 적어도 된다. 읽지 못하면 ValueError"""
+        if d["date"]:
+            try:
+                d0 = T.parse_date(d["date"], self.base)
+            except ValueError:
+                w = T.read_when(d["date"], self.base)
+                if w is None or w["raw"]:
+                    raise ValueError("날짜를 읽을 수 없어요: %s\n\n'2026-11-09' 나 '11. 9.' 처럼 적어 주세요" % d["date"])
+                d0 = w["date"]
+                got = {"end_date": w["end_date"].isoformat() if w["end_date"] else "", "time": w["time"], "end_time": w["end_time"],
+                       "when_note": w["note"] or w["rest"], "place": w["place"]}
+                for k, val in got.items():                        # 따로 적은 칸이 있으면 그 칸이 먼저
+                    d[k] = d[k] or val
+                if w["split"]:
+                    d["time_split"] = True
+            d["date"] = d0.isoformat()
+        elif d["end_date"]:
+            raise ValueError("시작하는 날짜를 적어 주세요")
+        if d["end_date"]:
+            try:
+                d1 = T.parse_date(d["end_date"], d0)
+            except ValueError:
+                raise ValueError("끝나는 날짜를 읽을 수 없어요: %s" % d["end_date"])
+            if d1 < d0:
+                raise ValueError("끝나는 날짜(%s)가 시작하는 날짜(%s)보다 앞이에요" % (T.fmt_date_short(d1), T.fmt_date_short(d0)))
+            d["end_date"] = d1.isoformat() if d1 > d0 else ""
+        d["time"], d["end_time"] = T.norm_times(d["time"], d["end_time"])
+        if not d["end_date"]:
+            d.pop("time_split", None)
 
     def ok(self):
-        d = {k: v.get().strip() for k, v in self.v.items()}
+        d = {k: v for k, v in self.item.items() if k != "lines"}   # 화면에 없는 값도 그대로 둔다('그 밖의 줄'은 아래 extra 로)
+        d.update({k: v.get().strip() for k, v in self.v.items()})
         if not d["title"]:
             messagebox.showwarning("항목", "행사·업무명을 적어 주세요", parent=self)
             return
-        if d["date"]:
-            try:
-                d["date"] = T.parse_date(d["date"]).isoformat()
-            except ValueError as e:
-                messagebox.showwarning("날짜", str(e), parent=self)
-                return
+        if any(d[k] != self._first[k] for k in self.WHEN):        # 날짜·시각을 고쳤으면 예전에 적힌 글은 버린다
+            d.pop("when_raw", None)
+        try:
+            self._when(d)
+        except ValueError as e:
+            messagebox.showwarning("날짜", str(e), parent=self)
+            return
         d["extra"] = self.extra.get("1.0", "end").strip()
         d["important"] = self.imp.get()
         self.result = d
@@ -370,7 +492,7 @@ class WeeklyTab(ttk.Frame):
         cols = ("chk", "date", "time", "title", "place")
         self._chk = set()                                         # 체크한 항목(딕셔너리 id) — 여러 개를 한 번에 지우려고
         self.tv = ttk.Treeview(self, columns=cols, show="headings", height=11, selectmode="extended")
-        for c, t, w in (("chk", "✓", 28), ("date", "날짜", 70), ("time", "시간", 48), ("title", "행사·업무명", 190), ("place", "장소", 100)):
+        for c, t, w in (("chk", "✓", 28), ("date", "날짜", 108), ("time", "시간", 48), ("title", "행사·업무명", 166), ("place", "장소", 90)):
             self.tv.heading(c, text=t, command=(self.toggle_all if c == "chk" else None) or "")
             self.tv.column(c, width=w, anchor="center" if c == "chk" else "w", stretch=(c != "chk"))
         self.tv.pack(fill="both", expand=True, pady=4)
@@ -408,27 +530,47 @@ class WeeklyTab(ttk.Frame):
         return PR.load_profile().get("org") or "문화교육국"
 
     def shift(self, days):
+        """앞·뒤 주로. 위젯의 '작성하는 주'도 같이 바뀐다(두 창이 다른 주를 보고 있으면 엉뚱한 주로 만들어진다)"""
+        self.show_week(self.monday + datetime.timedelta(days=days))
+        if hasattr(self.app, "set_week"):
+            self.app.set_week(self.monday)
+
+    def show_week(self, monday):
+        if monday == self.monday:
+            return
         self.save()
-        self.monday += datetime.timedelta(days=days)
-        self.data = PR.load_week(self.monday)
+        self.monday = monday
+        self.data = PR.load_week(monday)
+        self._chk.clear()                                         # 체크는 그 주에서만
         self.refresh()
 
     def save(self):
-        PR.save_week(self.monday, self.data)
+        try:
+            PR.save_week(self.monday, self.data)
+        except OSError as e:
+            write_error_log("save_week", e)
+            messagebox.showerror("일정 저장", "일정을 저장하지 못했어요.\n%s" % e)
 
     def refresh(self):
         end = self.monday + datetime.timedelta(days=6)
         self.week_lbl.config(text="%s ~ %s" % (T.fmt_date_long(self.monday), T.fmt_date_short(end)))
         self.tv.delete(*self.tv.get_children())
-        items = sorted(self.data["items"], key=lambda i: (i.get("date") or "9999", i.get("time") or ""))
+        items = sorted(self.data["items"], key=weekly.item_key)
         self.data["items"] = items
+        self._chk &= {id(it) for it in items}
         for idx, it in enumerate(items):
-            d = it.get("date") or ""
-            shown = ""
-            if d:
-                dd = T.parse_date(d)
-                shown = "%d.%d.(%s)" % (dd.month, dd.day, T.weekday_ko(dd))
-            self.tv.insert("", "end", iid=str(idx), values=("☑" if id(it) in self._chk else "☐", shown, it.get("time", ""), it.get("title", ""), it.get("place", "")))
+            self.tv.insert("", "end", iid=str(idx), values=("☑" if id(it) in self._chk else "☐", self._date_text(it), it.get("time") or "",
+                                                            it.get("title") or "", it.get("place") or ""))
+
+    @staticmethod
+    def _date_text(it):
+        """목록에 보일 날짜: '11.14.(토)' · 기간이면 '11.14.(토)~11.16.' · 못 읽은 날짜는 적힌 글 그대로"""
+        d = weekly.safe_date(it.get("date"))
+        if d is None:
+            return it.get("date") or ""
+        shown = "%d.%d.(%s)" % (d.month, d.day, T.weekday_ko(d))
+        d1 = weekly.safe_date(it.get("end_date"))
+        return shown + ("~%d.%d." % (d1.month, d1.day) if d1 is not None and d1 > d else "")
 
     def sel(self):
         s = self.tv.selection()
@@ -446,10 +588,13 @@ class WeeklyTab(ttk.Frame):
         i = self.sel()
         if i is None:
             return
-        dlg = ItemDialog(self, self.data["items"][i], self.monday)
+        old = self.data["items"][i]
+        dlg = ItemDialog(self, old, self.monday)
         self.wait_window(dlg)
         if dlg.result:
             self.data["items"][i] = dlg.result
+            if id(old) in self._chk:                              # 고친 뒤에도 체크는 그대로
+                self._chk.add(id(dlg.result))
             self.save()
             self.refresh()
 
@@ -504,21 +649,15 @@ class WeeklyTab(ttk.Frame):
 
     # ---- 가져오기
     def _import_lines(self, lines):
-        orgs = [self.org()] + [o for o in weekly.DEFAULT_ORGS if o != self.org()]
-        lines = weekly.clean_plan_lines(lines)                 # 표지·목차 찌꺼기(ㅍ, □, ……, 순 서 …)는 일정으로 읽지 않는다
-        secs = weekly.split_org_sections(lines, orgs)
-        key = self.org().replace(" ", "")
-        src = lines if key not in secs else secs[key]          # 국 이름표가 없으면 전체를 우리 국 글로 본다
-        year = self.monday.year
-        items = weekly.parse_plan_lines(src, year)
-        loose = weekly.parse_loose_plan(src, getattr(self, "dept", "") or "", "", "", year)
-
-        def score(its):
-            return (sum(1 for i in its if i.get("date")), sum(1 for i in its if i.get("place")), len(its))
-        if score(loose) > score(items):                        # 번호 기호 서식이 아니면 '제목 기준'으로 일시·장소·주최·내용을 붙여 읽는다
-            items = loose
+        items, others = weekly.read_plan(lines, self.org(), self.monday)
+        if others:                                             # 다른 국 이름표만 있는 문서: 남의 국 일정을 말없이 섞지 않는다
+            if not messagebox.askyesno("가져오기", "이 문서에서 '%s' 이름표를 찾지 못했어요.\n(찾은 이름표: %s)\n\n다른 국 일정까지 모두 가져올까요?" % (
+                    self.org(), ", ".join(others))):
+                return
+            items, _ = weekly.read_plan(lines, self.org(), self.monday, every=True)
         if not items:
-            messagebox.showinfo("가져오기", "일정 제목을 찾지 못했어요. 제목 줄 앞에 1 · 2 · ① 같은 번호 기호를 달고, 아래 줄에 일시·장소를 적어 주세요")
+            messagebox.showinfo("가져오기", "일정 제목을 찾지 못했어요. 제목 줄 앞에 1 · 2 · ① 같은 번호 기호를 달고, 아래 줄에 일시·장소를 적어 주세요\n"
+                                "(주요일정 표만 있는 문서는 읽지 못해요. 주간업무계획 문서에서 가져와 주세요)")
             return
         have = {(i.get("date"), i.get("time"), i.get("title")) for i in self.data["items"]}
         added = 0
@@ -537,24 +676,32 @@ class WeeklyTab(ttk.Frame):
                 len(nodate), "\n".join("· " + t for t in nodate[:8])))
 
     def import_open(self):
-        try:
-            text = self.app.bridge.get_text()
-        except B.BridgeError as e:
-            messagebox.showwarning("한글 문서", str(e))
+        got, err = {}, None
+        for name in ("get_text", "get_all_text"):              # 본문만 훑은 글 + 표 안까지 읽은 글(국 이름표는 표 안에 있다)
+            try:
+                got[name] = getattr(self.app.bridge, name)() or ""
+            except Exception as e:                             # noqa: BLE001
+                write_error_log("import_open %s" % name, e)
+                err = e
+        if not any(t.strip() for t in got.values()):
+            if err is not None:
+                messagebox.showwarning("한글 문서", str(err))
+            else:
+                messagebox.showinfo("가져오기", "열려 있는 한글 문서에 글이 없어요")
             return
-        self._import_lines(text.splitlines())
+        self._import_lines(weekly.doc_lines(got.get("get_text"), got.get("get_all_text"), self.org()))
 
     def import_file(self):
-        path = filedialog.askopenfilename(filetypes=[("한글 문서", "*.hwpx"), ("글 파일", "*.txt")])
+        path = filedialog.askopenfilename(filetypes=[("한글 문서·글 파일", "*.hwpx *.hwp *.txt"), ("모든 파일", "*.*")])
         if not path:
             return
         try:
             if path.lower().endswith(".txt"):
-                with open(path, encoding="utf-8", errors="replace") as f:
-                    lines = f.read().splitlines()
+                lines = read_text_file(path).splitlines()
             else:
-                lines = weekly.plan_text_lines(Package.load(path))
+                lines = weekly.plan_text_lines(Package.load(to_hwpx(self.app, path)))
         except Exception as e:                           # noqa: BLE001
+            write_error_log("import_file", e)
             messagebox.showerror("가져오기", str(e))
             return
         self._import_lines(lines)
@@ -568,120 +715,38 @@ class WeeklyTab(ttk.Frame):
             docs = []
             if which in ("plan", "both"):
                 f = registry.load_form("weekly_plan")
-                docs.append((f.render({"org": org, "items": [i for i in items]}), weekly.plan_file_name(self.monday)))
+                docs.append((f.render({"org": org, "items": [i for i in items]}), weekly.plan_file_name(self.monday), f.id))
             if which in ("schedule", "both"):
                 f = registry.load_form("weekly_schedule")
-                evs_all = weekly.extract_events(items)
-                end_w = self.monday + datetime.timedelta(days=6)
-                evs = [e for e in evs_all if (weekly.safe_date(e["date"]) or datetime.date.min) >= self.monday and (weekly.safe_date(e["date"]) or datetime.date.max) <= end_w]
-                out_w = [e for e in evs_all if e not in evs]
-                nodate = [i.get("title", "") for i in items if not i.get("date")]
-                if out_w or nodate:                      # 표에 못 들어가는 일정은 말없이 빼지 않고 알려 준다
-                    msg = []
-                    if out_w:
-                        msg.append("선택한 주(%s ~ %s) 밖의 일정 %d개: %s" % (self.monday.strftime("%m.%d."), end_w.strftime("%m.%d."), len(out_w),
-                                                                                  ", ".join("%s %s" % (e["date"][5:].replace("-", "."), e["title"]) for e in out_w[:5])))
-                    if nodate:
-                        msg.append("일시가 없는 일정 %d개: %s" % (len(nodate), ", ".join(nodate[:5])))
-                    messagebox.showinfo("주요일정에서 빠진 일정", "\n\n".join(msg) + "\n\n(주를 바꾸거나 날짜를 적으면 들어가요)")
+                evs = week_events(items, self.monday)
                 docs.append((f.render({"org": org, "start": self.monday.isoformat(), "events": evs}),
-                             weekly.schedule_file_name(org, self.monday)))
+                             weekly.schedule_file_name(org, self.monday), f.id))
         except Exception as e:                           # noqa: BLE001
+            write_error_log("weekly_tab %s" % which, e)
             messagebox.showerror("만들 수 없어요", str(e))
             return
         out = self.app.out
-        for pkg, name in docs:
-            {"insert": out.insert, "open": out.open_new, "save": out.save_as}[how](pkg, name)
+        for pkg, name, fid in docs:
+            {"insert": lambda: self.app.busy(lambda: out.insert(pkg, name, fid=fid)),
+             "open": lambda: out.open_new(pkg, name), "save": lambda: out.save_as(pkg, name)}[how]()
+
+
+def week_events(items, monday):
+    """일정 목록 → 그 주(월~일) 주요일정 표에 들어갈 것. 못 들어가는 일정은 말없이 빼지 않고 알려 준다"""
+    evs, out_w, nodate = weekly.week_events(items, monday)
+    msg = []
+    if out_w:
+        end = monday + datetime.timedelta(days=6)
+        msg.append("이 주(%s ~ %s) 밖의 일정 %d개: %s" % (monday.strftime("%m.%d."), end.strftime("%m.%d."), len(out_w), ", ".join(
+            "%s %s" % (e["date"][5:].replace("-", "."), e["title"]) for e in out_w[:5]) + (" …" if len(out_w) > 5 else "")))
+    if nodate:
+        msg.append("일시를 알 수 없는 일정 %d개: %s" % (len(nodate), ", ".join(nodate[:5]) + (" …" if len(nodate) > 5 else "")))
+    if msg:
+        messagebox.showinfo("주요일정에서 빠진 일정", "\n\n".join(msg) + "\n\n(주를 바꾸거나 날짜를 적으면 들어가요)")
+    return evs
 
 
 # ===================================================================== 양식 관리 탭
-class AddFormDialog(tk.Toplevel):
-    """샘플 한글 파일에서 바뀌는 칸을 골라 새 보고서 양식으로 등록"""
-
-    def __init__(self, master, sample):
-        super().__init__(master)
-        self.title("양식 추가")
-        self.geometry("560x560")
-        self.transient(master)
-        self.grab_set()
-        self.sample = sample
-        self.done = False
-        pkg = Package.load(sample)
-        from . import report
-        self.sec = pkg.section(0)
-        self.body = report.detect_body(self.sec)
-        if self.body is None:
-            messagebox.showerror("양식 추가", "□ 제목 줄이 있는 본문을 찾지 못했어요.\n본문에 □ 로 시작하는 제목 줄이 있는 샘플이어야 해요.", parent=self)
-            self.after(10, self.destroy)
-            return
-        ttk.Label(self, text="이름").grid(row=0, column=0, sticky="w", padx=8, pady=4)
-        self.name = tk.StringVar(value=os.path.splitext(os.path.basename(sample))[0][:30])
-        ttk.Entry(self, textvariable=self.name, width=40).grid(row=0, column=1, sticky="ew", padx=8)
-        ttk.Label(self, text="묶음 (예: ○○국 보고)").grid(row=1, column=0, sticky="w", padx=8, pady=4)
-        self.aud = tk.StringVar(value="내가 추가한 양식")
-        ttk.Entry(self, textvariable=self.aud, width=40).grid(row=1, column=1, sticky="ew", padx=8)
-        ttk.Label(self, wraplength=520, justify="left", font=FONT_S, text=(
-            "아래는 샘플 본문 밖에 있는 글자예요. 매번 바뀌는 것(제목·날짜·담당자 …)을 골라 두 번 클릭해\n"
-            "'입력 칸 이름'을 적으세요. 고르지 않은 글자는 양식의 고정 글자로 남아요.\n"
-            "(본문 □ 제목·◦ 항목·표 모양은 자동으로 견본이 만들어져요)")).grid(
-            row=2, column=0, columnspan=2, sticky="w", padx=8, pady=4)
-        self.tv = ttk.Treeview(self, columns=("text", "label"), show="headings", height=14)
-        self.tv.heading("text", text="샘플의 글자")
-        self.tv.heading("label", text="입력 칸 이름")
-        self.tv.column("text", width=330)
-        self.tv.column("label", width=150)
-        self.tv.grid(row=3, column=0, columnspan=2, sticky="nsew", padx=8)
-        self.rows = {}
-        for i, text in report.frame_texts(self.sec, self.body):
-            iid = self.tv.insert("", "end", values=(text.strip(), ""))
-            self.rows[iid] = text
-        self.tv.bind("<Double-1>", self.label_row)
-        self.columnconfigure(1, weight=1)
-        self.rowconfigure(3, weight=1)
-        bar = ttk.Frame(self)
-        bar.grid(row=4, column=0, columnspan=2, pady=8)
-        ttk.Button(bar, text="양식 등록", command=self.ok).pack(side="left", padx=4)
-        ttk.Button(bar, text="취소", command=self.destroy).pack(side="left")
-
-    def label_row(self, _e):
-        s = self.tv.selection()
-        if not s:
-            return
-        cur = self.tv.item(s[0], "values")
-        lab = simpledialog.askstring("입력 칸 이름", "이 글자가 바뀔 때 부를 이름 (비우면 고정 글자)\n예: 제목, 보고일, 담당자",
-                                     initialvalue=cur[1], parent=self)
-        if lab is not None:
-            self.tv.item(s[0], values=(cur[0], lab.strip()))
-
-    def ok(self):
-        fields = []
-        for n, iid in enumerate(self.tv.get_children(), 1):
-            text, lab = self.tv.item(iid, "values")
-            if not lab:
-                continue
-            f = {"key": "f%d" % n, "label": lab, "sample": text}
-            if re.search(r"\d{4}\.\s*\d{1,2}\.\s*\d{1,2}", text):
-                f["type"] = "date"
-                f["fmt"] = "long" if re.search(r"\([월화수목금토일]\)", text) else ("dot" if text.rstrip().endswith(".") else "ymd")
-                f["default"] = "today"
-            if lab.strip() in ("제목", "사업명") and not any(x["key"] == "title" for x in fields):
-                f["key"] = "title"
-            fields.append(f)
-        name = self.name.get().strip()
-        if not name:
-            messagebox.showwarning("양식 추가", "이름을 적어 주세요", parent=self)
-            return
-        fid = "u_" + re.sub(r"\W+", "_", name).strip("_")[:24] + datetime.datetime.now().strftime("%H%M%S")
-        try:
-            res = registry.add_report_form(self.sample, fid, name, self.aud.get().strip() or "내가 추가한 양식", fields)
-        except Exception as e:                           # noqa: BLE001
-            messagebox.showerror("양식 추가", str(e), parent=self)
-            return
-        messagebox.showinfo("양식 추가", "등록했어요.\n본문 견본: %s\n표 칸 수: %s" % (", ".join(res["protos"]), res["tables"] or "없음"), parent=self)
-        self.done = True
-        self.destroy()
-
-
 class AddFormWizard(tk.Toplevel):
     """새 양식 추가 마법사: ① 파일·이름·묶음 → ② 샘플의 어느 쪽을 양식으로 → ③ 바뀌는 칸 이름 → ④ 등록하고 미리보기
     (본문 □ 제목·◦ 항목·표 모양은 자동으로 견본이 만들어지고, □ 제목이 없는 틀만 있는 샘플도 틀 양식으로 등록돼요)"""
@@ -810,15 +875,9 @@ class AddFormWizard(tk.Toplevel):
         path = filedialog.askopenfilename(title="양식으로 쓸 한글 파일", filetypes=[("한글 문서", "*.hwpx *.hwp")], parent=self)
         if not path:
             return
-        if path.lower().endswith(".hwp"):                      # 옛 형식은 열려 있는 한글이 hwpx 로 바꿔 준다
-            try:
-                if not self.app.bridge.connected:
-                    self.app.bridge.connect(launch=False)
-                path = self.app.bridge.convert_to_hwpx(path, tmp_hwpx("convert"))
-            except Exception as e:                           # noqa: BLE001
-                messagebox.showerror("양식 추가", "%s\n\n한글을 열어 둔 상태에서 다시 하시거나, 한글에서 '다른 이름으로 저장 → HWPX' 로 저장한 파일을 고르세요." % e, parent=self)
-                return
+        name = os.path.splitext(os.path.basename(path))[0]
         try:
+            path = to_hwpx(self.app, path)                   # 옛 형식(.hwp)은 열려 있는 한글이 hwpx 로 바꿔 준다
             Package.load(path)
         except Exception as e:                               # noqa: BLE001
             messagebox.showerror("양식 추가", str(e), parent=self)
@@ -826,7 +885,7 @@ class AddFormWizard(tk.Toplevel):
         self.path = path
         self.file_lbl.config(text=path)
         if not self.name.get().strip():
-            self.name.set(os.path.splitext(os.path.basename(path))[0][:30])
+            self.name.set(name[:30])
 
     def back(self):
         if self.step > 0:
@@ -885,6 +944,7 @@ class AddFormWizard(tk.Toplevel):
             res = registry.add_report_form(self.path, fid, name, self.aud.get().strip() or "내가 추가한 양식", fields,
                                            slice_=self.slice, allow_no_body=frame_only, frame_only=frame_only)
         except Exception as e:                               # noqa: BLE001
+            write_error_log("add_form", e)
             messagebox.showerror("양식 추가", str(e), parent=self)
             return False
         self.summary = "‘%s’ 양식을 만들었어요.\n본문 견본: %s / 표: %s / 입력 칸 %d개" % (
@@ -952,8 +1012,12 @@ class FormsTab(ttk.Frame):
         if self.tv.item(s[0], "values")[1] != "내 양식":
             messagebox.showinfo("지우기", "기본 양식은 지울 수 없어요 (내가 추가한 양식만)")
             return
-        if messagebox.askyesno("지우기", "이 양식을 지울까요?"):
-            registry.remove_user_form(s[0])
+        if messagebox.askyesno("지우기", "'%s' 양식을 지울까요?" % self.tv.item(s[0], "text")):
+            try:
+                registry.remove_user_form(s[0])
+            except OSError as e:
+                write_error_log("remove_form", e)
+                messagebox.showerror("지우기", "지우지 못했어요.\n%s" % e)
             self.refresh()
             self.app.report_tab.reload()
 
@@ -1005,7 +1069,9 @@ class DetailWindow(tk.Toplevel):
         self.out = widget.out
         self.say = widget.say
         self.target_monday = widget.target_monday
+        self.set_week = widget.set_week
         self.default_value = widget.default_value
+        self.busy = widget.busy
         self.geometry("%dx%d+%d+%d" % (PANEL_W, 720, 60, 40))
         self.nb = ttk.Notebook(self)
         self.nb.pack(fill="both", expand=True)
@@ -1320,6 +1386,11 @@ def gradient_image(w, h, c1, c2):
     return img
 
 
+def screen_area(w):
+    """모든 모니터를 합친 화면 (왼쪽, 위, 너비, 높이)"""
+    return w.winfo_vrootx(), w.winfo_vrooty(), max(w.winfo_vrootwidth(), w.winfo_screenwidth()), max(w.winfo_vrootheight(), w.winfo_screenheight())
+
+
 class Tip:
     """마우스를 올리면 잠깐 뜨는 설명"""
 
@@ -1330,17 +1401,27 @@ class Tip:
         widget.bind("<ButtonPress>", self.leave, add="+")
 
     def enter(self, _e=None):
+        if self.job:
+            self.w.after_cancel(self.job)
         self.job = self.w.after(450, self.show)
 
     def show(self):
+        self.job = None
         if self.tw or not self.text:
             return
-        x, y = self.w.winfo_rootx() + 10, self.w.winfo_rooty() + self.w.winfo_height() + 4
-        self.tw = tk.Toplevel(self.w)
+        w = self.w
+        self.tw = tk.Toplevel(w)
         self.tw.wm_overrideredirect(True)
         self.tw.attributes("-topmost", True)
+        tk.Label(self.tw, text=self.text, bg="#2b3040", fg="white", font=FONT_S, padx=8, pady=4, wraplength=280, justify="left").pack()
+        self.tw.update_idletasks()
+        tw, th = self.tw.winfo_reqwidth(), self.tw.winfo_reqheight()
+        vx, vy, vw, vh = screen_area(w)
+        x = max(vx, min(w.winfo_rootx() + 10, vx + vw - tw - 4))                     # 오른쪽 끝에 붙은 창에서도 글이 잘리지 않게
+        y = w.winfo_rooty() + w.winfo_height() + 4
+        if y + th > vy + vh:                                                         # 아래에 자리가 없으면 위에
+            y = max(vy, w.winfo_rooty() - th - 4)
         self.tw.geometry("+%d+%d" % (x, y))
-        tk.Label(self.tw, text=self.text, bg="#2b3040", fg="white", font=FONT_S, padx=8, pady=4).pack()
 
     def leave(self, _e=None):
         if self.job:
@@ -1474,27 +1555,25 @@ class Btn(_Anim, tk.Canvas):
                 self.create_image(x + d // 2, cy, image=tile if tile is not None else ic)
                 x += d + 10
             else:
-                x = 18
+                x = 18 if w > 140 else 10                      # 두 칸짜리 좁은 단추는 여백을 줄여 글자를 더 보인다
             fnt = self.fnt or FONT_BTN
-            try:
-                import tkinter.font as tkf
-                tw = tkf.Font(font=fnt).measure(self.text)
-            except Exception:                                  # noqa: BLE001
-                tw = len(self.text) * 13
-            room = w - x - 12
-            label = self.text
+            room = w - x - (12 if w > 140 else 6)
+            if self.badge:
+                room -= 18
+            import tkinter.font as tkf
+            label, tw = self.text, tkf.Font(font=fnt).measure(self.text)
+            if tw > room:                                      # 넘치면 글자를 조금 줄여 보고, 그래도 넘치면 …로 줄인다
+                small = [(fnt[0], z) + tuple(fnt[2:]) for z in range(fnt[1] - 1, 8, -1)] or [fnt]
+                fnt = next((f for f in small if tkf.Font(font=f).measure(label) <= room), small[0])
+                tw = tkf.Font(font=fnt).measure(label)
             arrow = tw + 34 <= w - x                           # 글자와 화살표가 같이 들어갈 때만 화살표를 그린다(좁은 칸에서 겹쳐 깨져 보이던 것)
             if self.badge:
                 self.create_text(w - 12, h // 2 + dy, text=self.badge, anchor="e", fill="#c9a227", font=(FONT[0], 11))
-                room -= 18
                 arrow = False
-            if tw > room:                                      # 글자가 칸보다 길면 …로 줄인다
-                try:
-                    while len(label) > 1 and tkf.Font(font=fnt).measure(label + "…") > room:
-                        label = label[:-1]
-                    label += "…"
-                except Exception:                              # noqa: BLE001
-                    pass
+            if tw > room:
+                while len(label) > 1 and tkf.Font(font=fnt).measure(label + "…") > room:
+                    label = label[:-1]
+                label += "…"
             self.create_text(x, h // 2 + dy, text=label, anchor="w", fill=fg, font=fnt)
             if arrow:
                 # 올리면 오른쪽에서 슬며시 나타나는 화살표
@@ -1544,7 +1623,7 @@ class Chip(_Anim, tk.Canvas):
 
 def grad_round(cv, x0, y0, x1, y1, r, c1, c2):
     """둥근 모서리 안을 c1→c2 로 비스듬히(왼쪽 위→오른쪽 아래) 채우는 그라데이션"""
-    w, h = x1 - x0, y1 - y0
+    w = x1 - x0
     for x in range(int(w)):
         edge = max(0.0, r - min(x, w - 1 - x))
         inset = r - (r * r - edge * edge) ** 0.5 if edge > 0 else 0
@@ -1609,8 +1688,10 @@ class GlassHeader(tk.Canvas):
         except Exception:                                  # noqa: BLE001
             self._bgpil = None
             self.configure(bg=CAP)
+        self._menu = None
         self._build_top(buttons, on_chip)
         self._build_tiles()
+        self.winfo_toplevel().bind("<ButtonPress-1>", self._click_outside, add="+")          # '⋯' 메뉴는 바깥을 누르면 닫힌다(한 번만 단다)
 
     @staticmethod
     def _draw_logo(img):
@@ -1666,7 +1747,7 @@ class GlassHeader(tk.Canvas):
 
     def _open_more(self):
         """'⋯' 메뉴: 도구·기호·설정"""
-        if getattr(self, "_menu", None):
+        if self._menu:
             self._close_more()
             return
         s = self.tiles["__more"]
@@ -1685,17 +1766,32 @@ class GlassHeader(tk.Canvas):
         x = self.winfo_rootx() + s["x"] + s["w"] - 150
         m.geometry("+%d+%d" % (max(0, x), self.winfo_rooty() + s["y"] + s["h"] + 4))
         m.bind("<Escape>", lambda e: self._close_more())
-        self._menu_bind = self.winfo_toplevel().bind("<Button-1>", lambda e: self._close_more() if e.widget is not self else None, add="+")
+        m.bind("<FocusOut>", lambda e: self.after(150, lambda: self._left_app(m)))
         m.focus_force()
 
+    def _left_app(self, m):
+        """다른 프로그램(한글)을 누르면 메뉴를 닫는다"""
+        try:
+            if self._menu is m and self.focus_displayof() is None:
+                self._close_more()
+        except (tk.TclError, KeyError):
+            pass
+
+    def _click_outside(self, e):
+        if self._menu is None:
+            return
+        s = self.tiles["__more"]
+        if e.widget is self and s["x"] <= e.x <= s["x"] + s["w"] and s["y"] <= e.y <= s["y"] + s["h"]:
+            return                                             # '⋯' 를 다시 누른 것 — 손을 뗄 때 _open_more 가 닫는다
+        self._close_more()
+
     def _close_more(self):
-        m = getattr(self, "_menu", None)
+        m, self._menu = self._menu, None
         if m:
             try:
                 m.destroy()
             except tk.TclError:
                 pass
-        self._menu = None
 
     def _press(self, key, v):
         self.tiles[key]["p"] = v
@@ -1813,8 +1909,17 @@ class PillScroll(tk.Canvas):
             self.command("moveto", max(0.0, min(1.0, (e.y - self.drag) / h)))
 
 
+def start_week_offset(ui):
+    """켤 때의 작성 주: 저장해 둔 것이 '이번 주(0)'·'다음 주(1)'일 때만 잇고, 그 밖에는 다음 주.
+    (지난 주나 다다음 주를 잠깐 본 채로 껐다고 다음에 켰을 때 엉뚱한 주로 만들어지면 안 된다)"""
+    off = ui.get("week_offset", 1)
+    return off if off in (0, 1) else 1
+
+
 class Widget(tk.Tk):
     """한글 옆에 떠 있는 양식 단추 모음. 단추를 누르면 열려 있는 한글 문서에 바로 만들어 넣는다."""
+
+    WEEK_FORMS = {"weekly_cover": "cover", "weekly_plan": "plan", "weekly_schedule": "schedule"}     # 양식 id → make_week 의 종류
 
     TAB_LABEL = {"report": "보고", "week": "주간업무 · 간부회의", "budget": "예산 · 이월 조서", "press": "보도자료",
                  "assembly": "국회단계 질의서", "audit": "행정사무감사", "nat": "국가예산 신규사업", "tools": "도구 (표·날짜·문구)",
@@ -1839,6 +1944,7 @@ class Widget(tk.Tk):
                   "meeting_cover": "cover", "meeting_issue": "event", "meeting_card": "project", "issue_list": "plan", "issue_card": "event", "issue_ref": "clip", "ref_std": "clip", "nbud_meet_list": "table", "nbud_meet_item": "nation",
                   "audit_cover": "cover", "audit_toc": "plan", "audit_common": "plan", "audit_divider": "cover", "audit_req": "project", "carry_item": "project", "carry_acc": "project",
                   "nbud_main": "nation", "nbud_ref1": "table", "nbud_ref2": "doc",
+                  "weekly_cover": "cover", "weekly_plan": "plan", "weekly_schedule": "schedule",
                   "budget_cover": "cover", "budget_project": "project", "budget_ref_cover": "cover",
                   "budget_ref_detail": "project", "budget_ref_return": "plan"}
 
@@ -1850,9 +1956,17 @@ class Widget(tk.Tk):
         self.out = Output(self)
         self.detail = None
         self.ui = PR.load_ui()
+        self._saved_ui = self._ui_text()
+        self.ui["week_offset"] = start_week_offset(self.ui)
         self.tab = self.ui.get("tab", "report")
+        if self.tab not in self.TAB_LABEL:
+            self.tab = "report"
         self.collapsed = False
         self.docked = False
+        self.last_insert = self.single_doc = None
+        self._busy = self._quit_later = False
+        self._today = datetime.date.today()
+        self._told_broken = set()
         self._msg_job = None
         self.configure(bg=C_BG)
         try:                                             # 창·작업 표시줄 아이콘
@@ -1868,13 +1982,12 @@ class Widget(tk.Tk):
         self.bind("<Leave>", lambda e: self._hover_alpha(False))
         self.resizable(False, True)
         self.minsize(WIDGET_W, 300)
-        self.geometry("%dx%d+%d+%d" % (WIDGET_W, 700, self.ui.get("x", max(0, self.winfo_screenwidth() - WIDGET_W - 10)),
-                                       self.ui.get("y", 60)))
+        self.geometry("%dx%d+%d+%d" % ((WIDGET_W, 700) + self._start_pos()))
         try:
             ttk.Style().theme_use("vista" if sys.platform == "win32" else "clam")
         except tk.TclError:
             pass
-        self.shape = tk.IntVar(value=self.ui.get("shape", 0))
+        self.shape = tk.IntVar(value=self.ui.get("shape", 0) if 0 <= self.ui.get("shape", 0) < len(CMP.SHAPES) else 0)
         self.cmp_text = tk.StringVar()
         self.q = tk.StringVar()
         self._build_frame()
@@ -1883,6 +1996,35 @@ class Widget(tk.Tk):
         self.after(100, self.win11_style)
         self.after(300, self.auto_connect)
         self.after(1500, self.tick)
+
+    def _start_pos(self):
+        """저장해 둔 창 자리. 화면 밖이면(모니터를 뺐거나 최소화한 채 끝냈을 때) 오른쪽 위 기본 자리"""
+        x, y = self.ui.get("x"), self.ui.get("y")
+        vx, vy, vw, vh = screen_area(self)
+        if x is None or y is None or not (vx - 60 <= x <= vx + vw - 100 and vy - 10 <= y <= vy + vh - 100):
+            return max(0, self.winfo_screenwidth() - WIDGET_W - 10), 60
+        return x, y
+
+    def report_callback_exception(self, exc, val, tb):
+        """단추·화면 동작 중에 난 예상 밖의 오류: 기록을 남기고 알려 준다(말없이 아무 일도 안 일어난 것처럼 보이지 않게)"""
+        write_error_log("화면 동작", val)
+        if sys.stderr is not None:
+            import traceback
+            traceback.print_exception(exc, val, tb)
+        try:
+            self.say("예상하지 못한 오류가 났어요 (%s) — 설정의 '오류 기록 폴더 열기'에 자세한 내용이 있어요" % (str(val)[:60] or exc.__name__), ok=False)
+        except Exception:                                # noqa: BLE001
+            pass
+
+    # ---------------------------------------------------------------- 설정 저장
+    def _ui_text(self):
+        return json.dumps(self.ui, ensure_ascii=False, sort_keys=True, default=str)
+
+    def save_settings(self):
+        """바뀐 설정(즐겨찾기·API 키·체크 표시 …)을 바로 저장한다 — 끌 때만 저장하면 컴퓨터를 그냥 껐을 때 사라진다"""
+        text = self._ui_text()
+        if text != self._saved_ui and PR.save_ui(self.ui):
+            self._saved_ui = text
 
     def apply_alpha(self, a):
         try:
@@ -1931,7 +2073,6 @@ class Widget(tk.Tk):
 
     # ---------------------------------------------------------------- 뼈대
     def _build_frame(self):
-        W = WIDGET_W
         buttons = (("⌄", self.to_tray, "트레이로 보내기"), ("–", self.toggle, "접기·펴기"))
         self.head = GlassHeader(self, self.TABS, self.TAB_ICON, self.TAB_LABEL, self.show_tab, buttons,
                                 lambda: self.connect() if not self.bridge.connected else None)
@@ -1939,12 +2080,11 @@ class Widget(tk.Tk):
         self.chip = self.head.chip
         self.tiles = self.head.tiles
         self.body = tk.Frame(self, bg=C_BG)
-        self.body.pack(fill="both", expand=True, padx=10, pady=6)
         self.status = tk.Label(self, text="", bg=C_BG, fg=C_SUB, font=FONT_S, anchor="w", padx=14, pady=7,
                                wraplength=WIDGET_W - 28, justify="left")
         self.status.pack(fill="x", side="bottom")
         tk.Frame(self, bg=C_LINE, height=1).pack(fill="x", side="bottom")
-        undo_bar = tk.Frame(self, bg=C_BG)
+        undo_bar = self.undo_bar = tk.Frame(self, bg=C_BG)
         undo_bar.pack(fill="x", side="bottom", padx=10, pady=(2, 3))
         for txt, cmd, tip in (("↶ 방금 넣은 양식 되돌리기", self.undo_last, "방금 한글에 넣은 양식을 한 번에 취소해요(여러 조각으로 넣었어도)"),
                               ("↷ 다시 넣기", self.redo_last, "되돌린 양식을 다시 넣어요")):
@@ -1954,6 +2094,7 @@ class Widget(tk.Tk):
             b.bind("<Enter>", lambda e, w=b: w.config(fg=C_ACC))
             b.bind("<Leave>", lambda e, w=b: w.config(fg=C_SUB))
             Tip(b, tip)
+        self.body.pack(fill="both", expand=True, padx=10, pady=6)      # 맨 나중에: 내용이 길어도 아래쪽 줄(되돌리기·상태)이 밀려나지 않는다
         self.hint()
         self.update_conn()
 
@@ -1977,7 +2118,7 @@ class Widget(tk.Tk):
             dot.create_oval(1, 1, 9, 9, fill=color, outline="")
             dot.pack(side="left", padx=(0, 6), pady=(2, 0))
         tk.Label(row, text=text, bg=C_BG, fg=(_mix(color, "#3a4058", 0.35) if color else C_SUB), font=(FONT[0], 9, "bold" if color else "normal"),
-                 anchor="w").pack(side="left")
+                 anchor="w", justify="left", wraplength=WIDGET_W - 60).pack(side="left")
 
     def rebuild(self):
         self.show_tab(self.tab)
@@ -1990,7 +2131,7 @@ class Widget(tk.Tk):
         self.status.config(text=("✔  " if ok else "⚠  ") + msg, fg=C_OK if ok else C_BAD)
         if self._msg_job:
             self.after_cancel(self._msg_job)
-        self._msg_job = self.after(3500, self.hint)
+        self._msg_job = self.after(3500 if ok else 8000, self.hint)      # 안 된 까닭은 읽을 시간을 더 준다
 
     # ---------------------------------------------------------------- 양식 탭(보고·예산설명·보도자료·국회질의·행정감사)
     def tab_forms(self, tab):
@@ -2011,7 +2152,7 @@ class Widget(tk.Tk):
             box = self.scroll_area(parent)
             self.forms_box = box
             self.section(box, "★ 즐겨찾기", TAB_COLOR["fav"])
-            metas = {fid: meta for fid, _f, meta in registry.list_forms() if meta["kind"] == "report"}
+            metas = {fid: meta for fid, _f, meta in registry.list_forms() if meta["kind"] == "report" or fid in self.WEEK_FORMS}
             favs = [f for f in self.favorites() if f in metas]
             if not favs:
                 tk.Label(box, text="자주 쓰는 양식을 오른쪽 단추로 눌러\n'즐겨찾기에 넣기'를 고르면 여기 모여요", bg=C_BG, fg=C_SUB,
@@ -2036,14 +2177,15 @@ class Widget(tk.Tk):
                 Btn(box, "참고자료 쪽 추가", self.make_reference, kind="flat", icon_name="clip", h=32,
                     tip="보고 1장 뒤에 새 쪽과 '참고자료' 제목을 붙여요").pack(fill="x", pady=2)
 
-    def _form_btn(self, meta, fid, parent=None):
+    def _form_btn(self, meta, fid, parent=None, tip=None):
         label = meta["name"] if meta.get("audience") == "감사자료 항목" else meta["name"].split(" (")[0]
         for pre in ("행정사무감사 ", "간부회의 "):          # 묶음 이름과 겹치는 앞말은 뺀다(좁은 창에서 안 잘리게)
             if label.startswith(pre) and len(label) > len(pre):
                 label = label[len(pre):]
-        Btn(parent or self.forms_box, label, lambda f=fid: self.make_report(f),
-            tip=(meta.get("note", "") + "\n(오른쪽 단추: 미리보기 · 즐겨찾기)").strip(), icon_name=self.FORM_ICONS.get(fid, "doc"),
-            color=FORM_COLOR.get(fid) or GROUP_COLOR.get(meta.get("audience")),
+        color = GROUP_COLOR["주간업무"] if fid in self.WEEK_FORMS else FORM_COLOR.get(fid) or GROUP_COLOR.get(meta.get("audience"))
+        Btn(parent or self.forms_box, label, lambda f=fid: self.make_form(f),
+            tip="\n".join(x for x in (meta["name"], tip or meta.get("note", ""), "(오른쪽 단추: 미리보기 · 즐겨찾기)") if x), icon_name=self.FORM_ICONS.get(fid, "doc"),
+            color=color,
             badge="★" if fid in self.favorites() else None,
             on_right=lambda e, f=fid: self.form_menu(e, f)).pack(fill="x", pady=4)
 
@@ -2060,6 +2202,7 @@ class Widget(tk.Tk):
             fav.append(fid)
             self.say("즐겨찾기에 넣었어요 (위쪽 ★ 탭)")
         self.ui["favorites"] = fav
+        self.save_settings()
         self.rebuild()
 
     def form_menu(self, event, fid):
@@ -2072,7 +2215,14 @@ class Widget(tk.Tk):
             m.grab_release()
 
     def preview_form(self, fid):
-        self.make_report(fid, preview=True)
+        self.make_form(fid, preview=True)
+
+    def make_form(self, fid, preview=False):
+        """양식 단추: 주간업무 세 가지는 저장해 둔 일정으로, 나머지는 보고서 양식으로 만든다"""
+        if fid in self.WEEK_FORMS:
+            self.make_week(self.WEEK_FORMS[fid], preview=preview)
+        else:
+            self.make_report(fid, preview=preview)
 
     def show_preview(self, pkg, title):
         """양식 앞쪽을 대략 그려 보여 주고 '이 양식 넣기'를 누르면 True. 그리지 못하면 그냥 넣도록 True"""
@@ -2087,12 +2237,11 @@ class Widget(tk.Tk):
         dlg.title("미리보기 — %s" % title)
         dlg.configure(bg=C_BG)
         dlg.attributes("-topmost", True)
-        dlg.geometry("+%d+%d" % (max(0, self.winfo_x() - 560), max(0, self.winfo_y())))
         res = {"ok": False}
         tk.Label(dlg, text="대략의 모양이에요(글자 모양·표 배치를 가늠하는 용도, 한글 화면과 조금 달라요)", bg=C_BG, fg=C_SUB, font=FONT_S).pack(anchor="w", padx=12, pady=(8, 2))
         wrap = tk.Frame(dlg, bg=C_BG)
         wrap.pack(fill="both", expand=True, padx=8)
-        cv = tk.Canvas(wrap, width=530, height=640, bg="#d9dce3", highlightthickness=0)
+        cv = tk.Canvas(wrap, width=530, height=max(300, min(640, self.winfo_screenheight() - 220)), bg="#d9dce3", highlightthickness=0)      # 낮은 화면에서 '이 양식 넣기' 단추가 가려지지 않게
         sb = ttk.Scrollbar(wrap, orient="vertical", command=cv.yview)
         cv.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
@@ -2120,6 +2269,8 @@ class Widget(tk.Tk):
         Btn(row, "이 양식 넣기", ok, kind="accent", h=36, w=140, anchor="c").pack(side="right")
         Btn(row, "닫기", dlg.destroy, kind="flat", h=36, w=80, anchor="c").pack(side="right", padx=6)
         dlg.protocol("WM_DELETE_WINDOW", dlg.destroy)
+        dlg.bind("<Escape>", lambda e: dlg.destroy())
+        self.beside(dlg, 0)
         dlg.grab_set()
         self.wait_window(dlg)
         return res["ok"]
@@ -2131,8 +2282,27 @@ class Widget(tk.Tk):
         return T.week_monday(datetime.date.today()) + datetime.timedelta(days=7 * off)
 
     def shift_week(self, d):
-        self.ui["week_offset"] = int(self.ui.get("week_offset", 1)) + d
+        self.set_week(self.target_monday() + datetime.timedelta(days=7 * d))
         self.show_tab("week")
+
+    def set_week(self, monday):
+        """작성하는 주를 바꾼다. 위젯과 상세 창이 늘 같은 주를 보게 한다"""
+        self.ui["week_offset"] = (monday - T.week_monday(datetime.date.today())).days // 7
+        if self.detail is not None:
+            self.detail.weekly_tab.show_week(monday)
+        if self.tab == "week":
+            self.rebuild()
+
+    def check_date(self):
+        """켜 둔 채 날짜가 바뀌면 '오늘 날짜' 단추와 작성 주를 새 날짜로 다시 그린다"""
+        today = datetime.date.today()
+        if today == self._today:
+            return
+        self._today = today
+        if self.detail is not None:
+            self.detail.weekly_tab.show_week(self.target_monday())
+        if self.tab in ("week", "tools"):
+            self.rebuild()
 
     def default_value(self, token):
         """양식 칸의 기본값 약속어: today(오늘) / target_monday(작성 대상 주의 월요일)"""
@@ -2160,10 +2330,10 @@ class Widget(tk.Tk):
         tk.Label(parent, text="입력한 일정 %d건" % n, bg=C_BG, fg=C_SUB, font=FONT_S, anchor="w").pack(fill="x", pady=(4, 0))
         box = self.scroll_area(parent)
         self.section(box, "주간업무", GROUP_COLOR["주간업무"])
-        for txt, which, ic, tip in (("주간업무계획 표지", "cover", "cover", "날짜 상자·제목 배너·순서 목차 (대상 주 날짜 자동)"),
-                                    ("주간업무계획", "plan", "plan", "대상 주 일정을 ❶ 행사명 + ◦ 일시/장소로"),
-                                    ("주간 주요일정", "schedule", "schedule", "월~일 표에 시간·일정명·장소")):
-            Btn(box, txt, lambda w=which: self.make_week(w), tip=tip, icon_name=ic, color=GROUP_COLOR["주간업무"]).pack(fill="x", pady=4)
+        for txt, fid, tip in (("주간업무계획 표지", "weekly_cover", "날짜 상자·제목 배너·순서 목차 (대상 주 날짜 자동)"),
+                              ("주간업무계획", "weekly_plan", "대상 주 일정을 ❶ 행사명 + ◦ 일시/장소로"),
+                              ("주간 주요일정", "weekly_schedule", "월~일 표에 시간·일정명·장소")):
+            self._form_btn({"name": txt}, fid, box, tip)
         Btn(box, "일정 입력·가져오기", lambda: self.open_detail("weekly"), kind="flat", icon_name="plus", h=32,
             tip="한 번 적으면 계획과 주요일정이 같이 나와요").pack(fill="x", pady=2)
         for g, lst in self.tab_forms("week").items():
@@ -2185,6 +2355,14 @@ class Widget(tk.Tk):
         cv.pack(side="left", fill="both", expand=True)
 
         def wheel(e):
+            first, last = cv.yview()
+            if last - first >= 1.0:                         # 다 보이는 짧은 탭은 움직이지 않는다(움직이면 위에 빈틈이 생긴다)
+                return
+            try:
+                if e.widget.winfo_toplevel() is not self:   # 미리보기·마법사 같은 다른 창 위에서 굴린 휠
+                    return
+            except AttributeError:
+                return
             cv.yview_scroll(-1 if (e.delta > 0 or e.num == 4) else 1, "units")
         for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             cv.bind_all(ev, wheel)
@@ -2221,8 +2399,8 @@ class Widget(tk.Tk):
         self.section(parent, "표 만들기")
         row = tk.Frame(parent, bg=C_BG)
         row.pack(fill="x")
-        self._tb_rows = tk.IntVar(value=int(self.ui.get("tb_rows", 3)))
-        self._tb_cols = tk.IntVar(value=int(self.ui.get("tb_cols", 3)))
+        self._tb_rows = tk.IntVar(value=max(1, min(30, self.ui.get("tb_rows", 3))))
+        self._tb_cols = tk.IntVar(value=max(1, min(30, self.ui.get("tb_cols", 3))))
         for lab, var in (("줄", self._tb_rows), ("칸", self._tb_cols)):
             tk.Label(row, text=lab, bg=C_BG, fg=C_SUB, font=FONT_S).pack(side="left", padx=(0, 3))
             Chip(row, "−", lambda v=var: v.set(max(1, int(v.get()) - 1)), size=26, font=(FONT[0], 11, "bold")).pack(side="left")
@@ -2254,7 +2432,7 @@ class Widget(tk.Tk):
                        highlightbackground=C_LINE, highlightcolor=C_ACC)
         ent.pack(fill="x", ipady=5)
         ent.bind("<KeyRelease>", lambda e: self.refresh_money())
-        tk.Label(parent, text="숫자(원 단위)를 쓰면 쓰는 방식별로 바꿔줘요. 누르면 한글에 넣어요", bg=C_BG, fg=C_SUB, font=FONT_S,
+        tk.Label(parent, text="304441020 · 3억 5천만 · 250백만원처럼 쓰면 쓰는 방식별로 바꿔줘요. 누르면 한글에 넣어요", bg=C_BG, fg=C_SUB, font=FONT_S,
                  anchor="w", wraplength=WIDGET_W - 40, justify="left").pack(fill="x")
         self._money_box = tk.Frame(parent, bg=C_BG)
         self._money_box.pack(fill="x")
@@ -2403,7 +2581,6 @@ class Widget(tk.Tk):
         dlg.title(title)
         dlg.configure(bg=C_BG)
         dlg.attributes("-topmost", True)
-        dlg.geometry("+%d+%d" % (max(0, self.winfo_x() - 300), self.winfo_y() + 120))
         ents = []
         for lab in labels:
             tk.Label(dlg, text=lab, bg=C_BG, fg=C_TEXT, font=FONT, anchor="w").pack(fill="x", padx=14, pady=(10, 0))
@@ -2419,8 +2596,10 @@ class Widget(tk.Tk):
         row.pack(fill="x", padx=14, pady=12)
         Btn(row, "바꾸기", ok, kind="accent", h=36, w=110, anchor="c").pack(side="right")
         Btn(row, "취소", dlg.destroy, kind="flat", h=36, w=80, anchor="c").pack(side="right", padx=6)
+        self.beside(dlg, 120)
         ents[0].focus_set()
         ents[-1].bind("<Return>", lambda _e: ok())
+        dlg.bind("<Escape>", lambda e: dlg.destroy())
         dlg.grab_set()
         self.wait_window(dlg)
         return res["v"]
@@ -2435,18 +2614,23 @@ class Widget(tk.Tk):
         if r and r[0]:
             self.tidy("찾아 바꾸기", lambda t: BT.replace_all(t, r[0], r[1]))
 
+    parse_money = staticmethod(BT.parse_money)
+
     @staticmethod
     def money_forms(won):
-        """원 단위 정수 → 여러 표기"""
+        """원 단위 정수 → 여러 표기 (천원·백만원·억원은 반올림)"""
         out = ["{:,}원".format(won)]
         if won >= 1000:
-            out.append("{:,}천원".format(round(won / 1000)))
+            out.append("{:,}천원".format((won + 500) // 1000))
         if won >= 1000000:
-            out.append("{:,}백만원".format(round(won / 1000000)))
+            out.append("{:,}백만원".format((won + 500000) // 1000000))
         if won >= 10000:
             eok, rest = divmod(won, 100000000)
+            jo, eok = divmod(eok, 10000)
             man, wn = divmod(rest, 10000)
             parts = []
+            if jo:
+                parts.append("{:,}조".format(jo))
             if eok:
                 parts.append("{:,}억".format(eok))
             if man:
@@ -2455,16 +2639,23 @@ class Widget(tk.Tk):
                 parts.append("{:,}".format(wn))
             out.append(" ".join(parts) + "원")
         if won >= 100000000:
-            out.append("{:.2f}억원".format(won / 100000000))
+            n = (won + 500000) // 1000000                                             # 백만 단위 = 0.01억
+            out.append("%s.%02d억원" % ("{:,}".format(n // 100), n % 100))
+        if 0 < won < 10 ** 16:                                                         # 공문서의 금액 적기(행정업무규정 시행규칙 제2조)
+            out.append("금{:,}원(금{}원)".format(won, BT.num_to_korean(won)))
         return out
 
     def refresh_money(self):
         for w in self._money_box.winfo_children():
             w.destroy()
-        raw = "".join(ch for ch in self._money.get() if ch.isdigit())
+        raw = self._money.get().strip()
         if not raw:
             return
-        for txt in self.money_forms(int(raw)):
+        won = self.parse_money(raw)
+        if won is None:
+            tk.Label(self._money_box, text="금액으로 읽을 수 없어요", bg=C_BG, fg=C_BAD, font=FONT_S, anchor="w").pack(fill="x")
+            return
+        for txt in self.money_forms(won):
             Btn(self._money_box, txt, lambda t=txt: self.put_text(t), kind="flat", h=32, icon_name="calc").pack(fill="x", pady=2)
 
     def put_text(self, text):
@@ -2525,6 +2716,7 @@ class Widget(tk.Tk):
 
     # ---------------------------------------------------------------- 더보기 탭
     def build_more(self, parent):
+        parent = self.scroll_area(parent)
         self.section(parent, "상세 입력")
         Btn(parent, "상세 입력 창", self.open_detail, icon_name="sliders", tip="칸을 직접 채워 만들기·본문 입력").pack(fill="x", pady=4)
         Btn(parent, "새 양식 추가 마법사", self.open_form_wizard, icon_name="plus",
@@ -2550,6 +2742,10 @@ class Widget(tk.Tk):
             tk.Radiobutton(parent, text=txt, variable=self._mode_var, value=val, bg=C_BG, font=FONT, anchor="w",
                            fg=C_TEXT, activebackground=C_BG, selectcolor=C_CARD, highlightthickness=0,
                            command=lambda: self.ui.__setitem__("insert_mode", self._mode_var.get())).pack(fill="x")
+        self._pv_var = tk.IntVar(value=1 if self.ui.get("preview_first") else 0)
+        tk.Checkbutton(parent, text="양식을 넣기 전에 항상 미리보기", variable=self._pv_var, bg=C_BG, fg=C_TEXT, font=FONT_S,
+                       activebackground=C_BG, selectcolor=C_CARD, highlightthickness=0, anchor="w",
+                       command=lambda: self.ui.__setitem__("preview_first", bool(self._pv_var.get()))).pack(fill="x", padx=2, pady=(6, 0))
         self.section(parent, "AI 작성 (보도자료)")
         tk.Label(parent, text="Anthropic API 키를 넣으면 보도자료를 프롬프트처럼 적어서 AI가 써 줘요. 인터넷이 필요하고, 적은 글은 AI 서버로 전송돼요. 키는 이 PC 설정 파일에만 저장돼요.",
                  bg=C_BG, fg=C_SUB, font=FONT_S, anchor="w", wraplength=WIDGET_W - 40, justify="left").pack(fill="x", padx=4)
@@ -2557,17 +2753,13 @@ class Widget(tk.Tk):
         ke = tk.Entry(parent, textvariable=self._ai_key, show="•", font=FONT, relief="flat", highlightthickness=1,
                       highlightbackground=C_LINE, highlightcolor=C_ACC)
         ke.pack(fill="x", ipady=5, pady=(4, 0))
-        ke.bind("<KeyRelease>", lambda e: self.ui.__setitem__("ai_key", self._ai_key.get().strip()))
+        self._ai_key.trace_add("write", lambda *a: self.ui.__setitem__("ai_key", self._ai_key.get().strip()))
         self.section(parent, "엔진 실험 (양식 만들기에는 쓰지 않아요)")
         tk.Label(parent, text="한글 명령으로 직접 만드는 엔진을 다듬는 중이에요. 아래 검증은 새 문서에서 시험만 하고, 양식 만들기 결과에는 영향이 없어요.",
                  bg=C_BG, fg=C_SUB, font=FONT_S, anchor="w", wraplength=WIDGET_W - 40, justify="left").pack(fill="x", padx=4)
         Btn(parent, "엔진 검증 (모든 양식)", self.run_engine_check, icon_name="calc",
             tip="새 문서에서 모든 양식을 명령으로 만들어 원본과 비교해요. 결과 파일을 보내 주시면 엔진을 고쳐요").pack(fill="x", pady=(6, 2))
         Btn(parent, "검증 결과 보기", self.open_engine_report, kind="flat", icon_name="doc").pack(fill="x", pady=2)
-        self._pv_var = tk.IntVar(value=1 if self.ui.get("preview_first") else 0)
-        tk.Checkbutton(parent, text="양식을 넣기 전에 항상 미리보기", variable=self._pv_var, bg=C_BG, fg=C_TEXT, font=FONT_S,
-                       activebackground=C_BG, selectcolor=C_CARD, highlightthickness=0, anchor="w",
-                       command=lambda: self.ui.__setitem__("preview_first", bool(self._pv_var.get()))).pack(fill="x", padx=2, pady=(6, 0))
         self.section(parent, "창 투명도")
         row = tk.Frame(parent, bg=C_BG)
         row.pack(fill="x")
@@ -2582,10 +2774,19 @@ class Widget(tk.Tk):
                        anchor="w").pack(fill="x")
         tk.Label(parent, justify="left", anchor="w", bg=C_BG, fg=C_SUB, font=FONT_S, wraplength=WIDGET_W - 36, text=(
             "\n· 양식을 누르면 한글에서 커서가 있는 곳에 들어가요\n· 한글을 먼저 열어 두세요\n"
-            "· 모양이 어긋나면 한글에서 Ctrl+Z 로 되돌릴 수 있어요")).pack(fill="x", pady=8)
+            "· 모양이 어긋나면 한글에서 Ctrl+Z 로 되돌릴 수 있어요\n\n버전 %s" % registry.version())).pack(fill="x", pady=8)
 
     # ---------------------------------------------------------------- 동작
+    def _locked(self):
+        """양식을 조각조각 넣는 중에는 다른 것을 넣지 않는다(두 양식이 서로 섞여 들어간다)"""
+        if self._busy:
+            self.say("아직 넣는 중이에요 — 끝난 뒤에 눌러 주세요", ok=False)
+        return self._busy
+
     def make_report(self, fid, preview=False):
+        if self._locked():
+            return
+        done = None                                      # 다 넣은 뒤 보여 줄 말
         try:
             f = registry.load_form(fid)
             prof = PR.load_profile()
@@ -2615,32 +2816,41 @@ class Widget(tk.Tk):
                         rough = self.ask_rough("보도자료 작성 (AI)", "만들고 싶은 보도자료를 프롬프트처럼 자유롭게 적어 주세요.\n"
                                                "(행사명·일시·장소·대상·내용·강조할 점 등. 적은 글은 AI 서버로 전송돼요)",
                                                "예)\n11월 20일 금요일 오후 2시 중앙체육관에서 열리는 익산 푸드 페스티벌 보도자료. 시민 누구나 참여,\n"
-                                               "먹거리 부스 30개와 체험행사, 지역 가수 공연. 담당 문화관광과") or ""
+                                               "먹거리 부스 30개와 체험행사, 지역 가수 공연. 담당 문화관광과")
                     else:
                         rough = self.ask_rough("보도자료 초안", "제목, 일시·장소·주최·대상·내용을 대략 적으면 보도자료 문단으로 정리해 드려요.\n"
                                                "(비워 두면 틀만 넣어요. AI로 쓰려면 더보기에서 API 키를 넣으세요)",
                                                "예)\n익산 푸드 페스티벌\n일시: 2026. 11. 20.(금) 14:00\n장소: 중앙체육관\n"
-                                               "주최: 익산시\n대상: 시민 누구나\n내용: 먹거리 부스 운영\n내용: 체험 행사") or ""
+                                               "주최: 익산시\n대상: 시민 누구나\n내용: 먹거리 부스 운영\n내용: 체험 행사")
+                    if rough is None:                    # 창을 그냥 닫았다 = 그만두기
+                        self.say("보도자료 만들기를 그만뒀어요")
+                        return
                 if rough.strip():
                     from . import press
-                    prof0 = PR.load_profile()
+                    dept0, tel0 = prof.get("dept", ""), PR.profile_value(prof, "staff_tel")
                     r0 = None
                     if use_ai:
                         from . import ai
-                        try:
-                            self.say("AI가 보도자료를 쓰는 중…")
-                            self.update()
-                            r0 = ai.generate_press(rough, prof0.get("org", "") or "익산시", prof0.get("dept", ""), prof0.get("staff_ext", ""),
-                                                   self.ui.get("ai_key", ""), self.ui.get("ai_model") or None)
-                        except ai.AIError as e:
-                            messagebox.showwarning("AI 작성", "%s\n\n기본 초안(규칙 방식)으로 대신 만들어요." % e)
+                        key0, model0 = self.ui.get("ai_key", ""), self.ui.get("ai_model") or None
+                        how, r0 = self.wait_ai(lambda: ai.generate_press(rough, press.ORG, dept0, tel0, key0, model0))
+                        if how == "stop":
+                            self.say("보도자료 만들기를 그만뒀어요")
+                            return
+                        if how == "error":
+                            write_error_log("ai", r0)
+                            messagebox.showwarning("AI 작성", "%s\n\n기본 초안(규칙 방식)으로 대신 만들어요." % (
+                                r0 if isinstance(r0, ai.AIError) else "예상하지 못한 오류가 났어요 (%s)" % r0))
+                            r0 = None
                     if r0 is None:
-                        r0 = press.draft_full(rough, dept=prof0.get("dept", ""), tel=prof0.get("staff_ext", ""))
+                        r0 = press.draft_full(rough, dept=dept0, tel=tel0)
                     for k0 in ("title", "sub1", "sub2"):
                         if r0[k0] and any(x["key"] == k0 for x in f.fields):
                             vals[k0] = r0[k0]
                     outline = "\n".join(r0["paras"])
-                    replace = "selection" if sel_used else None
+                    if sel_used and self.bridge.get_selection_text() == rough:
+                        replace = "selection"
+                    elif sel_used:                       # AI 가 쓰는 사이 한글에서 다른 곳을 골랐다 → 그 글을 지우면 안 된다
+                        done = "선택한 곳이 바뀌어서, 지우지 않고 커서가 있는 곳에 넣었어요"
             if outline and not plain and self.bridge.connected:
                 # ① 글을 선택해 두고 양식을 누르면 그 글이 그 양식으로 바뀐다(서식 무시하고 쓴 글도 됨).
                 # ② 방금 이 문서에 보고서 양식 하나를 넣고 내용을 써 둔 상태에서 다른 보고서 양식을 누르면,
@@ -2648,13 +2858,13 @@ class Widget(tk.Tk):
                 # ③ 그 밖의 경우 '문서 전체' 설정을 켠 때만, 물어본 뒤 전체를 바꾼다.
                 sel = self.bridge.get_selection_text()
                 src, whole, moved = (sel if sel.strip() else ""), False, False
-                sd = getattr(self, "single_doc", None)
-                if not src.strip() and sd and sd.get("fid") != fid and self._same_doc(sd) and self._is_report_body(sd.get("fid")):
+                sd = self.single_doc
+                if not src.strip() and sd and sd.get("fid") != fid and self._is_report_body(sd.get("fid")) and self._same_doc(sd):
                     src = self.bridge.get_all_text()
                     if src.strip() and self._unchanged(sd, src):
                         # 방금 넣은 양식에서 아무것도 쓰지 않았다 → 옮길 내용이 없으니 그 양식을 지우고 누른 양식을 처음 모양 그대로 넣는다
                         replace = "all"
-                        self.say("아직 쓴 내용이 없어서 '%s' 양식으로 새로 넣었어요" % f.meta["name"].split(" (")[0])
+                        done = "아직 쓴 내용이 없어서 '%s' 양식으로 새로 넣었어요" % f.meta["name"].split(" (")[0]
                         src = ""
                     else:
                         whole = moved = bool(src.strip())
@@ -2677,7 +2887,7 @@ class Widget(tk.Tk):
                     outline = T.normalize_outline(body)
                     replace = "all" if whole else "selection"
                     if moved:
-                        self.say("쓴 내용을 ‘%s’ 양식으로 옮겼어요 (되돌리기: Ctrl+Z)" % f.meta["name"].split(" (")[0])
+                        done = "쓴 내용을 ‘%s’ 양식으로 옮겼어요 (되돌리기: Ctrl+Z)" % f.meta["name"].split(" (")[0]
             fill_src = ""
             if not plain and not f.meta.get("has_body", True) and self.bridge.connected:
                 # 틀만 있는 양식(이월 조서·국가예산 신규사업 등): 글을 선택하고 누르면 같은 항목 칸·제목 아래에 값을 채워 넣는다
@@ -2692,15 +2902,87 @@ class Widget(tk.Tk):
             if fill_src:
                 from . import framefill
                 filled = framefill.fill_frame(pkg, fill_src)
-                self.say("선택한 글을 '%s' 양식 칸 %d곳에 옮겼어요 (되돌리기: Ctrl+Z)" % (f.meta["name"].split(" (")[0], filled))
+                done = "선택한 글을 '%s' 양식 칸 %d곳에 옮겼어요 (되돌리기: Ctrl+Z)" % (f.meta["name"].split(" (")[0], filled)
         except Exception as e:                           # noqa: BLE001
+            write_error_log("make_report %s" % fid, e)
             messagebox.showerror("만들 수 없어요", str(e))
             return
-        if preview or self.ui.get("preview_first"):          # 넣기 전 미리보기(오른쪽 단추 ▸ 미리보기, 또는 설정의 '넣기 전에 미리보기')
-            if not self.show_preview(pkg, f.meta["name"].split(" (")[0]):
-                return
+        if not self._ask_preview(pkg, f.meta["name"].split(" (")[0], preview, replace):
+            return
         PR.push_recent(self.ui, "recent_forms", fid, 5)
-        self.busy(lambda: self.out.insert(pkg, f.id, replace))
+        self.busy(lambda: self.out.insert(pkg, f.id, replace, done=done))
+
+    def _ask_preview(self, pkg, title, preview, replace):
+        """넣기 전 미리보기(오른쪽 단추 ▸ 미리보기, 또는 설정의 '넣기 전에 항상 미리보기') → 넣어도 되면 True.
+        미리보기를 보는 사이 한글에서 다른 글·다른 문서로 옮겨 갔으면, 엉뚱한 글을 지우지 않게 넣지 않는다"""
+        if not (preview or self.ui.get("preview_first")):
+            return True
+
+        def target():
+            br = self.bridge
+            return (br.doc_key() if hasattr(br, "doc_key") else None, br.get_all_text() if replace == "all" else br.get_selection_text()) if replace else None
+        before = target()
+        if not self.show_preview(pkg, title):
+            return False
+        if target() != before:
+            self.say("그사이 한글에서 고른 글이나 문서가 바뀌어 넣지 않았어요 — 다시 눌러 주세요", ok=False)
+            return False
+        return True
+
+    def beside(self, dlg, dy=60):
+        """작은 창을 위젯 왼쪽 옆에(자리가 없으면 오른쪽에) 붙인다 — 위젯을 가리지 않고 화면 밖으로 나가지 않게"""
+        dlg.withdraw()
+        dlg.update_idletasks()
+        x0, y0, sw, sh = screen_area(self)
+        w, h = dlg.winfo_reqwidth(), dlg.winfo_reqheight()
+        x = self.winfo_x() - w - 10
+        if x < x0:
+            x = max(x0, min(self.winfo_x() + self.winfo_width() + 10, x0 + sw - w))
+        dlg.geometry("+%d+%d" % (x, max(y0, min(self.winfo_y() + dy, y0 + sh - h - 80))))
+        dlg.deiconify()
+
+    def wait_ai(self, fn):
+        """AI 답(fn)을 뒤에서 기다리는 동안 작은 창에 지난 시간을 보여 준다(창이 멈추지 않게).
+        → ("ok", 결과) · ("error", 예외) · ("skip", None) 기본 초안으로 · ("stop", None) 그만두기"""
+        got = {}
+
+        def work():
+            try:
+                got["end"] = ("ok", fn())
+            except Exception as e:                       # noqa: BLE001
+                got["end"] = ("error", e)
+        dlg = tk.Toplevel(self)
+        dlg.title("AI 작성")
+        dlg.configure(bg=C_BG)
+        dlg.attributes("-topmost", True)
+        lbl = tk.Label(dlg, bg=C_BG, fg=C_TEXT, font=FONT, justify="left", anchor="w", width=40)
+        lbl.pack(fill="x", padx=14, pady=(14, 6))
+
+        def close(how):
+            got["end"] = (how, None)                     # 늦게 온 답은 쓰지 않는다
+            dlg.destroy()
+        dlg.close = close
+        row = tk.Frame(dlg, bg=C_BG)
+        row.pack(fill="x", padx=14, pady=(4, 12))
+        Btn(row, "기본 초안으로", lambda: close("skip"), kind="accent", h=36, w=130, anchor="c").pack(side="right")
+        Btn(row, "그만두기", lambda: close("stop"), kind="flat", h=36, w=100, anchor="c").pack(side="right", padx=6)
+        dlg.protocol("WM_DELETE_WINDOW", lambda: close("stop"))
+        dlg.bind("<Escape>", lambda e: close("stop"))
+        t0 = time.time()
+
+        def poll():
+            if "end" in got:
+                dlg.destroy()
+                return
+            lbl.config(text="AI가 보도자료를 쓰고 있어요… %d초\n기다리지 않으려면 '기본 초안으로' 를 누르세요." % (time.time() - t0))
+            dlg.after(100, poll)
+        threading.Thread(target=work, daemon=True).start()
+        poll()
+        if dlg.winfo_exists():
+            self.beside(dlg)
+            dlg.grab_set()
+            self.wait_window(dlg)
+        return got.get("end") or ("stop", None)
 
     def _is_report_body(self, fid):
         """내용을 옮겨 줄 수 있는 보고서 양식(행사·사업·시장님 보고)인지"""
@@ -2708,19 +2990,17 @@ class Widget(tk.Tk):
 
     @staticmethod
     def _unchanged(sd, text):
-        """문서 글이 방금 넣은 양식의 글 그대로인지(빈 틀) — 비슷하면(공백·기호 차이 허용) 그대로로 본다"""
-        import difflib
-        a = sd.get("sig") or ""
-        b = re.sub(r"\s+", "", text or "")
-        if not a:
-            return False
-        return difflib.SequenceMatcher(None, a[:3000], b[:3000]).ratio() >= 0.93
+        """문서 글이 방금 넣은 양식의 글 그대로인지(빈 틀) — 새로 쓴 글자가 없으면 그대로로 본다.
+        띄어쓰기·기호·읽는 순서는 한글이 글을 내보내는 방식에 따라 달라질 수 있어 한글·숫자·영문 글자 수만 비교한다"""
+        def count(x):
+            return collections.Counter(re.sub(r"[^가-힣A-Za-z0-9]", "", x or ""))
+        a, b = count(sd.get("sig")), count(text)
+        return bool(a) and sum((b - a).values()) <= 1
 
     def _same_doc(self, sd):
-        """기억해 둔 문서가 지금 열린 문서인지(다른 문서로 옮겨 갔다면 건드리지 않는다)"""
-        k0 = sd.get("key")
-        k1 = self.bridge.doc_key() if hasattr(self.bridge, "doc_key") else None
-        return k0 is None or k1 is None or k0 == k1
+        """기억해 둔 문서가 지금 열린 문서인지. 확실하지 않으면 아니라고 본다(남의 문서를 지우고 바꾸면 안 된다)"""
+        k0, k1 = sd.get("key"), self.bridge.doc_key() if hasattr(self.bridge, "doc_key") else None
+        return k0 is not None and k0 == k1
 
     def ask_rough(self, title, msg, hint=""):
         """대략 적은 글을 입력받는 작은 창 → 글(비어 있으면 ''), 닫으면 None"""
@@ -2728,7 +3008,6 @@ class Widget(tk.Tk):
         dlg.title(title)
         dlg.configure(bg=C_BG)
         dlg.attributes("-topmost", True)
-        dlg.geometry("+%d+%d" % (max(0, self.winfo_x() - 330), self.winfo_y() + 60))
         tk.Label(dlg, text=msg, bg=C_BG, fg=C_TEXT, font=FONT, justify="left", anchor="w", wraplength=360).pack(fill="x", padx=14, pady=(12, 6))
         box = tk.Text(dlg, width=46, height=12, font=FONT, relief="flat", highlightthickness=1, highlightbackground=C_LINE,
                       highlightcolor=C_ACC, wrap="word", padx=8, pady=6)
@@ -2736,11 +3015,14 @@ class Widget(tk.Tk):
         if hint:
             box.insert("1.0", hint)
             box.config(fg=C_SUB)
+
             def clear(_e=None):
                 if box.cget("fg") == C_SUB:
                     box.delete("1.0", "end")
                     box.config(fg=C_TEXT)
-            box.bind("<FocusIn>", clear)
+            for ev in ("<Button-1>", "<Key>", "<<Paste>>"):      # 창이 뜨면 바로 입력칸에 커서가 가므로, 커서가 갈 때 지우면 예시를 볼 수 없다
+                box.bind(ev, clear)
+            box.mark_set("insert", "1.0")
         res = {"v": None}
         row = tk.Frame(dlg, bg=C_BG)
         row.pack(fill="x", padx=14, pady=10)
@@ -2749,6 +3031,8 @@ class Widget(tk.Tk):
             dlg.destroy()
         Btn(row, "초안 만들기", ok, kind="accent", h=36, w=130, anchor="c").pack(side="right")
         Btn(row, "틀만 넣기", lambda: (res.__setitem__("v", ""), dlg.destroy()), kind="flat", h=36, w=100, anchor="c").pack(side="right", padx=6)
+        dlg.bind("<Escape>", lambda e: dlg.destroy())
+        self.beside(dlg)
         box.focus_set()
         dlg.grab_set()
         self.wait_window(dlg)
@@ -2756,59 +3040,70 @@ class Widget(tk.Tk):
 
     def make_reference(self):
         """시장님 보고(1장) 뒤에 새 쪽 + 참고자료 제목을 붙인다"""
+        if self._locked():
+            return
         try:
             pkg = registry.load_form("report_mayor").render_fragment("---\n□ 참고자료\n◦ ")
         except Exception as e:                           # noqa: BLE001
+            write_error_log("make_reference", e)
             messagebox.showerror("만들 수 없어요", str(e))
             return
         self.busy(lambda: self.out.insert(pkg, "참고자료"))
 
-    def make_week(self, which):
+    def make_week(self, which, preview=False):
+        """주간업무 세 가지: cover(표지) · plan(주간업무계획) · schedule(주간 주요일정 표)"""
+        if self._locked():
+            return
         monday = self.target_monday()
-        data = PR.load_week(monday)
-        org = PR.load_profile().get("org") or "문화교육국"
+        replace = None
         try:
+            data = PR.load_week(monday)
+            prof = PR.load_profile()
+            org = prof.get("org") or "문화교육국"
             if which == "cover":
-                pkg = registry.load_form("weekly_cover").render({"start": monday.isoformat()})
+                fid, title, name = "weekly_cover", "주간업무계획 표지", "주간업무계획표지"
+                pkg = registry.load_form(fid).render({"start": monday.isoformat()})
             elif which == "plan":
-                prof = PR.load_profile()
+                fid, title, name = "weekly_plan", "주간업무계획", weekly.plan_file_name(monday)
+                items = []
                 sel = self.bridge.get_selection_text() if self.bridge.connected else ""
                 if sel.strip():                          # 아무렇게나 쓴 글을 선택하고 누르면 그 글이 주간업무계획 서식으로
-                    rough_items = weekly.parse_rough_plan(sel, prof.get("dept", ""), prof.get("staff_name", ""), prof.get("staff_ext", ""), monday.year)
-                    if rough_items:
-                        replace = "selection"
-                        pkg = registry.load_form("weekly_plan").render({"org": org, "items": rough_items})
-                        self.busy(lambda: self.out.insert(pkg, "주간업무계획", replace))
-                        return
-                items = data["items"] or [{"title": "(행사·업무명)", "dept": prof.get("dept", ""), "staff": prof.get("staff_name", ""),
-                                           "phone": prof.get("staff_ext", ""),
-                                           "lines": [("일시", ""), ("장소", ""), ("주최", ""), ("내용", "")]}]
-                pkg = registry.load_form("weekly_plan").render({"org": org, "items": items})
+                    items = weekly.parse_rough_plan(sel, prof.get("dept", ""), prof.get("staff_name", ""), prof.get("staff_ext", ""), monday)
+                    replace = "selection" if items else None
+                items = items or data["items"] or [{"title": "(행사·업무명)", "dept": prof.get("dept", ""), "staff": prof.get("staff_name", ""),
+                                                    "phone": prof.get("staff_ext", ""),
+                                                    "lines": [("일시", ""), ("장소", ""), ("주최", ""), ("내용", "")]}]
+                pkg = registry.load_form(fid).render({"org": org, "items": items})
             else:
-                end = monday + datetime.timedelta(days=6)
-                allev = weekly.extract_events(data["items"])
-                evs = [e for e in allev if weekly.safe_date(e["date"]) and monday <= weekly.safe_date(e["date"]) <= end]
-                skipped = len(allev) - len(evs) + sum(1 for i in data["items"] if not i.get("date"))
-                if skipped:
-                    messagebox.showinfo("주요일정에서 빠진 일정", "이 주(%s ~ %s)에 들어가지 못한 일정이 %d개 있어요.\n(날짜가 다른 주이거나 일시가 없는 일정)" % (
-                        monday.strftime("%m.%d."), end.strftime("%m.%d."), skipped))
-                pkg = registry.load_form("weekly_schedule").render({"org": org, "start": monday.isoformat(), "events": evs})
+                fid, title, name = "weekly_schedule", "주간 주요일정", weekly.schedule_file_name(org, monday)
+                evs = week_events(data["items"], monday)
+                pkg = registry.load_form(fid).render({"org": org, "start": monday.isoformat(), "events": evs})
         except Exception as e:                           # noqa: BLE001
+            write_error_log("make_week %s" % which, e)
             messagebox.showerror("만들 수 없어요", str(e))
             return
-        self.busy(lambda: self.out.insert(pkg, {"cover": "주간업무계획표지"}.get(which) or (weekly.plan_file_name(monday) if which == "plan" else weekly.schedule_file_name(org, monday))))
+        if not self._ask_preview(pkg, title, preview, replace):
+            return
+        self.busy(lambda: self.out.insert(pkg, name, replace, fid=fid))
 
     def busy(self, fn):
+        """한글에 넣는 동안: 마우스를 기다림 모양으로 하고 다른 단추는 막는다"""
+        if self._locked():
+            return
+        self._busy = True
         self.config(cursor="watch")
         self.update_idletasks()
         try:
             fn()
         finally:
+            self._busy = False
             self.config(cursor="")
+            if self._quit_later:
+                self.quit_app()
 
     def undo_last(self):
         """방금 넣은 양식을 한 번에 되돌린다(넣을 때 쓴 조각 수만큼 실행 취소). 어긋나면 한글에서 Ctrl+Z 로 한 단계씩"""
-        li = getattr(self, "last_insert", None)
+        li = self.last_insert
         if not li or li.get("undone"):
             self.say("되돌릴 방금 넣은 양식이 없어요 (한글에서는 Ctrl+Z)", ok=False)
             return
@@ -2822,7 +3117,7 @@ class Widget(tk.Tk):
             self.say(str(e), ok=False)
 
     def redo_last(self):
-        li = getattr(self, "last_insert", None)
+        li = self.last_insert
         if not li or not li.get("undone"):
             self.say("다시 넣을 것이 없어요", ok=False)
             return
@@ -2836,6 +3131,8 @@ class Widget(tk.Tk):
             self.say(str(e), ok=False)
 
     def _need_hwp(self, title):
+        if self._locked():
+            return False
         br = self.bridge
         if not br.connected:
             try:
@@ -2845,6 +3142,9 @@ class Widget(tk.Tk):
         if not br.connected:
             self.say("한글에 연결되지 않았어요. 한글을 먼저 열어 주세요", ok=False)
             self.update_conn()
+            return False
+        if getattr(br, "busy", False):
+            self.say("한글에 열려 있는 대화 상자를 닫고 다시 눌러 주세요", ok=False)
             return False
         return True
 
@@ -2856,7 +3156,7 @@ class Widget(tk.Tk):
             PR.push_recent(self.ui, "recent_syms", ch, 12)
             self.say("%s 넣음%s" % (ch, " (%s)" % tip if tip else ""))
         except B.BridgeError as e:
-            messagebox.showerror("기호", str(e))
+            self.say(str(e), ok=False)
 
     def put_compose(self, text):
         text = (text or "").strip()
@@ -2876,6 +3176,7 @@ class Widget(tk.Tk):
             self.bridge.insert_file(path)
             self.say("%s: %s (조각)" % (name, text))
         except Exception as e2:                          # noqa: BLE001
+            write_error_log("compose %s / %s" % (text, err), e2)
             messagebox.showerror("글자 겹치기", "%s\n%s" % (err, e2))
         finally:
             if path and os.path.exists(path):
@@ -2902,15 +3203,20 @@ class Widget(tk.Tk):
     # ---------------------------------------------------------------- 창·연결
     def toggle(self):
         self.collapsed = not self.collapsed
+        self.head._close_more()
         if self.collapsed:
             self._h = self.winfo_height()
             self.body.pack_forget()
+            self.undo_bar.pack_forget()
             self.head.configure(height=GlassHeader.MIN_H)
+            self.minsize(WIDGET_W, GlassHeader.MIN_H + 44)           # 최소 높이를 같이 낮춰야 실제로 접힌다
             self.geometry("%dx%d" % (WIDGET_W, GlassHeader.MIN_H + 44))
         else:
             self.head.configure(height=GlassHeader.FULL_H)
+            self.undo_bar.pack(fill="x", side="bottom", padx=10, pady=(2, 3))
             self.body.pack(fill="both", expand=True, padx=10, pady=6)
-            self.geometry("%dx%d" % (WIDGET_W, getattr(self, "_h", 700)))
+            self.minsize(WIDGET_W, 300)
+            self.geometry("%dx%d" % (WIDGET_W, max(300, getattr(self, "_h", 700))))
 
     # ---------------------------------------------------------------- 트레이
     def _tray_image(self):
@@ -2994,8 +3300,8 @@ class Widget(tk.Tk):
     def run_engine_check(self):
         if not self._need_hwp("엔진 검증"):
             return
-        from . import enginecheck, registry as R2
-        ids = [fid for fid, _f, meta in R2.list_forms()]
+        from . import enginecheck
+        ids = [fid for fid, _f, meta in registry.list_forms()]
         if not messagebox.askyesno("엔진 검증", "양식 %d개를 새 문서에서 한글 명령으로 만들어 원본과 비교해요.\n"
                                    "문서가 잠깐씩 열렸다 닫히고 몇 분 걸려요(지금 열어 둔 문서는 그대로예요).\n계속할까요?" % len(ids)):
             return
@@ -3003,15 +3309,17 @@ class Widget(tk.Tk):
         def prog(i, n, fid):
             self.say("엔진 검증 %d/%d  %s" % (i, n, fid))
             self.update()
-        self.config(cursor="watch")
-        try:
-            res = enginecheck.run_all(self.bridge, ids, tempfile.gettempdir(), prog)
-        except Exception as e:                           # noqa: BLE001
-            write_error_log("engine_check", e)
-            messagebox.showerror("엔진 검증", str(e))
+        res = {}
+
+        def check():
+            try:
+                res.update(enginecheck.run_all(self.bridge, ids, tempfile.gettempdir(), prog))
+            except Exception as e:                       # noqa: BLE001
+                write_error_log("engine_check", e)
+                messagebox.showerror("엔진 검증", str(e))
+        self.busy(check)
+        if not res:
             return
-        finally:
-            self.config(cursor="")
         ok = sum(1 for v in res.values() if v[0])
         self.say("엔진 검증 끝: 통과 %d / 다름 %d" % (ok, len(res) - ok))
         if messagebox.askyesno("엔진 검증", "통과 %d개 / 원본과 다름 %d개\n\n(양식 만들기 결과에는 영향이 없어요. 어긋난 곳을 보고 엔진을 고칩니다)\n"
@@ -3019,7 +3327,7 @@ class Widget(tk.Tk):
             self.open_engine_report()
 
     def open_engine_report(self):
-        p = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "HwpFormGenerator", "engine_check.txt")
+        p = os.path.join(registry.user_dir(), "engine_check.txt")
         if os.path.exists(p) and hasattr(os, "startfile"):
             os.startfile(p)
         elif os.path.exists(p):
@@ -3028,8 +3336,7 @@ class Widget(tk.Tk):
             messagebox.showinfo("엔진 검증", "아직 검증한 기록이 없어요")
 
     def open_log_dir(self):
-        d = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "HwpFormGenerator")
-        os.makedirs(d, exist_ok=True)
+        d = registry.user_dir()
         try:
             os.startfile(d)
         except Exception:                                # noqa: BLE001
@@ -3044,13 +3351,33 @@ class Widget(tk.Tk):
         self.update_conn()
 
     def tick(self):
-        if B.IS_WIN and not self.bridge.connected:
-            try:
-                self.bridge.connect(launch=False)
-            except Exception:                            # noqa: BLE001
-                pass
-        self.update_conn()
-        self.after(3000, self.tick)
+        """3초마다: 한글 연결 확인·설정 저장·날짜 바뀜·읽지 못한 파일 알림"""
+        try:
+            if not self._busy:
+                if B.IS_WIN and not self.bridge.connected:
+                    try:
+                        self.bridge.connect(launch=False)
+                    except Exception:                    # noqa: BLE001
+                        pass
+                self.update_conn()
+                self.check_date()
+                self.tell_broken()
+            self.save_settings()
+        finally:                                         # 한 번 잘못돼도 확인은 계속한다
+            self.after(3000, self.tick)
+
+    def tell_broken(self):
+        """읽지 못해 건너뛴 자료·양식이 있으면 한 번만 알려 준다(말없이 사라진 것처럼 보이지 않게)"""
+        files, forms = list(PR.PROBLEMS), {k: v for k, v in registry.broken_forms().items() if k not in self._told_broken}
+        del PR.PROBLEMS[:]
+        self._told_broken.update(forms)
+        msg = []
+        if files:
+            msg.append("저장해 둔 파일을 읽지 못해서 새로 시작했어요. 예전 파일은 이름을 바꿔 남겨 뒀어요.\n" + "\n".join("· " + f for f in files))
+        if forms:
+            msg.append("읽지 못해서 뺀 양식이 있어요.\n" + "\n".join("· %s — %s" % (os.path.basename(k), v) for k, v in forms.items()))
+        if msg:
+            messagebox.showwarning("양식 도우미", "\n\n".join(msg) + "\n\n폴더: " + registry.user_dir())
 
     def dock(self):
         if not B.IS_WIN:
@@ -3067,8 +3394,12 @@ class Widget(tk.Tk):
         def poll():
             try:
                 while True:
-                    if single.q.get_nowait() == "show":
+                    word = single.q.get_nowait()
+                    if word == "show":
                         self.bring_front()
+                    elif word == "quit":                   # 다른 버전을 열면서 '이것을 끄고 바꾸기'를 골랐다
+                        self.quit_app()
+                        return
             except Exception:                              # noqa: BLE001
                 pass
             self.after(300, poll)
@@ -3087,6 +3418,10 @@ class Widget(tk.Tk):
             self.quit_app()
 
     def quit_app(self):
+        if self._busy:                                   # 넣는 중에 끄면 양식이 반만 들어간다 — 다 넣고 끈다
+            self._quit_later = True
+            self.say("넣던 것을 마치고 끝낼게요")
+            return
         if getattr(self, "_single", None) is not None:
             self._single.close()
         if getattr(self, "_tray", None) is not None:
@@ -3094,20 +3429,50 @@ class Widget(tk.Tk):
                 self._tray.stop()
             except Exception:                            # noqa: BLE001
                 pass
-        self.ui["x"], self.ui["y"] = self.winfo_x(), self.winfo_y()
+        if self.state() == "normal":                     # 최소화된 창의 자리(-32000)를 저장하면 다음에 화면 밖에서 뜬다
+            self.ui["x"], self.ui["y"] = self.winfo_x(), self.winfo_y()
         self.ui["shape"] = self.shape.get()
-        PR.save_ui(self.ui)
+        self.save_settings()
         self.destroy()
+
+    def destroy(self):
+        self._gone = True
+        super().destroy()
+
+    def wait_window(self, window=None):
+        super().wait_window(window)
+        if getattr(self, "_gone", False):                # 작은 창이 떠 있는 채로 프로그램을 끝냈다 — 하던 일을 이어서 하지 않는다
+            raise SystemExit
 
 
 App = Widget
 
 
+def ask_replace(single):
+    """켜져 있던 다른 버전을 끄고 지금 연 버전으로 바꿀지 묻는다 → 이어서 열면 True"""
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        if not messagebox.askyesno("양식 도우미", "다른 버전의 양식 도우미가 이미 켜져 있어요.\n(창을 닫아도 작업 표시줄 오른쪽 트레이에 남아 있어요)\n\n"
+                                   "· 켜져 있는 버전: %s\n· 지금 연 버전: %s\n\n켜져 있는 것을 끄고 지금 연 버전으로 바꿀까요?" % (
+                                       single.version_running or "버전 표시가 없는 예전 버전", single.version), parent=root):
+            single.show()
+            return False
+        if single.replace():
+            return True
+        messagebox.showwarning("양식 도우미", "켜져 있는 양식 도우미를 끄지 못했어요.\n작업 표시줄 오른쪽 트레이에서 '양식 도우미' 아이콘을 "
+                               "마우스 오른쪽 단추로 눌러 '종료' 한 뒤 다시 실행해 주세요.", parent=root)
+        return False
+    finally:
+        root.destroy()
+
+
 def run():
     from .single import SingleInstance
-    single = SingleInstance()
-    if not single.acquire():               # 이미 실행 중이면 그 창을 불러오고 이 실행은 끝낸다
-        return
+    single = SingleInstance(version=registry.version())
+    if not single.acquire() and (single.other == "same" or single.other == "other" and not ask_replace(single)):
+        return                             # 이미 실행 중이면 그 창을 불러오고 이 실행은 끝낸다
     w = Widget()
     w.attach_single(single)
     w.mainloop()

@@ -16,10 +16,21 @@ import re
 from lxml import etree
 
 from . import package as P
-from .package import HP, Package, clone, local, own_text, ptext
+from .package import HP, Package, clone, local, own_text
 from . import textfmt as T
 
 BODY_MARK = "{{BODY}}"
+_TBL_XML = ('<hp:tbl id="0" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" '
+            'repeatHeader="1" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="%(bf)s" noAdjust="0">'
+            '<hp:sz width="%(w)d" widthRelTo="ABSOLUTE" height="0" heightRelTo="ABSOLUTE" protect="0"/>'
+            '<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" '
+            'vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/>'
+            '<hp:inMargin left="510" right="510" top="141" bottom="141"/></hp:tbl>')
+_TC_XML = ('<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="%(bf)s">'
+           '<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" '
+           'textHeight="0" hasTextRef="0" hasNumRef="0"><hp:p id="0" paraPrIDRef="%(pp)s" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
+           '<hp:run charPrIDRef="%(cp)s"><hp:t/></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/>'
+           '<hp:cellSz width="0" height="%(h)d"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>')
 _PH = re.compile(r"\{\{(\w+)\}\}")
 
 
@@ -128,7 +139,7 @@ def typical_cp(info, cps):
 def _kv_roles(p):
     """◦ 이름 : 값 줄의 글자 모양 역할(글머리·이름·값)을 추정한다.
     값 = 이름 뒤 조각 중 글자가 가장 많은 조각(끝에 붙은 짧은 조각의 모양에 끌려가지 않게)"""
-    runs = [(r.get("charPrIDRef"), "".join(t.text or "" for t in r.findall(HP + "t"))) for r in p.findall(HP + "run")]
+    runs = [(r.get("charPrIDRef"), P.run_text(r)) for r in p.findall(HP + "run")]
     runs = [(c, t) for c, t in runs if t != ""]
     if not runs:
         return None
@@ -191,7 +202,7 @@ def dominant_cp(tc):
     """칸 안에서 글자가 가장 많은 조각의 글자 모양 번호 ('[발표 1]' 같은 짧은 굵은 태그보다 본 글자를 따른다)"""
     best, best_len = None, 0
     for run in tc.iter(HP + "run"):
-        n = len("".join(t.text or "" for t in run.findall(HP + "t")).strip())
+        n = len(P.run_text(run).strip())
         if n > best_len:
             best, best_len = run.get("charPrIDRef"), n
     return best
@@ -238,8 +249,8 @@ def frame_texts(section, body):
     for i, t in enumerate(section.iter(HP + "t")):
         if t in skip:
             continue
-        if (t.text or "").strip():
-            out.append((i, t.text))
+        if P.t_text(t).strip():
+            out.append((i, P.t_text(t)))
     return out
 
 
@@ -247,7 +258,7 @@ def _empty_like(p):
     """글자를 비운 같은 모양의 문단. 제목 앞 네모 같은 꾸밈 도형(container)은 남기고, 표만 뺀다."""
     q = clone(p)
     for t in q.iter(HP + "t"):
-        t.text = ""
+        P.set_t(t, "")
     for el in list(q.iter(HP + "tbl")):
         if el.getparent() is not None:
             el.getparent().remove(el)
@@ -324,7 +335,7 @@ def _blank_tables(section, blank_tables):
         tbl = next(ps[int(idx)].iter(HP + "tbl"))
         for tr in tbl.findall(HP + "tr")[keep:]:
             for t in tr.iter(HP + "t"):
-                t.text = ""
+                P.set_t(t, "")
             for ctrl in list(tr.iter(HP + "ctrl")):          # 합계 칸의 숨은 계산식(=sum(…) 과 계산 결과값)도 지운다
                 if ctrl.find(HP + "fieldBegin") is not None or ctrl.find(HP + "fieldEnd") is not None:
                     ctrl.getparent().remove(ctrl)
@@ -469,8 +480,7 @@ def register_report(sample_path, out_dir, form_id, name, audience, fields, kind=
             style["item1_prefix"] = _prefix_of(kinds["item1"][0])[0] or style["item1_prefix"]
         for lvl in ("item0", "item1", "item2", "item3"):       # 글머리(앞 조각)와 본문(가장 긴 조각)의 글자 모양을 따로
             if kinds.get(lvl):
-                first = [next((x.get("charPrIDRef") for x in p.findall(HP + "run")
-                               if "".join(t.text or "" for t in x.findall(HP + "t")) != ""), None) for p in kinds[lvl]]
+                first = [next((x.get("charPrIDRef") for x in p.findall(HP + "run") if P.run_text(x) != ""), None) for p in kinds[lvl]]
                 dom = [dominant_cp(p) for p in kinds[lvl]]
                 mode = lambda xs: collections.Counter(x for x in xs if x).most_common(1)[0][0] if any(xs) else None  # noqa: E731
                 style[lvl + "_cps"] = [mode(first), typical_cp(cp_info(pkg), dom)]
@@ -502,8 +512,6 @@ def register_report(sample_path, out_dir, form_id, name, audience, fields, kind=
             protos["h1"] = clone(protos.get("item1") or protos["blank"])
 
         # 2) 표 견본
-        from .package import HH
-        bold_ids = {c.get("id") for c in pkg.header().iter(HH + "charPr") if c.find(HH + "bold") is not None}
         for p in kinds.get("table", []):
             for run in p.findall(HP + "run"):
                 for tbl in run.findall(HP + "tbl"):
@@ -513,7 +521,7 @@ def register_report(sample_path, out_dir, form_id, name, audience, fields, kind=
                     wrapper = clone(p)
                     for t in wrapper.findall(HP + "run"):
                         for tt in t.findall(HP + "t"):
-                            tt.text = ""
+                            P.set_t(tt, "")
                     for w in wrapper.iter(HP + "tbl"):
                         for tr in w.findall(HP + "tr"):
                             w.remove(tr)
@@ -538,12 +546,15 @@ def register_report(sample_path, out_dir, form_id, name, audience, fields, kind=
             continue
         hit = 0
         for t in section.iter(HP + "t"):
-            txt = t.text or ""
+            txt = P.t_text(t)
             if not txt or BODY_MARK in txt:
                 continue
             ok = (txt.strip() == sample.strip()) if f.get("exact") else (sample in txt)
             if ok:
-                t.text = txt.replace(sample.strip() if f.get("exact") else sample, f.get("repl") or "{{%s}}" % f["key"])
+                find, repl = sample.strip() if f.get("exact") else sample, f.get("repl") or "{{%s}}" % f["key"]
+                P.edit_t(t, lambda x: x.replace(find, repl))
+                if P.t_text(t) == txt:                       # 탭·묶음빈칸을 사이에 둔 글자는 한 덩어리로 바꾼다
+                    P.set_t(t, txt.replace(find, repl))
                 hit += 1
                 if f.get("once"):
                     break
@@ -552,8 +563,8 @@ def register_report(sample_path, out_dir, form_id, name, audience, fields, kind=
         used_keys.append(f["key"])
 
     for t in section.iter(HP + "t"):          # 샘플에 남은 점 하나짜리 숨은 글자(목차 표식 등)는 지운다
-        if (t.text or "").strip() == ".":
-            t.text = ""
+        if P.t_text(t).strip() == ".":
+            P.set_t(t, "")
 
     # 5) 쓰지 않는 메모·구역 정리, 줄 배치 캐시 제거
     for el in list(section.iter(HP + "fieldBegin")):      # 시작만 남고 끝이 없는 필드는 '파일 손상'이 되므로 필드는 모두 뺀다(글자는 그대로)
@@ -584,14 +595,13 @@ def register_report(sample_path, out_dir, form_id, name, audience, fields, kind=
             P.strip_lineseg(tr)
             tcs_ = tr.findall(HP + "tc")
             for tc in tcs_:                                   # 샘플의 글자(이름 등)는 남기지 않고 글자 모양만 보관
-                first_cp = next((x.get("charPrIDRef") for x in tc.iter(HP + "run")
-                                 if "".join(t.text or "" for t in x.findall(HP + "t")).strip()), None)
+                first_cp = next((x.get("charPrIDRef") for x in tc.iter(HP + "run") if P.run_text(x).strip()), None)
                 # 줄 전체를 합친 칸(등록 및 개회 같은 구분 줄)은 맨 앞 글자 모양, 그 밖엔 글자가 가장 많은 조각의 모양
                 dcp = first_cp if len(tcs_) == 1 else dominant_cp(tc)
                 tc.set("dcp", dcp or "")
                 tc.set("bcp", P.derive_charpr(pkg, dcp, bold=True) if dcp else "")    # 굵게 = 본 글자 모양에서 굵기만 켠 것
                 for t in tc.iter(HP + "t"):
-                    t.text = ""
+                    P.set_t(t, "")
             re_.append(tr)
     xml = etree.tostring(proto_root, encoding="unicode")
     with open(os.path.join(out_dir, "protos.xml"), "w", encoding="utf-8") as f:
@@ -704,9 +714,9 @@ class ReportForm:
         ts = [t for run in p.findall(HP + "run") for t in run.findall(HP + "t")]
         full = st.get("heading_prefix", "") + text
         if ts:
-            ts[0].text = full
+            P.set_t(ts[0], full)
             for t in ts[1:]:
-                t.text = ""
+                P.set_t(t, "")
         else:
             P.set_par_runs(p, [(self._first_cp("h1"), full)])
         return self._renew(p)
@@ -770,9 +780,7 @@ class ReportForm:
             if entry:
                 break
         if entry is None:
-            have = sorted({len(r["spans"]) for e in sum(tables.values(), []) for r in e["rows"]})
-            raise ValueError("이 양식의 표는 %s칸 줄만 만들 수 있어요 (입력한 표: %s칸 줄)" % (
-                "·".join(map(str, have)) or "없는", "·".join(map(str, sorted(need)))))
+            return self._any_table(rows, idgen)              # 견본에 없는 칸 수(또는 표 견본이 없는 양식)
         wrapper = clone(entry["wrapper"])
         tbl = next(wrapper.iter(HP + "tbl"))
         idgen.renew(wrapper)
@@ -802,6 +810,90 @@ class ReportForm:
         if sz is not None and total_h:
             sz.set("height", str(total_h))
         return wrapper
+
+    def _any_table(self, rows, idgen):
+        """표 견본에 없는 칸 수의 표, 또는 표 견본이 없는 양식의 표. 견본이 있으면 그 칸 모양(테두리·글자)을 빌리고,
+        없으면 본문 글자 모양에 실선 테두리로 만든다. 칸이 모자란 줄은 마지막 칸을 넓혀 줄을 맞춘다."""
+        _, tables = self._load_protos()
+        ncols = max(len(r) for r in rows)
+        entries = [e for c in sorted(tables) for e in tables[c]]
+        widest = lambda e: max(len(r["spans"]) for r in e["rows"])                       # noqa: E731
+        entry = max(entries, key=widest) if entries else None
+        if entry is not None and widest(entry) > 1:
+            wrapper = clone(entry["wrapper"])
+            full = [r for r in entry["rows"] if len(r["spans"]) == widest(entry)]
+        else:
+            wrapper, tc = self._plain_table()
+            full = None
+
+        def protos(kind):
+            """이 줄의 칸 견본: 첫 칸 · 가운데 칸들 · 끝 칸"""
+            if full is None:
+                return [tc] * ncols
+            order = [kind, "mid", "first", "last"]
+            tcs = min(full, key=lambda r: order.index(r["kind"]))["tr"].findall(HP + "tc")
+            return [tcs[0]] + [tcs[1 if len(tcs) > 2 else 0]] * (ncols - 2) + [tcs[-1]] if ncols > 1 else [tcs[0]]
+        tbl = next(wrapper.iter(HP + "tbl"))
+        idgen.renew(wrapper)
+        total = int(tbl.find(HP + "sz").get("width"))
+        longest = lambda text: max(self._vw(x) for x in re.split(r"<br\s*/?>|\\n", text.replace("**", "")))      # noqa: E731
+        need = [max([4] + [min(40, longest(r[c])) for r in rows if c < len(r)]) for c in range(ncols)]             # 글이 긴 칸을 넓게
+        widths = [int(total * (0.4 / ncols + 0.6 * w / sum(need))) for w in need]
+        widths[-1] += total - sum(widths)
+        height = 0
+        for i, cells in enumerate(rows):
+            ps = protos("first" if i == 0 else "last" if i == len(rows) - 1 else "mid")
+            tr = etree.SubElement(tbl, HP + "tr")
+            for c, text in enumerate(cells):
+                end = c == len(cells) - 1
+                span = ncols - c if end else 1
+                cell = clone(ps[-1] if end else ps[c])
+                self._set_cell(cell, text)
+                for tag, vals in (("cellAddr", {"rowAddr": i, "colAddr": c}), ("cellSpan", {"rowSpan": 1, "colSpan": span}),
+                                  ("cellSz", {"width": sum(widths[c:c + span])})):
+                    for k, v in vals.items():
+                        cell.find(HP + tag).set(k, str(v))
+                tr.append(cell)
+            row_h = max(int(x.find(HP + "cellSz").get("height", "0")) for x in tr)
+            for x in tr:
+                x.find(HP + "cellSz").set("height", str(row_h))
+            height += row_h
+        tbl.set("rowCnt", str(len(rows)))
+        tbl.set("colCnt", str(ncols))
+        tbl.find(HP + "sz").set("height", str(height))
+        return wrapper
+
+    def _plain_table(self):
+        """표 견본이 없는 양식에서 쓸 빈 표 틀과 칸 견본: 본문 너비, 실선 테두리, 본문 글자 모양(13pt 이하), 가운데 맞춤"""
+        pkg = self._pkg
+        st = self.meta["style"]
+        cp = (st.get("kv") or {}).get("value") or (st.get("item1_cps") or [None, None])[1] or self._first_cp("item1")
+        cp = P.derive_charpr(pkg, cp, bold=False, max_height=1300)
+        bcp = P.derive_charpr(pkg, cp, bold=True)
+        bf, pp = P.solid_border(pkg), P.center_parapr(pkg)
+        wrapper = self._par("blank", [])
+        run = wrapper.find(HP + "run")
+        if run is None:
+            run = P.make_run(cp, "")
+            wrapper.insert(0, run)
+        tbl = P.parse_fragment(_TBL_XML % {"bf": bf, "w": self._body_width(wrapper)})[0]
+        run.insert(0, tbl)
+        tc = P.parse_fragment(_TC_XML % {"bf": bf, "pp": pp, "cp": cp, "h": 2200})[0]
+        tc.set("dcp", cp)
+        tc.set("bcp", bcp)
+        return wrapper, tc
+
+    def _body_width(self, par):
+        """본문이 들어가는 너비: 본문이 표 칸 안이면 그 칸의 안쪽, 아니면 쪽의 본문 너비 (문단 여백은 뺀다)"""
+        from .pagecheck import DEFAULT_BODY, Styles, body_area
+        cell = getattr(self, "_body_cell", None)
+        if cell is not None:
+            mg = cell.find(HP + "cellMargin")
+            w = int(cell.find(HP + "cellSz").get("width")) - (int(mg.get("left", "0")) + int(mg.get("right", "0")) if mg is not None else 0)
+        else:
+            w = min(body_area(self._pkg)[1], DEFAULT_BODY[1] + 6000)
+        ps = Styles(self._pkg).para.get(par.get("paraPrIDRef"), {})
+        return max(12000, w - ps.get("left", 0) - ps.get("right", 0) - max(0, ps.get("indent", 0)) - 300)
 
     @staticmethod
     def _set_cell(tc, text):
@@ -881,7 +973,7 @@ class ReportForm:
         pkg = Package.load(os.path.join(self.folder, "template.hwpx"))
         section = pkg.section(0)
         idgen = P.IdGen(section)
-        self._idgen = idgen
+        self._idgen, self._pkg, self._body_cell = idgen, pkg, None
         first = section.findall(HP + "p")[0]
         carrier = clone(first)
         for run in carrier.findall(HP + "run"):
@@ -901,7 +993,7 @@ class ReportForm:
         pkg = Package.load(os.path.join(self.folder, "template.hwpx"))
         section = pkg.section(0)
         idgen = P.IdGen(section)
-        self._idgen = idgen
+        self._idgen, self._pkg = idgen, pkg
         fields = {f["key"]: f for f in self.fields}
 
         def sub(m):
@@ -910,8 +1002,8 @@ class ReportForm:
             return fmt_value(f, values.get(key, "")) or f.get("blank", "")      # 비면 '(    )' 처럼 손으로 쓸 빈칸
 
         for t in section.iter(HP + "t"):
-            if t.text and "{{" in t.text and BODY_MARK not in t.text:
-                t.text = _PH.sub(sub, t.text)
+            if "{{" in P.t_text(t) and BODY_MARK not in P.t_text(t):
+                P.edit_t(t, lambda x: _PH.sub(sub, x))
         marker = None
         for p in section.iter(HP + "p"):
             if own_text(p) == BODY_MARK:
@@ -924,6 +1016,7 @@ class ReportForm:
             raise ValueError("양식에 {{BODY}} 자리가 없어요")
         parent = marker.getparent()
         idx = parent.index(marker)
+        self._body_cell = next(marker.iterancestors(HP + "tc"), None)
         parent.remove(marker)
         for k, el in enumerate(self.build_body(outline, idgen)):
             parent.insert(idx + k, el)

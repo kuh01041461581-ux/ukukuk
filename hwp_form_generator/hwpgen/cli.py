@@ -11,9 +11,11 @@
   python app.py extract --plan 주간업무계획.hwpx --org 문화교육국 --out 계획.json
      (시 전체 주간업무계획 hwpx 에서 우리 국 항목만 뽑아 JSON 으로)
   python app.py convert --src 옛양식.hwp --out 새양식.hwpx    (한글이 켜져 있어야 함: .hwp → .hwpx)
+  python app.py check --out 결과.json                       (프로그램 점검: 빠진 모듈·안 열리는 양식·화면이 없는지)
   python app.py add-form --sample 새양식.hwpx --id my_form --name "이름" --audience "구분" --title "샘플 제목 글자"
 """
 import argparse
+import datetime
 import json
 import sys
 
@@ -36,6 +38,8 @@ def main(argv=None):
     cv = sub.add_parser("convert")
     cv.add_argument("--src", required=True)
     cv.add_argument("--out", required=True)
+    ck = sub.add_parser("check")
+    ck.add_argument("--out", default="")
     a = sub.add_parser("add-form")
     a.add_argument("--sample", required=True)
     a.add_argument("--id", required=True)
@@ -64,7 +68,7 @@ def main(argv=None):
         if key not in secs:
             print("'%s' 구역을 찾지 못했어요" % args.org)
             return 1
-        items = weekly.parse_plan_lines(secs[key])
+        items = weekly.parse_plan_lines(secs[key], datetime.date.today())
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump({"org": args.org, "items": items}, f, ensure_ascii=False, indent=2)
         print("항목 %d개 → %s" % (len(items), args.out))
@@ -73,6 +77,11 @@ def main(argv=None):
         br = HwpBridge()
         br.connect()
         print("변환했어요:", br.convert_to_hwpx(args.src, args.out))
+    elif args.cmd == "check":
+        from . import selfcheck
+        bad = selfcheck.run(args.out)
+        print("\n".join(bad) or "문제 없음")
+        return 1 if bad else 0
     elif args.cmd == "add-form":
         fields = []
         if args.title:

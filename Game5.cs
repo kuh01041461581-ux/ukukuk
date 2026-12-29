@@ -81,18 +81,12 @@ internal sealed class ArcheryGame : MiniGame
 	private static Color RingCol(int r) { return r >= 9 ? Color.FromArgb(250, 214, 70) : r >= 7 ? Color.FromArgb(226, 70, 70) : r >= 5 ? Color.FromArgb(70, 130, 224) : r >= 3 ? Color.FromArgb(40, 40, 50) : Color.FromArgb(246, 246, 246); }
 	public override void Draw(Graphics g, double t)
 	{
-		BgImg(g, Spr.Get("bg_arch2") != null ? "bg_arch2" : "bg_arch", Color.FromArgb(120, 190, 240), Color.FromArgb(150, 214, 130));
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 255, 255, 255))) { g.FillEllipse(b, 30, 60, 90, 24); g.FillEllipse(b, 250, 80, 110, 26); }
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 70, 130, 70))) g.FillRectangle(b, 0, 430, W, 170);
+		BgImg(g, "bg_arch2", Color.FromArgb(120, 190, 240), Color.FromArgb(150, 214, 130));
+		Px.GradV(g, Color.FromArgb(0, 40, 96, 46), Color.FromArgb(130, 34, 84, 40), 0, 400, W, 200);   // 앞쪽 풀밭은 그늘져요
 		// 받침대
-		if (Spr.Get("ms_ar_cart") != null) { using (SolidBrush sb = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sb, tx - 66f, 426f, 132f, 14f); Bitmap cb = Spr.Get("ms_ar_cart"); float chh = 150f, cww = chh * cb.Width / cb.Height; Spr.Draw(g, "ms_ar_cart", tx, 434f - chh / 2f, cww, chh, 0f); }
+		if (Spr.Get("ms_ar_cart") != null) { Art.Shade(g, 60, tx - 66f, 426f, 132f, 14f); Bitmap cb = Spr.Get("ms_ar_cart"); float chh = 150f, cww = chh * cb.Width / cb.Height; Spr.Draw(g, "ms_ar_cart", tx, 434f - chh / 2f, cww, chh, 0f); }
 		else using (Pen p = new Pen(Color.FromArgb(150, 90, 60), 8f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(p, tx - 40, 430, tx, ty + 130); g.DrawLine(p, tx + 40, 430, tx, ty + 130); }
-		for (int r = 1; r <= 10; r++)
-		{
-			float rad = rr * (11 - r);
-			using (SolidBrush b = new SolidBrush(RingCol(r))) g.FillEllipse(b, tx - rad, ty - rad, rad * 2, rad * 2);
-			using (Pen p = new Pen(Color.FromArgb(90, 0, 0, 0), 1f)) g.DrawEllipse(p, tx - rad, ty - rad, rad * 2, rad * 2);
-		}
+		{ float TR = rr * 10f / 0.955f + 1f; Art.Put(g, "target", tx - TR, ty - TR, TR * 2f, TR * 2f, Art.Target); }
 		for (int i = 0; i < hits.Count; i++)
 		{
 			PointF h = new PointF(tx + hits[i].X * rr, ty + hits[i].Y * rr);
@@ -121,8 +115,7 @@ internal sealed class ArcheryGame : MiniGame
 			using (Pen p = new Pen(c, 2.2f)) { g.DrawEllipse(p, cx - 14, cy - 14, 28, 28); g.DrawLine(p, cx - 20, cy, cx - 6, cy); g.DrawLine(p, cx + 6, cy, cx + 20, cy); g.DrawLine(p, cx, cy - 20, cx, cy - 6); }
 			if (holdT > 0)
 			{
-				float f = Math.Min(1f, holdT / 0.8f); using (GraphicsPath gp = Gfx.Round(new RectangleF(120, 456, 160, 14), 7)) using (SolidBrush b = new SolidBrush(Color.FromArgb(110, 10, 20, 40))) g.FillPath(b, gp);
-				if (f > 0.05f) using (GraphicsPath gp = Gfx.Round(new RectangleF(120, 456, 160 * f, 14), 7)) using (SolidBrush b = new SolidBrush(tired ? Color.FromArgb(255, 120, 110) : Color.FromArgb(120, 230, 160))) g.FillPath(b, gp);
+				float f = Math.Min(1f, holdT / 0.8f); Art.Gauge(g, 122, 458, 156, 11, f, tired ? Color.FromArgb(255, 170, 120) : Color.FromArgb(170, 246, 190), tired ? Color.FromArgb(255, 84, 84) : Color.FromArgb(60, 206, 140), false, 0f, 0f, true, false);
 				Txt(g, tired ? "팔이 떨려요! 어서 놓으세요" : (holdT < 0.8f ? "숨 고르는 중…" : "지금이에요!"), 11f, 1, Color.White, 0, 474, W, 22, StringAlignment.Center);
 			}
 			else Hint(g, "누르고 있다가 놓으면 발사", 474 + 11.0, 11f, false, 1f);
@@ -133,10 +126,10 @@ internal sealed class ArcheryGame : MiniGame
 		for (int i = 0; i < 6; i++)
 		{
 			RectangleF r = new RectangleF(140 + i * 43, 546, 38, 38);
-			using (GraphicsPath gp = Gfx.Round(r, 10)) using (SolidBrush b = new SolidBrush(Color.FromArgb(i < pts.Count ? 220 : 110, 255, 255, 255))) g.FillPath(b, gp);
-			if (i < pts.Count) Txt(g, pts[i].ToString(), 15f, 2, pts[i] >= 9 ? Color.FromArgb(200, 120, 0) : Color.FromArgb(50, 60, 90), r.X, r.Y, r.Width, r.Height, StringAlignment.Center);
+			Color cc = i >= pts.Count ? Color.FromArgb(120, 226, 236, 246) : (pts[i] >= 9 ? Color.FromArgb(250, 200, 60) : (pts[i] >= 7 ? Color.FromArgb(226, 78, 78) : (pts[i] >= 5 ? Color.FromArgb(70, 140, 226) : (pts[i] >= 3 ? Color.FromArgb(74, 78, 96) : Color.FromArgb(232, 234, 240)))));   // 맞힌 고리 색
+			Art.Pin(g, "arpt" + cc.ToArgb(), r.X, r.Y, r.Width, r.Height, (q, w, h) => Art.Gel(q, w, h, 10f, cc)); if (i < pts.Count) Txt(g, pts[i].ToString(), 15f, 2, pts[i] >= 9 || pts[i] < 3 ? Color.FromArgb(70, 50, 20) : Color.White, r.X, r.Y - 1, r.Width, r.Height, StringAlignment.Center);
 		}
-		if (msgT > 0) Txt(g, msg, 22f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 255, 255), 0, 150, W, 40, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 21f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 250, 220), W / 2f, 170f, 150);
 	}
 }
 
@@ -262,10 +255,10 @@ internal sealed class ClimbGame : MiniGame
 			if (reach) using (Pen p = new Pen(Color.FromArgb(120 + (int)(100 * Math.Sin(t * 6)), 120, 255, 170), 3f)) g.DrawEllipse(p, h.X - 24, sy - 24, 48, 48);
 			string sp2 = h.Type == 1 ? "ms_hd_chalk" : (h.Type == 2 ? (h == holds[cur] && h.Crumb > 0.6f ? "ms_hd_crk1" : "ms_hd_crk0") : null); bool spOk = sp2 != null && Spr.Get(sp2) != null;
 			bool hs = h.Type == 0 && Spr.Get("ms_hd1") != null;
-			if (spOk) { using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, h.X - 16, sy - 6, 34, 22); Bitmap hb1 = Spr.Get(sp2); float hh1 = 44f, hw1 = hh1 * hb1.Width / hb1.Height; Spr.Draw(g, sp2, h.X + sh, sy - 2, hw1, hh1, 0f); }
-			else if (hs) { using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, h.X - 15, sy - 6, 32, 22); { string hn = "ms_hd" + (1 + (int)(Math.Abs(h.X * 7 + h.Y * 3) % 5)); Bitmap hb0 = Spr.Get(hn); float hw0 = 40f, hh0 = hb0 != null ? hw0 * hb0.Height / hb0.Width : 40f; if (hh0 > 44f) { hh0 = 44f; hw0 = hb0.Width * hh0 / hb0.Height; } Spr.Draw(g, hn, h.X + sh, sy - 2, hw0, hh0, (float)((h.X * 13 + h.Y * 7) % 40 - 20)); } }
+			if (spOk) { Art.Shade(g, 60, h.X - 16, sy - 6, 34, 22); Bitmap hb1 = Spr.Get(sp2); float hh1 = 44f, hw1 = hh1 * hb1.Width / hb1.Height; Spr.Draw(g, sp2, h.X + sh, sy - 2, hw1, hh1, 0f); }
+			else if (hs) { Art.Shade(g, 60, h.X - 15, sy - 6, 32, 22); { string hn = "ms_hd" + (1 + (int)(Math.Abs(h.X * 7 + h.Y * 3) % 5)); Bitmap hb0 = Spr.Get(hn); float hw0 = 40f, hh0 = hb0 != null ? hw0 * hb0.Height / hb0.Width : 40f; if (hh0 > 44f) { hh0 = 44f; hw0 = hb0.Width * hh0 / hb0.Height; } Spr.Draw(g, hn, h.X + sh, sy - 2, hw0, hh0, (float)((h.X * 13 + h.Y * 7) % 40 - 20)); } }
 			else {
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, h.X - 16 + sh, sy - 10, 34, 28);
+			Art.Shade(g, 70, h.X - 16 + sh, sy - 10, 34, 28);
 			using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, h.X - 18 + sh, sy - 16, 36, 30);
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(80, 255, 255, 255))) g.FillEllipse(b, h.X - 10 + sh, sy - 12, 14, 8);
 			}
@@ -275,8 +268,7 @@ internal sealed class ClimbGame : MiniGame
 		foreach (Db d in dbs) { float dy2 = d.Y - camY; using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 150, 110, 70))) g.FillEllipse(b, d.X - 5, dy2 - 4, 10, 8); }
 		float tilt = falling ? fRot : (float)Math.Sin(t * 3) * 2.5f + sw * 6f; float tr = stam < 0.25f && !falling ? (float)Math.Sin(el * 50f) * 1.5f : 0f; { int cf = falling ? (fT > 0.35f ? 7 : 6) : (moving ? (int)(Math.Min(0.999f, mvT / Math.Max(0.01f, mvD)) * 4f) % 4 : (stam < 0.25f ? 5 : 4)); if (!Spr.Frame(g, "ms_cb" + cf, px + tr, py - camY + 76f, 0.5f, falling ? fRot : Clamp(tilt * 0.5f, -5f, 5f), false)) DrawMascot(g, px + tr, py - camY + 66f, 82f, tilt); }
 		// 체력
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(14, 40, 170, 18), 9)) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 10, 10, 20))) g.FillPath(b, gp);
-		if (stam > 0.02f) using (GraphicsPath gp = Gfx.Round(new RectangleF(14, 40, Math.Max(18f, 170f * stam), 18), 9)) using (SolidBrush b = new SolidBrush(stam > 0.5f ? Color.FromArgb(120, 230, 150) : (stam > 0.25f ? Color.FromArgb(255, 214, 90) : Color.FromArgb(255, 110, 100)))) g.FillPath(b, gp);
+		{ Color sa = stam > 0.5f ? Color.FromArgb(150, 240, 160) : (stam > 0.25f ? Color.FromArgb(255, 226, 120) : Color.FromArgb(255, 150, 120)), sb = stam > 0.5f ? Color.FromArgb(50, 196, 130) : (stam > 0.25f ? Color.FromArgb(246, 170, 50) : Color.FromArgb(236, 64, 70)); Art.Gauge(g, 16, 42, 166, 14, stam, sa, sb, false, 0f, 0f, true, false); }
 		Txt(g, "체력", 9.5f, 2, Color.White, 20, 40, 60, 18, StringAlignment.Near);
 		if (chalkT > 0f) using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 255, 255, 255))) g.FillEllipse(b, 184, 34, 30, 30);
 		Spr.Draw(g, "ms_chalk", 198f, 49f, 22f, 26f, 0f); Spr.Draw(g, "ms_cp_helmet", 226f, 49f, 24f, 27f, 0f); Spr.Draw(g, "ms_cp_carab", 254f, 49f, 17f, 28f, 0f);
@@ -285,10 +277,10 @@ internal sealed class ClimbGame : MiniGame
 		if (rockOn) { float wy2 = Math.Min(py - camY + 20f, 560f); if (rockT < 1.1f + (py - camY + 30f) / 900f) { using (SolidBrush b = new SolidBrush(Color.FromArgb(70 + (int)(60 * Math.Sin(rockT * 14)), 255, 80, 60))) g.FillEllipse(b, rockX - 30, py - camY + 12f, 60, 14); if (rockT < 1.1f) Txt(g, "!", 18f, 2, Color.FromArgb(255, 120, 90), rockX - 15, 130, 30, 26, StringAlignment.Center); else { Bitmap rb = Spr.Get("ms_rk"); if (rb != null) Spr.Draw(g, "ms_rk", rockX, rockY - 10f, 52f, 52f * rb.Height / rb.Width, 0f); else Spr.Draw(g, "stone", rockX, rockY, 36f, 36f, rockT * 400f); } } }
 		if (holds.Count > 0 && Spr.Get("ms_cp_rope") != null) Spr.Draw(g, "ms_cp_rope", 128f, 548f - camY, 54f, 46f, -8f);
 		if (brkT > 0f && Spr.Get("ms_hd_brk") != null) { float bk = brkT / 0.5f; Spr.Draw(g, "ms_hd_brk", brkX, brkY - camY, 56f, 56f, 0f); }
-		if (popT > 0f && Spr.Get(popN) != null) { Bitmap pb = Spr.Get(popN); float ph = 120f, pw = ph * pb.Width / pb.Height; float pa = Math.Min(1f, popT * 3f); float pyy = 330f - (1.4f - popT) * 14f; using (SolidBrush sh = new SolidBrush(Color.FromArgb((int)(40 * pa), 0, 0, 0))) g.FillEllipse(sh, 20f, pyy + 56f, 100f, 12f); Spr.Draw(g, popN, 76f, pyy, pw, ph, 0f); }
+		if (popT > 0f && Spr.Get(popN) != null) { Bitmap pb = Spr.Get(popN); float ph = 120f, pw = ph * pb.Width / pb.Height; float pa = Math.Min(1f, popT * 3f); float pyy = 330f - (1.4f - popT) * 14f; Art.Shade(g, (int)(40 * pa), 20f, pyy + 56f, 100f, 12f); Spr.Draw(g, popN, 76f, pyy, pw, ph, 0f); }
 		if (falling && fT > 0.35f) Spr.Draw(g, "ms_dizzy", px, py - camY - 62f, 56f, 45f, 0f);
 		if (holds[cur].Type == 2 && !moving) Hint(g, "부서져요! 빨리 옮기세요", 80 + 13.0, 13f, true, 1f);
-		if (msgT > 0) Txt(g, msg, 15f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 255, 255), 0, 110, W, 28, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 14.5f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 250, 220), W / 2f, 124f, 160);
 		if (Score == 0 && !moving) Hint(g, "초록 테두리 손잡이를 클릭!", 130 + 12.0, 12f, false, 1f);
 	}
 }

@@ -13,9 +13,10 @@ internal sealed class SoliGame : MiniGame
 	public override bool NoLimit { get { return true; } }
 	public override string Name { get { return "마룡이 포커&솔리테어"; } }
 	public override string Key { get { return "soli"; } }
-	public override string Desc { get { return "포커 · 족보로 목표 점수 넘기기"; } }
+	public override string Desc { get { return "족보로 목표 점수 넘기기"; } }
 	public override string Help { get { return "손패를 위 [내는 판]으로 끌어 올려요 (최대 5장) → [내기]로 포커 족보 점수!\n필요 없는 카드는 [쓰레기통]으로 끌어 버리고 새 카드를 받아요\n판마다 내기 4번 · 버리기 3번 안에 목표 점수를 넘기면 다음 판 + 부적"; } }
 	public override string RightText { get { return "판 " + (round + 1); } }
+	public override bool OwnStart { get { return true; } }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
 		CardFace(g, new RectangleF(cx - 20, cy - 16, 22, 30), 14, 1, false, 1f); CardFace(g, new RectangleF(cx - 2, cy - 12, 22, 30), 13, 0, false, 1f);
@@ -272,6 +273,7 @@ internal sealed class SoliGame : MiniGame
 	private static readonly string[] TRes = { "swords", "cups", "pents", "wands" }; private static readonly int[] TSuit = { 2, 1, 3, 0 };   // 포커 무늬 → 타로 무늬 순서(완드·컵·검·펜타클)
 	private static readonly string[] SuitKo = { "검", "컵", "펜타클", "완드" };
 	private static readonly Dictionary<int, Bitmap> faceC = new Dictionary<int, Bitmap>(); private static Bitmap backC; private static readonly Bitmap[] pipC = new Bitmap[4];
+	public static void ClearCache() { foreach (Bitmap b in faceC.Values) if (b != null) b.Dispose(); faceC.Clear(); if (backC != null) backC.Dispose(); backC = null; for (int i = 0; i < 4; i++) { if (pipC[i] != null) pipC[i].Dispose(); pipC[i] = null; } }
 	private static Bitmap Res(string n)
 	{
 		try { using (System.IO.Stream st = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("tarot." + n)) { if (st == null) return null; using (Bitmap t = new Bitmap(st)) return new Bitmap(t); } } catch { return null; }
@@ -312,44 +314,43 @@ internal sealed class SoliGame : MiniGame
 	}
 	private static void CardFace(Graphics g, RectangleF r, int rank, int su, bool hi, float a)
 	{
-		using (GraphicsPath sp = Gfx.Round(new RectangleF(r.X, r.Y + 2.5f, r.Width, r.Height), 6)) using (SolidBrush sb = new SolidBrush(Color.FromArgb(70, 0, 0, 20))) g.FillPath(sb, sp);
+		Art.Shade(g, 100, r.X - 1f, r.Y + r.Height * 0.55f, r.Width + 2f, r.Height * 0.52f);
 		Bitmap b = FaceBmp(rank, su); float s = ImgCache.Scale(g); Image im = ImgCache.Get(b, r.Width * s, r.Height * s);
-		InterpolationMode m0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(im, r); g.InterpolationMode = m0;
+		Px.Part(g, im, r, new RectangleF(0, 0, im.Width, im.Height), 1f);
 		// 왼쪽 위: 숫자·무늬가 작게 보여도 읽히게 흰 딱지
 		Color c = Red(su) ? Color.FromArgb(206, 44, 64) : Color.FromArgb(30, 36, 60); float fs = r.Width < 30 ? 7f : 10f, bw = r.Width < 30 ? r.Width * 0.62f : 22f, bh = r.Width < 30 ? 12f : 26f;
 		using (GraphicsPath gp = Gfx.Round(new RectangleF(r.X + 1.5f, r.Y + 1.5f, bw, bh), 5)) using (SolidBrush wb = new SolidBrush(Color.FromArgb(235, 255, 255, 252))) g.FillPath(wb, gp);
 		Txt(g, RankS(rank), fs, 2, c, r.X + 1.5f, r.Y + 1f, bw, r.Width < 30 ? 12f : 15f, StringAlignment.Center);
-		if (r.Width >= 30) { Bitmap pip = Pip(su); if (pip != null) { float k = 9f / Math.Max(pip.Width, pip.Height); g.DrawImage(pip, r.X + 1.5f + bw / 2f - pip.Width * k / 2f, r.Y + 16f, pip.Width * k, pip.Height * k); } }
+		if (r.Width >= 30) { Bitmap pip = Pip(su); if (pip != null) { float k = 9f / Math.Max(pip.Width, pip.Height); Px.Img(g, pip, r.X + 1.5f + bw / 2f - pip.Width * k / 2f, r.Y + 16f, pip.Width * k, pip.Height * k); } }
 		using (GraphicsPath gp = Gfx.Round(r, 6)) using (Pen p = new Pen(hi ? Color.FromArgb(255, 255, 196, 60) : Color.FromArgb(110, 120, 90, 50), hi ? 3f : 1f)) g.DrawPath(p, gp);
 	}
 	private static void CardBack(Graphics g, RectangleF r)
 	{
 		if (backC == null) { Bitmap src = Res("back.jpg"); if (src != null) { backC = Rounded(src); src.Dispose(); } }
-		if (backC != null) { float s = ImgCache.Scale(g); Image im = ImgCache.Get(backC, r.Width * s, r.Height * s); InterpolationMode m0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(im, r); g.InterpolationMode = m0; using (GraphicsPath gp = Gfx.Round(r, 6)) using (Pen p = new Pen(Color.FromArgb(120, 255, 236, 190), 1f)) g.DrawPath(p, gp); return; }
+		if (backC != null) { float s = ImgCache.Scale(g); Image im = ImgCache.Get(backC, r.Width * s, r.Height * s); Px.Part(g, im, r, new RectangleF(0, 0, im.Width, im.Height), 1f); using (GraphicsPath gp = Gfx.Round(r, 6)) using (Pen p = new Pen(Color.FromArgb(120, 255, 236, 190), 1f)) g.DrawPath(p, gp); return; }
 		using (GraphicsPath gp = Gfx.Round(r, 6)) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 120, 120))) g.FillPath(b, gp);
 	}
 	private static void Panel(Graphics g, RectangleF r, int a)
 	{
-		using (GraphicsPath gp = Gfx.Round(r, 12)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(a, 10, 22, 40))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(70, 200, 230, 255), 1.2f)) g.DrawPath(p, gp); }
+		Art.Panel(g, r, 12f, Color.FromArgb(Math.Min(255, a + 16), 12, 34, 52));
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(20, 92, 70), Color.FromArgb(10, 54, 46));
+		if (!Scene.Draw(g, "felt", W, 0f, Art.Felt)) Bg(g, Color.FromArgb(20, 92, 70), Color.FromArgb(10, 54, 46));
 		// 판 정보
 		Panel(g, new RectangleF(10, 40, 380, 64), 150);
 		int kind = round % 3; string bn = (kind == 0 ? "작은 판" : (kind == 1 ? "큰 판" : "보스 판")) + "  ·  " + (round / 3 + 1) + "단계";
 		Txt(g, bn, 9.5f, 2, kind == 2 ? Color.FromArgb(255, 160, 160) : Color.FromArgb(200, 235, 255), 20, 44, 200, 18, StringAlignment.Near);
 		Txt(g, "목표 " + target.ToString("N0") + "점", 10f, 2, Color.FromArgb(255, 220, 120), 200, 44, 180, 18, StringAlignment.Far);
 		float fr = (float)Math.Min(1.0, shownScore / Math.Max(1.0, target));
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(20, 66, 360, 12), 6)) using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillPath(b, gp);
-		if (fr > 0.01f) using (GraphicsPath gp = Gfx.Round(new RectangleF(20, 66, 360 * fr, 12), 6)) using (SolidBrush b = new SolidBrush(fr >= 1f ? Color.FromArgb(120, 230, 140) : Color.FromArgb(90, 200, 255))) g.FillPath(b, gp);
+		{ bool full = fr >= 1f; Art.Gauge(g, 22, 67, 356, 9, fr, full ? Color.FromArgb(170, 246, 170) : Color.FromArgb(130, 220, 255), full ? Color.FromArgb(70, 210, 120) : Color.FromArgb(60, 150, 250), false, 0f, 0f, true, false); }
 		Txt(g, ((long)shownScore).ToString("N0") + "점", 11f, 2, Color.White, 20, 80, 160, 22, StringAlignment.Near);
 		Txt(g, "핸드 " + hands + "  ·  버리기 " + discards + "  ·  덱 " + deck.Count + "장", 9.5f, 1, Color.FromArgb(220, 230, 240), 150, 80, 230, 22, StringAlignment.Far);
 		// 부적
 		for (int i = 0; i < 5; i++)
 		{
 			RectangleF r = new RectangleF(10 + i * 77f, 110, 72, 46);
-			if (i < jok.Count) { using (GraphicsPath gp = Gfx.Round(r, 10)) { using (LinearGradientBrush lb = new LinearGradientBrush(r, Color.FromArgb(250, 120, 90, 200), Color.FromArgb(250, 70, 50, 140), 90f)) g.FillPath(lb, gp); using (Pen p = new Pen(Color.FromArgb(200, 255, 220, 120), 1.4f)) g.DrawPath(p, gp); } Txt(g, JName[jok[i]], 8.5f, 2, Color.White, r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4, StringAlignment.Center, true); }
+			if (i < jok.Count) { Art.Put(g, "joker", r.X, r.Y, r.Width, r.Height, (q, w, h) => { Art.Gel(q, w, h, 10f, Color.FromArgb(104, 74, 186)); using (GraphicsPath gp = Gfx.Round(new RectangleF(3f, 3f, w - 6f, h - 8f), 8)) using (Pen p = new Pen(Color.FromArgb(230, 255, 220, 120), 1.4f)) q.DrawPath(p, gp); }); Txt(g, JName[jok[i]], 8.5f, 2, Color.White, r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4, StringAlignment.Center, true); }
 			else { using (GraphicsPath gp = Gfx.Round(r, 10)) using (Pen p = new Pen(Color.FromArgb(70, 255, 255, 255), 1.2f) { DashStyle = DashStyle.Dash }) g.DrawPath(p, gp); Txt(g, "부적", 8.5f, 1, Color.FromArgb(90, 255, 255, 255), r.X, r.Y, r.Width, r.Height, StringAlignment.Center); }
 		}
 		// 내는 판 (여기로 끌어 올려요)
@@ -380,7 +381,7 @@ internal sealed class SoliGame : MiniGame
 			SmallBtn(g, RecallBtn, "모두 내리기"); SmallBtn(g, TableBtn, "족보표"); SmallBtn(g, SortBtn, sortMode == 0 ? "정렬: 숫자" : "정렬: 무늬"); SmallBtn(g, RuleBtn, "규칙");
 		}
 		if (popT > 0f) { float a = Math.Min(1f, popT * 2f), yy = 250f - (2.2f - popT) * 18f; Panel(g, new RectangleF(24, yy - 24, 352, 48), (int)(210 * a)); Txt(g, pop, 13f, 2, Color.FromArgb((int)(255 * a), 255, 230, 120), 24, yy - 24, 352, 48, StringAlignment.Center); }
-		if (msgT > 0f && popT <= 0f && phase != 1 && !showRules) Hint(g, msg, Zone.Y + 18, 10.5f, true, Math.Min(1f, msgT * 2f));
+		if (msgT > 0f && popT <= 0f && phase != 1 && !showRules) Hint(g, msg, Zone.Y + 7, 10.5f, true, Math.Min(1f, msgT * 2f));
 		// 부적 고르기
 		if (phase == 1)
 		{
@@ -456,14 +457,13 @@ internal sealed class SoliGame : MiniGame
 	}
 	private static void SmallBtn(Graphics g, RectangleF r, string s)
 	{
-		using (GraphicsPath gp = Gfx.Round(r, r.Height / 2f)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(110, 230, 240, 255), 1.2f)) g.DrawPath(p, gp); }
+		Art.Button(g, r, Math.Min(12f, r.Height / 2f - 3f), Color.FromArgb(38, 96, 84), false);
 		Txt(g, s, 9.5f, 2, Color.FromArgb(230, 240, 250), r.X, r.Y, r.Width, r.Height, StringAlignment.Center);
 	}
 	private static void Button(Graphics g, RectangleF r, string s, Color c, bool on)
 	{
 		Color cc = on ? c : Color.FromArgb(90, 100, 110);
-		using (GraphicsPath sp = Gfx.Round(new RectangleF(r.X, r.Y + 3, r.Width, r.Height), r.Height / 2f)) using (SolidBrush sb = new SolidBrush(Color.FromArgb(80, 0, 0, 0))) g.FillPath(sb, sp);
-		using (GraphicsPath gp = Gfx.Round(r, r.Height / 2f)) using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), Theme.Mix(cc, Color.White, 0.18), Theme.Mix(cc, Color.Black, 0.12), 90f)) g.FillPath(lb, gp);
+		Art.Button(g, new RectangleF(r.X, r.Y, r.Width, r.Height + 3f), Math.Min(16f, r.Height / 2f - 3f), cc, false);
 		Txt(g, s, 12f, 2, on ? Color.White : Color.FromArgb(190, 200, 210), r.X, r.Y, r.Width, r.Height, StringAlignment.Center);
 	}
 }

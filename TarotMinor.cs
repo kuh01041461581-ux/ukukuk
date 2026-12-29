@@ -1,6 +1,6 @@
 using System;
 
-// ── 마이너 아르카나 56장 카드별 풀이 (라이더-웨이트 전통 의미 기반 · 역방향 없음) ─────────────────
+// ── 마이너 아르카나 56장 카드별 풀이 (라이더-웨이트 전통 의미 기반 · 역방향은 TarotRead.cs) ─────────────────
 internal sealed partial class TarotForm
 {
 	private static readonly string[] MinorUp = {

@@ -157,6 +157,7 @@ internal sealed class GolfGame : MiniGame
 	private TextureBrush grassTb, sandTb, dirtTb;
 	private static TextureBrush Tb(string n, float sc) { Bitmap b = Spr.Get(n); if (b == null) return null; TextureBrush t = new TextureBrush(b); t.ScaleTransform(sc, sc); return t; }
 	private Bitmap terBmp; private int terHole = -1; private float terK; private Color terOb = Color.FromArgb(62, 96, 56);
+	public override void Free() { if (terBmp != null) terBmp.Dispose(); terBmp = null; if (greenBmp != null) greenBmp.Dispose(); greenBmp = null; }
 	private Bitmap greenBmp; private int greenHole = -1; private float greenK; private RectangleF greenRc;
 	private static readonly string[] TreeN = { "ms_kt1_8", "ms_kt3_2", "ms_kt3_3", "ms_kt7_2", "ms_kt7_8", "ms_kt3_2", "ms_kt1_8" };
 	private float SlopeLen { get { return (float)Math.Sqrt(H.Slope.X * H.Slope.X + H.Slope.Y * H.Slope.Y); } }
@@ -202,7 +203,7 @@ internal sealed class GolfGame : MiniGame
 		foreach (float[] tr in trees)
 		{
 			string tn = TreeN[(int)tr[3]]; Bitmap tb = Spr.Get(tn); float th = tr[2], tw = tb != null ? th * tb.Width / tb.Height : th;
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(80, 0, 0, 0))) g.FillEllipse(b, tr[0] - tw * 0.36f, tr[1] - th * 0.06f, tw * 0.72f, th * 0.16f);
+			Art.Shade(g, 80, tr[0] - tw * 0.36f, tr[1] - th * 0.06f, tw * 0.72f, th * 0.16f);
 			if (tb != null) Spr.Draw(g, tn, tr[0], tr[1] - th / 2f + th * 0.04f, tw, th, 0f);
 			else { using (SolidBrush b = new SolidBrush(Color.FromArgb(46, 120, 60))) g.FillEllipse(b, tr[0] - 16, tr[1] - 36, 36, 36); }
 		}
@@ -243,6 +244,7 @@ internal sealed class GolfGame : MiniGame
 				Color c0 = terBmp.GetPixel(3, 3); terOb = Color.FromArgb(255, c0.R, c0.G, c0.B);
 			}
 			catch { terBmp = null; }
+			if (greenHole != hole) return;   // 확대한 그린은 다음 프레임에 그려서 홀이 바뀔 때 멈칫하는 시간을 반으로 나눠요
 		}
 		if (greenBmp == null || greenHole != hole || Math.Abs(greenK - K) > 0.01f)
 		{
@@ -328,7 +330,7 @@ internal sealed class GolfGame : MiniGame
 	{
 		Bitmap b = Spr.Get(n), b0 = Spr.Get(baseN); if (b == null || b0 == null) return;
 		float k = hh / b0.Height, w0 = b0.Width * k, w = b.Width * k, h2 = b.Height * k; float cx = at.X - sg * ((headF - 0.5f) * w0 + 4f + shift);
-		using (SolidBrush sb = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sb, cx - w * 0.3f, at.Y + 1f, w * 0.6f, 6f);
+		Art.Shade(g, 60, cx - w * 0.3f, at.Y + 1f, w * 0.6f, 6f);
 		Spr.Draw(g, n, cx, at.Y + 4f - h2 / 2f, sg < 0f ? -w : w, h2, 0f);
 	}
 	private float BallZ()
@@ -340,7 +342,7 @@ internal sealed class GolfGame : MiniGame
 	private void BallAt(Graphics g, float x, float y, float z, float r, float rot)
 	{
 		float sh = Math.Max(0.35f, 1f - z * 0.035f);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(70 * sh), 0, 0, 0))) g.FillEllipse(b, x - r * 0.95f * sh, y + r * 0.1f, r * 1.9f * sh, r * 0.8f * sh);
+		Art.Shade(g, (int)(70 * sh), x - r * 0.95f * sh, y + r * 0.1f, r * 1.9f * sh, r * 0.8f * sh);
 		float by = y - z - r * 0.3f; DrawBall(g, x, by, r);
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 150, 150, 170))) for (int k = 0; k < 3; k++) { float a = rot + k * 2.094f, c = (float)Math.Cos(a); if (c > 0.1f) g.FillEllipse(b, x + (float)Math.Sin(a) * r * 0.6f - r * 0.12f, by - r * 0.3f * c - r * 0.12f + r * 0.1f * k - r * 0.1f, r * 0.26f, r * 0.26f); }
 	}
@@ -355,9 +357,8 @@ internal sealed class GolfGame : MiniGame
 		{
 			float cx0 = -40f, cy0 = h.MinY - 120f, cw = 480f, ch = h.MaxY - h.MinY + 240f;
 			using (SolidBrush ob = new SolidBrush(terOb)) g.FillRectangle(ob, cen.X - hw, cen.Y - hh, hw * 2, hh * 2);
-			InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(terBmp, new RectangleF(cx0, cy0, cw, ch), new RectangleF(0, 0, terBmp.Width, terBmp.Height), GraphicsUnit.Pixel);
-			if (zoom > 1.25f && greenBmp != null) g.DrawImage(greenBmp, greenRc, new RectangleF(0, 0, greenBmp.Width, greenBmp.Height), GraphicsUnit.Pixel);
-			g.InterpolationMode = im0;
+			Px.Part(g, terBmp, new RectangleF(cx0, cy0, cw, ch), new RectangleF(0, 0, terBmp.Width, terBmp.Height), 1f);
+			if (zoom > 1.25f && greenBmp != null && greenHole == hole) Px.Part(g, greenBmp, greenRc, new RectangleF(0, 0, greenBmp.Width, greenBmp.Height), 1f);
 		}
 		else Terrain(g, cen.X - hw, cen.Y - hh, cen.X + hw, cen.Y + hh, false);
 		WaterFx(g, hw, hh);
@@ -415,6 +416,7 @@ internal sealed class GolfGame : MiniGame
 	}
 	private static void DrawBall(Graphics g, float x, float y, float r)
 	{
+		if (Px.Sphere(g, x, y, r, Color.FromArgb(252, 252, 252), null, null, 0, Px.I3, Color.Empty, 0f, 1f)) return;
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(250, 250, 250))) g.FillEllipse(b, x - r, y - r, r * 2, r * 2); using (Pen p = new Pen(Color.FromArgb(120, 90, 90, 110), 1f)) g.DrawEllipse(p, x - r, y - r, r * 2, r * 2); using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 120, 120, 150))) { g.FillEllipse(b, x - r * 0.3f, y - r * 0.2f, r * 0.4f, r * 0.4f); }
 	}
 	private void Bar(Graphics g, float x, float y, float w, float hh, Color c, float f)
@@ -425,36 +427,33 @@ internal sealed class GolfGame : MiniGame
 	private void DrawHud(Graphics g, double t)
 	{
 		Hole h = H; bool putting = Surf(ball.X, ball.Y) == 2;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(8, 42, 160, 44), 12)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 10, 20, 30))) g.FillPath(b, gp);
+		bool swg = !putting && (state == 1 || state == 2 || (state == 3 && swingT > 0f)); if (swg) SwingScene(g, t);   // 스윙 장면을 먼저 그리고 안내판을 그 위에 얹어요
+		Art.Panel(g, 8, 42, 170, 44, 12, Color.FromArgb(150, 10, 20, 30));
 		Txt(g, (hole + 1) + "번 홀 · 파 " + h.Par, 11f, 2, Color.White, 16, 44, 150, 20, StringAlignment.Near);
 		Txt(g, "핀까지 " + (int)(Dist(ball, h.Pin) * (putting ? 0.06f : 0.5f)) + "m · " + SName[Math.Min(5, Surf(ball.X, ball.Y))], 9.5f, 2, Color.FromArgb(235, 255, 255, 255), 16, 63, 150, 20, StringAlignment.Near);
 		// 바람
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(W - 108, 42, 100, 44), 12)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 10, 20, 30))) g.FillPath(b, gp);
-		float ws = (float)Math.Sqrt(wx * wx + wy * wy), wa = (float)Math.Atan2(wy, wx); GraphicsState s0 = g.Save(); g.TranslateTransform(W - 84f, 64f); g.RotateTransform(wa * 57.3f);
+		Art.Panel(g, W - 128, 42, 120, 44, 12, Color.FromArgb(150, 10, 20, 30));
+		float ws = (float)Math.Sqrt(wx * wx + wy * wy), wa = (float)Math.Atan2(wy, wx); GraphicsState s0 = g.Save(); g.TranslateTransform(W - 106f, 64f); g.RotateTransform(wa * 57.3f);
 		using (Pen p = new Pen(Color.FromArgb(255, 150, 220, 255), 3f) { EndCap = LineCap.ArrowAnchor }) g.DrawLine(p, -12, 0, 12, 0); g.Restore(s0);
-		Txt(g, "바람 " + ws.ToString("0.0") + "m/s", 9f, 2, Color.White, W - 66, 50, 62, 18, StringAlignment.Near); Txt(g, WindDir(wa), 9f, 1, Color.FromArgb(200, 255, 255, 255), W - 66, 65, 62, 16, StringAlignment.Near);
-		if (state == 0) { if (!putting) { RectangleF r = new RectangleF(10, 556, 380, 36); using (GraphicsPath gp = Gfx.Round(r, 12)) using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 10, 20, 30))) g.FillPath(b, gp); Txt(g, "◀", 14f, 2, club > 0 ? Color.White : Color.FromArgb(90, 255, 255, 255), 14, 558, 50, 32, StringAlignment.Center); Txt(g, "▶", 14f, 2, club < CName.Length - 1 ? Color.White : Color.FromArgb(90, 255, 255, 255), 336, 558, 50, 32, StringAlignment.Center); Txt(g, (club + 1) + ". " + CName[club] + "  ·  최대 " + (int)(CMax[club] * LieP(Surf(ball.X, ball.Y)) * 0.5f) + "m", 11.5f, 2, Color.FromArgb(255, 230, 140), 64, 558, 272, 32, StringAlignment.Center); } else Txt(g, "퍼터 · 마우스로 방향, 클릭으로 세기", 11f, 2, Color.White, 0, 568, W, 22, StringAlignment.Center); if (msgT <= 0f) Hint(g, putting ? "방향을 잡고 클릭!" : "클럽을 고르고 방향을 잡은 뒤 클릭!", 520 + 15.0, 12f, false, 1f); }
+		Txt(g, "바람 " + ws.ToString("0.0") + "m/s", 9.5f, 2, Color.White, W - 88, 45, 78, 20, StringAlignment.Near); Txt(g, WindDir(wa), 9f, 1, Color.FromArgb(215, 255, 255, 255), W - 88, 63, 78, 18, StringAlignment.Near);
+		if (state == 0) { if (!putting) { RectangleF r = new RectangleF(10, 556, 380, 36); Art.Panel(g, r, 12, Color.FromArgb(170, 10, 20, 30)); Txt(g, "◀", 14f, 2, club > 0 ? Color.White : Color.FromArgb(90, 255, 255, 255), 14, 558, 50, 32, StringAlignment.Center); Txt(g, "▶", 14f, 2, club < CName.Length - 1 ? Color.White : Color.FromArgb(90, 255, 255, 255), 336, 558, 50, 32, StringAlignment.Center); Txt(g, (club + 1) + ". " + CName[club] + "  ·  최대 " + (int)(CMax[club] * LieP(Surf(ball.X, ball.Y)) * 0.5f) + "m", 11.5f, 2, Color.FromArgb(255, 230, 140), 64, 558, 272, 32, StringAlignment.Center); } else Txt(g, "퍼터 · 마우스로 방향, 클릭으로 세기", 11f, 2, Color.White, 0, 568, W, 22, StringAlignment.Center); if (msgT <= 0f) Hint(g, putting ? "방향을 잡고 클릭!" : "클럽을 고르고 방향을 잡은 뒤 클릭!", 520 + 15.0, 12f, false, 1f); }
 		float want = 0f;
-		if (!putting && (state == 1 || state == 2 || (state == 3 && swingT > 0f))) SwingScene(g, t);
 		if (state == 1 || state == 2)
 		{
 			PointF aw = ToWorld(aimW.X, aimW.Y); float d = Dist(ball, aw);
 			if (putting) want = Math.Min(1f, (float)((Math.Sqrt(2f * 95f * Math.Min(d, PuttDist)) - 20f) / 120f)); else { float mx = CMax[club] * LieP(Surf(ball.X, ball.Y)); want = Math.Min(1f, Dist(ball, H.Pin) / mx); }   // 노란 눈금 = 핀까지 거리
-			float bx = 60f, bw = 280f; Bar(g, bx, 524, bw, 16, Color.FromArgb(255, 160, 80), state == 1 ? gauge : pPow); using (Pen p = new Pen(Color.FromArgb(255, 255, 255, 90), 3f)) g.DrawLine(p, bx + bw * want, 519, bx + bw * want, 545);
+			float bx = 60f, bw = 280f; Art.Gauge(g, bx, 524, bw, 14, state == 1 ? gauge : pPow, Color.FromArgb(255, 220, 100), Color.FromArgb(255, 110, 70)); using (Pen p = new Pen(Color.FromArgb(255, 255, 255, 90), 3f)) g.DrawLine(p, bx + bw * want, 519, bx + bw * want, 545);
 			Txt(g, "힘", 9f, 2, Color.White, 14, 522, 40, 20, StringAlignment.Near);
-			if (!putting) { Bar(g, bx, 548, bw, 14, Color.FromArgb(0, 0, 0, 0), 0f); using (SolidBrush b = new SolidBrush(Color.FromArgb(130, 110, 230, 150))) g.FillRectangle(b, bx + bw / 2f - 9f, 548, 18f, 14); using (Pen p = new Pen(Color.White, 2f)) g.DrawLine(p, bx + bw / 2f, 545, bx + bw / 2f, 565); if (state == 2) using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b, bx + bw / 2f + accV * (bw / 2f - 7f) - 7f, 548, 14, 14); Txt(g, "정확도", 9f, 2, Color.White, 8, 546, 50, 20, StringAlignment.Near); }
+			if (!putting) { Art.Gauge(g, bx, 549, bw, 12, 0.5f + accV * 0.5f, Color.White, Color.White, false, 0.468f, 0.532f, false, state == 2); Txt(g, "정확도", 9f, 2, Color.White, 8, 546, 50, 20, StringAlignment.Near); }
 		}
-		if (msgT > 0f) Txt(g, msg, 17f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), 0, 100, W, 30, StringAlignment.Center);
-		if (state == 3 && perfect && flyT < 0.6f) Txt(g, "굿 샷!", 18f, 2, Color.FromArgb(255, 255, 230, 100), 0, 260, W, 30, StringAlignment.Center);
+		if (msgT > 0f) TxtP(g, msg, 16f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 130), W / 2f, swg ? 216f : 114f, 160);
+		if (state == 3 && perfect && flyT < 0.6f && !swg) TxtP(g, "굿 샷!", 18f, 2, Color.FromArgb(255, 255, 230, 100), W / 2f, 275f, 150);
 	}
 	// ── 스윙 장면: 거리·방향을 정한 뒤 마룡이가 나와서 백스윙(힘 게이지) → 다운스윙 → 임팩트 → 다시 홀 화면에서 공이 날아가요 ──
 	private const float SwingDur = 0.8f;
 	private void SwingScene(Graphics g, double t)
 	{
-		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 0, W, 430), Color.FromArgb(120, 190, 245), Color.FromArgb(200, 232, 255), 90f)) g.FillRectangle(lb, 0, 0, W, 430);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 190, 110))) g.FillRectangle(b, 0, 300, W, 130);
-		using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 428, W, MiniGame.H - 428), Color.FromArgb(96, 170, 84), Color.FromArgb(70, 140, 64), 90f)) g.FillRectangle(lb, 0, 428, W, MiniGame.H - 428);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 210, 140))) for (int i = 0; i < 9; i++) g.FillEllipse(b, i * 52 - 20 + (float)((t * 4) % 1), 296, 70, 16);   // 먼 언덕
+		BgImg(g, "bg_sling", Color.FromArgb(120, 190, 245), Color.FromArgb(96, 170, 84)); Art.Put(g, "tee", 0, 300, W, 300, Art.Tee);   // 멀리 핀이 보이는 티잉 구역
 		// 클럽 각도: 0 = 어드레스(공을 향해 아래) · 양수 = 백스윙(뒤로 들어 올림) · 음수 = 팔로스루
 		float th, u = 0f; bool after = false;
 		if (state == 1 || state == 2) th = 215f * (state == 1 ? gauge : pPow) * (state == 1 ? 1f : 1f);
@@ -463,26 +462,26 @@ internal sealed class GolfGame : MiniGame
 		float hx = 192f, hy = 372f, len = 62f - club * 1.5f;
 		// 공 (임팩트 뒤엔 날아가요)
 		float bx = 218f, by = 424f; if (after) { float k = (u - 0.35f) / 0.65f; bx += k * 260f; by -= k * 200f + k * k * 60f; }
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, 210, 424, 18, 6);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(240, 240, 230))) g.FillRectangle(b, 216, 424, 4, 6);   // 티
+		Art.Shade(g, 60, 210, 424, 18, 6);
+		Art.Put(g, "teepeg", 214f, 423f, 8f, 10f, (q, w, h) => { using (GraphicsPath gp = new GraphicsPath()) { gp.AddPolygon(new[] { new PointF(0.4f, 0.6f), new PointF(w - 0.4f, 0.6f), new PointF(w * 0.62f, 3f), new PointF(w * 0.56f, h), new PointF(w * 0.44f, h), new PointF(w * 0.38f, 3f) }); using (SolidBrush b = new SolidBrush(Color.FromArgb(250, 246, 232))) q.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(150, 120, 110, 90), 0.8f)) q.DrawPath(p, gp); } });   // 티
 		DrawBall(g, bx, by - 5f, 6f);
 		if (sp != null) { Spr.Frame(g, sp, 170f, 432f, 1f, 0f, false); }
 		else
 		{
 			// 그림이 없을 때: 마룡이(골프 옷) + 클럽을 직접 그려요
-			Image m = Mascot; if (m != null) { float mh = 190f, mw = mh * m.Width / m.Height; g.DrawImage(m, 160f - mw / 2f, 432f - mh, mw, mh); }
+			Image m = Mascot; if (m != null) { float mh = 190f, mw = mh * m.Width / m.Height; Px.Img(g, m, 160f - mw / 2f, 432f - mh, mw, mh); }
 			double a = (90 + th) * Math.PI / 180;   // 아래(90°)에서 백스윙은 시계 반대로
 			float ex = hx + (float)Math.Cos(a) * len * 0.92f, ey = hy + (float)Math.Sin(a) * len;
 			using (Pen p = new Pen(Color.FromArgb(70, 70, 80), 4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, hx, hy, ex, ey);
 			using (SolidBrush b = new SolidBrush(club == 0 || club == 1 ? Color.FromArgb(50, 50, 60) : Color.FromArgb(190, 196, 210))) g.FillEllipse(b, ex - (club <= 1 ? 9f : 6f), ey - 5f, club <= 1 ? 18f : 12f, 10f);
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 240, 240, 245))) g.FillEllipse(b, hx - 7, hy - 7, 14, 14);   // 장갑
 		}
-		if (state == 3 && u > 0.33f && u < 0.45f) { using (SolidBrush b = new SolidBrush(Color.FromArgb(200, 255, 245, 160))) g.FillEllipse(b, 196, 400, 50, 40); Txt(g, perfect ? "나이스 샷!" : "딱!", 18f, 2, Color.FromArgb(255, 120, 60, 20), 0, 200, W, 34, StringAlignment.Center); }
+		if (state == 3 && u > 0.33f && u < 0.45f) { using (SolidBrush b = new SolidBrush(Color.FromArgb(200, 255, 245, 160))) g.FillEllipse(b, 196, 400, 50, 40); TxtP(g, perfect ? "나이스 샷!" : "딱!", 18f, 2, Color.FromArgb(255, 236, 130), W / 2f, 230f, 150); }
 		// 거리 표시
 		float mx = CMax[club] * LieP(Surf(ball.X, ball.Y)); float pw = state == 1 ? gauge : pPow;
-		Txt(g, CName[club], 13f, 2, Color.FromArgb(40, 60, 90), 0, 50, W, 26, StringAlignment.Center);
-		Txt(g, (int)(mx * pw * 0.5f) + "m", 26f, 2, Color.FromArgb(30, 50, 80), 0, 80, W, 44, StringAlignment.Center);
-		Txt(g, "핀까지 " + (int)(Dist(ball, H.Pin) * 0.5f) + "m · 최대 " + (int)(mx * 0.5f) + "m", 10f, 1, Color.FromArgb(70, 90, 120), 0, 126, W, 20, StringAlignment.Center);
+		Art.Panel(g, 96f, 94f, 208f, 100f, 18f, Color.FromArgb(172, 14, 30, 66)); Txt(g, CName[club], 13f, 2, Color.FromArgb(255, 226, 130), 0, 98, W, 24, StringAlignment.Center);
+		Txt(g, (int)(mx * pw * 0.5f) + "m", 26f, 2, Color.White, 0, 122, W, 42, StringAlignment.Center);
+		Txt(g, "핀까지 " + (int)(Dist(ball, H.Pin) * 0.5f) + "m · 최대 " + (int)(mx * 0.5f) + "m", 10f, 1, Color.FromArgb(205, 226, 255), 0, 166, W, 20, StringAlignment.Center);
 	}
 	private static string WindDir(float a) { int i = (int)Math.Round(((a * 57.3f + 360f) % 360f) / 45f) % 8; string[] n = { "오른쪽으로", "앞·오른쪽", "앞쪽으로", "앞·왼쪽", "왼쪽으로", "뒤·왼쪽", "뒤에서 앞으로", "뒤·오른쪽" }; return n[i]; }
 }

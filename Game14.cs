@@ -33,7 +33,7 @@
 		public override string Costume { get { return "g_tower"; } }
 		public override string Name { get { return "마룡이 랜덤타워디펜스"; } }
 		public override string Key { get { return "rtd"; } }
-		public override string Desc { get { return "랜덤 소환 · 합쳐서 더 강하게!"; } }
+		public override string Desc { get { return "합칠수록 강해지는 타워!"; } }
 		public override string Help { get { return "빈 칸을 누르면 코인으로 타워가 랜덤 소환돼요\n같은 종류·같은 등급 타워를 차례로 누르면 한 등급 위 타워로 합쳐져요\n위치 변경·리롤은 아래 아이템으로만! (웨이브 보상)\n적이 40마리를 넘으면 패배 · F 키 = 2배속 · Space 로 바로 시작"; } }
 		public override string RightText { get { return (Rd > 0 ? "Lv" + (Rd + 1) + " " : "") + "웨이브 " + Math.Max(1, Ww); } }
 		public override void Icon(Graphics g, float cx, float cy)
@@ -217,7 +217,7 @@
 				try { backC = new Bitmap((int)Math.Ceiling(W * bk), (int)Math.Ceiling(H * bk), System.Drawing.Imaging.PixelFormat.Format32bppPArgb); backK = bk; using (Graphics bg = Graphics.FromImage(backC)) { bg.SmoothingMode = SmoothingMode.AntiAlias; bg.ScaleTransform(bk, bk); DrawBack(bg); } }
 				catch { backC = null; }
 			}
-			if (backC != null) { InterpolationMode bi = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(backC, new RectangleF(0, 0, W, H), new RectangleF(0, 0, backC.Width, backC.Height), GraphicsUnit.Pixel); g.InterpolationMode = bi; }
+			if (backC != null) Px.Part(g, backC, new RectangleF(0, 0, W, H), new RectangleF(0, 0, backC.Width, backC.Height), 1f);
 			else DrawBack(g);
 			if (itemMode >= 0) { for (int c = 0; c < NC; c++) { Tw q = TwAt(c); bool ok = itemMode == 0 ? (itemSel < 0 ? q != null : q == null) : q != null; if (!ok) continue; PointF p = Cell(c); using (Pen pe = new Pen(Color.FromArgb((int)(150 + 100 * Math.Sin(t * 8)), ICol[itemMode]), 3f) { DashStyle = DashStyle.Dash }) g.DrawRectangle(pe, p.X - 28, p.Y - 28, 56, 56); } }
 			Tw st = sel >= 0 ? TwAt(sel) : null;
@@ -242,6 +242,7 @@
 			DrawHud(g, t, st);
 		}
 		private static Bitmap backC; private static float backK; private static bool backBad;
+		public static void ClearCache() { if (backC != null) backC.Dispose(); backC = null; }
 		private void DrawBack(Graphics g)
 		{
 			g.Clear(Color.FromArgb(90, 150, 90));
@@ -284,7 +285,7 @@
 			string[] pre = { "ms_ecu", "ms_emg", "ms_edoc" }; string name; float h;
 			if (e.Boss) { string[] bs = { "ms_s2x", "ms_s3x", "ms_s4x", "ms_s5x" }; name = bs[e.BossNo % bs.Length]; h = 66f; } else { name = pre[Math.Min(2, e.Kind)]; h = e.Kind == 2 ? 44f : 36f; }
 			int f = (int)((t * 7.0 + e.D * 0.03) % 4.0); if (f < 0) f = 0; Bitmap b = Spr.Get(name + f);
-			using (SolidBrush sh = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(sh, e.X - h * 0.3f, e.Y + h * 0.28f, h * 0.6f, h * 0.2f);
+			Art.Shade(g, 60, e.X - h * 0.3f, e.Y + h * 0.28f, h * 0.6f, h * 0.2f);
 			if (b != null) { float w = h * b.Width / b.Height; if (e.Hit > 0f) { Spr.Draw(g, name + f, e.X, e.Y - h * 0.05f, e.Vx < 0 ? -w : w, h, 0f); using (SolidBrush wb = new SolidBrush(Color.FromArgb(110, 255, 255, 255))) g.FillEllipse(wb, e.X - w * 0.3f, e.Y - h * 0.4f, w * 0.6f, h * 0.7f); } else Spr.Draw(g, name + f, e.X, e.Y - h * 0.05f, e.Vx < 0 ? -w : w, h, 0f); }
 			else using (SolidBrush bb = new SolidBrush(Color.FromArgb(200, 90, 80))) g.FillEllipse(bb, e.X - 12, e.Y - 14, 24, 28);
 			float bw = e.Boss ? 44f : 28f; float fr = Math.Max(0f, e.Hp / e.MaxHp); float by = e.Y - h * 0.58f;
@@ -296,35 +297,31 @@
 		}
 		private void DrawHud(Graphics g, double t, Tw st)
 		{
-			using (GraphicsPath gp = Gfx.Round(new RectangleF(8, 40, W - 16, 46), 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 10, 20, 30))) g.FillPath(b, gp);
+			Art.Panel(g, 8, 40, W - 16, 46, 14, Color.FromArgb(150, 10, 20, 30));
 			Spr.Draw(g, "ms_coins", 30f, 63f, 28f, 23f, 0f); Txt(g, coins.ToString(), 15f, 2, Color.FromArgb(255, 236, 130), 48, 42, 90, 24, StringAlignment.Near);
 			Txt(g, "소환 " + SummonCost + "코인", 9.5f, 2, Color.FromArgb(230, 255, 255, 255), 48, 66, 100, 16, StringAlignment.Near);
 			Txt(g, "적 " + ens.Count + "/40", 13f, 2, ens.Count >= 30 ? Color.FromArgb(255, 130, 120) : Color.White, 150, 44, 100, 20, StringAlignment.Center);
-			using (SolidBrush b = new SolidBrush(Color.FromArgb(100, 0, 0, 0))) g.FillRectangle(b, 160, 68, 80, 8); using (SolidBrush b = new SolidBrush(ens.Count >= 30 ? Color.FromArgb(255, 110, 100) : Color.FromArgb(120, 220, 130))) g.FillRectangle(b, 160, 68, 80 * Math.Min(1f, ens.Count / 40f), 8);
+			{ bool mny = ens.Count >= 30; Art.Gauge(g, 160, 68, 80, 7, Math.Min(1f, ens.Count / 40f), mny ? Color.FromArgb(255, 170, 130) : Color.FromArgb(170, 240, 160), mny ? Color.FromArgb(240, 64, 60) : Color.FromArgb(60, 190, 110), false, 0f, 0f, true, false); }
 			Txt(g, (Rd > 0 ? "Lv" + (Rd + 1) + " " : "") + (waveOn ? "웨이브 " + Ww + "/20" : "다음 웨이브 " + Math.Ceiling(waveT) + "초"), 12f, 2, Color.White, 252, 44, 140, 20, StringAlignment.Center);
 			Txt(g, "처치 " + killsN, 9.5f, 2, Color.FromArgb(220, 255, 255, 255), 252, 66, 140, 16, StringAlignment.Center);
-			if (!waveOn && wave > 0) { using (GraphicsPath gp = Gfx.Round(new RectangleF(10, 112, 90, 26), 10)) using (SolidBrush b = new SolidBrush(Color.FromArgb(200, 80, 160, 220))) g.FillPath(b, gp); Txt(g, "바로 시작", 10.5f, 2, Color.White, 10, 114, 90, 22, StringAlignment.Center); }
+			if (!waveOn && wave > 0) { Art.Button(g, new RectangleF(10, 111, 90, 28), 10f, Color.FromArgb(70, 150, 226), false); Txt(g, "바로 시작", 10.5f, 2, Color.White, 10, 114, 90, 22, StringAlignment.Center); }
 			if (st != null)
 			{
-				using (GraphicsPath gp = Gfx.Round(new RectangleF(108, 108, 188, 34), 10)) using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 10, 20, 30))) g.FillPath(b, gp); using (GraphicsPath gp = Gfx.Round(new RectangleF(108, 108, 188, 34), 10)) using (Pen pe = new Pen(GCol[st.Grade], 2.4f)) g.DrawPath(pe, gp);
+				Art.Panel(g, 108, 108, 188, 34, 10, Color.FromArgb(170, 10, 20, 30)); using (GraphicsPath gp = Gfx.Round(new RectangleF(108, 108, 188, 34), 10)) using (Pen pe = new Pen(GCol[st.Grade], 2.4f)) g.DrawPath(pe, gp);
 				Txt(g, GName[st.Grade] + " " + TName[st.Type], 11f, 2, GCol[st.Grade].GetBrightness() < 0.5f ? Color.White : GCol[st.Grade], 112, 108, 180, 18, StringAlignment.Center);
 				Txt(g, TDesc[st.Type] + " · 공격력 " + (int)Dmg(st), 8.5f, 1, Color.FromArgb(230, 255, 255, 255), 112, 124, 180, 16, StringAlignment.Center);
-				using (GraphicsPath gp = Gfx.Round(new RectangleF(304, 108, 88, 32), 10)) using (SolidBrush b = new SolidBrush(Color.FromArgb(210, 200, 90, 80))) g.FillPath(b, gp); Txt(g, "판매", 11f, 2, Color.White, 304, 113, 88, 22, StringAlignment.Center);
+				Art.Button(g, new RectangleF(304, 108, 88, 34), 10f, Color.FromArgb(214, 92, 84), false); Txt(g, "판매", 11f, 2, Color.White, 304, 113, 88, 22, StringAlignment.Center);
 			}
-			else Txt(g, "빈 칸 = 랜덤 소환 · 같은 타워 두 개 = 합체", 9.5f, 2, Color.FromArgb(220, 255, 255, 255), 100, 116, 200, 20, StringAlignment.Center);
+			else if (msgT <= 0f) TxtP(g, waveOn || wave == 0 ? "빈 칸 = 랜덤 소환 · 같은 타워 두 개 = 합체" : "빈 칸 = 소환 · 같은 타워 = 합체", 9.5f, 2, Color.FromArgb(235, 255, 255, 255), waveOn || wave == 0 ? W / 2f : W / 2f + 50f, 125f, 110);
 			{ RectangleF fr2 = new RectangleF(298, 88, 92, 20); using (GraphicsPath gp = Gfx.Round(fr2, 9)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(fast ? 230 : 150, fast ? 240 : 30, fast ? 150 : 50, fast ? 60 : 70))) g.FillPath(b, gp); using (Pen pe = new Pen(Color.FromArgb(200, 255, 255, 255), 1.2f)) g.DrawPath(pe, gp); } Txt(g, fast ? ">> 2배속 (F)" : "> 1배속 (F)", 9.5f, 2, Color.White, fr2.X, fr2.Y + 2, fr2.Width, 18, StringAlignment.Center); }
-			{ int mm = waveOn ? mod : nextMod; if (mm > 0) { using (GraphicsPath gp = Gfx.Round(new RectangleF(8, 88, 284, 20), 9)) using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 10, 20, 30))) g.FillPath(b, gp); using (Pen pe = new Pen(Color.FromArgb(220, MCol[mm]), 1.6f)) g.DrawRectangle(pe, 14, 90, 3, 16); Txt(g, (waveOn ? "변수 " : "다음 변수 ") + MName[mm] + " · " + MDesc[mm], 9.5f, 2, MCol[mm], 22, 90, 268, 16, StringAlignment.Near); } }
+			{ int mm = waveOn ? mod : nextMod; if (mm > 0) { Art.Panel(g, 8, 88, 284, 20, 9, Color.FromArgb(170, 10, 20, 30)); using (Pen pe = new Pen(Color.FromArgb(220, MCol[mm]), 1.6f)) g.DrawRectangle(pe, 14, 90, 3, 16); Txt(g, (waveOn ? "변수 " : "다음 변수 ") + MName[mm] + " · " + MDesc[mm], 9.5f, 2, MCol[mm], 22, 90, 268, 16, StringAlignment.Near); } }
 			// 아이템: 한 번 쓰고 사라지는 것 → 금색 점선 알약 + 동그란 아이콘 + 개수 배지
 			for (int k = 0; k < 3; k++)
 			{
 				RectangleF ir = new RectangleF(4 + k * 132, 498, 128, 32); bool has = inv[k] > 0, on = itemMode == k; int al = has || on ? 255 : 110;
-				using (GraphicsPath gp = Gfx.Round(ir, 16))
-				{
-					using (SolidBrush b = new SolidBrush(Color.FromArgb(on ? 235 : has ? 200 : 110, on ? Color.FromArgb(120, 90, 20) : Color.FromArgb(46, 38, 22)))) g.FillPath(b, gp);
-					using (Pen pe = new Pen(Color.FromArgb(al, on ? Color.FromArgb(255, 236, 130) : Color.FromArgb(230, 190, 80)), on ? 3f : 1.8f) { DashStyle = on ? DashStyle.Solid : DashStyle.Dash }) g.DrawPath(pe, gp);
-				}
+				Art.Button(g, new RectangleF(ir.X, ir.Y - 1f, ir.Width, ir.Height + 3f), 13f, on ? Color.FromArgb(214, 150, 40) : Color.FromArgb(104, 78, 46), on, has || on);
 				float ix = ir.X + 17f, iy = ir.Y + 16f;
-				using (SolidBrush b = new SolidBrush(Color.FromArgb(al, ICol[k]))) g.FillEllipse(b, ix - 12, iy - 12, 24, 24);
+				{ int kk = k; Art.Pin(g, "rti" + k, ix - 13, iy - 13, 26, 26, (q, w, h) => Art.Disc(q, w, h, ICol[kk]), al / 255f); }
 				using (Pen pw = new Pen(Color.FromArgb(al, 20, 24, 36), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
 				{
 					if (k == 0) { g.DrawLine(pw, ix - 4, iy + 6, ix - 4, iy - 7); using (SolidBrush b = new SolidBrush(Color.FromArgb(al, 20, 24, 36))) g.FillPolygon(b, new[] { new PointF(ix - 4, iy - 7), new PointF(ix + 6, iy - 3), new PointF(ix - 4, iy + 1) }); }
@@ -340,20 +337,13 @@
 			for (int i = 0; i < 5; i++)
 			{
 				RectangleF r = new RectangleF(4 + i * 80, 536, 74, 58); bool can = coins >= UpCost(i);
-				using (GraphicsPath gp = Gfx.Round(r, 8))
-				{
-					using (SolidBrush b = new SolidBrush(Color.FromArgb(can ? 215 : 150, 18, 28, 36))) g.FillPath(b, gp);
-					GraphicsState gs = g.Save(); g.SetClip(gp, CombineMode.Intersect);
-					using (SolidBrush b = new SolidBrush(Color.FromArgb(can ? 255 : 120, TCol[i]))) g.FillRectangle(b, r.X, r.Y, r.Width, 15);
-					g.Restore(gs);
-					using (Pen pe = new Pen(Color.FromArgb(can ? 255 : 90, TCol[i]), 2f)) g.DrawPath(pe, gp);
-				}
-				Txt(g, "▲ 강화 " + TName[i], 7.5f, 2, Color.FromArgb(can ? 255 : 190, 20, 20, 30), r.X, r.Y + 1, r.Width, 13, StringAlignment.Center);
+				{ int ti = i; Art.Put(g, "rtu" + i, r.X, r.Y, r.Width, r.Height, (q, w, h) => { Color tc = TCol[ti]; Art.Gel(q, w, h, 9f, Art.Mix(tc, Color.FromArgb(24, 32, 52), 0.80f)); using (GraphicsPath gp = Gfx.Round(new RectangleF(1f, 1f, w - 2f, h - 4.5f), 9)) { GraphicsState gs = q.Save(); q.SetClip(gp); using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(0, 0, w, 16), Art.Mix(tc, Color.White, 0.30f), Art.Mix(tc, Color.Black, 0.08f), 90f)) q.FillRectangle(lb, 0, 0, w, 15.4f); q.Restore(gs); using (Pen pe = new Pen(Art.Mix(tc, Color.White, 0.25f), 1.8f)) q.DrawPath(pe, gp); } }, 0f, can ? 1f : 0.55f); }
+				Txt(g, TName[i], 8.5f, 2, Color.FromArgb(can ? 255 : 200, 16, 16, 26), r.X, r.Y, r.Width, 15, StringAlignment.Center);
 				Spr.Draw(g, TWep[i], r.X + 17f, r.Y + 31f, 22f, 22f, 0f);
 				Txt(g, "Lv." + (tlv[i] + 1) + "→" + (tlv[i] + 2), 8.5f, 2, Color.White, r.X + 28, r.Y + 17, 46, 16, StringAlignment.Center);
 				RectangleF pr = new RectangleF(r.X + 30, r.Y + 36, 40, 16); using (GraphicsPath gp = Gfx.Round(pr, 8)) using (SolidBrush b = new SolidBrush(can ? Color.FromArgb(240, 200, 60) : Color.FromArgb(80, 110, 110, 110))) g.FillPath(b, gp);
 				Txt(g, UpCost(i).ToString(), 9f, 2, can ? Color.FromArgb(40, 28, 0) : Color.FromArgb(200, 255, 255, 255), pr.X, pr.Y + 1, pr.Width, 14, StringAlignment.Center);
 			}
-			if (msgT > 0f) Txt(g, msg, 14f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), 0, 144, W, 22, StringAlignment.Center);
+			if (msgT > 0f) TxtP(g, msg, 13f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), W / 2f, 125f, 225);   // 적이 지나가는 길 위가 아니라 안내 줄 자리에
 		}
 	}

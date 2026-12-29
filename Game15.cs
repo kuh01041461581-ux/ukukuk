@@ -21,12 +21,12 @@ internal sealed class MatchPuzzleGame : MiniGame
 	public override string Costume { get { return "g_puzzle"; } }
 	public override string Name { get { return "마룡이 퍼즐"; } }
 	public override string Key { get { return "puzzle"; } }
-	public override string Desc { get { return "같은 마룡이 3개를 맞춰 터뜨려요"; } }
+	public override string Desc { get { return "같은 마룡이 3개를 터뜨려요"; } }
 	public override string Help { get { return "마룡이를 눌러 옆 칸과 바꾸거나 끌어서 자리를 바꿔요\n같은 마룡이 3개 이상을 한 줄로 모으면 터져요 (4개·L·T·5개는 특수 블록!)\n특수 블록은 옆 칸과 바꾸면 바로 터지고, 특수끼리 바꾸면 합체 폭발\n정해진 횟수 안에 스테이지 목표를 이루면 다음 스테이지!"; } }
 	public override string RightText { get { return "스테이지 " + stage + " · " + moves + "번"; } }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
-		for (int i = 0; i < 3; i++) using (GraphicsPath gp = Gfx.Round(new RectangleF(cx - 20 + i * 14, cy - 6 + (i == 1 ? -8 : 4), 14, 14), 4)) using (SolidBrush b = new SolidBrush(Col[i])) g.FillPath(b, gp);
+		for (int i = 0; i < 4; i++) { int v = i; Color c = Col[i]; Art.Put(g, "icpz" + i, cx - 20f + (i % 2) * 20.5f, cy - 20f + (i / 2) * 20.5f, 19.5f, 20.5f, (q, w, h) => { Art.Gel(q, w, h, 5.5f, c); float mx = w / 2f, my = h / 2f - 1f, s = 4.4f; using (SolidBrush b = new SolidBrush(Color.FromArgb(245, 255, 255, 255))) { if (v == 0) q.FillEllipse(b, mx - s, my - s, s * 2, s * 2); else if (v == 1) q.FillRectangle(b, mx - s, my - s, s * 2, s * 2); else if (v == 2) q.FillPolygon(b, new[] { new PointF(mx, my - s), new PointF(mx + s, my + s), new PointF(mx - s, my + s) }); else q.FillPolygon(b, new[] { new PointF(mx, my - s * 1.2f), new PointF(mx + s * 1.2f, my), new PointF(mx, my + s * 1.2f), new PointF(mx - s * 1.2f, my) }); } }); }
 	}
 	public override void Reset() { inv[0] = 1; inv[1] = 1; inv[2] = 1; itemMode = -1; stage = 1; Score = 0; Over = false; comboMax = 0; msg = ""; msgT = 0f; overT = 0f; NewStage(); }
 	private void NewStage()
@@ -255,6 +255,7 @@ internal sealed class MatchPuzzleGame : MiniGame
 		float[,] m = { { 0.213f + 0.787f * c - 0.213f * sn, 0.715f - 0.715f * c - 0.715f * sn, 0.072f - 0.072f * c + 0.928f * sn }, { 0.213f - 0.213f * c + 0.143f * sn, 0.715f + 0.285f * c + 0.140f * sn, 0.072f - 0.072f * c - 0.283f * sn }, { 0.213f - 0.213f * c - 0.787f * sn, 0.715f - 0.715f * c + 0.715f * sn, 0.072f + 0.928f * c + 0.072f * sn } };
 		var cm = new System.Drawing.Imaging.ColorMatrix(); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) cm.Matrix00 = cm.Matrix00; float[][] f = new float[5][]; for (int i = 0; i < 5; i++) { f[i] = new float[5]; f[i][i] = 1f; } for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) f[i][j] = m[j, i]; var ia = new System.Drawing.Imaging.ImageAttributes(); ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(f)); return ia;
 	}
+	public override void Free() { for (int i = 0; i < baseC.Length; i++) { if (baseC[i] != null) baseC[i].Dispose(); baseC[i] = null; } }
 	private Bitmap Base(int v)
 	{
 		if (baseC[v] != null) return baseC[v];
@@ -278,68 +279,49 @@ internal sealed class MatchPuzzleGame : MiniGame
 		float s = CELL - 4f; float cx = x + CELL / 2f, cy = y + CELL / 2f; s *= scale; RectangleF r = new RectangleF(cx - s / 2f, cy - s / 2f, s, s);
 		if (sp == 3)
 		{
+			{ float[] Rb = Px.Ident(); Px.Turn(Rb, 0.35f, 0.94f, 0f, (float)(t * 1.9)); Px.Turn(Rb, 1f, 0f, 0.2f, 0.5f); Art.Glow(g, Color.FromArgb((int)((120 + 50 * Math.Sin(t * 5)) * a), 255, 255, 230), cx, cy, s * 0.66f, s * 0.66f); if (Balls.Draw(g, "beach", cx, cy, s * 0.44f, Rb, a)) return; }   // 같은 색을 모두 모으는 색동 공: 빙글빙글 돌아요
 			using (GraphicsPath gp = Gfx.Round(r, 12)) { using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb((int)(255 * a), 255, 240, 200), Color.FromArgb((int)(255 * a), 190, 140, 255), 45f)) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb((int)(240 * a), 255, 255, 255), 2f)) g.DrawPath(p, gp); }
 			for (int i = 0; i < 5; i++) { double ang = t * 3 + i * 1.2566; float rx = cx + (float)Math.Cos(ang) * s * 0.26f, ry = cy + (float)Math.Sin(ang) * s * 0.26f; using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(230 * a), Col[i]))) g.FillEllipse(b, rx - 5, ry - 5, 10, 10); }
 			using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(240 * a), 255, 255, 255))) g.FillEllipse(b, cx - 5, cy - 5, 10, 10); return;
 		}
-		if (v == 5 && sp >= 22 && sp < 24) { if (Spr.Get("ms_blk_ice") != null) { Bitmap ib = Spr.Get("ms_blk_ice"); if (a >= 0.99f) g.DrawImage(ib, r); else { fade.Matrix33 = a; g.DrawImage(ib, new Rectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height), 0, 0, ib.Width, ib.Height, GraphicsUnit.Pixel, fade); } } else using (GraphicsPath gp = Gfx.Round(r, 8)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(220 * a), 150, 210, 255))) g.FillPath(b, gp); if (sp == 23) using (Pen p = new Pen(Color.FromArgb((int)(230 * a), 255, 255, 255), 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(p, cx - 10, cy - 12, cx - 2, cy - 1); g.DrawLine(p, cx - 2, cy - 1, cx - 8, cy + 9); g.DrawLine(p, cx - 2, cy - 1, cx + 9, cy + 3); g.DrawLine(p, cx + 9, cy + 3, cx + 12, cy + 11); } return; }
-		if (v == 5 && sp >= 24) { using (GraphicsPath gp = Gfx.Round(r, 7)) { using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb((int)(255 * a), 214, 220, 232), Color.FromArgb((int)(255 * a), 104, 112, 130), 90f)) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb((int)(255 * a), 52, 58, 74), 3f)) g.DrawPath(p, gp); } using (Pen p = new Pen(Color.FromArgb((int)(150 * a), 60, 66, 84), 2f)) { g.DrawLine(p, r.X + 6, r.Y + 6, r.Right - 6, r.Bottom - 6); g.DrawLine(p, r.Right - 6, r.Y + 6, r.X + 6, r.Bottom - 6); } using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * a), 70, 76, 94))) { g.FillEllipse(b, r.X + 3, r.Y + 3, 6, 6); g.FillEllipse(b, r.Right - 9, r.Y + 3, 6, 6); g.FillEllipse(b, r.X + 3, r.Bottom - 9, 6, 6); g.FillEllipse(b, r.Right - 9, r.Bottom - 9, 6, 6); } if (sp == 25) using (Pen p = new Pen(Color.FromArgb((int)(240 * a), 30, 34, 46), 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(p, cx - 9, cy - 11, cx + 1, cy); g.DrawLine(p, cx + 1, cy, cx - 5, cy + 11); } return; }
-		if (v == 5) { using (GraphicsPath gp = Gfx.Round(r, 8)) { using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb((int)(255 * a), 170, 172, 182), Color.FromArgb((int)(255 * a), 92, 96, 110), 90f)) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb((int)(240 * a), 60, 64, 78), 2.4f)) g.DrawPath(p, gp); } using (Pen p = new Pen(Color.FromArgb((int)(200 * a), 50, 54, 68), 1.8f)) { g.DrawLine(p, cx - 8, cy - 10, cx + 2, cy); g.DrawLine(p, cx + 2, cy, cx - 4, cy + 10); if (sp == 20) g.DrawLine(p, cx + 2, cy, cx + 11, cy + 4); } if (sp == 21) using (Pen p = new Pen(Color.FromArgb((int)(220 * a), 235, 235, 245), 2f)) g.DrawRectangle(p, r.X + 4, r.Y + 4, r.Width - 8, r.Height - 8); return; }
+		if (v == 5)
+		{   // 장애물: 20·21 돌 · 22·23 얼음 · 24~ 쇠 (한 번 맞으면 금이 가요)
+			int bm = sp >= 24 ? 4 : (sp >= 22 ? 2 : 0); float n0 = CELL - 4f; Art.Put(g, "ob" + bm, r.X, r.Y, r.Width, r.Height, (q, w, h) => Art.Block(q, w, h, bm, 1), 0f, a, false, n0, n0);
+			if (sp == 20 || sp == 23) Art.Put(g, "obcr" + bm, r.X, r.Y, r.Width, r.Height, (q, w, h) => { PointF[] z = { new PointF(w * 0.22f, h * 0.16f), new PointF(w * 0.46f, h * 0.44f), new PointF(w * 0.34f, h * 0.62f), new PointF(w * 0.56f, h * 0.88f) }, z2 = { new PointF(w * 0.46f, h * 0.44f), new PointF(w * 0.70f, h * 0.52f), new PointF(w * 0.86f, h * 0.38f) }; using (Pen p = new Pen(bm == 0 ? Color.FromArgb(230, 44, 38, 40) : Color.FromArgb(240, 255, 255, 255), 2.2f) { LineJoin = LineJoin.Round }) { q.DrawLines(p, z); p.Width = 1.5f; q.DrawLines(p, z2); } }, 0f, a, false, n0, n0);
+			else if (sp == 21) using (Pen p = new Pen(Color.FromArgb((int)(150 * a), 255, 255, 255), 1.4f)) g.DrawRectangle(p, r.X + 5, r.Y + 5, r.Width - 10, r.Height - 10);
+			return;
+		}
 		if (sp == 1 || sp == 2 || sp == 4 || sp == 5 || sp == 6)
 		{   // 특수 블록: 마룡이 없이 색 바탕 + 큰 표시만 (일반 블록과 한눈에 구분)
 			Color c0 = Col[v];
-			using (GraphicsPath gp = Gfx.Round(r, 12))
-			{
-				using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb((int)(255 * a), Theme.Mix(c0, Color.White, 0.25)), Color.FromArgb((int)(255 * a), Theme.Mix(c0, Color.Black, 0.35)), 90f)) g.FillPath(b, gp);
-				using (Pen p = new Pen(Color.FromArgb((int)(255 * a), 255, 255, 255), 2.5f)) g.DrawPath(p, gp);
-			}
+			Art.Glow(g, Color.FromArgb((int)((90 + 60 * Math.Sin(t * 6)) * a), 255, 255, 220), cx, cy, s * 0.70f, s * 0.70f); float n1 = CELL - 4f; Art.Put(g, "spb" + v, r.X, r.Y, r.Width, r.Height, (q, w, h) => { Art.Gel(q, w, h, 11f, Art.Mix(c0, Color.Black, 0.12f)); using (GraphicsPath gp = Gfx.Round(new RectangleF(1.6f, 1.6f, w - 3.2f, h - 5f), 10)) using (Pen p = new Pen(Color.FromArgb(255, 255, 250, 224), 2.2f)) q.DrawPath(p, gp); }, 0f, a, false, n1, n1);
 		}
 		else
 		{
 			Bitmap bb = Base(v);
-			if (a >= 0.99f) g.DrawImage(bb, r);
-			else { fade.Matrix33 = a; g.DrawImage(bb, new Rectangle((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height), 0, 0, bb.Width, bb.Height, GraphicsUnit.Pixel, fade); }
+			if (scale == 1f) Art.Pin(g, "pzt" + v, r.X, r.Y, r.Width, r.Height, (q, w, h) => q.DrawImage(bb, new RectangleF(0, 0, w, h)), a); else Px.Img(g, bb, r.X, r.Y, r.Width, r.Height, a);
 		}
 		if (sp == 4)
 		{
 			float pu = 0.6f + 0.4f * (float)Math.Sin(t * 7); using (Pen p = new Pen(Color.FromArgb((int)(220 * a * pu), 255, 90, 70), 3f)) using (GraphicsPath gp = Gfx.Round(r, 10)) g.DrawPath(p, gp);
 			float bx = cx, by = cy; if (Spr.Get("ms_am_bomb") != null) { Spr.Draw(g, "ms_am_bomb", cx, cy, s * 0.66f, s * 0.74f, (float)Math.Sin(t * 6) * 8f); return; } else using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * a), 30, 30, 40))) g.FillEllipse(b, bx - 7, by - 5, 14, 14); using (Pen p = new Pen(Color.FromArgb((int)(255 * a), 255, 180, 60), 2f)) g.DrawLine(p, bx + 2, by - 4, bx + 6, by - 9); using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * a * pu), 255, 230, 90))) g.FillEllipse(b, bx + 4, by - 12, 5, 5);
 		}
-		if (sp == 5 || sp == 6)
-		{
-			float pulse = 0.65f + 0.35f * (float)Math.Sin(t * 8);
-			using (Pen p = new Pen(Color.FromArgb((int)(235 * a * pulse), sp == 5 ? Color.FromArgb(255, 255, 255) : Color.FromArgb(255, 240, 120)), 5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-			{
-				if (sp == 5) { g.DrawLine(p, r.X + 5, cy, r.Right - 5, cy); g.DrawLine(p, cx, r.Y + 5, cx, r.Bottom - 5); }
-				else { g.DrawLine(p, r.X + 6, r.Y + 6, r.Right - 6, r.Bottom - 6); g.DrawLine(p, r.Right - 6, r.Y + 6, r.X + 6, r.Bottom - 6); }
-			}
-		}
-		if (sp == 1 || sp == 2)
-		{
-			float pulse = 0.65f + 0.35f * (float)Math.Sin(t * 8);
-			using (Pen p = new Pen(Color.FromArgb((int)(230 * a * pulse), 255, 255, 255), 4.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-			{
-				if (sp == 1) { g.DrawLine(p, r.X + 6, cy - 7, r.Right - 6, cy - 7); g.DrawLine(p, r.X + 6, cy + 7, r.Right - 6, cy + 7); }
-				else { g.DrawLine(p, cx - 7, r.Y + 6, cx - 7, r.Bottom - 6); g.DrawLine(p, cx + 7, r.Y + 6, cx + 7, r.Bottom - 6); }
-			}
-		}
+		if (sp == 1 || sp == 2 || sp == 5 || sp == 6) { float pu = 0.94f + 0.08f * (float)Math.Sin(t * 8), n2 = CELL - 4f, sz = s * pu; int kd = sp; Art.Put(g, "arrw" + sp, cx - sz / 2f, cy - sz / 2f - 1f, sz, sz, (q, w, h) => Art.Arrows(q, w, h, kd), 0f, a, false, n2, n2); }   // 없앨 방향 화살표
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(50, 70, 130), Color.FromArgb(130, 110, 180));
+		if (!Scene.Draw(g, "puzzle", W, 0f, Art.Candy)) Bg(g, Color.FromArgb(50, 70, 130), Color.FromArgb(130, 110, 180));
 		// 위쪽 안내판: 점수 · 목표 · 남은 횟수
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(16, 42, W - 32, 66), 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 12, 18, 40))) g.FillPath(b, gp);
+		Art.Panel(g, 16, 42, W - 32, 66, 14f, Color.FromArgb(196, 24, 30, 74));
 		if (obj == 1) { Spr.Draw(g, Spr1[objType], 40f, 57f, 24f, 25f, 0f); Txt(g, objN + "마리 모으기 (" + Math.Min(objGot, objN) + ")", 11f, 2, Color.FromArgb(255, 236, 130), 56, 46, 170, 22, StringAlignment.Near); }
 		else Txt(g, obj == 2 ? "젤리 모두 없애기 (남은 " + JellyLeft() + "칸)" : "목표 " + goal + "점 (+" + Math.Max(0, Score - stageBase) + ")", 11f, 2, Color.FromArgb(255, 236, 130), 28, 46, 190, 22, StringAlignment.Near);
 		Txt(g, "남은 횟수 " + moves, 13f, 2, moves <= 3 ? Color.FromArgb(255, 150, 130) : Color.White, W - 188, 46, 160, 22, StringAlignment.Far);
-		float fr = Prog(); using (GraphicsPath gp = Gfx.Round(new RectangleF(28, 72, W - 56, 12), 7)) using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillPath(b, gp);
-		if (fr > 0.02f) using (GraphicsPath gp = Gfx.Round(new RectangleF(28, 72, Math.Max(14f, (W - 56) * fr), 12), 7)) using (SolidBrush b = new SolidBrush(Color.FromArgb(130, 230, 150))) g.FillPath(b, gp);
+		Art.Gauge(g, 30, 73, W - 60, 10, Prog(), Color.FromArgb(150, 240, 160), Color.FromArgb(60, 200, 150), false, 0f, 0f, true, false);
 		Txt(g, "점수 " + Score, 10f, 1, Color.FromArgb(230, 255, 255, 255), 28, 86, 200, 18, StringAlignment.Near);
 		Txt(g, "스테이지 " + stage, 10f, 1, Color.FromArgb(230, 255, 255, 255), W - 228, 86, 200, 18, StringAlignment.Far);
 		GraphicsState st0 = g.Save(); if (shk > 0f) g.TranslateTransform((float)Math.Sin(t * 70) * shk * 14f, 0f);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(GX - 6, GY - 6, N * CELL + 12, N * CELL + 12), 14)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 12, 18, 40))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(120, 255, 255, 255), 2f)) g.DrawPath(p, gp); }
-		for (int r = 0; r < N; r++) for (int c = 0; c < N; c++) if ((r + c) % 2 == 0) using (SolidBrush b = new SolidBrush(Color.FromArgb(22, 255, 255, 255))) g.FillRectangle(b, GX + c * CELL, GY + r * CELL, CELL, CELL);
-		GraphicsState st1 = g.Save(); g.SetClip(new RectangleF(GX, GY, N * CELL, N * CELL));
+		Art.Shade(g, 90, GX - 14f, GY + N * CELL - 8f, N * CELL + 28f, 30f); Art.Put(g, "pzbd", GX - 6, GY - 6, N * CELL + 12, N * CELL + 12, (q, w, h) => Art.Board8(q, w, h, N, Color.FromArgb(58, 66, 128)));
+		GraphicsState st1 = g.Save(); Px.ClipRect(g, new RectangleF(GX, GY, N * CELL, N * CELL));
 		for (int r = 0; r < N; r++) for (int c = 0; c < N; c++)
 		{
 			if (grid[r, c] < 0) continue; float x = GX + c * CELL, y = GY + (r + off[r, c]) * CELL;
@@ -353,9 +335,8 @@ internal sealed class MatchPuzzleGame : MiniGame
 		if (selR >= 0 && state == 0) using (Pen p = new Pen(Color.FromArgb(255, 255, 236, 130), 3f)) using (GraphicsPath gp = Gfx.Round(new RectangleF(GX + selC * CELL + 1, GY + selR * CELL + 1, CELL - 2, CELL - 2), 10)) g.DrawPath(p, gp);
 		if (hintR >= 0 && state == 0 && ((int)(t * 3) & 1) == 0) using (Pen p = new Pen(Color.FromArgb(200, 255, 255, 255), 2.5f) { DashStyle = DashStyle.Dash }) { g.DrawRectangle(p, GX + hintC * CELL + 3, GY + hintR * CELL + 3, CELL - 6, CELL - 6); g.DrawRectangle(p, GX + hintC2 * CELL + 3, GY + hintR2 * CELL + 3, CELL - 6, CELL - 6); }
 		g.Restore(st1); g.Restore(st0);
-		for (int k = 0; k < 3; k++) { RectangleF ir = new RectangleF(24 + k * 124, 486, 116, 40); bool has = inv[k] > 0, on = itemMode == k; using (GraphicsPath gp = Gfx.Round(ir, 12)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(on ? 220 : has ? 150 : 90, on ? 90 : 12, on ? 70 : 18, on ? 40 : 40))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(has || on ? 230 : 80, on ? Color.FromArgb(255, 236, 130) : Color.White), on ? 2.6f : 1.4f)) g.DrawPath(p, gp); } Txt(g, IName[k] + " ×" + inv[k], 11f, 2, has ? Color.White : Color.FromArgb(130, 255, 255, 255), ir.X, ir.Y + 3, ir.Width, 20, StringAlignment.Center); Txt(g, k == 0 ? "한 칸 없애기" : k == 1 ? "전부 섞기" : "폭탄 만들기", 8f, 1, Color.FromArgb(has ? 210 : 110, 255, 255, 255), ir.X, ir.Y + 22, ir.Width, 14, StringAlignment.Center); }
-		if (chain > 1 && state >= 2) Txt(g, chain + "연쇄!", 22f, 2, Color.FromArgb(255, 236, 110), 0, GY - 36, W, 32, StringAlignment.Center);
-		if (msgT > 0f) Txt(g, msg, 14f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), 0, GY + N * CELL * 0.45f, W, 28, StringAlignment.Center);
+		for (int k = 0; k < 3; k++) { RectangleF ir = new RectangleF(24 + k * 124, 486, 104, 40); bool has = inv[k] > 0, on = itemMode == k; Art.Button(g, ir, 12f, on ? Color.FromArgb(240, 158, 48) : Color.FromArgb(82, 92, 184), on, has || on); Txt(g, IName[k] + " ×" + inv[k], 11f, 2, has ? Color.White : Color.FromArgb(130, 255, 255, 255), ir.X, ir.Y + 3, ir.Width, 20, StringAlignment.Center); Txt(g, k == 0 ? "한 칸 없애기" : k == 1 ? "전부 섞기" : "폭탄 만들기", 8f, 1, Color.FromArgb(has ? 210 : 110, 255, 255, 255), ir.X, ir.Y + 22, ir.Width, 14, StringAlignment.Center); }
+		if (msgT > 0f) TxtP(g, msg, 14f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), W / 2f, GY + N * CELL * 0.45f + 14f, 205);
 		if (Score == 0 && state == 0 && selR < 0) Hint(g, "마룡이를 누르고 옆 칸으로 끌어 바꿔요", GY + N * CELL + 80.0, 12f, false, 1f);
 	}
 }

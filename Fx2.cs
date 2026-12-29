@@ -11,7 +11,6 @@ internal sealed class Glints
 {
 	private static readonly Dictionary<string, Bitmap> spr = new Dictionary<string, Bitmap>();
 	private static readonly Dictionary<int, Bitmap> tint = new Dictionary<int, Bitmap>();
-	private static readonly ImageAttributes[] AlphaIa = new ImageAttributes[16];
 	private class P { public float X, Y, Vx, Vy, Age, Life, Size, Rot, Spin; public string K; public Color C; }
 	private readonly List<P> ps = new List<P>(); private static readonly Random R = new Random();
 	private static Bitmap Load(string n)
@@ -50,38 +49,43 @@ internal sealed class Glints
 	public void Draw(Graphics g)
 	{
 		if (ps.Count == 0) return;
-		InterpolationMode im = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
-		float[] m = { 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1 };
 		foreach (P p in ps)
 		{
 			float u = p.Age / p.Life; float a = 1f - u; a *= a; Bitmap b = Tinted(p.K, p.C); if (b == null) continue;
 			float sz = p.K == "ring" ? p.Size + u * 70f : p.K == "glow" ? p.Size * (0.6f + u * 0.8f) : p.Size * (1f - 0.5f * u);
-			GraphicsState st = g.Save(); g.TranslateTransform(p.X, p.Y); if (p.Rot != 0f) g.RotateTransform(p.Rot);
-			{ int ai = (int)(Math.Max(0f, Math.Min(1f, a)) * 15f + 0.5f); if (ai > 0) { ImageAttributes ia = AlphaIa[ai]; if (ia == null) { ColorMatrix cm = new ColorMatrix(); cm.Matrix33 = ai / 15f; ia = new ImageAttributes(); ia.SetColorMatrix(cm); AlphaIa[ai] = ia; } g.DrawImage(b, new Rectangle((int)(-sz / 2), (int)(-sz / 2), (int)sz, (int)sz), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel, ia); } }
-			g.Restore(st);
+			Px.Spin(g, b, p.X, p.Y, sz, sz, p.Rot, false, a);
 		}
-		g.InterpolationMode = im;
 	}
 }
 // 큰 그림을 화면에 쓰는 크기로 한 번만 줄여 두고 재사용 (프레임마다 큰 그림을 줄여 그리면 느려요)
 internal static class ImgCache
 {
-	private static readonly Dictionary<System.Drawing.Image, Dictionary<int, Bitmap>> cache = new Dictionary<System.Drawing.Image, Dictionary<int, Bitmap>>(); private static int count;
-	public static void Clear() { foreach (Dictionary<int, Bitmap> dd in cache.Values) { foreach (Bitmap x in dd.Values) x.Dispose(); dd.Clear(); } cache.Clear(); count = 0; }
-	public static float Scale(Graphics g) { try { float[] e = g.Transform.Elements; return (float)Math.Sqrt(e[0] * e[0] + e[1] * e[1]); } catch { return 1f; } }
+	private sealed class Ent { public Bitmap B; public int Use; }
+	private static readonly Dictionary<System.Drawing.Image, Dictionary<int, Ent>> cache = new Dictionary<System.Drawing.Image, Dictionary<int, Ent>>(); private static int tick; private static long bytes; private const long Max = 10L * 1024 * 1024;   // 크기 맞춘 그림은 모두 합쳐 10MB까지만
+	// 10MB를 넘으면 가장 오래 안 쓴 것부터 버려요 (멀고 가까운 크기가 계속 생기는 카트 같은 게임에서 메모리가 불어나지 않게)
+	private static void Trim()
+	{
+		List<KeyValuePair<Dictionary<int, Ent>, int>> all = new List<KeyValuePair<Dictionary<int, Ent>, int>>(); foreach (Dictionary<int, Ent> dd in cache.Values) foreach (int k in dd.Keys) all.Add(new KeyValuePair<Dictionary<int, Ent>, int>(dd, k));
+		all.Sort((a, b) => a.Key[a.Value].Use.CompareTo(b.Key[b.Value].Use));
+		foreach (KeyValuePair<Dictionary<int, Ent>, int> q in all) { if (bytes <= Max * 7 / 10) break; Ent e = q.Key[q.Value]; bytes -= e.B.Width * (long)e.B.Height * 4; e.B.Dispose(); q.Key.Remove(q.Value); }
+	}
+	public static void Clear() { foreach (Dictionary<int, Ent> dd in cache.Values) { foreach (Ent x in dd.Values) x.B.Dispose(); dd.Clear(); } cache.Clear(); bytes = 0; Px.ClearBg(); Px.ClearConv(); Scene.ClearStrips(); Art.Clear(); Balls.Clear();
+		// 게임마다 따로 만들어 둔 그림도 같이 돌려줘요 (안 그러면 다른 게임을 할 때도 메모리에 계속 남아 있어요)
+		Vfx.ClearTint(); BatGame.ClearCache(); CoverGame.ClearCache(); SurvivalGame.ClearCache(); SoliGame.ClearCache(); RandomTdGame.ClearCache(); CurlGame.ClearCache(); CityHallGame.ClearCache(); }
+	public static float Scale(Graphics g) { try { float[] e; using (Matrix m = g.Transform) e = m.Elements; return (float)Math.Sqrt(e[0] * e[0] + e[1] * e[1]); } catch { return 1f; } }
 	// 화면에 pw×ph 픽셀로 그릴 거면 그 크기에 맞춰 줄인 그림을 돌려줘요 (이미 작으면 원본)
 	public static System.Drawing.Image Get(System.Drawing.Image src, float pwF, float phF)
 	{
 		if (src == null) return null; if (Spr.LogOn) Spr.NoteSz(src, Math.Max(pwF, phF * src.Width / Math.Max(1f, src.Height)));
-		int pw = 8; while (pw < pwF) pw = pw < 64 ? pw + 8 : (int)(pw * 1.2f) / 8 * 8; int ph = Math.Max(1, (int)Math.Ceiling(phF * pw / Math.Max(1f, pwF)));
+		int pw = 8; while (pw < pwF) pw = pw < 32 ? pw + 6 : (int)(pw * 1.22f) / 4 * 4; int ph = Math.Max(1, (int)Math.Ceiling(phF * pw / Math.Max(1f, pwF)));
 		if (pw < 8 || src.Width <= pw * 1.2f) return src;
-		Dictionary<int, Bitmap> d; if (!cache.TryGetValue(src, out d)) { d = new Dictionary<int, Bitmap>(); cache[src] = d; }
-		Bitmap b; if (d.TryGetValue(pw, out b)) return b;
-		if (count > 700) { foreach (Dictionary<int, Bitmap> dd in cache.Values) { foreach (Bitmap x in dd.Values) x.Dispose(); dd.Clear(); } count = 0; d = new Dictionary<int, Bitmap>(); cache[src] = d; }
+		Dictionary<int, Ent> d; if (!cache.TryGetValue(src, out d)) { d = new Dictionary<int, Ent>(); cache[src] = d; }
+		Ent en; if (d.TryGetValue(pw, out en)) { en.Use = ++tick; return en.B; }
+		if (bytes > Max) Trim(); Bitmap b;
 		int h2 = Math.Max(1, (int)Math.Round((double)src.Height * pw / src.Width));
 		b = new Bitmap(pw, h2, PixelFormat.Format32bppPArgb);
 		using (Graphics g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.CompositingMode = CompositingMode.SourceCopy; g.DrawImage(src, new Rectangle(0, 0, pw, h2), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel); }
-		d[pw] = b; count++; return b;
+		d[pw] = new Ent { B = b, Use = ++tick }; bytes += pw * (long)h2 * 4; return b;
 	}
 }
 // 스프라이트(그림) 불러오기·그리기: looneybits 야구·농구 팩(CC0)에서 가져온 고해상도 그림
@@ -113,6 +117,20 @@ internal static class Spr
 	{
 		lock (cache) { return GetLocked(n); }
 	}
+	// 그림이 있는지만 확인 (불러오지 않아요)
+	private static HashSet<string> names;
+	public static bool Has(string n)
+	{
+		if (names == null) { names = new HashSet<string>(); try { foreach (string r in Assembly.GetExecutingAssembly().GetManifestResourceNames()) if (r.StartsWith("spr.")) names.Add(r); } catch { } }
+		return names.Contains("spr." + n + ".png");
+	}
+	// 배경처럼 큰 그림: 화면 크기로 맞춰 둔 뒤에는 원본이 필요 없어서, 기억해 두지 않고 한 번만 불러와요 (쓴 쪽이 치워요)
+	public static Bitmap Load(string n)
+	{
+		if (LogOn) LogReq.Add(n);
+		try { using (Stream st = Assembly.GetExecutingAssembly().GetManifestResourceStream("spr." + n + ".png")) return st == null ? null : new Bitmap(new MemoryStream(ReadAll(st))); } catch { return null; }
+	}
+	private static byte[] ReadAll(Stream st) { byte[] raw = new byte[st.Length]; int o = 0; while (o < raw.Length) { int r = st.Read(raw, o, raw.Length - o); if (r <= 0) break; o += r; } return raw; }
 	private static Bitmap GetLocked(string n)
 	{
 		if (LogOn) LogReq.Add(n);
@@ -133,13 +151,17 @@ internal static class Spr
 		Bitmap b = Get(n); if (b == null) return false; float w = OW(n, b) * sc, h = OH(n, b) * sc;
 		return Draw(g, n, cx, bottom - h / 2f, flip ? -w : w, h, rot);
 	}
+	// 아래쪽이 가로선 y = clipY 에서 잘리는 그림 (언덕 뒤로 가려지는 소품). 잘라 그리기(SetClip) 없이 보이는 만큼만 그려요
+	public static bool DrawCut(Graphics g, string n, float cx, float cy, float w, float h, float clipY)
+	{
+		if (cy + h / 2f <= clipY) return Draw(g, n, cx, cy, w, h, 0f); Bitmap b = Get(n); if (b == null) return false; float vis = clipY - (cy - h / 2f); if (vis <= 0.5f) return true;
+		float sc = ImgCache.Scale(g); System.Drawing.Image im = ImgCache.Get(b, Math.Abs(w) * sc, h * sc); Px.Part(g, im, new RectangleF(cx - w / 2f, cy - h / 2f, w, vis), new RectangleF(0, 0, im.Width, im.Height * vis / h), 1f); return true;
+	}
 	// 가운데(cx,cy)에 w×h 로, rot 도만큼 돌려서 그려요. 없으면 false
 	public static bool Draw(Graphics g, string n, float cx, float cy, float w, float h, float rot)
 	{
 		Bitmap b = Get(n); if (b == null) return false;
 		float sc = ImgCache.Scale(g); System.Drawing.Image im = ImgCache.Get(b, Math.Abs(w) * sc, Math.Abs(h) * sc);
-		GraphicsState st = g.Save(); g.TranslateTransform(cx, cy); if (rot != 0f) g.RotateTransform(rot); if (w < 0f) { g.ScaleTransform(-1f, 1f); w = -w; }   // 좌우 반전은 음수 너비 대신 거울 변환으로 (어디서나 확실히 그려져요)
-		g.InterpolationMode = InterpolationMode.Bilinear; g.PixelOffsetMode = PixelOffsetMode.Half; g.CompositingQuality = CompositingQuality.HighSpeed;
-		g.DrawImage(im, new RectangleF(-w / 2, -h / 2, w, h), new RectangleF(0, 0, im.Width, im.Height), GraphicsUnit.Pixel); g.Restore(st); return true;
+		Px.Spin(g, im, cx, cy, w, h, rot, false, 1f); return true;   // 너비가 음수면 좌우 반전
 	}
 }

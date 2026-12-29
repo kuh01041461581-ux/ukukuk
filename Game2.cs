@@ -12,6 +12,7 @@ internal sealed class TimeGame : MiniGame
 	private int round, phase, streak; private double run, resT; private long t0; private float err; private int got; private string last = "", grade = "";
 	public override string Costume { get { return "정장"; } }
 	public override string Name { get { return "시간 맞추기"; } }
+	public override bool OwnStart { get { return true; } }
 	public override string Key { get { return "time"; } }
 	public override string Desc { get { return "속으로 세고 딱 맞춰 멈추기"; } }
 	public override string Help { get { return "목표 시간이 되면 클릭(스페이스)해서 멈춰요\n5초·8초는 처음 2초만 숫자가 보이고, 10초는 시작하자마자 숫자가 사라져요!\n±0.05초 안이면 PERFECT · 연속이면 보너스가 커져요"; } }
@@ -43,7 +44,7 @@ internal sealed class TimeGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(16, 20, 56), Color.FromArgb(48, 36, 100)); Twinkle(g, t);
+		if (!Scene.Draw(g, "clock", W, 0f, Scene.Clock)) Bg(g, Color.FromArgb(16, 20, 56), Color.FromArgb(48, 36, 100)); Twinkle(g, t);
 		int target = Targets[Math.Min(round, 2)];
 		Txt(g, "목표", 12f, 1, Color.FromArgb(180, 255, 255, 255), 0, 130, W, 24, StringAlignment.Center);
 		Txt(g, target + "초", 40f, 2, Color.FromArgb(255, 214, 90), 0, 154, W, 64, StringAlignment.Center);
@@ -57,7 +58,7 @@ internal sealed class TimeGame : MiniGame
 		using (Pen tk = new Pen(Color.FromArgb(120, 255, 255, 255), 1.2f)) for (int k = 0; k < 60; k++) { double an = k * Math.PI / 30 - Math.PI / 2; float r1 = R + 16 - (k % 5 == 0 ? 8 : 0); float r0 = R + 4; g.DrawLine(tk, cx + (float)Math.Cos(an) * (R + 11), cy + (float)Math.Sin(an) * (R + 11), cx + (float)Math.Cos(an) * (R + (k % 5 == 0 ? 1 : 6)), cy + (float)Math.Sin(an) * (R + (k % 5 == 0 ? 1 : 6))); }
 		{ Color ringC = phase == 2 ? (grade == "PERFECT!" ? Color.FromArgb(255, 214, 90) : (got >= 80 ? Color.FromArgb(130, 230, 190) : Color.FromArgb(160, 160, 210))) : Color.White; using (Pen p = new Pen(Color.FromArgb(phase == 2 ? 120 : 50, ringC), 10f)) g.DrawEllipse(p, cx - R, cy - R, R * 2, R * 2); }
 		if (phase == 1 && run < ShowT) { double an = run / target * Math.PI * 2 - Math.PI / 2; using (SolidBrush hb = new SolidBrush(Color.FromArgb(80, 140, 240, 220))) g.FillEllipse(hb, cx + (float)Math.Cos(an) * R - 12, cy + (float)Math.Sin(an) * R - 12, 24, 24); using (SolidBrush hb = new SolidBrush(Color.White)) g.FillEllipse(hb, cx + (float)Math.Cos(an) * R - 6, cy + (float)Math.Sin(an) * R - 6, 12, 12); }
-		if (phase == 1 && run < ShowT) using (Pen p = new Pen(Color.FromArgb(220, 120, 220, 200), 10f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawArc(p, cx - R, cy - R, R * 2, R * 2, -90, (float)(run / target * 360));
+		if (phase == 1 && run < ShowT) using (Pen p = new Pen(Color.FromArgb(220, 120, 220, 200), 10f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { float sw = (float)(run / target * 360); if (sw > 0.4f) g.DrawArc(p, cx - R, cy - R, R * 2, R * 2, -90, Math.Min(360f, sw)); }   // 각도가 0에 가까우면 윈도우가 "메모리 부족" 오류를 내요
 		if (phase == 1)
 		{
 			if (run < ShowT) Txt(g, run.ToString("0.00"), 34f, 2, Color.White, cx - 90, cy - 30, 180, 60, StringAlignment.Center);
@@ -129,7 +130,7 @@ internal sealed class MemoryGame : MiniGame
 			if (s == 0) { using (GraphicsPath p = Gfx.Star(cx, cy, r, r * 0.48f)) g.FillPath(b, p); }
 			else if (s == 1) { using (GraphicsPath p = new GraphicsPath()) { p.AddBezier(cx, cy + r, cx - r * 1.5f, cy - r * 0.2f, cx - r * 0.6f, cy - r * 1.2f, cx, cy - r * 0.4f); p.AddBezier(cx, cy - r * 0.4f, cx + r * 0.6f, cy - r * 1.2f, cx + r * 1.5f, cy - r * 0.2f, cx, cy + r); g.FillPath(b, p); } }
 			else if (s == 2) { g.FillEllipse(b, cx - r, cy - r, r * 2, r * 2); using (SolidBrush k = new SolidBrush(Color.FromArgb(40, 44, 90))) g.FillEllipse(k, cx - r * 0.4f, cy - r * 1.1f, r * 2, r * 2); }
-			else if (s == 3 && mas != null) { float h = r * 2.3f, w = h * mas.Width / mas.Height; g.DrawImage(mas, cx - w / 2, cy - h / 2, w, h); }
+			else if (s == 3 && mas != null) { float h = r * 2.3f, w = h * mas.Width / mas.Height; Px.Img(g, mas, cx - w / 2, cy - h / 2, w, h); }
 			else if (s == 4) { g.FillPolygon(b, new PointF[] { new PointF(cx, cy - r), new PointF(cx + r * 0.8f, cy), new PointF(cx, cy + r), new PointF(cx - r * 0.8f, cy) }); }
 			else if (s == 5) { using (Pen p = new Pen(c[5], r * 0.4f)) g.DrawEllipse(p, cx - r * 0.8f, cy - r * 0.8f, r * 1.6f, r * 1.6f); }
 			else if (s == 6) { g.FillPolygon(b, new PointF[] { new PointF(cx, cy - r), new PointF(cx + r, cy + r * 0.8f), new PointF(cx - r, cy + r * 0.8f) }); }
@@ -137,6 +138,8 @@ internal sealed class MemoryGame : MiniGame
 		}
 	}
 	private Bitmap backBmp; private float backK, backW;
+	public override void Free() { if (backBmp != null) backBmp.Dispose(); backBmp = null; Program.DropFaces(pool); pool = null; face = new Image[8]; }
+	private static float ScY(Graphics g) { using (Matrix m = g.Transform) return (float)Math.Round(Math.Abs(m.Elements[3]) * 8f) / 8f; }   // 뒤집히는 카드는 가로 배율이 계속 바뀌어서, 세로 배율(1/8 단위)로 카드 뒷면을 한 번만 만들어요
 	private Bitmap BackBmp(float w, float h, float k)
 	{
 		if (backBmp != null && Math.Abs(backK - k) < 0.01f && Math.Abs(backW - w) < 0.5f) return backBmp;
@@ -159,7 +162,7 @@ internal sealed class MemoryGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		Bg(g, Color.FromArgb(20, 28, 70), Color.FromArgb(52, 78, 140)); Twinkle(g, t);
+		if (!Scene.Draw(g, "table", W, 0f, Scene.Table)) Bg(g, Color.FromArgb(20, 28, 70), Color.FromArgb(52, 78, 140));
 		for (int i = 0; i < 16; i++)
 		{
 			RectangleF r = Cell(i); float f = flip[i]; float sx = Math.Abs((float)Math.Cos(f * Math.PI)); bool face = f > 0.5f;
@@ -170,14 +173,14 @@ internal sealed class MemoryGame : MiniGame
 			using (GraphicsPath gp = Gfx.Round(rr, 12))
 			{
 				if (face) { using (SolidBrush b = new SolidBrush(st[i] == 2 ? Color.FromArgb(120, 70, 190, 150) : (bad ? Color.FromArgb(255, 232, 232) : Color.FromArgb(244, 246, 255)))) g.FillPath(b, gp); }
-				else { Bitmap bk = BackBmp(rr.Width, rr.Height, ImgCache.Scale(g)); InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear; g.DrawImage(bk, rr, new RectangleF(0, 0, bk.Width, bk.Height), GraphicsUnit.Pixel); g.InterpolationMode = im0; }   // 카드 뒷면은 한 번만 그려 두고 재사용
+				else { Bitmap bk = BackBmp(rr.Width, rr.Height, ScY(g)); Px.Part(g, bk, rr, new RectangleF(0, 0, bk.Width, bk.Height), 1f); }   // 카드 뒷면은 한 번만 그려 두고 재사용
 				if (st[i] == 2) using (Pen mp = new Pen(Color.FromArgb(90 + (int)(60 * Math.Sin(t * 4 + i)), 255, 220, 100), 3f)) g.DrawPath(mp, gp);
 				if (face) using (Pen p = new Pen(Color.FromArgb(80, 255, 255, 255), 2f)) g.DrawPath(p, gp);
 			}
-			if (face) { Image fi = this.face[sym[i] % 8]; if (fi != null) { float hh = r.Height - 14, ww = hh * fi.Width / fi.Height; if (ww > r.Width - 8) { ww = r.Width - 8; hh = ww * fi.Height / fi.Width; } g.DrawImage(fi, -ww / 2, -hh / 2, ww, hh); } else Sym(g, sym[i], 0, 0, 20, Mascot); }
+			if (face) { Image fi = this.face[sym[i] % 8]; if (fi != null) { float hh = r.Height - 14, ww = hh * fi.Width / fi.Height; if (ww > r.Width - 8) { ww = r.Width - 8; hh = ww * fi.Height / fi.Width; } Px.Img(g, fi, -ww / 2, -hh / 2, ww, hh); } else Sym(g, sym[i], 0, 0, 20, Mascot); }
 			g.Restore(gs);
 		}
-		if (combo >= 2 && comboT > 0) Txt(g, combo + " 콤보!  +" + 40 * Math.Min(combo, 5), 17f, 2, Color.FromArgb((int)(255 * Math.Min(1.0, comboT)), 255, 214, 90), 0, 76, W, 32, StringAlignment.Center); Txt(g, "카드를 눌러 뒤집어요", 11f, 0, Color.FromArgb(160, 255, 255, 255), 0, 532, W, 22, StringAlignment.Center);
+		if (combo >= 2 && comboT > 0) Txt(g, combo + " 콤보!  +" + 40 * Math.Min(combo, 5), 17f, 2, Color.FromArgb((int)(255 * Math.Min(1.0, comboT)), 255, 214, 90), 0, 76, W, 32, StringAlignment.Center); Txt(g, "카드를 눌러 뒤집어요", 11f, 0, Color.FromArgb(190, 255, 255, 255), 0, 541, W, 22, StringAlignment.Center);
 	}
 }
 
@@ -207,8 +210,8 @@ internal sealed class Game2048 : MiniGame
 	public override void Click(float x, float y) { if (x > 292 && x < 392 && y > 96 && y < 126) Undo(); }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
-		using (GraphicsPath p = Gfx.Round(new RectangleF(cx - 20, cy - 18, 40, 36), 8)) using (SolidBrush br = new SolidBrush(Color.FromArgb(244, 190, 90))) g.FillPath(br, p);
-		Txt(g, "2048", 9f, 2, Color.White, cx - 20, cy - 12, 40, 24, StringAlignment.Center);
+		Art.Put(g, "ic2048", cx - 20f, cy - 19f, 40f, 40f, (q, w, h) => Art.Gel(q, w, h, 9f, Color.FromArgb(244, 176, 62)));
+		Txt(g, "2048", 10f, 2, Color.White, cx - 22, cy - 13, 44, 26, StringAlignment.Center);
 	}
 	private void Spawn()
 	{
@@ -291,9 +294,7 @@ internal sealed class Game2048 : MiniGame
 		Bg(g, Color.FromArgb(250, 244, 232), Color.FromArgb(240, 228, 206));
 		float sh = shake > 0 ? (float)Math.Sin(t * 70) * shake * 14f : 0f; GraphicsState gs0 = g.Save(); g.TranslateTransform(sh, 0);
 		RectangleF board = new RectangleF(12, 130, 376, 376);
-		using (GraphicsPath sgp = Gfx.Round(new RectangleF(board.X + 2, board.Y + 6, board.Width, board.Height), 14)) using (SolidBrush sbr = new SolidBrush(Color.FromArgb(50, 90, 60, 30))) g.FillPath(sbr, sgp);
-		using (GraphicsPath gp = Gfx.Round(board, 14)) using (SolidBrush br = new SolidBrush(Color.FromArgb(187, 173, 160))) g.FillPath(br, gp);
-		for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) { RectangleF cell = new RectangleF(20 + c * 92, 138 + r * 92, 84, 84); using (GraphicsPath gp = Gfx.Round(cell, 8)) using (SolidBrush br = new SolidBrush(Color.FromArgb(205, 193, 180))) { g.FillPath(br, gp); using (Pen ip = new Pen(Color.FromArgb(46, 80, 60, 40), 2f)) g.DrawArc(ip, cell.X + 3, cell.Y + 2, cell.Width - 6, 20, 200, 140); }; }
+		Art.Shade(g, 90, board.X - 8f, board.Bottom - 12f, board.Width + 16f, 30f); Art.Put(g, "tray", board.X, board.Y, board.Width, board.Height, Art.Tray);
 		// 합쳐져 사라지는 타일을 먼저(아래), 남는 타일을 위에
 		for (int pass = 0; pass < 2; pass++)
 			foreach (Tl a in tiles)
@@ -301,18 +302,16 @@ internal sealed class Game2048 : MiniGame
 				if ((a.Into != null) != (pass == 0)) continue;
 				float sc = (0.25f + 0.75f * a.Appear) * (1f + 0.16f * (float)Math.Sin(a.Bump * Math.PI)); float cw = 84 * sc;
 				float cx = 20 + a.X * 92 + 42, cy = 138 + a.Y * 92 + 42; RectangleF tr = new RectangleF(cx - cw / 2, cy - cw / 2, cw, cw);
-				if (a.V >= 128 && a.Into == null) { float gp0 = a.V >= 1024 ? 0.6f + 0.4f * (float)Math.Sin(t * 5) : 0.5f; using (SolidBrush hb = new SolidBrush(Color.FromArgb((int)(60 * gp0), TileColor(a.V)))) g.FillEllipse(hb, cx - cw * 0.78f, cy - cw * 0.78f, cw * 1.56f, cw * 1.56f); }
-				bool spr48 = false;
-				if (spr48) Spr.Draw(g, "ms_t" + (a.V <= 2048 ? a.V : 2048), cx, cy, cw, cw * 0.92f, 0f); else
-				Bevel(g, tr, 8, TileColor(a.V));
+				if (a.V >= 128 && a.Into == null) { float gp0 = a.V >= 1024 ? 0.6f + 0.4f * (float)Math.Sin(t * 5) : 0.5f; Art.Glow(g, Color.FromArgb((int)(200 * gp0), TileColor(a.V)), cx, cy, cw * 0.86f, cw * 0.86f); }
+				{ Color tc = TileColor(a.V); Art.Put(g, "tl" + a.V, tr.X, tr.Y, tr.Width, tr.Height, (q, w, h) => Art.Gel(q, w, h, 10f, tc), 0f, 1f, false, 84f, 84f); }
 				if (a.Bump > 0f && a.Bump < 1f && a.Into == null) using (Pen rp = new Pen(Color.FromArgb((int)(200 * a.Bump), 255, 255, 255), 3f * a.Bump + 0.6f)) { float rr = cw * (0.55f + 0.5f * (1f - a.Bump)); g.DrawEllipse(rp, cx - rr, cy - rr, rr * 2, rr * 2); }
 				if (a.V >= 128 && a.Into == null) using (SolidBrush sh2 = new SolidBrush(Color.FromArgb(50, 255, 255, 255))) { float u2 = (float)((t * 0.6 + a.X * 0.3 + a.Y * 0.2) % 2.0); if (u2 < 1f) g.FillRectangle(sh2, tr.X + tr.Width * u2 - 6, tr.Y + 4, 8, tr.Height - 8); }
-				if (!spr48) Txt(g, a.V.ToString(), (a.V < 100 ? 20f : (a.V < 1000 ? 17f : 14f)) * sc, 2, Color.White, cx - 42, cy - 42, 84, 84, StringAlignment.Center);
+				Txt(g, a.V.ToString(), (a.V < 100 ? 20f : (a.V < 1000 ? 17f : 14f)) * sc, 2, Color.White, cx - 42, cy - 42, 84, 84, StringAlignment.Center);
 			}
 		g.Restore(gs0);
-		Hint(g, "같은 숫자 두 개가 부딪히면 합쳐져요  (2 + 2 = 4)", 524 + 11.0, 11f, false, 1f);
-		Hint(g, "방향키 · 마우스로 끌기로 밀어요", 548 + 10.0, 10f, false, 1f);
-			using (GraphicsPath ub = Gfx.Round(new RectangleF(292, 96, 96, 28), 12)) using (SolidBrush ubb = new SolidBrush(Color.FromArgb(undos > 0 && snap != null ? 200 : 70, 143, 122, 102))) g.FillPath(ubb, ub);
+		Hint(g, "같은 숫자 두 개가 부딪히면 합쳐져요  (2 + 2 = 4)", 533, 11f, false, 1f);
+		Hint(g, "방향키 · 마우스로 끌기로 밀어요", 565, 10f, false, 1f);
+			Art.Button(g, new RectangleF(290, 95, 98, 31), 12f, Color.FromArgb(150, 124, 100), false, undos > 0 && snap != null);
 			Txt(g, "↶ 되돌리기 " + undos, 10.5f, 2, Color.White, 292, 96, 96, 28, StringAlignment.Center);
 	}
 }
@@ -327,6 +326,7 @@ internal sealed class TypeGame : MiniGame
 	public override string Name { get { return "공문 타자"; } }
 	public override string Key { get { return "type"; } }
 	public override string Desc { get { return "공문 문구를 빨리 입력"; } }
+	private float statW = 120f;
 	public override string Help { get { return "문구 바로 아래 칸에 그대로 입력해요\n빨리 칠수록 시간이 늘고(+1~2초), 연속으로 치면 보너스!\n오타가 나면 빨간 안내가 나와요"; } }
 	public override string RightText { get { return Math.Ceiling(left) + "초"; } }
 	public override void Reset() { Score = 0; Over = false; left = 40; done = 0; keys = 0; streak = 0; phraseT = 0; bonusT = 0; bonusMsg = ""; bag.Clear(); Typed = ""; ClearTyped = true; NextPhrase(); }
@@ -380,24 +380,23 @@ internal sealed class TypeGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		BgImg(g, "bg_desk", Color.FromArgb(18, 24, 60), Color.FromArgb(40, 60, 110)); if (Spr.Get("bg_desk") == null) Twinkle(g, t);
+		BgImg(g, "bg_desk", Color.FromArgb(18, 24, 60), Color.FromArgb(40, 60, 110)); if (!Spr.Has("bg_desk")) Twinkle(g, t);
 		string ty = Typed ?? ""; string tyNs = NoSp(ty); int okNs = 0; while (okNs < tyNs.Length && okNs < NoSp(target).Length && tyNs[okNs] == NoSp(target)[okNs]) okNs++;
 		int ok = 0; { int cnt = 0; while (ok < target.Length && cnt < okNs) { if (target[ok] != ' ') cnt++; ok++; } }   // 띄어쓰기는 건너뛰고 맞은 글자 수만큼 색칠
-		using (GraphicsPath tp0 = Gfx.Round(new RectangleF(W / 2f - 78f, 156f, 156f, 22f), 11)) using (SolidBrush tb0 = new SolidBrush(Color.FromArgb(150, 12, 20, 44))) g.FillPath(tb0, tp0);
+		Art.Panel(g, W / 2f - 78f, 156f, 156f, 22f, 11, Color.FromArgb(150, 12, 20, 44));
 		Txt(g, "이 문구를 입력하세요", 11f, 1, Color.FromArgb(240, 255, 255, 255), 0, 157, W, 22, StringAlignment.Center);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(20, 184, W - 40, 110), 18)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(200, 16, 24, 52))) g.FillPath(b, gp); using (Pen bp = new Pen(Color.FromArgb(120, 170, 190, 240), 1.5f)) g.DrawPath(bp, gp); }
+		Art.Panel(g, 20, 184, W - 40, 110, 18, Color.FromArgb(214, 20, 30, 66));
 		string[] tl = SplitLines(target); int off = 0;
 		for (int li = 0; li < tl.Length; li++)
 		{
 			float ly = tl.Length == 1 ? 222f : 204f + li * 40f; int cut = Math.Max(0, Math.Min(tl[li].Length, ok - off));
-			Txt(g, tl[li], 17f, 2, Color.FromArgb(235, 215, 225, 250), 23, ly, W - 46, 34, StringAlignment.Near);
-			if (cut > 0) Txt(g, tl[li].Substring(0, cut), 17f, 2, Color.FromArgb(255, 214, 90), 23, ly, W - 46, 34, StringAlignment.Near);
+			float lx0 = Math.Max(28f, (W - TxtW(tl[li], 17f, 2)) / 2f - 3f); Txt(g, tl[li], 17f, 2, Color.FromArgb(235, 215, 225, 250), lx0, ly, W - 24f - lx0, 34, StringAlignment.Near);
+			if (cut > 0) Txt(g, tl[li].Substring(0, cut), 17f, 2, Color.FromArgb(255, 214, 90), lx0, ly, W - 24f - lx0, 34, StringAlignment.Near);
 			off += tl[li].Length + (target.Length > off + tl[li].Length && target[off + tl[li].Length] == ' ' ? 1 : 0);
 		}
-		{ int kk = keys + Strokes(target.Substring(0, Math.Min(target.Length, ok))); double el2 = Math.Max(1.0, PlayT); int kpm = PlayT > 3 ? (int)(kk * 60.0 / el2) : 0; Txt(g, done + "개 완료 · " + kk + "타 · 분당 " + kpm + "타", 12f, 1, Color.FromArgb(255, 255, 255, 255), 0, 320, W, 24, StringAlignment.Center); }
+		{ int kk = keys + Strokes(target.Substring(0, Math.Min(target.Length, ok))); double el2 = Math.Max(1.0, PlayT); int kpm = PlayT > 3 ? (int)(kk * 60.0 / el2) : 0; string stl = done + "개 완료 · " + kk + "타 · 분당 " + kpm + "타"; Txt(g, stl, 12f, 1, Color.FromArgb(255, 255, 255, 255), 0, 318, W, 22, StringAlignment.Center); statW = TxtW(stl, 12f, 1); }
 		{ // 빠르게 치면 보너스: 남은 시간 막대
-			float fw = (float)Math.Max(0.0, 1.0 - phraseT / FastT); using (GraphicsPath tg = Gfx.Round(new RectangleF(40, 298, W - 80, 6), 3)) using (SolidBrush tb = new SolidBrush(Color.FromArgb(50, 255, 255, 255))) g.FillPath(tb, tg);
-			if (fw > 0.01f) using (GraphicsPath tg = Gfx.Round(new RectangleF(40, 298, Math.Max(6f, (W - 80) * fw), 6), 3)) using (SolidBrush tb = new SolidBrush(fw > 0.35f ? Color.FromArgb(255, 214, 90) : Color.FromArgb(255, 140, 110))) g.FillPath(tb, tg);
+			float fw = (float)Math.Max(0.0, 1.0 - phraseT / FastT); Art.Gauge(g, 42, 298, W - 84, 5, fw, Color.FromArgb(255, 236, 150), fw > 0.35f ? Color.FromArgb(255, 190, 60) : Color.FromArgb(255, 100, 80), false, 0f, 0f, true, false);
 			Txt(g, fw > 0 ? "빠른 입력 보너스" : "", 8.5f, 1, Color.FromArgb(150, 255, 235, 170), 40, 306, 160, 14, StringAlignment.Near);
 			bool wrongNow = tyNs.Length > okNs && tyNs.Length <= NoSp(target).Length && !(tyNs.Length == okNs + 1 && PartOk(tyNs[okNs], NoSp(target)[okNs])); using (GraphicsPath eg = Gfx.Round(new RectangleF(14, 339, W - 28, 44), 12)) { using (SolidBrush eb = new SolidBrush(Color.FromArgb(wrongNow ? 80 : 40, wrongNow ? Color.FromArgb(255, 110, 120) : Color.White))) g.FillPath(eb, eg); using (Pen ep = new Pen(Color.FromArgb(wrongNow ? 220 : 120, wrongNow ? Color.FromArgb(255, 120, 130) : Color.FromArgb(160, 220, 200)), 2f)) g.DrawPath(ep, eg); }
 		}
@@ -407,10 +406,9 @@ internal sealed class TypeGame : MiniGame
 		{
 			Spr.Draw(g, "ms_ty3", 54f, 548f, 52f, 70f, 0f); Spr.Draw(g, "ms_ty1", 196f, 556f, 170f, 170f * 76f / 150f, 0f); Spr.Draw(g, "ms_ty2", 296f, 552f, 38f, 38f * 150f / 116f, -8f);
 			Spr.Draw(g, "ms_ty4", 350f, 112f, 54f, 54f * 137f / 150f, 6f); Spr.Draw(g, "ms_ty5", 46f, 114f, 48f, 48f * 130f / 150f, -8f);
-			Spr.Draw(g, "ms_ty0", W / 2f - 68f, 332f, 22f, 22f * 150f / 117f, -6f);
+			Spr.Draw(g, "ms_ty0", W / 2f - statW / 2f - 12f, 328f, 17f, 17f * 150f / 117f, -6f);
 		}
-		using (GraphicsPath hp1 = Gfx.Round(new RectangleF(24f, 490f, W - 48f, 20f), 10)) using (SolidBrush hb1 = new SolidBrush(Color.FromArgb(150, 12, 20, 44))) g.FillPath(hb1, hp1);
-		Txt(g, "문구 바로 아래 칸에 입력하세요 (노란 글자가 맞게 친 부분이에요)", 9.5f, 0, Color.FromArgb(235, 255, 255, 255), 0, 492, W, 18, StringAlignment.Center);
+		TxtP(g, "바로 아래 칸에 그대로 입력하세요 · 노란 글자 = 맞게 친 부분", 9.5f, 1, Color.White, W / 2f, 500f, 150);
 		DrawMascot(g, W - 60, 470, 70, (float)Math.Sin(t * 4) * 3);
 	}
 }
@@ -450,7 +448,7 @@ internal sealed class StressGame : MiniGame
 	private static readonly Color[] Pal = { Color.FromArgb(232, 84, 92), Color.FromArgb(238, 128, 60), Color.FromArgb(150, 96, 214), Color.FromArgb(70, 130, 232), Color.FromArgb(216, 80, 150), Color.FromArgb(90, 120, 150) };
 	public override string Name { get { return "클레이 사격"; } }
 	public override string Key { get { return "shoot"; } }
-	public override string Desc { get { return "두 발씩 쏘고 장전! 접시를 깨요"; } }
+	public override string Desc { get { return "날아가는 접시를 맞혀요"; } }
 	public override string Help { get { return "마우스로 조준하고 클릭해서 쏴요 (스페이스도 돼요)\n두 발까지 연속으로 쏠 수 있고, 두 발을 다 쏘면 장전해야 해요\n날아가는 접시(악성 민원 · 야근 · 결재 대기…)를\n샷건으로 한 번에 깨뜨려요! (부채꼴로 퍼져서 두 개도 한 번에) 월급 · 칭찬 · 연차 접시는 감점,\n금색 '퇴근!' 접시는 시간 +3초"; } }
 	public override string RightText { get { return Math.Ceiling(left) + "초"; } }
 	public override bool Crosshair { get { return true; } }
@@ -540,7 +538,7 @@ internal sealed class StressGame : MiniGame
 	}
 	public override void Draw(Graphics g, double t)
 	{
-		bool clayBg = Spr.Get("bg_clay") != null; if (clayBg) BgImg(g, "bg_clay", Color.FromArgb(34, 46, 104), Color.FromArgb(104, 132, 200)); else { Bg(g, Color.FromArgb(34, 46, 104), Color.FromArgb(104, 132, 200)); Twinkle(g, t); }
+		bool clayBg = Spr.Has("bg_clay"); if (clayBg) BgImg(g, "bg_clay", Color.FromArgb(34, 46, 104), Color.FromArgb(104, 132, 200)); else { Bg(g, Color.FromArgb(34, 46, 104), Color.FromArgb(104, 132, 200)); Twinkle(g, t); }
 		if (!clayBg) using (LinearGradientBrush sg = new LinearGradientBrush(new RectangleF(0, H - 260, W, 230), Color.FromArgb(0, 255, 170, 120), Color.FromArgb(56, 255, 170, 120), 90f)) g.FillRectangle(sg, 0, H - 260, W, 230);
 		if (!clayBg) { List<PointF> tr1 = new List<PointF> { new PointF(0, H - 36) }; for (float x = 0; x <= W; x += 6) tr1.Add(new PointF(x, H - 70 - 14 * (float)Math.Abs(Math.Sin(x * 0.07 + 1)) - 8 * (float)Math.Sin(x * 0.21))); tr1.Add(new PointF(W, H - 36)); using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 52, 60))) g.FillPolygon(b, tr1.ToArray()); }
 		if (!clayBg) using (SolidBrush b = new SolidBrush(Color.FromArgb(46, 70, 52))) g.FillRectangle(b, 0, H - 40, W, 40);
@@ -555,7 +553,7 @@ internal sealed class StressGame : MiniGame
 		Image im = soldier ?? Mascot; float h = 124f, sh = kick * 3f;
 		if (im != null)
 		{
-			float w = h * im.Width / im.Height; g.DrawImage(im, PX - w / 2 - 6 + sh, H - 34 - h + 8, w, h);
+			float w = h * im.Width / im.Height; Px.Img(g, im, PX - w / 2 - 6 + sh, H - 34 - h + 8, w, h);
 		}
 		DrawGun(g, t); }
 		foreach (Sm m in sms) { float u = m.Age / m.Life; if (m.Ring) { float rr = m.R + 36f * u; using (Pen rp = new Pen(Color.FromArgb((int)(220 * (1 - u)), m.C), 3f * (1 - u) + 0.6f)) g.DrawEllipse(rp, m.X - rr, m.Y - rr, rr * 2, rr * 2); } else { float rr = m.R * (0.8f + u * 1.4f); using (SolidBrush sb = new SolidBrush(Color.FromArgb((int)(120 * (1 - u)), m.C))) g.FillEllipse(sb, m.X - rr, m.Y - rr, rr * 2, rr * 2); } }
@@ -616,10 +614,10 @@ internal sealed class StressGame : MiniGame
 		float x = b.X, y = b.Y, rx = b.R * 1.32f, ry = b.R * 0.56f; float tilt = (float)Math.Sin(b.Rot * 0.0175f) * 16f;
 		Color c = b.Flash > 0 ? Color.White : b.C; Color dk = Theme.Mix(c, Color.Black, 0.35); Color lt = Theme.Mix(c, Color.White, 0.45);
 		bool cs = b.Kind == 0 && Spr.Get("ms_cy1") != null;
-		if (cs) { bool edge = Math.Abs(Math.Sin(b.Rot * 0.0175f * 0.5f)) > 0.82f; string cn = edge ? "ms_cy2" : "ms_cy1"; float cw = rx * 2.25f, chh = cw * (edge ? 49f / 62f : 57f / 74f); using (SolidBrush sh = new SolidBrush(Color.FromArgb(40, 0, 0, 0))) g.FillEllipse(sh, x - rx * 0.9f, y + ry * 0.9f, rx * 1.8f, ry * 0.5f); Spr.Draw(g, cn, x, y, cw, chh, tilt); if (b.Flash > 0) using (SolidBrush fb = new SolidBrush(Color.FromArgb(150, 255, 255, 255))) g.FillEllipse(fb, x - rx, y - ry, rx * 2, ry * 1.6f); }
+		if (cs) { bool edge = Math.Abs(Math.Sin(b.Rot * 0.0175f * 0.5f)) > 0.82f; string cn = edge ? "ms_cy2" : "ms_cy1"; float cw = rx * 2.25f, chh = cw * (edge ? 49f / 62f : 57f / 74f); Art.Shade(g, 40, x - rx * 0.9f, y + ry * 0.9f, rx * 1.8f, ry * 0.5f); Spr.Draw(g, cn, x, y, cw, chh, tilt); if (b.Flash > 0) using (SolidBrush fb = new SolidBrush(Color.FromArgb(150, 255, 255, 255))) g.FillEllipse(fb, x - rx, y - ry, rx * 2, ry * 1.6f); }
 		else {
 		GraphicsState gs = g.Save(); g.TranslateTransform(x, y); g.RotateTransform(tilt);
-		using (SolidBrush sh = new SolidBrush(Color.FromArgb(40, 0, 0, 0))) g.FillEllipse(sh, -rx * 0.9f, ry * 0.9f, rx * 1.8f, ry * 0.5f);
+		Art.Shade(g, 40, -rx * 0.9f, ry * 0.9f, rx * 1.8f, ry * 0.5f);
 		using (SolidBrush br = new SolidBrush(dk)) g.FillEllipse(br, -rx, -ry * 0.55f, rx * 2, ry * 1.55f);              // 아랫면 두께
 		using (SolidBrush br = new SolidBrush(c)) g.FillEllipse(br, -rx, -ry, rx * 2, ry * 1.7f);                       // 윗면
 		using (SolidBrush br = new SolidBrush(lt)) g.FillEllipse(br, -rx * 0.55f, -ry * 0.78f, rx * 1.1f, ry * 0.8f);   // 돔

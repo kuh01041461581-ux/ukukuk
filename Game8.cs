@@ -10,6 +10,7 @@ internal sealed class SurvivalGame : MiniGame
 {
 	public override bool WideCap { get { return true; } }
 	public override bool CenterPlay { get { return true; } }
+	public override bool OwnStart { get { return true; } }
 	// 이펙트: 그림 한 장을 늘이고·돌리고·옅게 해서 여러 모양으로 써요
 	private class Vf { public string N, Tn, Fk; public int F0, Fn; public float X, Y, Vx, Vy, Rot, Spin, Age, Life, W0, W1, A, Sy; }
 	private class Cp { public float X, Y, Age, H; public string Pre; public bool Flip; }
@@ -168,14 +169,14 @@ internal sealed class SurvivalGame : MiniGame
 	{
 		if (Over) return;
 		if (mode == 3) { ChestClose(); return; }
-		if (mode == 2) { for (int i = 0; i < 6; i++) if (DfRect(i).Contains(x, y)) { SetDiff(i); Sfx.Play("tick"); return; } for (int i = 0; i < 8; i++) if (StRect(i).Contains(x, y)) { if (!Open(i)) { Sfx.Play("bad2"); return; } stage = i; mode = 0; Sfx.Play("ok2"); Say(StName[i] + " 근무 시작! (" + DName[diff] + ")"); return; } return; }
+		if (mode == 2) { for (int i = 0; i < 6; i++) if (DfRect(i).Contains(x, y)) { SetDiff(i); Sfx.Play("tick"); return; } for (int i = 0; i < 8; i++) if (StRect(i).Contains(x, y)) { if (!Open(i)) { Sfx.Play("bad2"); return; } stage = i; mode = 0; WantIntro = true; Sfx.Play("ok2"); Say(StName[i] + " 근무 시작! (" + DName[diff] + ")"); return; } return; }
 		if (mode == 1) { for (int i = 0; i < 3; i++) if (CardRect(i).Contains(x, y)) { Pick(i); return; } }
 		else if (mode == 0 && stress >= 100f) ClockOut(false);
 	}
 	public override void Press(Keys k)
 	{
 		if (mode == 3) { if (k == Keys.Space || k == Keys.Enter || k == Keys.Return) ChestClose(); return; }
-		if (mode == 2) { if (k == Keys.Left) { SetDiff(diff - 1); Sfx.Play("tick"); } else if (k == Keys.Right) { SetDiff(diff + 1); Sfx.Play("tick"); } else if (k >= Keys.D1 && k <= Keys.D8) { if (!Open(k - Keys.D1)) { Sfx.Play("bad2"); return; } stage = k - Keys.D1; mode = 0; Sfx.Play("ok2"); Say(StName[stage] + " 근무 시작! (" + DName[diff] + ")"); } return; }
+		if (mode == 2) { if (k == Keys.Left) { SetDiff(diff - 1); Sfx.Play("tick"); } else if (k == Keys.Right) { SetDiff(diff + 1); Sfx.Play("tick"); } else if (k >= Keys.D1 && k <= Keys.D8) { if (!Open(k - Keys.D1)) { Sfx.Play("bad2"); return; } stage = k - Keys.D1; mode = 0; WantIntro = true; Sfx.Play("ok2"); Say(StName[stage] + " 근무 시작! (" + DName[diff] + ")"); } return; }
 		if (mode == 0 && k == Keys.Space) { ClockOut(false); return; }
 		if (mode != 1) return;
 		if (k == Keys.Left || k == Keys.A) { lvSel = (lvSel + 2) % 3; Sfx.Play("tick"); return; }
@@ -782,20 +783,61 @@ internal sealed class SurvivalGame : MiniGame
 			float dx = x - ox, dy = y - oy, d = (float)Math.Sqrt(dx * dx + dy * dy), m = 20f + rad; if (d < m) { if (d < 0.01f) { dx = 1f; d = 1f; } x = ox + dx / d * m; y = oy + dy / d * m; }
 		}
 	}
+	private Bitmap MakeFloor()
+	{
+		float s = PS > 0f ? PS : Dpi.Scale; int n = Math.Max(1, (int)Math.Round(480f * s)); Bitmap b = new Bitmap(n, n, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+		using (Graphics q = Graphics.FromImage(b))
+		{
+			q.Clear(StCol[stage]); q.SmoothingMode = SmoothingMode.AntiAlias; q.ScaleTransform(n / 480f, n / 480f);
+			for (int ty = 0; ty < 6; ty++) for (int tx = 0; tx < 6; tx++)
+			{
+				float sx = tx * 80f, sy = ty * 80f; int h = ((tx * 73856093) ^ (ty * 19349663)) & 0x7fffffff; bool ev = ((tx + ty) & 1) == 0;
+				if (stage == 1)
+				{
+					// 의회: 결이 보이는 붉은 카펫 + 금빛 무늬
+					using (Pen p = new Pen(Color.FromArgb(9, 255, 220, 200), 1f)) for (int k = 2; k < 80; k += 4) q.DrawLine(p, sx, sy + k, sx + 80, sy + k); using (SolidBrush w = new SolidBrush(Color.FromArgb(ev ? 16 : 0, 255, 200, 190))) q.FillRectangle(w, sx, sy, 80, 80);
+					using (Pen p = new Pen(Color.FromArgb(62, 255, 214, 120), 1.6f)) q.DrawRectangle(p, sx + 5, sy + 5, 70, 70); using (Pen p = new Pen(Color.FromArgb(30, 255, 214, 120), 1f)) q.DrawRectangle(p, sx + 9, sy + 9, 62, 62);
+					if (h % 9 <= 2) using (SolidBrush d = new SolidBrush(Color.FromArgb(84, 255, 214, 120))) { q.FillPolygon(d, new PointF[] { new PointF(sx + 40, sy + 26), new PointF(sx + 54, sy + 40), new PointF(sx + 40, sy + 54), new PointF(sx + 26, sy + 40) }); foreach (float o in new float[] { 17f, 63f }) { q.FillEllipse(d, sx + o - 2f, sy + 15f, 4f, 4f); q.FillEllipse(d, sx + o - 2f, sy + 61f, 4f, 4f); } }
+				}
+				else if (stage == 2)
+				{
+					// 사무실: 결이 엇갈리는 카펫 타일
+					using (SolidBrush w = new SolidBrush(Color.FromArgb(ev ? 20 : 8, 255, 255, 255))) q.FillRectangle(w, sx, sy, 80, 80); using (Pen p = new Pen(Color.FromArgb(13, 20, 26, 60), 1.4f)) for (int k = 3; k < 80; k += 5) if (ev) q.DrawLine(p, sx, sy + k, sx + 80, sy + k); else q.DrawLine(p, sx + k, sy, sx + k, sy + 80);
+					using (Pen p = new Pen(Color.FromArgb(46, 60, 66, 92), 1.2f)) q.DrawRectangle(p, sx, sy, 80, 80);
+				}
+				else
+				{
+					// 민원대: 반들반들한 돌 타일
+					using (SolidBrush w = new SolidBrush(h % 7 < 3 ? Color.FromArgb(12 + h % 14, 255, 255, 255) : Color.FromArgb(4 + h % 12, 30, 44, 90))) q.FillRectangle(w, sx, sy, 80, 80); if (ev) using (SolidBrush w = new SolidBrush(Color.FromArgb(16, 255, 255, 255))) q.FillRectangle(w, sx, sy, 80, 80);
+					if (h % 5 == 0) using (SolidBrush w = new SolidBrush(Color.FromArgb(20, 255, 255, 255))) q.FillPolygon(w, new PointF[] { new PointF(sx + 22, sy + 2), new PointF(sx + 46, sy + 2), new PointF(sx + 18, sy + 78), new PointF(sx - 0f, sy + 78) });
+					using (Pen p = new Pen(Color.FromArgb(74, 255, 255, 255), 1.3f)) { q.DrawLine(p, sx + 1.4f, sy + 78, sx + 1.4f, sy + 1.4f); q.DrawLine(p, sx + 1.4f, sy + 1.4f, sx + 78, sy + 1.4f); } using (Pen p = new Pen(Color.FromArgb(46, 40, 56, 104), 1.4f)) { q.DrawLine(p, sx + 79.4f, sy, sx + 79.4f, sy + 80); q.DrawLine(p, sx, sy + 79.4f, sx + 80, sy + 79.4f); }
+				}
+			}
+			if (stage == 0) using (SolidBrush y = new SolidBrush(Color.FromArgb(150, 226, 186, 92))) using (SolidBrush st = new SolidBrush(Color.FromArgb(190, 250, 220, 140)))
+			{
+				// 청사 바닥의 노란 점자 유도블록
+				q.FillRectangle(y, 229f, 0, 22f, 480f); for (float k = 4f; k < 480f; k += 8f) for (int i = 0; i < 3; i++) q.FillEllipse(st, 232f + i * 6.6f, k - 1.6f, 3.4f, 3.4f);
+			}
+		}
+		return b;
+	}
 	public override void Draw(Graphics g, double t)
 	{
 		float cx = px - 200f, cy = py - 330f;
-		g.FillRectangle(Br(StCol[stage]), -curOX, 0, curLW, H);
-		Bitmap flb = stage == 3 ? Spr.Get("bg_t_grass") : (stage == 4 ? Spr.Get("bg_t_conc") : (stage == 5 ? Spr.Get("bg_t_dirt") : (stage == 6 ? Spr.Get("bg_t_sand") : (stage == 7 ? Spr.Get("bg_t_snow") : null))));
+		// 민원대·의회·사무실 바닥은 무늬 한 장(6×6칸)을 만들어 두고 이어 붙여요 (칸마다 선과 네모를 그리면 프레임마다 200번 넘게 그려야 해요)
+		bool ready = stage <= 2;
+		if (ready) { const float FT = 480f; int a0 = (int)Math.Floor((cx - curOX) / FT), a1 = (int)Math.Floor((cx + W + curOX) / FT), b0 = (int)Math.Floor(cy / FT), b1 = (int)Math.Floor((cy + H) / FT); for (int fy = b0; fy <= b1 && ready; fy++) for (int fx = a0; fx <= a1 && ready; fx++) ready = Px.BgMake(g, "svfloor" + stage, MakeFloor, new RectangleF((float)Math.Floor(fx * FT - cx), (float)Math.Floor(fy * FT - cy), FT + 1f, FT + 1f)); }
+		if (!ready) Px.Fill(g, StCol[stage], -curOX, 0, curLW, H);
+		string flb = stage == 3 ? "bg_t_grass" : (stage == 4 ? "bg_t_conc" : (stage == 5 ? "bg_t_dirt" : (stage == 6 ? "bg_t_sand" : (stage == 7 ? "bg_t_snow" : null)))); if (flb != null && !Spr.Has(flb)) flb = null;
 		if (flb != null)
 		{
-			float tsz = 256f; int fx0 = (int)Math.Floor(cx / tsz), fy0 = (int)Math.Floor(cy / tsz); g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-			int exF = (int)Math.Ceiling(curOX / tsz); for (int fy = fy0; fy <= fy0 + 3; fy++) for (int fx = fx0 - exF; fx <= fx0 + 2 + exF; fx++) g.DrawImage(flb, new RectangleF((float)Math.Floor(fx * tsz - cx), (float)Math.Floor(fy * tsz - cy), tsz + 1f, tsz + 1f), new RectangleF(0, 0, flb.Width, flb.Height), GraphicsUnit.Pixel);
-			if (stage == 5) g.FillRectangle(Br(Color.FromArgb(110, 24, 22, 70)), -curOX, 0, curLW, H);
-			if (stage == 7) g.FillRectangle(Br(Color.FromArgb(90, 70, 100, 150)), -curOX, 0, curLW, H);
+			float tsz = 256f; int fx0 = (int)Math.Floor(cx / tsz), fy0 = (int)Math.Floor(cy / tsz);
+			int exF = (int)Math.Ceiling(curOX / tsz); for (int fy = fy0; fy <= fy0 + 3; fy++) for (int fx = fx0 - exF; fx <= fx0 + 2 + exF; fx++) Px.Bg(g, flb, new RectangleF((float)Math.Floor(fx * tsz - cx), (float)Math.Floor(fy * tsz - cy), tsz + 1f, tsz + 1f), RectangleF.Empty, false);
+			if (stage == 5) Px.Fill(g, Color.FromArgb(110, 24, 22, 70), -curOX, 0, curLW, H);
+			if (stage == 7) Px.Fill(g, Color.FromArgb(90, 70, 100, 150), -curOX, 0, curLW, H);
 		}
 		int tx0 = (int)Math.Floor(cx / 80f) - 1, ty0 = (int)Math.Floor(cy / 80f) - 1;
-		int exT = (int)Math.Ceiling(curOX / 80f); for (int ty = ty0; ty <= ty0 + 9; ty++) for (int tx = tx0 - exT; tx <= tx0 + 6 + exT; tx++)
+		int exT = (int)Math.Ceiling(curOX / 80f); if (!ready) for (int ty = ty0; ty <= ty0 + 9; ty++) for (int tx = tx0 - exT; tx <= tx0 + 6 + exT; tx++)
 		{
 			float sx = tx * 80f - cx, sy = ty * 80f - cy; int h = ((tx * 73856093) ^ (ty * 19349663)) & 0x7fffffff;
 			if (flb == null && ((tx + ty) & 1) == 0) g.FillRectangle(Br(Color.FromArgb(stage == 5 ? 14 : 24, 255, 255, 255)), sx, sy, 80, 80);
@@ -838,11 +880,11 @@ internal sealed class SurvivalGame : MiniGame
 		{
 			string[] on = stage == 7 ? ObSn : (stage == 6 ? ObDz : (stage == 0 ? ObOf : ObOw)); float oht = stage == 0 ? 46f : (stage >= 6 ? 58f : 52f);
 			int ox0 = (int)Math.Floor(cx / 80f) - 1, oy0 = (int)Math.Floor(cy / 80f) - 1;
-			for (int ty = oy0; ty <= oy0 + 9; ty++) for (int tx = ox0; tx <= ox0 + 6; tx++)
+			for (int ty = oy0; ty <= oy0 + 9; ty++) for (int tx = ox0 - exT; tx <= ox0 + 6 + exT; tx++)   // 가로 화면에서는 양옆까지 (예전엔 화면 안에서 갑자기 사라졌어요)
 			{
 				float wx, wy; int kd; if (!Obst(tx, ty, out wx, out wy, out kd)) continue; float sx = wx - cx, sy = wy - cy;
 				Bitmap ob = Spr.Get(on[kd]); if (ob == null) continue; float oh2 = oht, ow2 = oh2 * ob.Width / ob.Height; if (ow2 > 60f) { ow2 = 60f; oh2 = ow2 * ob.Height / ob.Width; }
-				g.FillEllipse(Br(Color.FromArgb(70, 0, 0, 0)), sx - ow2 * 0.42f, sy + 10, ow2 * 0.84f, 14);
+				Art.Shade(g, 80, sx - ow2 * 0.42f, sy + 10, ow2 * 0.84f, 14);
 				Spr.Draw(g, on[kd], sx, sy + 20f - oh2 / 2f, ow2, oh2, 0f);
 			}
 		}
@@ -918,7 +960,7 @@ internal sealed class SurvivalGame : MiniGame
 		{
 			float sx = e.X - cx, sy = e.Y - cy; if (sx < -curOX - 60 || sx > W + curOX + 60 || sy < -60 || sy > H + 60) continue;
 			if (e.Sq > 0f) { sx += e.Rx * e.Sq; sy += e.Ry * e.Sq; }
-			g.FillEllipse(Br(Color.FromArgb(60, 0, 0, 0)), sx - e.R, sy + e.R * 0.5f, e.R * 2, e.R * 0.7f);
+			Art.Shade(g, 70, sx - e.R, sy + e.R * 0.5f, e.R * 2, e.R * 0.7f);
 			if (e.IsBoss) Vfx.Glow(g, sx, sy - e.R * 0.2f, e.R * 2.3f, e.R * 2.1f, BossCol[e.Bi], 0.55f + 0.2f * (float)Math.Sin(t * 4));
 			else if (e.Elite) Vfx.Glow(g, sx, sy - e.R * 0.2f, e.R * 1.8f, e.R * 1.6f, Color.FromArgb(255, 210, 60), 0.6f + 0.25f * (float)Math.Sin(t * 5));
 			if (stage == 1 && Spr.Get("ms_op0") != null) OpDraw(g, e, sx, sy, t);
@@ -933,9 +975,9 @@ internal sealed class SurvivalGame : MiniGame
 					float fw = e.R * (e.T == 3 ? 3.3f : 2.8f), bob = (float)Math.Sin(t * 7 + e.X * 0.05f) * (e.T == 1 ? 3.5f : 1.5f);
 					RectangleF dr = new RectangleF(sx - fw / 2f, sy - fw * 0.56f + bob, fw, fw);
 					int ti = e.Hit > 0 ? 1 : (freezeT > 0 ? 2 : (e.IsBoss && e.Bi > 0 ? 3 + e.Bi : 0));
-					g.InterpolationMode = InterpolationMode.Bilinear; System.Drawing.Image fbs = ImgCache.Get(fb, dr.Width * ImgCache.Scale(g), dr.Height * ImgCache.Scale(g));
+					System.Drawing.Image fbs = ImgCache.Get(fb, dr.Width * ImgCache.Scale(g), dr.Height * ImgCache.Scale(g));
 					if (ti != 0) fbs = Tinted(fbs, e.T, ti);   // 색 보정은 한 번만 구워 두고 재사용 (매 프레임 색행렬 변환은 느려요)
-					g.DrawImage(fbs, dr, new RectangleF(0, 0, fbs.Width, fbs.Height), GraphicsUnit.Pixel);
+					Px.Part(g, fbs, dr, new RectangleF(0, 0, fbs.Width, fbs.Height), 1f);
 				}
 			}
 			else FoeDraw(g, e, sx, sy, t);
@@ -1055,13 +1097,13 @@ internal sealed class SurvivalGame : MiniGame
 				using (Pen pp = new Pen(Color.FromArgb(150, bc), 5f)) { pp.StartCap = LineCap.Round; pp.EndCap = LineCap.Round; g.DrawLine(pp, psx, psy, ex, ey); }
 				using (Pen pp = new Pen(Color.FromArgb(240, 255, 245, 245), 1.8f)) g.DrawLine(pp, psx, psy, ex, ey);
 				{ Bitmap lb = Spr.Get("ms_pj9"); if (Spr.Get("ms_wlas20") != null && !evo[5]) { Bitmap lw = Spr.Get("ms_wlas2" + ((int)(t * 14) & 3)); float lww = 70f, lwh = lww * lw.Height / lw.Width; Spr.Draw(g, "ms_wlas2" + ((int)(t * 14) & 3), ex - (float)Math.Cos(a) * lww * 0.5f, ey - (float)Math.Sin(a) * lww * 0.5f, lww, lwh, a * 57.2958f); }
-				else if (lb != null && !evo[5]) { float pul = 1f + 0.12f * (float)Math.Sin(t * 14); float fw0 = 64f * pul, dw = fw0 * 0.45f, dh = fw0 * lb.Height / lb.Width; g.DrawImage(lb, new RectangleF(ex - dw * 0.82f, ey - dh / 2f, dw, dh), new RectangleF(lb.Width * 0.55f, 0, lb.Width * 0.45f, lb.Height), GraphicsUnit.Pixel); float ox2 = psx + (float)Math.Cos(a) * 14f, oy2 = psy + (float)Math.Sin(a) * 14f; g.FillEllipse(Br(Color.FromArgb(120, 255, 90, 110)), ox2 - 5, oy2 - 5, 10, 10); }
+				else if (lb != null && !evo[5]) { float pul = 1f + 0.12f * (float)Math.Sin(t * 14); float fw0 = 64f * pul, dw = fw0 * 0.45f, dh = fw0 * lb.Height / lb.Width; Px.Part(g, lb, new RectangleF(ex - dw * 0.82f, ey - dh / 2f, dw, dh), new RectangleF(lb.Width * 0.55f, 0, lb.Width * 0.45f, lb.Height), 1f); float ox2 = psx + (float)Math.Cos(a) * 14f, oy2 = psy + (float)Math.Sin(a) * 14f; g.FillEllipse(Br(Color.FromArgb(120, 255, 90, 110)), ox2 - 5, oy2 - 5, 10, 10); }
 				else { g.FillEllipse(Br(Color.FromArgb(90, bc)), ex - 9, ey - 9, 18, 18); g.FillEllipse(Br(Color.White), ex - 3.5f, ey - 3.5f, 7, 7); } }
 			}
 		}
 		// 마룡이
 		float ppx = 200f, ppy = 330f;
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, ppx - 18, ppy + 22, 36, 11);
+		Art.Shade(g, 70, ppx - 18, ppy + 22, 36, 11);
 		if (hurtT <= 0f || ((int)(t * 20) & 1) == 0)
 		{
 			bool sd = Math.Abs(fx) > Math.Abs(fy) * 0.9f, up = !sd && fy < 0f; string wp = sd ? "ms_wks" : (up ? "ms_wkb" : "ms_wkf"); int wf = walking ? (int)walkPh % 6 : (sd || up ? 1 : 1); Bitmap wb = Spr.Get(wp + wf);
@@ -1087,13 +1129,11 @@ internal sealed class SurvivalGame : MiniGame
 		// 상단 HUD (가로 화면에서는 왼쪽 정보는 왼쪽 끝, 오른쪽 정보는 오른쪽 끝으로)
 		GraphicsState hs = HudS(g, -1);
 		float fr = hp / maxHp;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(14, 42, 190, 14), 7)) using (SolidBrush b = new SolidBrush(Color.FromArgb(130, 10, 10, 20))) g.FillPath(b, gp);
-		if (fr > 0.01f) using (GraphicsPath gp = Gfx.Round(new RectangleF(14, 42, Math.Max(14f, 190f * fr), 14), 7)) using (SolidBrush b = new SolidBrush(fr > 0.4f ? Color.FromArgb(240, 90, 110) : Color.FromArgb(255, 60, 60))) g.FillPath(b, gp);
+		Art.Gauge(g, 16, 43, 186, 12, fr, Color.FromArgb(255, 130, 140), fr > 0.4f ? Color.FromArgb(226, 48, 84) : Color.FromArgb(255, 30, 30), false, 0f, 0f, true, false);
 		Txt(g, "체력 " + (int)Math.Ceiling(hp) + " / " + (int)maxHp, 9f, 2, Color.White, 20, 41, 180, 16, StringAlignment.Near);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(14, 60, 190, 10), 5)) using (SolidBrush b = new SolidBrush(Color.FromArgb(130, 10, 10, 20))) g.FillPath(b, gp);
-		float xf = Math.Min(1f, (float)xp / XpNeed); if (xf > 0.01f) using (GraphicsPath gp = Gfx.Round(new RectangleF(14, 60, Math.Max(10f, 190f * xf), 10), 5)) using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 200, 255))) g.FillPath(b, gp);
+		Art.Gauge(g, 16, 62, 186, 6, Math.Min(1f, (float)xp / XpNeed), Color.FromArgb(150, 226, 255), Color.FromArgb(60, 150, 255), false, 0f, 0f, true, false);
 		g.Restore(hs); hs = HudS(g, 1);
-		Txt(g, "Lv." + lvl + " · 처치 " + kills + " · 무기 " + WSlots() + "/6 능력 " + PSlots() + "/5", 10f, 2, Color.White, 212, 40, 190, 22, StringAlignment.Near);
+		Txt(g, "Lv." + lvl + " · 처치 " + kills + " · 무기 " + WSlots() + "/6 능력 " + PSlots() + "/5", 9.5f, 2, Color.White, 196, 39, 191, 20, StringAlignment.Far);
 		g.Restore(hs); hs = HudS(g, -1);
 		// 능력 목록
 		int ix = 14; for (int i = 0; i < 10; i++) if (wl[i] > 0) { IconW(g, i, ix + 12, 88, 12f, wl[i]); ix += 27; }
@@ -1103,22 +1143,20 @@ internal sealed class SurvivalGame : MiniGame
 		// 스트레스 게이지
 		{
 			float sf = Math.Min(1f, stress / 100f); bool full = stress >= 100f;
-			Rr(g, Color.FromArgb(130, 10, 10, 20), 212, 60, 174, 10, 5);
-			if (sf > 0.01f) Rr(g, full ? Color.FromArgb(255, (int)(150 + 100 * Math.Sin(t * 12) * Math.Sin(t * 12)), 60) : Color.FromArgb(255, 170, 70), 212, 60, Math.Max(10f, 174f * sf), 10, 5);
+			bool blk = full && ((int)(t * 8) & 1) == 0; Art.Gauge(g, 214, 61, 170, 7, sf, blk ? Color.FromArgb(255, 246, 190) : Color.FromArgb(255, 214, 120), blk ? Color.FromArgb(255, 206, 90) : Color.FromArgb(250, 120, 50), false, 0f, 0f, true, false);
 			Txt(g, full ? "[스페이스/클릭] 퇴근 선언!" : "스트레스 " + (int)stress + "%", 8.5f, 2, Color.White, 212, 70, 174, 14, StringAlignment.Near);
 		}
 		g.Restore(hs); hs = HudS(g, -1);
 		Txt(g, StName[stage], 9f, 1, Color.FromArgb(200, 255, 255, 255), 14, 576, 120, 18, StringAlignment.Near);
 		g.Restore(hs);
-		if (msgT > 0) Txt(g, msg, 13f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 140), 0, 400, W, 26, StringAlignment.Center);
+		if (msgT > 0) TxtP(g, msg, 13f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT)), 255, 236, 140), W / 2f, 413f, 165);
 		if (hurtT > 0.3f) using (SolidBrush b = new SolidBrush(Color.FromArgb(40, 255, 0, 0))) g.FillRectangle(b, -curOX, 0, curLW, H);
 		if (flashT > 0f) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(70 * Math.Min(1f, flashT)), 255, 30, 30))) g.FillRectangle(b, -curOX, 0, curLW, H);
 		foreach (En e in en) if (e.IsBoss)
 		{
 			float bf = Math.Max(0f, e.Hp / e.MaxHp);
 			Txt(g, BName[e.Bi] + (bf < 0.45f ? "  (분노!)" : ""), 11f, 2, Color.FromArgb(255, 226, 150), 0, 158, W, 20, StringAlignment.Center);
-			using (GraphicsPath gp = Gfx.Round(new RectangleF(50, 180, 300, 12), 6)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 10, 10, 20))) g.FillPath(b, gp);
-			if (bf > 0.01f) using (GraphicsPath gp = Gfx.Round(new RectangleF(50, 180, Math.Max(12f, 300f * bf), 12), 6)) using (SolidBrush b = new SolidBrush(bf < 0.45f ? Color.FromArgb(255, 70, 40) : BossCol[e.Bi])) g.FillPath(b, gp);
+			{ Color bc = bf < 0.45f ? Color.FromArgb(255, 70, 40) : BossCol[e.Bi]; Art.Gauge(g, 52, 181, 296, 10, bf, Art.Mix(bc, Color.White, 0.35f), bc, false, 0f, 0f, true, false); }
 			break;
 		}
 		if (el < 5f) Hint(g, "방향키 / WASD / 마우스 누르고 끌기로 이동", 450 + 11.0, 11f, false, 1f);
@@ -1128,8 +1166,8 @@ internal sealed class SurvivalGame : MiniGame
 		if (mode == 2)
 		{
 			g.FillRectangle(Br(Color.FromArgb(215, 8, 12, 30)), -curOX, 0, curLW, H);
-			Txt(g, "근무지를 골라요", 22f, 2, Color.FromArgb(255, 226, 120), 0, 62, W, 36, StringAlignment.Center);
-			Hint(g, "클릭하거나 1~6 키 · ← → 로 난이도 조절", 90 + 10.0, 10f, false, 1f);
+			Txt(g, "근무지를 골라요", 21f, 2, Color.FromArgb(255, 226, 120), 0, 42, W, 34, StringAlignment.Center);
+			Hint(g, "근무지는 클릭 · 숫자 키,  난이도는 ← → 키", 92, 10f, false, 1f);
 			for (int i = 0; i < 6; i++)
 			{
 				RectangleF dr = DfRect(i); bool on = i == diff, dh = dr.Contains(Hot.X, Hot.Y); Color dc = Theme.Mix(Color.FromArgb(120, 210, 150), Color.FromArgb(255, 90, 90), i / 5.0);
@@ -1144,7 +1182,7 @@ internal sealed class SurvivalGame : MiniGame
 				g.FillEllipse(Br(StCol[i]), r.X + 12, r.Y + 12, 34, 34); Txt(g, (i + 1).ToString(), 14f, 2, Color.White, r.X + 12, r.Y + 12, 34, 34, StringAlignment.Center);
 				if (op) Txt(g, StName[i], 14f, 2, Color.White, r.X + 54, r.Y + 14, r.Width - 60, 28, StringAlignment.Near);
 				if (op) Txt(g, StDesc[i], 9.5f, 0, Color.FromArgb(220, 255, 255, 255), r.X + 12, r.Y + 48, r.Width - 22, 30, StringAlignment.Near);
-				if (!op) { g.FillPath(Br(Color.FromArgb(170, 8, 10, 24)), Gfx.Round(r, 16)); Txt(g, "잠김", 15f, 2, Color.FromArgb(255, 220, 220, 235), r.X + 50, r.Y + 14, r.Width - 56, 28, StringAlignment.Near); Txt(g, StName[i - 1] + "을(를) 클리어하면 열려요", 9f, 1, Color.FromArgb(200, 255, 255, 255), r.X + 6, r.Y + 56, r.Width - 12, 36, StringAlignment.Center); continue; }
+				if (!op) { g.FillPath(Br(Color.FromArgb(170, 8, 10, 24)), Gfx.Round(r, 16)); Txt(g, "잠김", 15f, 2, Color.FromArgb(255, 220, 220, 235), r.X + 50, r.Y + 14, r.Width - 56, 28, StringAlignment.Near); Txt(g, Josa(StName[i - 1], "을", "를") + " 깨면 열려요", 9f, 1, Color.FromArgb(200, 255, 255, 255), r.X + 6, r.Y + 56, r.Width - 12, 36, StringAlignment.Center); continue; }
 				if (i < cleared) Txt(g, "클리어 ★", 9f, 2, Color.FromArgb(255, 255, 214, 90), r.X + 6, r.Y + 78, r.Width - 12, 18, StringAlignment.Far);
 				Txt(g, "근무지 " + new string((char)0x2605, Math.Min(5, 1 + i)), 9f, 1, Color.FromArgb(255, 226, 150), r.X + 12, r.Y + 78, r.Width - 22, 18, StringAlignment.Near);
 			}
@@ -1245,6 +1283,7 @@ internal sealed class SurvivalGame : MiniGame
 		MkAttr(new float[][] { new float[] { 1.0f, 0, 0, 0, 0 }, new float[] { 0, 0.6f, 0, 0, 0 }, new float[] { 0, 0, 1.2f, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 0.03f, 0, 0.05f, 0, 1 } }),
 		MkAttr(new float[][] { new float[] { 1.25f, 0, 0, 0, 0 }, new float[] { 0, 0.85f, 0, 0, 0 }, new float[] { 0, 0, 0.4f, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 0.05f, 0.02f, 0, 0, 1 } }) };
 	private static void Rr(Graphics g, Color c, float x, float y, float w, float h, float rad) { using (GraphicsPath gp = Gfx.Round(new RectangleF(x, y, w, h), rad)) g.FillPath(Br(c), gp); }
+	public static void ClearCache() { foreach (Bitmap b in mobCache.Values) if (b != null) b.Dispose(); mobCache.Clear(); foreach (System.Drawing.Image b in tintCache.Values) if (b != null) b.Dispose(); tintCache.Clear(); }
 	private static readonly Dictionary<long, Bitmap> mobCache = new Dictionary<long, Bitmap>();
 	private static readonly Dictionary<long, System.Drawing.Image> tintCache = new Dictionary<long, System.Drawing.Image>();
 	// 좀비 스프라이트 (니케 시트): 걷는 그림을 시간에 따라 바꿔 그리고, 플레이어가 있는 쪽을 바라보게 뒤집어요
@@ -1307,19 +1346,9 @@ internal sealed class SurvivalGame : MiniGame
 		int f = (int)((t * 9.0 + e.X * 0.05) % ZCnt[e.T]); if (f < 0) f = 0; Bitmap zb = Spr.Get("ms_" + ZPre[e.T] + (1 + f)); if (zb == null) return;
 		float h = e.R * (e.T == 3 ? 3.5f : 3.0f), w = h * zb.Width / zb.Height, bob = (float)Math.Abs(Math.Sin(t * 7 + e.X * 0.05f)) * 2f;
 		float top = sy + e.R * 0.62f - h - bob, x0 = sx - w / 2f; bool flip = px < e.X; float k = ImgCache.Scale(g);
-		System.Drawing.Image im = ImgCache.Get(zb, w * k, h * k); InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;
-		PointF[] dst = flip ? new[] { new PointF(x0 + w, top), new PointF(x0, top), new PointF(x0 + w, top + h) } : new[] { new PointF(x0, top), new PointF(x0 + w, top), new PointF(x0, top + h) };
-		if (e.Hit > 0 || freezeT > 0)
-		{
-			using (System.Drawing.Imaging.ImageAttributes ia = new System.Drawing.Imaging.ImageAttributes())
-			{
-				float[][] m = e.Hit > 0 ? new float[][] { new float[] { 1, 0, 0, 0, 0 }, new float[] { 0, 1, 0, 0, 0 }, new float[] { 0, 0, 1, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 0.55f, 0.55f, 0.55f, 0, 1 } }
-					: new float[][] { new float[] { 0.6f, 0, 0, 0, 0 }, new float[] { 0, 0.8f, 0, 0, 0 }, new float[] { 0, 0, 1, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 0.05f, 0.12f, 0.3f, 0, 1 } };
-				ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(m)); g.DrawImage(im, dst, new RectangleF(0, 0, im.Width, im.Height), GraphicsUnit.Pixel, ia);
-			}
-		}
-		else g.DrawImage(im, dst, new RectangleF(0, 0, im.Width, im.Height), GraphicsUnit.Pixel);
-		g.InterpolationMode = im0;
+		System.Drawing.Image im = ImgCache.Get(zb, w * k, h * k);
+		if (e.Hit > 0 || freezeT > 0) im = Vfx.Tint(im as Bitmap, e.Hit > 0 ? "white" : "ice");   // 맞은 순간·얼었을 때 색은 한 번만 구워 두고 재사용해요
+		Px.Spin(g, im, x0 + w / 2f, top + h / 2f, w, h, 0f, flip, 1f);
 	}
 	private Bitmap MobBmp(En e, float k)
 	{
@@ -1400,7 +1429,7 @@ internal sealed class SurvivalGame : MiniGame
 	private static void DrawChest(Graphics g, float x, float y, float s, float open, double t, bool world)
 	{
 		if (world) { float pul = 1f + 0.1f * (float)Math.Sin(t * 5); g.FillEllipse(Br(Color.FromArgb(60, 255, 214, 90)), x - 30 * pul, y - 30 * pul, 60 * pul, 60 * pul); for (int i = 0; i < 4; i++) { double a = t * 1.5 + i * Math.PI / 2; g.FillEllipse(Br(Color.FromArgb(220, 255, 246, 190)), x + (float)Math.Cos(a) * 24f - 2f, y + (float)Math.Sin(a) * 24f - 2f, 4, 4); } }
-		g.FillEllipse(Br(Color.FromArgb(70, 0, 0, 0)), x - 15 * s, y + 10 * s, 30 * s, 6 * s);
+		Art.Shade(g, 80, x - 15 * s, y + 10 * s, 30 * s, 6 * s);
 		if (Spr.Get("ms_svc0") != null) { Sv(g, "ms_svc" + (open < 0.12f ? 0 : (open < 0.75f ? 1 : 2)), x, y - 2f * s, 46f * s); return; }
 		if (open > 0f) g.FillEllipse(Br(Color.FromArgb((int)(220 * open), 255, 240, 170)), x - 12 * s, y - 8 * s, 24 * s, 9 * s);
 		Color wood = Color.FromArgb(142, 88, 50), dark = Color.FromArgb(98, 58, 32), gold = Color.FromArgb(246, 200, 70);
@@ -1655,15 +1684,13 @@ internal sealed class OfficeGame : MiniGame
 		BgImg(g, "bg_desk", Color.FromArgb(70, 84, 112), Color.FromArgb(40, 48, 74));
 		// 오늘의 결재 규칙 배너
 		float pulse = ruleT > 0 ? 1f + 0.04f * (float)Math.Sin(t * 30) : 1f;
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(20, 74, 360, 40), 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(ruleT > 0 ? 210 : 140, ComplaintGame.DCol[rule]))) g.FillPath(b, gp);
+		{ Color rc = Color.FromArgb(ruleT > 0 ? 255 : 226, ComplaintGame.DCol[rule]); Art.Put(g, "rule" + rc.ToArgb(), 20, 73, 360, 43, (q, w, h) => Art.Gel(q, w, h, 14f, rc)); }
 		if (Spr.Get("ms_of_clip") != null) Spr.Draw(g, "ms_of_clip", 44f, 94f, 30f * 68f / 90f * 1.0f + 6f, 36f, -8f + (ruleT > 0 ? (float)Math.Sin(t * 20) * 8f : 0f));
 		Txt(g, "오늘의 결재 : " + ComplaintGame.Dept[rule] + " 서류만 결재!", 13f * pulse, 2, Color.FromArgb(40, 36, 50), 20, 74, 360, 40, StringAlignment.Center);
-		Txt(g, classify ? "[분류]  알맞은 부서는?" : "[결재]  규칙에 맞으면 결재 →", 12f, 2, Color.FromArgb(255, 236, 150), 0, 122, W, 22, StringAlignment.Center);
+		TxtP(g, classify ? "[분류]  알맞은 부서는?" : "[결재]  규칙에 맞으면 결재 →", 11.5f, 2, Color.FromArgb(255, 236, 150), W / 2f, 129f, 165);
 		float ox = outT > 0f ? outDir * (1f - outT / 0.18f) * 260f : (1f - slideT) * -120f; float al = outT > 0f ? outT / 0.18f : slideT;
 		RectangleF dr = new RectangleF(50 + ox, 150, 300, 200);
-		using (GraphicsPath gp = Gfx.Round(new RectangleF(dr.X + 3, dr.Y + 5, dr.Width, dr.Height), 18)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(70 * al), 0, 0, 0))) g.FillPath(b, gp);
-		using (GraphicsPath gp = Gfx.Round(dr, 18)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * al), 252, 250, 244))) g.FillPath(b, gp);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * al), 230, 90, 80))) g.FillRectangle(b, dr.X + 22, dr.Y + 18, 60, 6);
+		Art.Put(g, "paper", dr.X - 4f, dr.Y - 9f, dr.Width + 14f, dr.Height + 21f, Art.Paper, outT > 0f ? outDir * 7f * (1f - outT / 0.18f) : 0f, al);
 		string[] ln = ComplaintGame.Txts[cur].Split('\n');
 		for (int i = 0; i < ln.Length; i++) Txt(g, ln[i], 20f, 2, Color.FromArgb((int)(255 * al), 40, 48, 70), dr.X, dr.Y + 54 + i * 38 - (ln.Length - 1) * 8, dr.Width, 36, StringAlignment.Center);
 		if (flashT > 0f) { float pp = Math.Min(1f, 1f - flashT / (flashOk ? 0.25f : 0.3f)), pop = pp < 0.35f ? 1.9f - 0.9f * (pp / 0.35f) : 1f; float aa = Math.Min(1f, flashT * 6f);   // 결재 도장 / 반려 도장이 쾅 찍혀요
@@ -1673,7 +1700,7 @@ internal sealed class OfficeGame : MiniGame
 			for (int i = 0; i < 4; i++)
 			{
 				RectangleF r = DBtn(i); bool hot = r.Contains(hotP.X, hotP.Y);
-				using (GraphicsPath gp = Gfx.Round(r, 18)) { using (SolidBrush b = new SolidBrush(Color.FromArgb(hot ? 255 : 235, ComplaintGame.DCol[i]))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb(120, 255, 255, 255), 2f)) g.DrawPath(p, gp); }
+				Art.Button(g, r, 18f, ComplaintGame.DCol[i], hot);
 				bool dic2 = Spr.Get("ms_dp0") != null; if (dic2) { Bitmap db = Spr.Get("ms_dp" + i); float dh = 54f, dw = dh * db.Width / db.Height; if (dw > 60f) { dw = 60f; dh = dw * db.Height / db.Width; } Spr.Draw(g, "ms_dp" + i, r.X + 38f, r.Y + r.Height / 2f, dw, dh, 0f); }
 				Txt(g, (i + 1) + "  " + ComplaintGame.Dept[i], 15f, 2, Color.FromArgb(40, 36, 50), r.X + (dic2 ? 34f : 0f), r.Y + 16, r.Width - (dic2 ? 34f : 0f), 28, StringAlignment.Center);
 				Txt(g, ComplaintGame.DSub[i], 9.5f, 1, Color.FromArgb(120, 40, 36, 50), r.X + (dic2 ? 34f : 0f), r.Y + 46, r.Width - (dic2 ? 34f : 0f), 22, StringAlignment.Center);
@@ -1681,12 +1708,11 @@ internal sealed class OfficeGame : MiniGame
 		else
 		{
 			bool h1 = Rej.Contains(hotP.X, hotP.Y), h2 = App.Contains(hotP.X, hotP.Y);
-			using (GraphicsPath gp = Gfx.Round(Rej, 22)) using (SolidBrush b = new SolidBrush(Color.FromArgb(h1 ? 255 : 230, 220, 90, 90))) g.FillPath(b, gp);
-			using (GraphicsPath gp = Gfx.Round(App, 22)) using (SolidBrush b = new SolidBrush(Color.FromArgb(h2 ? 255 : 230, 90, 190, 120))) g.FillPath(b, gp);
+			Art.Button(g, Rej, 22f, Color.FromArgb(222, 84, 88), h1); Art.Button(g, App, 22f, Color.FromArgb(74, 184, 116), h2);
 			Txt(g, "← 반려", 20f, 2, Color.White, Rej.X, Rej.Y, Rej.Width, Rej.Height, StringAlignment.Center); Txt(g, "결재 →", 20f, 2, Color.White, App.X, App.Y, App.Width, App.Height, StringAlignment.Center);
 		}
-		if (combo >= 2) Txt(g, combo + "연속", 13f, 2, Color.FromArgb(255, 226, 120), 16, 44, 120, 24, StringAlignment.Near);
-		if (msgT > 0) Txt(g, msg, 14f, 2, flashOk ? Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2)), 255, 236, 130) : Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2)), 255, 130, 130), 0, 346, W, 26, StringAlignment.Center);
+		if (combo >= 2) TxtP(g, combo + "연속!", 12.5f, 2, Color.FromArgb(255, 226, 120), 46f, 56f, 150);
+		if (msgT > 0) { int ma = (int)(255 * Math.Min(1f, msgT * 2)); TxtP(g, msg, 13.5f, 2, flashOk ? Color.FromArgb(ma, 255, 236, 130) : Color.FromArgb(ma, 255, 160, 160), W / 2f, 361f, 170); }
 		if (flashT > 0) using (SolidBrush b = new SolidBrush(flashOk ? Color.FromArgb((int)(40 * flashT / 0.25f), 120, 255, 160) : Color.FromArgb((int)(60 * flashT / 0.3f), 255, 60, 60))) g.FillRectangle(b, 0, 0, W, H);
 	}
 }

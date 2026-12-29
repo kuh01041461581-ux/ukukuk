@@ -21,8 +21,9 @@ internal sealed class JumpRopeGame : MiniGame
 	public override string RightText { get { return jumps + "회"; } }
 	public override void Icon(Graphics g, float cx, float cy)
 	{
-		using (Pen p = new Pen(Color.FromArgb(230, 90, 90), 3f)) g.DrawArc(p, cx - 18, cy - 14, 36, 40, 200, 140);
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 90, 60))) { g.FillRectangle(b, cx - 20, cy + 6, 5, 12); g.FillRectangle(b, cx + 15, cy + 6, 5, 12); }
+		PointF a = new PointF(cx - 15f, cy + 3f), b = new PointF(cx - 24f, cy - 28f), c = new PointF(cx + 24f, cy - 28f), d = new PointF(cx + 15f, cy + 3f);
+		using (Pen p = new Pen(Color.FromArgb(150, 60, 10, 24), 6.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawBezier(p, a, b, c, d); using (Pen p = new Pen(Color.FromArgb(244, 92, 92), 4.4f)) g.DrawBezier(p, a, b, c, d); using (Pen p = new Pen(Color.FromArgb(235, 255, 244, 236), 3f) { DashPattern = new[] { 1.5f, 1.7f } }) g.DrawBezier(p, a, b, c, d);
+		foreach (float x in new[] { cx - 15f, cx + 15f }) { Art.Put(g, "icgrip", x - 4.5f, cy + 1f, 9f, 19f, (q, w, h) => { using (GraphicsPath gp = Gfx.Round(new RectangleF(0.6f, 0.6f, w - 1.2f, h - 1.2f), 3.6f)) { q.SetClip(gp); Art.Post(q, w, h, Color.FromArgb(188, 128, 78), true); q.ResetClip(); using (Pen p = new Pen(Color.FromArgb(200, 84, 48, 24), 1.1f)) q.DrawPath(p, gp); } }); }
 	}
 	public override void Reset() { phi = 0.6f; jt = 0f; jumping = false; queued = false; tripped = false; tripT = 0f; jumps = 0; combo = 0; perfects = 0; speedMul = 1f; mulTo = 1f; mulT = 4f; Score = 0; Over = false; msg = ""; msgT = 0f; passed = true; }
 	public override void Click(float x, float y) { Jump(); }
@@ -61,22 +62,20 @@ internal sealed class JumpRopeGame : MiniGame
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 216, 190, 140))) g.FillRectangle(b, 0, Floor + 6, LW, H - Floor);
 		using (Pen p = new Pen(Color.FromArgb(80, 120, 90, 50), 3f)) g.DrawLine(p, 0, Floor + 6, LW, Floor + 6);
 		float h = Height; float px = LW / 2f;
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 0, 0, 0))) g.FillEllipse(b, px - 26 + h * 0.15f, Floor + 2, 52 - h * 0.3f, 10);
+		Art.Shade(g, 70, px - 26 + h * 0.15f, Floor + 2, 52 - h * 0.3f, 10);
 		// 줄: 뒤쪽(올라가는 중)은 얇고 흐리게, 앞쪽(내려오는 중)은 굵고 진하게
 		float ph = phi % 6.2832f; bool front = ph > 3.1416f; float midY = HandY - Amp * (float)Math.Cos(ph) - (float)(Floor - HandY) * 0f;
 		bool tripDraw = tripped;
 		if (!front) DrawRope(g, midY, false, tripDraw);
 		// 핸들 잡은 두 친구(기둥)
-		foreach (float hx in new[] { LX, RX }) { using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 110, 80))) g.FillRectangle(b, hx - 4, HandY, 8, Floor - HandY + 8); using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 90, 90))) g.FillEllipse(b, hx - 8, HandY - 8, 16, 16); using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 255, 255, 255))) g.FillEllipse(b, hx - 3, HandY - 5, 6, 6); }
-		foreach (float hx in new[] { LX, RX }) { using (Pen p = new Pen(Color.FromArgb(70, 70, 40, 20), 1.5f)) for (int k = 0; k < 4; k++) g.DrawLine(p, hx - 4, HandY + 10 + k * 7, hx + 4, HandY + 12 + k * 7); using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 255, 255, 255))) g.FillEllipse(b, hx - 5, HandY - 6, 5, 5); }
+		foreach (float hx in new[] { LX, RX }) { Art.Shade(g, 80, hx - 20f, Floor + 1f, 40f, 12f); Art.Put(g, "rpost", hx - 6f, HandY, 12f, Floor - HandY + 8, (q, w, h2) => Art.Post(q, w, h2, Color.FromArgb(178, 122, 76), true)); Art.Put(g, "rknob", hx - 10f, HandY - 11f, 20f, 20f, (q, w, h2) => Art.Disc(q, w, h2, Color.FromArgb(230, 84, 84))); }
 		float sq = jumping ? 1f + 0.05f * (float)Math.Sin(jt / jdur * 3.14f) : (tripped ? 1f : 1f); float tilt = tripped ? Math.Min(80f, tripT * 160f) : 0f;
 		DrawMascot(g, px, Floor - h + (tripped ? 6f : 0f), 92f * sq, tilt);
 		if (front && !tripped) DrawRope(g, HandY - Amp * (float)Math.Cos(ph - 0.45f), true, false, 0.28f);
 		if (front) DrawRope(g, midY, true, tripDraw);
-		Txt(g, jumps.ToString(), 44f, 2, Color.White, 0, 80, LW, 70, StringAlignment.Center);
-		Txt(g, "점프", 11f, 2, Color.FromArgb(220, 255, 255, 255), 0, 150, LW, 20, StringAlignment.Center);
-		if (combo >= 2 && !tripped) Txt(g, combo + "연속", 12f, 2, Color.FromArgb(255, 236, 130), 0, 172, LW, 22, StringAlignment.Center);
-		if (msgT > 0f) Txt(g, msg, 18f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), 0, 250, LW, 30, StringAlignment.Center);
+		Txt(g, jumps.ToString(), 44f, 2, Color.FromArgb(120, 10, 20, 50), 2f, 73, LW, 70, StringAlignment.Center); Txt(g, jumps.ToString(), 44f, 2, Color.White, 0, 70, LW, 70, StringAlignment.Center);
+		bool cb = combo >= 2 && !tripped; TxtP(g, cb ? combo + "번 연속 점프!" : "점프", 12f, 2, cb ? Color.FromArgb(255, 236, 130) : Color.White, LW / 2f, 152f, 140);
+		if (msgT > 0f) TxtP(g, msg, 18f, 2, Color.FromArgb((int)(255 * Math.Min(1f, msgT * 2f)), 255, 236, 130), LW / 2f, 262f, 165);
 		if (jumps == 0 && !tripped) Hint(g, "클릭! 줄이 내려올 때 점프", 540 + 15.0, 13f, false, 1f);
 	}
 	private void DrawRope(Graphics g, float midY, bool front, bool trip, float ga = 1f)

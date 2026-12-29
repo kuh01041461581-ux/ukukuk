@@ -7,8 +7,10 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 
 // ── 재미로 보는 로또 추첨기 ─────────────────────────────────────────────────────────────
-// 유리 구체 안에서 1~45번 공이 3D로 섞이고, 한 개씩 위로 빨려 올라가 관을 타고 내려와 아래 트레이에 채워져요.
-// 통·관·유리 반사는 한 번만 그려 두고(레이어), 공만 매 프레임 움직여서 가볍게 돌아가요. (재미용)
+// 유리 구체 안에서 1~45번 공이 3D로 섞이고, 흡입구 가까이 온 공이 한 개씩 빨려 올라가 관을 타고 내려와 아래 트레이에 채워져요.
+// 공정함: 어떤 '공'이 뽑힐지는 물리 계산이 정하지만, 그 공에 붙는 '번호'는 매번 암호용 난수로 새로 섞어요(Fair).
+//         번호와 공의 움직임이 서로 무관하니, 물리 계산에 어떤 버릇이 있어도 모든 번호의 확률이 정확히 같아요.
+// 통·관·유리 반사는 한 번만 그려 두고(레이어), 공은 화면 메모리에 진짜 구면으로 직접 그려서(Px.Sphere) 가볍게 돌아가요. (재미용)
 internal sealed class LottoForm : Form
 {
 	private static LottoForm inst; private readonly float sc = FUi.Scale(420, 620);
@@ -45,19 +47,25 @@ internal sealed class LottoForm : Form
 
 	private const float MX = 180f, MY = 250f, MR = 118f, BR = 16f, TUBE = 38f, RAIL = 452f, SLOTY = 508f, PIPEX = 396f, TOPY = 76f;
 	private readonly List<Ball> pool = new List<Ball>(); private readonly List<PBall> pipe = new List<PBall>(); private readonly List<int> drawn = new List<int>();
-	private readonly Random rnd = new Random(); private readonly FrameTimer tm = new FrameTimer(); private readonly System.Diagnostics.Stopwatch clk = System.Diagnostics.Stopwatch.StartNew(); private double lastClk; private readonly Path[] slotPath = new Path[7]; private Path railPath;
+	private readonly Random rnd = new Random(Fair.Next(int.MaxValue)); private readonly FrameTimer tm = new FrameTimer(); private readonly System.Diagnostics.Stopwatch clk = System.Diagnostics.Stopwatch.StartNew(); private double lastClk; private readonly Path[] slotPath = new Path[7]; private Path railPath;
 	private Ball pull; private float pullT, pullCd; private bool running, finished; private float tAir;
-	private float resT = -1f; private bool resOpen; private float copiedT;   // 당첨 번호 큰 화면: 추첨이 끝나면 번호만 크게 보여줘요
-	private static readonly RectangleF ResCard = new RectangleF(24, 120, 372, 372), ResCopy = new RectangleF(48, 436, 148, 38), ResAgain = new RectangleF(224, 436, 148, 38), ResX = new RectangleF(362, 128, 26, 26);
+	private float resT = -1f; private bool resOpen; private float copiedT, wait;   // 당첨 번호 큰 화면: 추첨이 끝나면 번호만 크게 보여줘요
+	private GdiBuf dib; private MemBuf mem; private bool noDib;
+	private readonly HashSet<int> keep = new HashSet<int>(), ban = new HashSet<int>(); private bool five; private readonly List<int[]> extra = new List<int[]>(); private int panel; private float panelT;   // 꼭 넣을 번호 · 뺄 번호 · 5게임(B~E) · 열린 창(1 번호 고르기 2 지난 번호)
+	private static string OptPath { get { return System.IO.Path.Combine(Program.DataDir, "lotto_opt.txt"); } } private static string HistPath { get { return System.IO.Path.Combine(Program.DataDir, "lotto_hist.txt"); } }
+	private RectangleF ResCard { get { return five ? new RectangleF(24, 62, 372, 498) : new RectangleF(24, 120, 372, 372); } }
+	private RectangleF ResCopy { get { return new RectangleF(48, ResCard.Bottom - 56, 148, 38); } } private RectangleF ResAgain { get { return new RectangleF(224, ResCard.Bottom - 56, 148, 38); } } private RectangleF ResX { get { return new RectangleF(362, ResCard.Y + 8, 26, 26); } }
 	private bool ResVisible { get { return finished && resOpen && resT > 0.8f; } }
-	private RectangleF btn = new RectangleF(120, 568, 180, 38);
+	private readonly RectangleF btn = new RectangleF(120, 568, 180, 38), chPick = new RectangleF(16, 573, 94, 28), chFive = new RectangleF(310, 573, 94, 28), chHist = new RectangleF(320, 12, 84, 26), PanC = new RectangleF(20, 84, 380, 470);
+	private RectangleF PanX { get { return new RectangleF(PanC.Right - 36, PanC.Y + 10, 26, 26); } } private RectangleF PanClear { get { return new RectangleF(PanC.X + 24, PanC.Bottom - 54, 150, 36); } } private RectangleF PanOk { get { return new RectangleF(PanC.Right - 174, PanC.Bottom - 54, 150, 36); } }
+	private static PointF PadAt(int n) { return new PointF(20 + 40 + (n - 1) % 8 * 43f, 84 + 104 + (n - 1) / 8 * 50f); }
 	private Bitmap layBack, layGlass, layPipe; private bool layDark; private readonly Bitmap[] spr = new Bitmap[46];
 	private readonly float[][] jets = new float[16][];
 
 	public LottoForm()
 	{
 		Text = "로또 추첨기 (재미용)"; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size((int)(420 * sc), (int)(620 * sc)); DoubleBuffered = true; BackColor = Theme.Bg;
-		BuildPaths(); Reset(); tm.Tick += delegate
+		BuildPaths(); LoadOpt(); Reset(); tm.Tick += delegate
 		{
 			try
 			{
@@ -69,20 +77,47 @@ internal sealed class LottoForm : Form
 			catch (Exception ex) { Program.LogErr(ex); tm.Stop(); }
 		};
 		lastClk = clk.Elapsed.TotalSeconds; tm.Start();
-		FormClosed += delegate { tm.Stop(); if (layBack != null) layBack.Dispose(); if (layGlass != null) layGlass.Dispose(); if (layPipe != null) layPipe.Dispose(); for (int i = 0; i < spr.Length; i++) if (spr[i] != null) spr[i].Dispose(); for (int i = 0; i < baseSpr.Length; i++) if (baseSpr[i] != null) baseSpr[i].Dispose(); if (shadeSpr != null) shadeSpr.Dispose(); };
-		MouseDown += delegate(object s, MouseEventArgs e)
+		FormClosed += delegate { tm.Stop(); if (layBack != null) layBack.Dispose(); if (layGlass != null) layGlass.Dispose(); if (layPipe != null) layPipe.Dispose(); for (int i = 0; i < spr.Length; i++) if (spr[i] != null) spr[i].Dispose(); for (int i = 0; i < baseSpr.Length; i++) if (baseSpr[i] != null) baseSpr[i].Dispose(); if (shadeSpr != null) shadeSpr.Dispose(); if (dib != null) dib.Dispose(); if (mem != null) mem.Dispose(); };
+		MouseDown += delegate(object s, MouseEventArgs e) { try { Tap(e.X / sc, e.Y / sc); } catch (Exception ex) { Program.LogErr(ex); } };
+		KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) { if (panel != 0) ClosePanel(); else resOpen = false; } else if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { if (panel == 0 && !running) Begin(); } }; KeyPreview = true;
+	}
+	private void Begin() { if (finished) Reset(); running = true; pullCd = 1.0f; wait = 0f; try { Sfx.Play("whoosh"); } catch { } }
+	private void ClosePanel() { if (panel == 1) { SaveOpt(); Reset(); } panel = 0; try { Sfx.Play("tick"); } catch { } }
+	private void Tap(float mx, float my)
+	{
+		if (panel != 0)
 		{
-			float mx = e.X / sc, my = e.Y / sc;
-			if (ResVisible)
-			{
-				if (ResAgain.Contains(mx, my)) { Reset(); running = true; pullCd = 1.0f; try { Sfx.Play("whoosh"); } catch { } }
-				else if (ResCopy.Contains(mx, my)) { try { Clipboard.SetText(ResultText()); copiedT = 1.8f; Sfx.Play("ok"); } catch { } }
-				else if (ResX.Contains(mx, my) || !ResCard.Contains(mx, my)) { resOpen = false; try { Sfx.Play("tick"); } catch { } }
-				return;
-			}
-			if (finished && !resOpen && new RectangleF(16, 408, 388, 150).Contains(mx, my)) { resOpen = true; resT = 0.8f; return; }
-			if (btn.Contains(mx, my)) { if (finished || (!running && drawn.Count == 0)) { if (finished) Reset(); running = true; pullCd = 1.0f; try { Sfx.Play("whoosh"); } catch { } } }
-		};
+			if (PanX.Contains(mx, my) || !PanC.Contains(mx, my) || PanOk.Contains(mx, my)) { ClosePanel(); return; }
+			if (PanClear.Contains(mx, my)) { if (panel == 1) { keep.Clear(); ban.Clear(); } else { try { if (System.IO.File.Exists(HistPath)) System.IO.File.Delete(HistPath); hist = null; } catch { } } Sfx.Play("tick"); return; }
+			if (panel == 1) for (int n = 1; n <= 45; n++) { PointF p = PadAt(n); if ((p.X - mx) * (p.X - mx) + (p.Y - my) * (p.Y - my) < 20 * 20) { if (keep.Contains(n)) { keep.Remove(n); if (ban.Count < 32) ban.Add(n); } else if (ban.Contains(n)) ban.Remove(n); else if (keep.Count < 5) keep.Add(n); else if (ban.Count < 32) ban.Add(n); Sfx.Play("tick"); return; } }
+			return;
+		}
+		if (ResVisible)
+		{
+			if (ResAgain.Contains(mx, my)) Begin(); else if (ResCopy.Contains(mx, my)) { try { Clipboard.SetText(ResultText()); copiedT = 1.8f; Sfx.Play("ok"); } catch { } }
+			else if (ResX.Contains(mx, my) || !ResCard.Contains(mx, my)) { resOpen = false; try { Sfx.Play("tick"); } catch { } } return;
+		}
+		if (!running && chHist.Contains(mx, my)) { panel = 2; panelT = 0f; hist = null; Sfx.Play("tick"); return; }
+		if (!running && chPick.Contains(mx, my)) { panel = 1; panelT = 0f; Sfx.Play("tick"); return; }
+		if (!running && chFive.Contains(mx, my)) { five = !five; SaveOpt(); if (finished) Reset(); Sfx.Play("tick"); return; }
+		if (finished && !resOpen && new RectangleF(16, 408, 388, 150).Contains(mx, my)) { resOpen = true; resT = 0.8f; return; }
+		if (btn.Contains(mx, my) && !running) Begin();
+	}
+	private void LoadOpt() { try { if (!System.IO.File.Exists(OptPath)) return; string[] p = System.IO.File.ReadAllText(OptPath).Trim().Split('|'); five = p[0] == "5"; for (int k = 0; k < 2 && k + 1 < p.Length; k++) foreach (string s in p[k + 1].Split(',')) { int n; if (int.TryParse(s, out n) && n >= 1 && n <= 45 && !keep.Contains(n)) { if (k == 0) { if (keep.Count < 5) keep.Add(n); } else if (ban.Count < 32) ban.Add(n); } } } catch { } }
+	private void SaveOpt() { try { System.IO.Directory.CreateDirectory(Program.DataDir); System.IO.File.WriteAllText(OptPath, (five ? "5" : "1") + "|" + string.Join(",", new List<int>(keep).ConvertAll(x => x.ToString()).ToArray()) + "|" + string.Join(",", new List<int>(ban).ConvertAll(x => x.ToString()).ToArray())); } catch { } }
+	// 지난 추첨 기록 (최근 40번)
+	private List<string[]> hist;
+	private List<string[]> Hist() { if (hist != null) return hist; hist = new List<string[]>(); try { if (System.IO.File.Exists(HistPath)) foreach (string l in System.IO.File.ReadAllLines(HistPath)) { string[] p = l.Split('|'); if (p.Length >= 3) hist.Insert(0, p); } } catch { } return hist; }
+	private void Record()
+	{
+		try { System.IO.Directory.CreateDirectory(Program.DataDir); List<string> L = System.IO.File.Exists(HistPath) ? new List<string>(System.IO.File.ReadAllLines(HistPath)) : new List<string>(); string t = DateTime.Now.ToString("MM.dd HH:mm"); L.Add(t + "|" + string.Join(",", Main().ConvertAll(x => x.ToString()).ToArray()) + "|" + drawn[6]); foreach (int[] q in extra) L.Add(t + "|" + string.Join(",", Array.ConvertAll(q, x => x.ToString())) + "|"); if (L.Count > 40) L.RemoveRange(0, L.Count - 40); System.IO.File.WriteAllLines(HistPath, L.ToArray()); hist = null; } catch { }
+	}
+	private List<int> Main() { List<int> m = new List<int>(); for (int i = 0; i < Math.Min(6, drawn.Count); i++) m.Add(drawn[i]); m.Sort(); return m; }
+	// 나머지 네 게임: 같은 공정한 난수로 번호를 섞어 앞에서부터 골라요 (이미 나온 조합과 겹치지 않게)
+	private void MakeExtra()
+	{
+		extra.Clear(); if (!five) return; List<string> seen = new List<string> { string.Join(",", Main().ConvertAll(x => x.ToString()).ToArray()) };
+		for (int guard = 0; extra.Count < 4 && guard < 200; guard++) { List<int> a = new List<int>(); for (int n = 1; n <= 45; n++) if (!ban.Contains(n) && !keep.Contains(n)) a.Add(n); Fair.Shuffle(a); List<int> q = new List<int>(keep); for (int i = 0; q.Count < 6; i++) q.Add(a[i]); q.Sort(); string k = string.Join(",", q.ConvertAll(x => x.ToString()).ToArray()); if (seen.Contains(k)) continue; seen.Add(k); extra.Add(q.ToArray()); }
 	}
 
 	// 둥근 모서리 꺾은선 (관 중심선)
@@ -108,11 +143,12 @@ internal sealed class LottoForm : Form
 	}
 	private void Reset()
 	{
-		pool.Clear(); pipe.Clear(); drawn.Clear(); pull = null; running = false; finished = false; resT = -1f; resOpen = false;
-		for (int i = 1; i <= 45; i++)
+		pool.Clear(); pipe.Clear(); drawn.Clear(); extra.Clear(); pull = null; running = false; finished = false; resT = -1f; resOpen = false; wait = 0f; drawn.AddRange(keep); drawn.Sort();
+		List<int> num = new List<int>(); for (int n = 1; n <= 45; n++) if (!ban.Contains(n) && !keep.Contains(n)) num.Add(n); Fair.Shuffle(num);   // 공에 붙일 번호를 매번 새로 섞어요
+		for (int i = 1; i <= num.Count; i++)
 		{
 			double a = rnd.NextDouble() * 6.283, u = rnd.NextDouble() * 2 - 1; float rr = (float)Math.Pow(rnd.NextDouble(), 0.33) * (MR - BR - 4f), s = (float)Math.Sqrt(1 - u * u);
-			Ball nb = new Ball { N = i, X = (float)(Math.Cos(a) * s) * rr, Y = (float)u * rr * 0.6f + 40f, Z = (float)(Math.Sin(a) * s) * rr, Vx = (float)(rnd.NextDouble() - 0.5) * 200f, Vy = (float)(rnd.NextDouble() - 0.5) * 200f, Vz = (float)(rnd.NextDouble() - 0.5) * 200f };
+			Ball nb = new Ball { N = num[i - 1], X = (float)(Math.Cos(a) * s) * rr, Y = (float)u * rr * 0.6f + 40f, Z = (float)(Math.Sin(a) * s) * rr, Vx = (float)(rnd.NextDouble() - 0.5) * 200f, Vy = (float)(rnd.NextDouble() - 0.5) * 200f, Vz = (float)(rnd.NextDouble() - 0.5) * 200f };
 			nb.Kx = (float)(rnd.NextDouble() - 0.5); nb.Ky = (float)(rnd.NextDouble() - 0.5); nb.Kz = (float)(rnd.NextDouble() - 0.5); Spin(nb.R, (float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f, 9f); pool.Add(nb);
 		}
 		for (int i = 0; i < jets.Length; i++) jets[i] = new float[] { (float)(rnd.NextDouble() - 0.5) * 120f, (float)rnd.NextDouble(), 0.6f + (float)rnd.NextDouble() * 0.8f, (float)(rnd.NextDouble() - 0.5) * 80f };
@@ -120,7 +156,7 @@ internal sealed class LottoForm : Form
 
 	private void Step(float dt)
 	{
-		if (resT >= 0f) resT += dt; if (copiedT > 0f) copiedT -= dt; tAir += dt; float lim = MR - BR - 1f; float nfac = (float)Math.Sqrt(0.016f / Math.Max(0.002f, dt)); float stir = running ? 1f : 0.32f;
+		if (resT >= 0f) resT += dt; if (copiedT > 0f) copiedT -= dt; tAir += dt; if (panel != 0) panelT += dt; float lim = MR - BR - 1f; bool room = pipe.Count == 0 || pipe[pipe.Count - 1].S > 150f, suck = running && pull == null && pullCd <= 0f && room && drawn.Count + pipe.Count < 7; float reach = suck ? 46f + wait * 190f : 0f; float nfac = (float)Math.Sqrt(0.016f / Math.Max(0.002f, dt)); float stir = running ? 1f : 0.32f;
 		for (int i = 0; i < pool.Count; i++)
 		{
 			Ball b = pool[i]; if (b == pull) continue;
@@ -128,6 +164,7 @@ internal sealed class LottoForm : Form
 			float fy = (b.Y + lim * 0.1f) / (lim * 1.1f); if (fy < 0) fy = 0; if (fy > 1) fy = 1;   // 아래쪽일수록 바람이 세요
 			b.Vy -= (900f + (float)rnd.NextDouble() * 1300f) * dt * stir * fy;
 			b.Vx += ((float)(rnd.NextDouble() - 0.5) * 900f * nfac - b.Z * 5f * stir) * dt * stir; b.Vz += ((float)(rnd.NextDouble() - 0.5) * 900f * nfac + b.X * 5f * stir) * dt * stir;
+			if (suck) { float qx = -b.X, qy = -lim - b.Y, qz = -b.Z, ql = (float)Math.Sqrt(qx * qx + qy * qy + qz * qz), qa = Math.Max(0f, 1f - ql / (90f + reach)) * 4200f * dt / Math.Max(1f, ql); b.Vx += qx * qa; b.Vy += qy * qa; b.Vz += qz * qa; }   // 흡입구가 가까운 공을 끌어당겨요
 			float sp = (float)Math.Sqrt(b.Vx * b.Vx + b.Vy * b.Vy + b.Vz * b.Vz), mx = running ? 520f : 250f; if (sp > mx) { float k = mx / sp; b.Vx *= k; b.Vy *= k; b.Vz *= k; }
 			b.X += b.Vx * dt; b.Y += b.Vy * dt; b.Z += b.Vz * dt;
 			{ float wx = (b.Vy * b.Kz - b.Vz * b.Ky) * 0.012f, wy = (b.Vz * b.Kx - b.Vx * b.Kz) * 0.012f, wz = (b.Vx * b.Ky - b.Vy * b.Kx) * 0.012f; Spin(b.R, wx, wy, wz, dt); if (++b.Cnt % 40 == 0) Ortho(b.R); }
@@ -137,11 +174,12 @@ internal sealed class LottoForm : Form
 		float r2 = BR * 2f;
 		for (int i = 0; i < pool.Count; i++)
 		{
-			Ball a = pool[i]; if (a == pull) continue;
+			Ball a = pool[i];
 			for (int j = i + 1; j < pool.Count; j++)
 			{
-				Ball c = pool[j]; if (c == pull) continue; float dx = c.X - a.X; if (dx > r2 || dx < -r2) continue; float dy = c.Y - a.Y; if (dy > r2 || dy < -r2) continue; float dz = c.Z - a.Z; if (dz > r2 || dz < -r2) continue;
+				Ball c = pool[j]; float dx = c.X - a.X; if (dx > r2 || dx < -r2) continue; float dy = c.Y - a.Y; if (dy > r2 || dy < -r2) continue; float dz = c.Z - a.Z; if (dz > r2 || dz < -r2) continue;
 				float d2 = dx * dx + dy * dy + dz * dz; if (d2 >= r2 * r2 || d2 < 0.0001f) continue; float d = (float)Math.Sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d, push = (r2 - d) * 0.5f;
+				if (a == pull || c == pull) { Ball o = a == pull ? c : a; float sg = a == pull ? 1f : -1f; o.X += nx * push * 2f * sg; o.Y += ny * push * 2f * sg; o.Z += nz * push * 2f * sg; o.Vx += nx * 60f * sg; o.Vy += ny * 60f * sg; o.Vz += nz * 60f * sg; continue; }   // 빨려 올라가는 공이 다른 공을 밀치고 지나가요
 				a.X -= nx * push; a.Y -= ny * push; a.Z -= nz * push; c.X += nx * push; c.Y += ny * push; c.Z += nz * push;
 				float rv = (c.Vx - a.Vx) * nx + (c.Vy - a.Vy) * ny + (c.Vz - a.Vz) * nz; if (rv < 0) { a.Vx += rv * nx; a.Vy += rv * ny; a.Vz += rv * nz; c.Vx -= rv * nx; c.Vy -= rv * ny; c.Vz -= rv * nz; }
 			}
@@ -156,13 +194,18 @@ internal sealed class LottoForm : Form
 			}
 			else if (drawn.Count + pipe.Count < 7)
 			{
-				pullCd -= dt; bool room = pipe.Count == 0 || pipe[pipe.Count - 1].S > 150f;
-				if (pullCd <= 0f && room && pool.Count > 0) { Ball best = null; foreach (Ball b in pool) if (best == null || b.Y < best.Y) best = b; pull = best; pullT = 0f; try { Sfx.Play("tick"); } catch { } }
+				pullCd -= dt;
+				if (suck && pool.Count > 0)
+				{
+					// 흡입구 둘레(reach) 안에 들어온 공 가운데 가장 가까운 공이 뽑혀요. 한참 안 오면 빨아들이는 범위가 넓어져요
+					wait += dt; Ball best = null; float bd = reach; foreach (Ball b in pool) { float d = (float)Math.Sqrt(b.X * b.X + (b.Y + lim) * (b.Y + lim) + b.Z * b.Z); if (d < bd) { bd = d; best = b; } }
+					if (best != null) { pull = best; pullT = 0f; wait = 0f; try { Sfx.Play("tick"); } catch { } }
+				}
 			}
 			for (int i = pipe.Count - 1; i >= 0; i--)
 			{
 				PBall pb = pipe[i]; Path pt = slotPath[pb.Slot]; pb.S += (pb.S < 60f ? 300f : 400f) * dt;
-				if (pb.S >= pt.Len) { drawn.Add(pb.N); pipe.RemoveAt(i); try { Sfx.Play(drawn.Count == 7 ? "fanfare" : "ok"); } catch { } if (drawn.Count >= 7) { running = false; finished = true; resT = 0f; resOpen = true; } }
+				if (pb.S >= pt.Len) { drawn.Add(pb.N); pipe.RemoveAt(i); try { Sfx.Play(drawn.Count == 7 ? "fanfare" : "ok"); } catch { } if (drawn.Count >= 7) { running = false; finished = true; resT = 0f; resOpen = true; MakeExtra(); Record(); } }
 			}
 		}
 		for (int i = 0; i < jets.Length; i++) { float[] j = jets[i]; j[1] -= dt * j[2] * (running ? 1.3f : 0.4f); if (j[1] < 0f) { j[1] = 1f; j[0] = (float)(rnd.NextDouble() - 0.5) * 120f; j[2] = 0.6f + (float)rnd.NextDouble() * 0.8f; j[3] = (float)(rnd.NextDouble() - 0.5) * 80f; } }
@@ -205,10 +248,9 @@ internal sealed class LottoForm : Form
 	}
 
 	// ───────── 정적 레이어 ─────────
-	private void BuildLayers()
+	private void BuildLayers(int W, int H)
 	{
 		layDark = Theme.Dark; if (layBack != null) layBack.Dispose(); if (layGlass != null) layGlass.Dispose(); if (layPipe != null) layPipe.Dispose();
-		int W = (int)(420 * sc), H = (int)(620 * sc);
 		layBack = new Bitmap(W, H, PixelFormat.Format32bppPArgb); layGlass = new Bitmap(W, H, PixelFormat.Format32bppPArgb); layPipe = new Bitmap(W, H, PixelFormat.Format32bppPArgb);
 		Color glassC = Color.FromArgb(120, 170, 225), tubeIn = Theme.Mix(Theme.Bg, glassC, Theme.Dark ? 0.22 : 0.2), tubeOut = Theme.Mix(Theme.Bg, Color.FromArgb(70, 110, 170), Theme.Dark ? 0.8 : 0.55);
 		using (Graphics g = Graphics.FromImage(layBack))
@@ -346,10 +388,18 @@ internal sealed class LottoForm : Form
 		shadeSpr = bm; return bm;
 	}
 	// R: 공의 방향. 번호 원판은 앞면·뒷면에 하나씩 있어서, 공이 돌아도 항상 어딘가엔 번호가 보여요
-	private void DrawBall3(Graphics g, float x, float y, float r, int n, float[] R, float shadow)
+	private const int GN = 64; private readonly byte[][] glyph = new byte[46][]; private static readonly Color FogC = Color.FromArgb(150, 190, 232);
+	private byte[] Glyph(int n)
+	{
+		if (glyph[n] != null) return glyph[n]; byte[] o = new byte[GN * GN];
+		using (Bitmap b = new Bitmap(GN, GN, PixelFormat.Format32bppArgb)) { using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.Black); g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAlias; using (Font f = new Font("Arial", n >= 10 ? 35f : 41f, FontStyle.Bold, GraphicsUnit.Pixel)) using (StringFormat sf = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) g.DrawString(n.ToString(), f, Brushes.White, new RectangleF(0, 2, GN, GN), sf); if (n == 6 || n == 9) using (Pen p = new Pen(Color.White, 4f)) g.DrawLine(p, GN / 2 - 11, GN - 9, GN / 2 + 11, GN - 9); } for (int y = 0; y < GN; y++) for (int x = 0; x < GN; x++) o[y * GN + x] = b.GetPixel(x, y).R; }
+		glyph[n] = o; return o;
+	}
+	private void DrawBall3(Graphics g, float x, float y, float r, int n, float[] R, float shadow, float fog = 0f, float al = 1f)
 	{
 		if (shadow > 0f) using (SolidBrush sh = new SolidBrush(Color.FromArgb((int)(shadow * 60), 0, 0, 0))) g.FillEllipse(sh, x - r + 1.5f, y - r + r * 0.18f + 2f, r * 2, r * 2);
-		InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;   // 공이 많아서 빠른 보간을 써요
+		if (Px.Sphere(g, x, y, r, BallColor(n), null, Glyph(n), GN, R, FogC, fog, al)) return;
+		InterpolationMode im0 = g.InterpolationMode; g.InterpolationMode = InterpolationMode.Bilinear;   // 직접 그릴 수 없는 곳에서는 예전 방식(그림 세 겹)으로 그려요
 		g.DrawImage(BaseSprite(n), new RectangleF(x - r - r * 0.04f, y - r - r * 0.04f, r * 2.08f, r * 2.08f));
 		for (int side = 0; side < 2; side++)
 		{
@@ -398,99 +448,113 @@ internal sealed class LottoForm : Form
 
 	private string ResultText()
 	{
-		List<int> m = new List<int>(); for (int i = 0; i < Math.Min(6, drawn.Count); i++) m.Add(drawn[i]); m.Sort();
-		return string.Join(", ", m.ConvertAll(x => x.ToString()).ToArray()) + (drawn.Count >= 7 ? " + 보너스 " + drawn[6] : "");
+		string a = string.Join(", ", Main().ConvertAll(x => x.ToString()).ToArray()); if (!five) return a + (drawn.Count >= 7 ? " + 보너스 " + drawn[6] : "");
+		a = "A  " + a; for (int k = 0; k < extra.Count; k++) a += "\r\n" + (char)('B' + k) + "  " + string.Join(", ", Array.ConvertAll(extra[k], x => x.ToString())); return a;
 	}
+	// 번호가 굴러 들어오며 정면을 보게: u 0→1
+	private static float[] Facing(float u) { float[] R = Ident(); Px.Turn(R, 0.35f, 1f, 0f, (1f - Math.Max(0f, Math.Min(1f, u))) * -3.6f); float[] o = (float[])Front.Clone(); float[] q = new float[9]; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) q[i * 3 + j] = R[i * 3] * o[j] + R[i * 3 + 1] * o[3 + j] + R[i * 3 + 2] * o[6 + j]; return q; }
+	private void Card(Graphics g, RectangleF card, float fade) { using (GraphicsPath gp = Gfx.Round(card, 22)) { using (SolidBrush sh = new SolidBrush(Color.FromArgb((int)(fade * 70), 0, 0, 0))) { GraphicsState s = g.Save(); g.TranslateTransform(0, 8); g.FillPath(sh, gp); g.Restore(s); } using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(fade * 255), Theme.Page))) g.FillPath(b, gp); using (Pen p = new Pen(Color.FromArgb((int)(fade * 255), Theme.Accent), 2.5f)) g.DrawPath(p, gp); } }
+	private void Btn(Graphics g, RectangleF r, string s, bool main, float pt) { using (GraphicsPath gp = Gfx.Round(r, r.Height / 2f)) { using (SolidBrush b = new SolidBrush(main ? Theme.Accent : Theme.Bg)) g.FillPath(b, gp); if (!main) using (Pen p = new Pen(Theme.Accent, 1.4f)) g.DrawPath(p, gp); } FUi.Text(g, s, FUi.F(pt, 1), main ? Color.White : Theme.Accent, r, StringAlignment.Center, StringAlignment.Center, false); }
+	private void Glow(Graphics g, float x, float y, float R, Color c, float a) { using (GraphicsPath gl = new GraphicsPath()) { gl.AddEllipse(x - R, y - R, R * 2, R * 2); using (PathGradientBrush pb = new PathGradientBrush(gl)) { pb.CenterColor = Color.FromArgb((int)a, c); pb.SurroundColors = new[] { Color.FromArgb(0, c) }; g.FillPath(pb, gl); } } }
 	private static float Pop(float u) { if (u <= 0f) return 0f; if (u >= 1f) return 1f; float c1 = 1.9f, c3 = c1 + 1f, v = u - 1f; return 1f + c3 * v * v * v + c1 * v * v; }   // 튀어 오르듯 커지는 효과
 	private void DrawResult(Graphics g)
 	{
-		float t = resT - 0.8f; float fade = Math.Min(1f, t / 0.25f);
+		float t = resT - 0.8f; float fade = Math.Min(1f, t / 0.25f); RectangleF rc = ResCard;
 		using (SolidBrush dim = new SolidBrush(Color.FromArgb((int)(fade * (Theme.Dark ? 200 : 170)), 12, 14, 28))) g.FillRectangle(dim, 0, 0, 420, 620);
-		float cy = ResCard.Y + (1f - Pop(Math.Min(1f, t / 0.4f))) * 30f;
-		RectangleF card = new RectangleF(ResCard.X, cy, ResCard.Width, ResCard.Height);
-		using (GraphicsPath gp = Gfx.Round(card, 22))
+		float cy = rc.Y + (1f - Pop(Math.Min(1f, t / 0.4f))) * 30f, oy = cy - rc.Y; RectangleF card = new RectangleF(rc.X, cy, rc.Width, rc.Height); Card(g, card, fade); if (fade < 1f) return;
+		FUi.Text(g, five ? "★ 다섯 게임 번호 ★" : "★ 당첨 번호 ★", FUi.F(five ? 19f : 22f, 1), Theme.Ink, new RectangleF(card.X, card.Y + (five ? 14 : 18), card.Width, 40), StringAlignment.Center, StringAlignment.Center, false);
+		FUi.Text(g, five ? "A는 추첨기에서 나온 번호, B~E는 같은 난수로 섞은 번호" : "이번 추첨 결과 (재미용)", FUi.F(9f, 0), Theme.Muted, new RectangleF(card.X + 10, card.Y + (five ? 50 : 56), card.Width - 20, 20), StringAlignment.Center, StringAlignment.Center, false);
+		using (Pen p = new Pen(Color.FromArgb(120, Theme.Line), 1f)) g.DrawLine(p, card.X + 30, card.Y + (five ? 78 : 86), card.Right - 30, card.Y + (five ? 78 : 86));
+		List<int> main = Main();
+		if (five)
 		{
-			using (SolidBrush sh = new SolidBrush(Color.FromArgb((int)(fade * 70), 0, 0, 0))) { GraphicsState s = g.Save(); g.TranslateTransform(0, 8); g.FillPath(sh, gp); g.Restore(s); }
-			using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(fade * 255), Theme.Page))) g.FillPath(b, gp);
-			using (Pen p = new Pen(Color.FromArgb((int)(fade * 255), Theme.Accent), 2.5f)) g.DrawPath(p, gp);
-		}
-		if (fade < 1f) return;
-		float oy = cy - ResCard.Y;
-		FUi.Text(g, "🎉 당첨 번호", FUi.F(22f, 1), Theme.Ink, new RectangleF(card.X, card.Y + 18, card.Width, 40), StringAlignment.Center, StringAlignment.Center, false);
-		FUi.Text(g, "이번 추첨 결과 (재미용)", FUi.F(9f, 0), Theme.Muted, new RectangleF(card.X, card.Y + 56, card.Width, 20), StringAlignment.Center, StringAlignment.Center, false);
-		using (Pen p = new Pen(Color.FromArgb(120, Theme.Line), 1f)) g.DrawLine(p, card.X + 30, card.Y + 86, card.Right - 30, card.Y + 86);
-		List<int> main = new List<int>(); for (int i = 0; i < Math.Min(6, drawn.Count); i++) main.Add(drawn[i]); main.Sort();
-		float R = 27f, gap = 58f, x0 = card.X + card.Width / 2f - gap * 2.5f, by = card.Y + 142f;
-		for (int i = 0; i < main.Count; i++)
-		{
-			float u = Pop((t - 0.2f - i * 0.16f) / 0.4f); if (u <= 0f) continue; float x = x0 + i * gap, r = R * u;
-			using (GraphicsPath gl = new GraphicsPath()) { gl.AddEllipse(x - R * 1.6f, by - R * 1.6f, R * 3.2f, R * 3.2f); using (PathGradientBrush pb = new PathGradientBrush(gl)) { pb.CenterColor = Color.FromArgb((int)(Math.Min(1f, u) * 70), BallColor(main[i])); pb.SurroundColors = new[] { Color.FromArgb(0, BallColor(main[i])) }; g.FillPath(pb, gl); } }
-			DrawBall3(g, x, by, r, main[i], Front, 0.7f);
-		}
-		float bt = t - 0.2f - 6 * 0.16f - 0.15f;
-		if (drawn.Count >= 7)
-		{
-			FUi.Text(g, "+", FUi.F(22f, 1), Theme.Muted, new RectangleF(card.X + card.Width / 2f - 20, by + 40, 40, 30), StringAlignment.Center, StringAlignment.Center, false);
-			float u = Pop(bt / 0.45f);
-			if (u > 0f)
+			for (int k = 0; k < 5 && k <= extra.Count; k++)
 			{
-				float bx = card.X + card.Width / 2f, bcy = by + 112f;
-				using (GraphicsPath gl = new GraphicsPath()) { gl.AddEllipse(bx - R * 2f, bcy - R * 2f, R * 4f, R * 4f); using (PathGradientBrush pb = new PathGradientBrush(gl)) { pb.CenterColor = Color.FromArgb((int)(Math.Min(1f, u) * 90), 255, 210, 90); pb.SurroundColors = new[] { Color.FromArgb(0, 255, 210, 90) }; g.FillPath(pb, gl); } }
-				DrawBall3(g, bx, bcy, R * 1.1f * u, drawn[6], Front, 0.7f);
-				FUi.Text(g, "보너스", FUi.F(9.5f, 1), Theme.Sub, new RectangleF(bx - 40, bcy + R * 1.1f + 4, 80, 20), StringAlignment.Center, StringAlignment.Center, false);
+				float ry = card.Y + 112f + k * 68f, t0 = t - 0.15f - k * 0.28f; if (t0 <= 0f) break; using (GraphicsPath gp = Gfx.Round(new RectangleF(card.X + 18, ry - 28, card.Width - 36, 56), 14)) using (SolidBrush b = new SolidBrush(k == 0 ? Theme.AccentSoft : Theme.Raised)) g.FillPath(b, gp);
+				FUi.Text(g, ((char)('A' + k)).ToString(), FUi.F(14f, 1), Theme.Accent, new RectangleF(card.X + 26, ry - 16, 30, 32), StringAlignment.Center, StringAlignment.Center, false);
+				for (int i = 0; i < 6; i++) { int n = k == 0 ? main[i] : extra[k - 1][i]; float u = Pop((t0 - i * 0.05f) / 0.35f); if (u <= 0f) continue; DrawBall3(g, card.X + 80f + i * 48.5f, ry, 20f * u, n, Facing((t0 - i * 0.05f) / 0.5f), 0.6f); if (keep.Contains(n)) Pin(g, card.X + 80f + i * 48.5f, ry + 22f); }
 			}
 		}
-		bool cp = copiedT > 0f;
-		foreach (int k in new[] { 0, 1 })
+		else
 		{
-			RectangleF r = k == 0 ? new RectangleF(ResCopy.X, ResCopy.Y + oy, ResCopy.Width, ResCopy.Height) : new RectangleF(ResAgain.X, ResAgain.Y + oy, ResAgain.Width, ResAgain.Height);
-			using (GraphicsPath gp = Gfx.Round(r, 19))
+			float R = 27f, gap = 58f, x0 = card.X + card.Width / 2f - gap * 2.5f, by = card.Y + 142f;
+			for (int i = 0; i < main.Count; i++) { float u = Pop((t - 0.2f - i * 0.16f) / 0.4f); if (u <= 0f) continue; float x = x0 + i * gap; Glow(g, x, by, R * 1.6f, BallColor(main[i]), Math.Min(1f, u) * 70); DrawBall3(g, x, by, R * u, main[i], Facing((t - 0.2f - i * 0.16f) / 0.7f), 0.7f); if (keep.Contains(main[i])) Pin(g, x, by + R + 5f); }
+			float bt = t - 0.2f - 6 * 0.16f - 0.15f;
+			if (drawn.Count >= 7)
 			{
-				if (k == 1) using (SolidBrush b = new SolidBrush(Theme.Accent)) g.FillPath(b, gp);
-				else { using (SolidBrush b = new SolidBrush(Theme.Bg)) g.FillPath(b, gp); using (Pen p = new Pen(Theme.Accent, 1.6f)) g.DrawPath(p, gp); }
+				FUi.Text(g, "+", FUi.F(22f, 1), Theme.Muted, new RectangleF(card.X + card.Width / 2f - 20, by + 40, 40, 30), StringAlignment.Center, StringAlignment.Center, false); float u = Pop(bt / 0.45f);
+				if (u > 0f) { float bx = card.X + card.Width / 2f, bcy = by + 112f; Glow(g, bx, bcy, R * 2f, Color.FromArgb(255, 210, 90), Math.Min(1f, u) * 90); DrawBall3(g, bx, bcy, R * 1.1f * u, drawn[6], Facing(bt / 0.8f), 0.7f); FUi.Text(g, "보너스", FUi.F(9.5f, 1), Theme.Sub, new RectangleF(bx - 40, bcy + R * 1.1f + 4, 80, 20), StringAlignment.Center, StringAlignment.Center, false); }
 			}
-			FUi.Text(g, k == 1 ? "다시 뽑기" : (cp ? "복사했어요 ✓" : "번호 복사"), FUi.F(11f, 1), k == 1 ? Color.White : Theme.Accent, r, StringAlignment.Center, StringAlignment.Center, false);
 		}
-		RectangleF xr = new RectangleF(ResX.X, ResX.Y + oy, ResX.Width, ResX.Height);
-		FUi.Text(g, "✕", FUi.F(11f, 1), Theme.Muted, xr, StringAlignment.Center, StringAlignment.Center, false);
+		RectangleF c0 = ResCopy, c1 = ResAgain, xr = ResX; c0.Y += oy; c1.Y += oy; xr.Y += oy; Btn(g, c0, copiedT > 0f ? "복사했어요 ✓" : "번호 복사", false, 11f); Btn(g, c1, "다시 뽑기", true, 11f); FUi.Text(g, "✕", FUi.F(11f, 1), Theme.Muted, xr, StringAlignment.Center, StringAlignment.Center, false);
+	}
+	private void Pin(Graphics g, float x, float y) { using (GraphicsPath gp = Gfx.Round(new RectangleF(x - 13, y - 5, 26, 12), 6)) using (SolidBrush b = new SolidBrush(Theme.Accent)) g.FillPath(b, gp); FUi.Text(g, "고정", FUi.F(7f, 1), Color.White, new RectangleF(x - 16, y - 6, 32, 13), StringAlignment.Center, StringAlignment.Center, false); }
+	// 번호 고르기(꼭 넣기·빼기) · 지난 번호
+	private void DrawPanel(Graphics g)
+	{
+		float fade = Math.Min(1f, panelT / 0.18f); using (SolidBrush dim = new SolidBrush(Color.FromArgb((int)(fade * 165), 12, 14, 28))) g.FillRectangle(dim, 0, 0, 420, 620); Card(g, PanC, fade); if (fade < 1f) return; float x0 = PanC.X, y0 = PanC.Y, w = PanC.Width;
+		FUi.Text(g, panel == 1 ? "번호 고르기" : "지난 번호", FUi.F(15f, 1), Theme.Ink, new RectangleF(x0 + 24, y0 + 14, 220, 28), StringAlignment.Near, StringAlignment.Center, false); FUi.Text(g, "✕", FUi.F(11f, 1), Theme.Muted, PanX, StringAlignment.Center, StringAlignment.Center, false);
+		if (panel == 1)
+		{
+			FUi.Text(g, "한 번 누르면 꼭 넣기 · 한 번 더 누르면 빼기 · 또 누르면 원래대로", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(x0 + 24, y0 + 42, w - 48, 18), StringAlignment.Near, StringAlignment.Center, false);
+			for (int n = 1; n <= 45; n++)
+			{
+				PointF p = PadAt(n); bool k = keep.Contains(n), b = ban.Contains(n); if (k) using (SolidBrush s = new SolidBrush(Theme.Accent)) g.FillEllipse(s, p.X - 21, p.Y - 21, 42, 42); DrawBall3(g, p.X, p.Y, 17f, n, Front, b ? 0f : 0.45f, b ? 0.55f : 0f, b ? 0.34f : 1f);
+				if (b) using (Pen q = new Pen(Color.FromArgb(220, 214, 70, 70), 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { g.DrawLine(q, p.X - 10, p.Y - 10, p.X + 10, p.Y + 10); g.DrawLine(q, p.X + 10, p.Y - 10, p.X - 10, p.Y + 10); }
+			}
+			FUi.Text(g, "꼭 넣기 " + keep.Count + "개(최대 5) · 빼기 " + ban.Count + "개", FUi.F(10f, 1), Theme.Sub, new RectangleF(x0 + 24, PanC.Bottom - 86, w - 48, 22), StringAlignment.Center, StringAlignment.Center, false); Btn(g, PanClear, "모두 지우기", false, 10.5f); Btn(g, PanOk, "이대로 뽑기", true, 10.5f);
+		}
+		else
+		{
+			List<string[]> H = Hist(); if (H.Count == 0) FUi.Text(g, "아직 뽑은 기록이 없어요", FUi.F(11f, 0), Theme.Muted, new RectangleF(x0, y0 + 180, w, 30), StringAlignment.Center, StringAlignment.Center, false);
+			for (int i = 0; i < H.Count && i < 9; i++)
+			{
+				float y = y0 + 72 + i * 38f; if (i % 2 == 0) using (GraphicsPath gp = Gfx.Round(new RectangleF(x0 + 14, y - 18, w - 28, 36), 9)) using (SolidBrush b = new SolidBrush(Theme.Raised)) g.FillPath(b, gp); FUi.Text(g, H[i][0], FUi.F(8.5f, 0), Theme.Muted, new RectangleF(x0 + 20, y - 10, 74, 20), StringAlignment.Near, StringAlignment.Center, false);
+				string[] q = H[i][1].Split(','); for (int k = 0; k < q.Length && k < 6; k++) { int n; if (int.TryParse(q[k], out n) && n >= 1 && n <= 45) DrawBall3(g, x0 + 110 + k * 32f, y, 13.5f, n, Front, 0.4f); } int bn; if (int.TryParse(H[i][2], out bn) && bn >= 1 && bn <= 45) { FUi.Text(g, "+", FUi.F(10f, 1), Theme.Muted, new RectangleF(x0 + 292, y - 9, 16, 18), StringAlignment.Center, StringAlignment.Center, false); DrawBall3(g, x0 + 322, y, 13.5f, bn, Front, 0.4f); }
+			}
+			Btn(g, PanClear, "기록 지우기", false, 10.5f); Btn(g, PanOk, "닫기", true, 10.5f);
+		}
 	}
 
+	// 화면 메모리에 그린 뒤 한 번에 붙여요 (공은 Px.Sphere 가 직접 그려요)
 	protected override void OnPaint(PaintEventArgs e)
 	{
-		Graphics g = e.Graphics; if (layBack == null || layDark != Theme.Dark) BuildLayers();
-		Gfx.HQ(g); g.DrawImageUnscaled(layBack, 0, 0); g.ScaleTransform(sc, sc);
-		FUi.Text(g, "로또 추첨기", FUi.F(15f, 1), Theme.Ink, new RectangleF(16, 10, 300, 28), StringAlignment.Near, StringAlignment.Center, false);
-		FUi.Text(g, "1~45번 공 중에서 6개 + 보너스 1개 · 한 번 나온 공은 다시 안 나와요 (재미용)", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(16, 36, 400, 18), StringAlignment.Near, StringAlignment.Center, false);
+		int W = ClientSize.Width, H = ClientSize.Height; if (W < 8 || H < 8) return; if (layBack == null || layDark != Theme.Dark || layBack.Width != W || layBack.Height != H) BuildLayers(W, H); if (dib == null && !noDib) { try { dib = new GdiBuf(W, H); } catch { noDib = true; } } if (dib == null && mem == null) mem = new MemBuf(W, H);
+		Bitmap bm = dib != null ? dib.Bmp : mem.Bmp; using (Graphics g = Graphics.FromImage(bm)) { Px.Begin(g, dib != null ? dib.Bits : mem.Bits, W, H); try { Scene0(g); } finally { Px.End(); } }
+		if (dib != null) { IntPtr h = e.Graphics.GetHdc(); try { dib.Blit(h, 0, 0, W, H, false, true); } finally { e.Graphics.ReleaseHdc(h); } } else e.Graphics.DrawImageUnscaled(bm, 0, 0);
+	}
+	private static readonly float[] One = { 1, 0, 0, 1, 0, 0 };
+	private static void Lay(Graphics g, Bitmap b) { if (!Px.Stamp(g, One, b, 0, 0, 255)) g.DrawImageUnscaled(b, 0, 0); }
+	private void Scene0(Graphics g)
+	{
+		Gfx.HQ(g); Lay(g, layBack); g.ScaleTransform(sc, sc);
+		FUi.Text(g, "로또 추첨기", FUi.F(15f, 1), Theme.Ink, new RectangleF(16, 10, 280, 28), StringAlignment.Near, StringAlignment.Center, false);
+		FUi.Text(g, "6개 + 보너스 1개 · 번호를 매번 새로 섞어 담아 확률이 똑같아요 (재미용)", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(16, 38, 392, 18), StringAlignment.Near, StringAlignment.Center, false); if (!running) Btn(g, chHist, "지난 번호", false, 9f);
 		// 구체 안 공: 뒤→앞 순서
 		float ca = (float)Math.Cos(PITCH), sa = (float)Math.Sin(PITCH); float lim = MR - BR;
 		pool.Sort(delegate(Ball a, Ball b) { return (a.Z * ca - a.Y * sa).CompareTo(b.Z * ca - b.Y * sa); });
 		Rings(g, false);
 		using (SolidBrush air = new SolidBrush(Color.FromArgb(70, 255, 255, 255))) foreach (float[] j in jets) { float y = MY + MR - 14f - j[1] * (MR * 1.5f); float x = MX + j[0] * (0.5f + j[1]) + j[3] * j[1]; if ((x - MX) * (x - MX) + (y - MY) * (y - MY) < (MR - 6) * (MR - 6)) g.FillEllipse(air, x - 2f, y - 2f, 4f, 4f); }
-		foreach (Ball b in pool)
-		{
-			float y2 = b.Y * ca + b.Z * sa, z2 = b.Z * ca - b.Y * sa; float s = 1f + z2 / (MR * 2.6f), r = BR * s, px = MX + b.X * s, py = MY + y2 * s;
-			DrawBall3(g, px, py, r, b.N, b.R, 0f);
-			if (z2 < 0f) { int al = (int)(Math.Min(1f, -z2 / lim) * 80); using (SolidBrush ov = new SolidBrush(Color.FromArgb(al, 120, 170, 225))) g.FillEllipse(ov, px - r, py - r, r * 2, r * 2); }   // 뒤쪽 공은 유리 너머로 흐릿하게
-		}
-		g.ResetTransform(); g.DrawImageUnscaled(layGlass, 0, 0); g.ScaleTransform(sc, sc); Rings(g, true);
+		foreach (Ball b in pool) { float y2 = b.Y * ca + b.Z * sa, z2 = b.Z * ca - b.Y * sa; float s = 1f + z2 / (MR * 2.6f); DrawBall3(g, MX + b.X * s, MY + y2 * s, BR * s, b.N, b.R, 0f, z2 < 0f ? Math.Min(1f, -z2 / lim) * 0.42f : 0f); }   // 뒤쪽 공은 유리 너머로 흐릿하게
+		g.ResetTransform(); Lay(g, layGlass); g.ScaleTransform(sc, sc); Rings(g, true);
 		// 관 안 공
 		foreach (PBall pb in pipe)
 		{
 			Path pt = slotPath[pb.Slot]; PointF p = pt.At(pb.S); float tail = pt.Len - 56f, r = BR; if (pb.S > tail) r = BR + (21f - BR) * Math.Min(1f, (pb.S - tail) / 56f);
-			{ float[] Rp = Ident(); Spin(Rp, 0f, 0f, 1f, (pb.S - pt.Len) / BR * 0.9f); Spin(Rp, 1f, 0f, 0f, 0.35f); DrawBall3(g, p.X, p.Y, r, pb.N, Rp, 0f); }
+			{ float[] Rp = Ident(); Spin(Rp, 0f, 0f, 1f, (pb.S - pt.Len) / BR * 0.9f); Spin(Rp, 1f, 0f, 0f, 0.35f); DrawBall3(g, p.X, p.Y, r, pb.N, Rp, 0f, 0.06f); }
 		}
-		g.ResetTransform(); g.DrawImageUnscaled(layPipe, 0, 0); g.ScaleTransform(sc, sc);
+		g.ResetTransform(); Lay(g, layPipe); g.ScaleTransform(sc, sc);
 		// 결과 트레이
-		FUi.Text(g, finished ? "이번 번호" : "뽑힌 번호", FUi.F(10f, 1), Theme.Sub, new RectangleF(30, 414, 200, 20), StringAlignment.Near, StringAlignment.Center, false);
-		List<int> main = new List<int>(); for (int i = 0; i < Math.Min(6, drawn.Count); i++) main.Add(drawn[i]); if (finished) main.Sort();
-		for (int i = 0; i < main.Count; i++) DrawBall(g, SlotX(i), SLOTY, 21f, main[i], 0.6f);
+		FUi.Text(g, finished ? "이번 번호" : (keep.Count > 0 && drawn.Count == keep.Count && !running ? "꼭 넣을 번호" : "뽑힌 번호"), FUi.F(10f, 1), Theme.Sub, new RectangleF(66, 412, 160, 17), StringAlignment.Near, StringAlignment.Center, false); if (ban.Count > 0) FUi.Text(g, "뺀 번호 " + ban.Count + "개", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(200, 412, 166, 17), StringAlignment.Far, StringAlignment.Center, false);
+		List<int> main = finished ? Main() : drawn.GetRange(0, Math.Min(6, drawn.Count));
+		for (int i = 0; i < main.Count; i++) { DrawBall(g, SlotX(i), SLOTY, 21f, main[i], 0.6f); if (keep.Contains(main[i])) Pin(g, SlotX(i), SLOTY + 28f); }
 		FUi.Text(g, "+", FUi.F(16f, 1), Theme.Muted, new RectangleF(325, SLOTY - 16, 24, 32), StringAlignment.Center, StringAlignment.Center, false);
 		if (drawn.Count >= 7) DrawBall(g, SlotX(6), SLOTY, 21f, drawn[6], 0.6f);
 		FUi.Text(g, "보너스", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(338, SLOTY + 24, 60, 18), StringAlignment.Center, StringAlignment.Center, false);
-		bool can = finished || (!running && drawn.Count == 0);
-		using (GraphicsPath gp = Gfx.Round(btn, 19)) using (SolidBrush b = new SolidBrush(can ? Theme.Accent : Theme.Line)) g.FillPath(b, gp);
+		bool can = !running; using (GraphicsPath gp = Gfx.Round(btn, 19)) using (SolidBrush b = new SolidBrush(can ? Theme.Accent : Theme.Line)) g.FillPath(b, gp);
 		FUi.Text(g, finished ? "다시 뽑기" : (running ? "추첨 중…" : "추첨 시작!"), FUi.F(11f, 1), can ? Color.White : Theme.Muted, btn, StringAlignment.Center, StringAlignment.Center, false);
-		if (finished && !resOpen) FUi.Text(g, "결과 칸을 누르면 당첨 번호를 크게 볼 수 있어요", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(16, 598, 388, 16), StringAlignment.Center, StringAlignment.Center, false);
-		if (ResVisible) DrawResult(g);
+		if (can) { Btn(g, chPick, keep.Count + ban.Count > 0 ? "번호 고르기 ✓" : "번호 고르기", false, 9f); Btn(g, chFive, five ? "5게임씩 ✓" : "1게임씩", five, 9f); }
+		if (finished && !resOpen && panel == 0) FUi.Text(g, "결과 칸을 누르면 당첨 번호를 크게 볼 수 있어요", FUi.F(8.5f, 0), Theme.Muted, new RectangleF(16, 603, 388, 15), StringAlignment.Center, StringAlignment.Center, false);
+		if (panel != 0) DrawPanel(g); else if (ResVisible) DrawResult(g);
 	}
 }

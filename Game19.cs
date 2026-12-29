@@ -208,10 +208,9 @@ internal sealed class VolleyGame : MiniGame
 			using (SolidBrush b = new SolidBrush(Color.FromArgb(70, 110, 200))) g.FillRectangle(b, NX - 4, NTOP, 8, GY - NTOP);
 		}
 		// 그림자
-		using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 60, 40, 20)))
 		{
-			foreach (Pl p in new[] { me, cpu }) { float k = Math.Max(0.4f, 1f - (GY - p.Y) / 300f); g.FillEllipse(b, p.X - 30f * k, GY - 6f, 60f * k, 12f); }
-			if (fxKind != 0 || fxT <= 0f) { float k = Math.Max(0.3f, 1f - (GY - by) / 400f); g.FillEllipse(b, bx - 16f * k, GY - 5f, 32f * k, 10f); }
+			Color sc0 = Color.FromArgb(92, 70, 44, 20); foreach (Pl p in new[] { me, cpu }) { float k = Math.Max(0.4f, 1f - (GY - p.Y) / 300f); Art.Shade(g, sc0, p.X - 30f * k, GY - 6f, 60f * k, 12f); }
+			if (fxKind != 0 || fxT <= 0f) { float k = Math.Max(0.3f, 1f - (GY - by) / 400f); Art.Shade(g, sc0, bx - 16f * k, GY - 5f, 32f * k, 10f); }
 		}
 		DrawPl(g, me, "ms_vb_m", false, t);
 		DrawPl(g, cpu, "ms_vb_o", true, t);
@@ -220,16 +219,16 @@ internal sealed class VolleyGame : MiniGame
 		else
 		{
 			if (fxKind == 1 && fxT > 0f && Spr.Draw(g, "ms_vb_fx1", bx, by, 92f, 104f, 0f)) { }   // 스파이크 순간: 번쩍이는 공 그림
-			else if (!Spr.Draw(g, "ms_pet_toy_ball", bx, by, BR * 2.2f, BR * 2.2f, brot)) using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 170, 245))) g.FillEllipse(b, bx - BR, by - BR, BR * 2, BR * 2);
+			else if (!Balls.Side(g, "beach", bx, by, BR * 1.06f, brot) && !Spr.Draw(g, "ms_pet_toy_ball", bx, by, BR * 2.2f, BR * 2.2f, brot)) using (SolidBrush b = new SolidBrush(Color.FromArgb(90, 170, 245))) g.FillEllipse(b, bx - BR, by - BR, BR * 2, BR * 2);
 		}
 		using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 240, 210, 150))) foreach (Pt q in sand) g.FillEllipse(b, q.X - 3f, q.Y - 3f, 6f, 6f);
 		// 점수판
 		for (int s = 0; s < 2; s++)
 		{
-			RectangleF r = new RectangleF(s == 0 ? 20 : LW - 120, 20, 100, 64);
-			using (GraphicsPath gp = Gfx.Round(r, 14)) using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 12, 24, 46))) g.FillPath(b, gp);
+			RectangleF r = new RectangleF(s == 0 ? 8 : LW - 108, 41, 100, 60);
+			Art.Panel(g, r, 14, Color.FromArgb(150, 12, 24, 46));
 			Txt(g, s == 0 ? "마룡이" : "분홍이", 9f, 2, s == 0 ? Color.FromArgb(150, 240, 220) : Color.FromArgb(255, 200, 180), r.X, r.Y + 4, r.Width, 18, StringAlignment.Center);
-			Txt(g, (s == 0 ? me.Pts : cpu.Pts).ToString(), 22f, 2, Color.White, r.X, r.Y + 20, r.Width, 42, StringAlignment.Center);
+			Txt(g, (s == 0 ? me.Pts : cpu.Pts).ToString(), 22f, 2, Color.White, r.X, r.Y + 18, r.Width, 40, StringAlignment.Center);
 		}
 		if (flashT > 0f) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(flashT / 0.15f * 90), 255, 250, 200))) g.FillRectangle(b, 0, 0, LW, H);
 		if (msgT > 0f) Hint(g, msg, 130, 14f, true, Math.Min(1f, msgT * 2f));

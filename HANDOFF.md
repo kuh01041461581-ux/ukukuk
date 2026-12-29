@@ -146,3 +146,16 @@ Noto 글꼴 렌더링, 애니메이션 체감, 설정창 가장자리 리사이�
 
 ## 2026-10-15 (10) 최종 인수인계
 - 최종 exe 와 인수인계_최종.md(모바일 이식·조작법 포함)를 Downloads 에 둠.
+
+## 2026-12-29 v1.4.89: 게임 렉의 진짜 원인과 새 그리기 구조
+- **원인**: 배경 그림을 매 프레임 GDI+ DrawImage 로 늘려 그리던 것(한 번에 17~45ms). v1.4.86~88 의 "해상도 낮추기"는 원인을 잘못 짚은 처방이었음(배경 비용이 그대로 남음).
+- **Px.cs**: 게임 화면 메모리(GdiBuf/MemBuf)에 직접 그리는 소프트웨어 그리기. `Px.Bg/BgMake/CopyBg`(화면 크기로 한 번 만들어 두고 복사), `Part/Spin/Img`(그림 붙이기·회전), `Fill/GradV/Trap`(칠하기), `Slice`(가로 세 조각), `Lens`(조준경), `ClipRect`, `Fix`(픽셀에 맞춰 그대로 찍기), `Upscale`(작은 화면을 창 크기로 늘리기 — StretchBlt HALFTONE 보다 몇 배 빠름). Px 를 못 쓰는 상황이면 GDI+ 로 자동으로 물러남.
+- **PxBall.cs**: `Px.Sphere` 진짜 3D 공(조명표 + 무늬 텍스처 + 회전행렬). `Balls`(Art.cs)가 농구·볼링·축구·야구·비치볼 무늬를 만듦. 로또 공도 같은 함수.
+- **Art.cs**: 코드로 그리는 물건 모음. `Art.Put(g, key, x,y,w,h, paint)` = 처음 한 번만 GDI+ 로 정성껏 그리고 캐시(기본 6MB, LRU). `Pin`(붙박이 그림)·`Slice/Panel/Button/Gauge/Trail/Shade/Glow` 는 공용 부품 → 새 게임을 만들 때도 이걸 쓸 것(매 프레임 GraphicsPath 를 칠하지 말 것).
+- **Scene.cs**: 코드로 그린 큰 배경(밤하늘·노을·체육관·무대·메뉴)과 옆으로 흐르는 띠. **ArcadeUi.cs**: 메뉴·랭킹·도움말·일시정지·결과 화면.
+- 게임 중 그리기 해상도 상한은 `MaryongGame.PlayCap`(보통 2배, 저사양 모드 1.25배). 그보다 큰 창에서만 늘려 보여 줌. 늘리는 것보다 그대로 그리는 게 빠르므로 상한을 낮추지 말 것.
+- 글씨는 `MiniGame.Txt` 가 낮은 해상도로 그릴 때 나중에 화면 해상도로 따로 얹음(Defer) → 글씨를 그린 뒤 불투명한 것을 덮으면 글씨가 비쳐 보임. 덮는 장면은 글씨보다 **먼저** 그릴 것.
+- **SajuCore/SajuText/SajuUi.cs**: 사주 엔진(태양 황경 VSOP87 60항, 표준시·서머타임 이력, 출생지 경도, 지장간·세력·용신·합충·신살·납음·토정비결 작괘)과 글·화면. 만세력 5,999건을 파이썬(ephem+tz)과 맞춰 봐서 불일치 0.
+- **Fair.cs**: 로또·타로가 쓰는 공정한 난수(암호용 난수 + 버림 표집 + Fisher–Yates). **TarotRead.cs**: 역방향 뜻 56장, 자리별 풀이, 직접 섞기.
+- **윈도우 확인 방법**: 임시 브랜치(ot-bench)에 소스와 측정 도구를 올리면 GitHub Actions 의 windows-2025/2022 에서 게임 35개 그리기 시간·화면·오류를 잴 수 있음(공개 저장소라 무료). 끝나면 브랜치를 지울 것. 측정 도구는 앱을 리플렉션으로 불러 봇으로 돌리고 `BufferedGraphics.Render` 로 최종 화면을 저장하는 방식.
+- 릴리스 순서: Updater.cs `AppVersion` + AssemblyInfo → build.sh → **빌드한 exe 를 dist/OvertimeReminder.exe 로 복사** → 커밋·푸시 → 워크플로가 릴리스 생성 → 내려받아 cmp.

@@ -144,7 +144,7 @@ def week_file(monday):
     return os.path.join(d, "%s.json" % monday.isoformat())
 
 
-_ITEM_TEXT = ("title", "date", "time", "end_time", "end_date", "place", "dept", "staff", "phone", "attend", "note", "extra", "when_raw", "when_note")
+_ITEM_TEXT = ("title", "date", "time", "end_time", "end_date", "place", "dept", "staff", "phone", "attend", "note", "extra", "when_raw", "when_note", "when_label")
 
 
 def _clean_item(it):

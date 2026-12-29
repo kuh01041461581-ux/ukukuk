@@ -1,0 +1,43 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0067c0">
+<title>내 출석</title>
+<meta property="og:title" content="내 출석"><meta property="og:description" content="링크를 눌러 출석해 주세요">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/vendor/pretendard/pretendardvariable-dynamic-subset.css"></head><body>
+<div class="app">
+  <header><div class="top"><span class="seal">출</span><span class="brand">국가무형유산 교육 출석</span></div><h1 id="title">내 출석</h1><dl class="info" id="meta"></dl></header>
+  <main><div id="now"></div><div id="res"><div class="status"><span class="spin"></span><div>불러오는 중…</div></div></div><div id="stat"></div>
+    <p class="note" id="tip" hidden>이 링크는 본인만 쓸 수 있습니다. 다음에도 <b>지금과 같은 방법으로</b>(카카오톡에서 열었다면 카카오톡에서) 열어 주세요.</p></main>
+</div>
+<script src="/common.js"></script>
+<script>
+const base = '/api/m/' + location.pathname.split('/').pop();
+let D = null, X = null; // D: 서버가 알려 준 내 상태, X: 지금(또는 곧) 출석할 강의
+const LABEL = { P: ['출석', 'ok'], L: ['지각', 'late'], A: ['결석', 'ab'] };
+
+const A = attendance({
+  base, box: $('res'), reload: load, who: () => ({}), info: () => ({ date: X.date, lecture: X.lecture, venue: X.venue }),
+  onDone: async () => { const d = await ask(base); if (d.http === 200) drawStat(d); },
+});
+
+async function load() {
+  D = await ask(`${base}?deviceId=${encodeURIComponent(DEV || '')}`);
+  if (D.http !== 200) return A.say('alert', esc(D.error), S0(D), D.http ? [] : [{ label: '다시 시도', fn: load }]);
+  $('title').textContent = D.name; $('meta').innerHTML = D.group ? `<div><dt>소속</dt><dd>${esc(D.group)}</dd></div>` : ''; $('tip').hidden = false;
+  drawStat(D);
+  X = D.now || (D.next && D.next.phase === 'early' ? D.next : null);
+  $('now').innerHTML = X ? `<section class="card"><div class="mut">출석할 강의</div><h2 class="lec-t">${esc(X.lecture)}</h2><div class="mut">${clockText(X.start)} 시작</div></section>` : '';
+  if (X) return X.status === 'P' || X.status === 'L' ? A.done({ name: D.name, status: X.status, time: X.time }) : X.early ? A.accepted({ name: D.name, opensAt: X.opensAt }) : A.go();
+  const soon = D.next ? `오늘 <b>${esc(D.next.lecture)}</b> 강의는 <b>${clockText(D.next.earlyAt)}</b>부터 교육장에서 출석할 수 있습니다.` : D.later ? `다음 강의는 <b>${dateText(D.later.date)} ${clockText(D.later.start)} ${esc(D.later.lecture)}</b>입니다.` : '';
+  A.say('clock', '지금은 출석할 강의가 없습니다', soon, [], load);
+}
+const S0 = (d) => (d.http ? '' : '와이파이나 데이터가 켜져 있는지 보고 다시 눌러 주세요.');
+function drawStat(d) {
+  const s = d.stats;
+  $('stat').innerHTML = `<section class="card"><div class="step-h rate"><h2>내 출석률</h2><b>${s.rate == null ? '-' : s.rate + '<small>%</small>'}</b></div><div class="bar-meter"><i style="width:${s.rate || 0}%"></i></div>
+    <div class="mut">교육 ${s.held}회 · 출석 ${s.P} · 지각 ${s.L} · 결석 ${s.A}</div></section>
+    ${d.history.length ? `<section class="card"><div class="step-h"><h2>최근 기록</h2></div>${d.history.map((h) => `<div class="hist"><span>${dateText(h.date)} ${esc(h.lecture)}</span><span class="${LABEL[h.status][1]}">${LABEL[h.status][0]}</span></div>`).join('')}</section>` : ''}`;
+}
+load();
+</script><script src="/fs.js"></script></body></html>

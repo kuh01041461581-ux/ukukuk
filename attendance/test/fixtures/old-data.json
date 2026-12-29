@@ -1,0 +1,342 @@
+{
+ "expected": {
+  "now": "2026-12-04T18:00",
+  "heldCount": 6,
+  "members": {
+   "김영자": [
+    2,
+    0,
+    3
+   ],
+   "박철수": [
+    0,
+    1,
+    4
+   ],
+   "이순희": [
+    1,
+    0,
+    4
+   ],
+   "최말순": [
+    3,
+    0,
+    1
+   ],
+   "정복동": [
+    1,
+    0,
+    3
+   ]
+  },
+  "tokens": [
+   "egTACW_VKJbD",
+   "F4uhr2Sgg6wW",
+   "fbOn5eVFqcc6"
+  ],
+  "bound": [
+   [
+    "김영자",
+    true
+   ],
+   [
+    "박철수",
+    true
+   ],
+   [
+    "이순희",
+    false
+   ],
+   [
+    "최말순",
+    true
+   ],
+   [
+    "정복동",
+    true
+   ]
+  ]
+ },
+ "db": {
+  "groups": [
+   {
+    "id": "gzvahbr",
+    "name": "A보존회",
+    "pin": "1111"
+   },
+   {
+    "id": "gvivyj7",
+    "name": "B보존회",
+    "pin": "2222"
+   }
+  ],
+  "members": [
+   {
+    "id": "mx9bwgi",
+    "groupId": "gzvahbr",
+    "name": "김영자",
+    "phone4": "1234",
+    "qr": "1mVOFJCgWTxp"
+   },
+   {
+    "id": "mkgvi7o",
+    "groupId": "gzvahbr",
+    "name": "박철수",
+    "phone4": "9999",
+    "qr": "suj1gN2DMhPQ"
+   },
+   {
+    "id": "mcyv6no",
+    "groupId": "gzvahbr",
+    "name": "이순희",
+    "phone4": "",
+    "qr": "V64jK5jpmQ15"
+   },
+   {
+    "id": "mzr307u",
+    "groupId": "gvivyj7",
+    "name": "최말순",
+    "phone4": "7777",
+    "qr": "kDG3WavkUxak"
+   },
+   {
+    "id": "mmd00sj",
+    "groupId": "gvivyj7",
+    "name": "정복동",
+    "phone4": "1111",
+    "qr": "XZGITLNzmApn"
+   }
+  ],
+  "lectures": [
+   {
+    "id": "l3x88qf",
+    "token": "egTACW_VKJbD",
+    "name": "판소리",
+    "weekday": 1,
+    "start": "10:00",
+    "end": "11:30",
+    "startDate": "",
+    "endDate": "",
+    "off": [
+     "2026-11-23"
+    ],
+    "targets": [
+     "gzvahbr"
+    ]
+   },
+   {
+    "id": "lz5uofi",
+    "token": "F4uhr2Sgg6wW",
+    "name": "민요",
+    "weekday": 3,
+    "start": "14:00",
+    "end": "16:00",
+    "startDate": "",
+    "endDate": "",
+    "off": [],
+    "targets": []
+   },
+   {
+    "id": "l522pan",
+    "token": "fbOn5eVFqcc6",
+    "name": "탈춤",
+    "weekday": 5,
+    "start": "10:00",
+    "end": "12:00",
+    "startDate": "2026-12-01",
+    "endDate": "",
+    "off": [],
+    "targets": [
+     "gvivyj7"
+    ]
+   }
+  ],
+  "records": {
+   "2026-11-16": {
+    "l3x88qf": {
+     "gzvahbr": {
+      "marks": {
+       "mx9bwgi": "P",
+       "mkgvi7o": "L",
+       "mcyv6no": "P"
+      },
+      "meta": {
+       "mx9bwgi": {
+        "at": "2026-11-16T00:55:00.000Z",
+        "device": "olddevice-1",
+        "dist": 0,
+        "acc": 12,
+        "reg": true,
+        "self": true
+       },
+       "mkgvi7o": {
+        "at": "2026-11-16T01:20:00.000Z",
+        "device": "olddevice-2",
+        "dist": 0,
+        "acc": 12,
+        "reg": true,
+        "self": true
+       },
+       "mcyv6no": {
+        "at": "2026-11-16T01:20:00.001Z",
+        "via": "admin",
+        "note": "휴대폰 없음"
+       }
+      },
+      "at": "2026-11-16T01:20:00.000Z"
+     }
+    }
+   },
+   "2026-11-18": {
+    "lz5uofi": {
+     "gzvahbr": {
+      "marks": {
+       "mx9bwgi": "P"
+      },
+      "meta": {
+       "mx9bwgi": {
+        "at": "2026-11-18T04:55:00.000Z",
+        "device": "olddevice-1",
+        "dist": 0,
+        "acc": 12,
+        "reg": false,
+        "self": true
+       }
+      },
+      "at": "2026-11-18T04:55:00.000Z"
+     },
+     "gvivyj7": {
+      "marks": {
+       "mzr307u": "P"
+      },
+      "meta": {
+       "mzr307u": {
+        "at": "2026-11-18T04:55:00.000Z",
+        "device": "olddevice-4",
+        "dist": 0,
+        "acc": 12,
+        "reg": true,
+        "self": true
+       }
+      },
+      "at": "2026-11-18T04:55:00.000Z"
+     }
+    }
+   },
+   "2026-11-25": {
+    "lz5uofi": {
+     "gvivyj7": {
+      "marks": {
+       "mmd00sj": "P"
+      },
+      "meta": {
+       "mmd00sj": {
+        "at": "2026-11-25T04:50:00.000Z",
+        "via": "phone",
+        "dist": 0,
+        "acc": 12,
+        "device": "olddevice-5"
+       }
+      },
+      "at": "2026-11-25T04:50:00.000Z"
+     }
+    }
+   },
+   "2026-12-02": {
+    "lz5uofi": {
+     "gvivyj7": {
+      "marks": {
+       "mzr307u": "P",
+       "mmd00sj": "A"
+      },
+      "at": "2026-12-02T05:30:00.001Z"
+     }
+    }
+   },
+   "2026-12-04": {
+    "l522pan": {
+     "gvivyj7": {
+      "marks": {
+       "mzr307u": "P"
+      },
+      "meta": {
+       "mzr307u": {
+        "at": "2026-12-04T00:50:00.000Z",
+        "device": "olddevice-4",
+        "dist": 0,
+        "acc": 12,
+        "reg": false,
+        "self": true
+       }
+      },
+      "at": "2026-12-04T00:50:00.000Z"
+     }
+    }
+   }
+  },
+  "sessions": {
+   "tL9P1fb6fiKK": {
+    "date": "2026-11-16",
+    "lectureId": "l3x88qf",
+    "code": "6443",
+    "open": true,
+    "auto": true
+   },
+   "L8v-KA9JG4sF": {
+    "date": "2026-11-18",
+    "lectureId": "lz5uofi",
+    "code": "5281",
+    "open": true,
+    "auto": true
+   },
+   "HFsUlVlk4Djf": {
+    "date": "2026-11-25",
+    "lectureId": "lz5uofi",
+    "code": "7013",
+    "open": true,
+    "auto": true
+   },
+   "B1bP_7UAdr-Z": {
+    "date": "2026-11-30",
+    "lectureId": "l3x88qf",
+    "code": "5902",
+    "open": true,
+    "auto": true
+   },
+   "j3Qm6PTW1UVD": {
+    "date": "2026-12-02",
+    "lectureId": "lz5uofi",
+    "code": "4342",
+    "open": true,
+    "auto": true
+   },
+   "k1rwkQMoR2Zs": {
+    "date": "2026-12-04",
+    "lectureId": "l522pan",
+    "code": "3011",
+    "open": true,
+    "auto": true
+   }
+  },
+  "bindings": {
+   "mx9bwgi": "olddevice-1",
+   "mkgvi7o": "olddevice-2",
+   "mzr307u": "olddevice-4",
+   "mmd00sj": "olddevice-5"
+  },
+  "deviceRequests": [],
+  "settings": {
+   "openBefore": 30,
+   "lateAfter": 10,
+   "closeAfter": 30,
+   "useCode": false,
+   "kakaoKey": "98e9337e1fcfe2a748b760581782a406"
+  },
+  "venue": {
+   "name": "전수교육관",
+   "lat": 37.5665,
+   "lng": 126.978,
+   "radius": 150
+  }
+ }
+}

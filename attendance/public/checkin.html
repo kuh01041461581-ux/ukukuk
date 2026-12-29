@@ -1,0 +1,98 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0067c0">
+<title>출석 체크</title>
+<meta property="og:title" content="출석 체크"><meta property="og:description" content="링크를 눌러 출석해 주세요">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/vendor/pretendard/pretendardvariable-dynamic-subset.css"></head><body>
+<div class="app">
+  <header><div class="top"><span class="seal">출</span><span class="brand">국가무형유산 교육 출석</span></div><h1 id="title">출석 체크</h1><dl class="info" id="meta"></dl></header>
+  <main id="body"><div class="status"><span class="spin"></span><div>불러오는 중…</div></div></main>
+</div>
+<div class="bar" id="bar" hidden></div>
+<script src="/common.js"></script>
+<script>
+const token = location.pathname.split('/').pop(), base = '/api/s/' + token;
+let S = null;                                                          // 서버가 알려 준 오늘의 상태
+const V = { gid: null, sel: null, phone: '', code: '', err: '', loc: '' }; // 등록 화면에서 고른 값
+
+const A = attendance({
+  base, box: $('body'), reload: load, onShow: () => setBar(''),
+  info: () => ({ date: S.date, lecture: S.lecture.name, venue: !!S.venue }),
+  who: () => (S.me ? { code: V.code } : { memberId: V.sel, phone4: V.phone, code: V.code }),
+  other(j) { // 등록 화면에서만 생기는 응답
+    if (j.code === 'phone4' || j.code === 'code') { V.err = j.error; if (j.code === 'phone4') V.phone = ''; else V.code = ''; form(); return true; }
+    if (j.canRequest) { A.say('alert', '이미 다른 휴대폰에 등록되어 있습니다', `전에 다른 앱(카카오톡, 크롬, 삼성 인터넷 등)으로 출석하셨다면 <b>그 앱에서</b> 이 링크를 열어 주세요. 휴대폰을 바꾸셨다면 변경을 요청해 주세요.`,
+      [{ label: '휴대폰을 바꿨습니다. 변경 요청', fn: askDevice }, { label: '이름 다시 고르기', sub: true, fn: restart }]); return true; }
+    if (j.code === 'nophone') { A.say('alert', '명단에 전화번호가 없습니다', '담당자에게 전화번호를 알려 주시면 바로 출석할 수 있습니다.', [{ label: '이름 다시 고르기', sub: true, fn: restart }]); return true; }
+    return false;
+  },
+});
+
+async function load() {
+  S = await ask(`${base}?deviceId=${encodeURIComponent(DEV || '')}`);
+  if (S.http !== 200) return A.say('alert', esc(S.error), S.http ? '' : '와이파이나 데이터가 켜져 있는지 보고 다시 눌러 주세요.', S.http ? [] : [{ label: '다시 시도', fn: load }]);
+  keepDevice(S.deviceId);
+  $('title').textContent = S.lecture.name;
+  if (S.notToday) return A.say('calendar', S.why ? `오늘은 쉽니다${S.why === '휴강' ? '' : ` (${esc(S.why)})`}` : '오늘은 이 강의가 없는 날입니다',
+    (S.next ? `다음 강의는 <b>${dateText(S.next)} ${clockText(S.lecture.start)}</b>입니다. ` : '') + '강의 날에 이 링크를 다시 눌러 주세요.', [], load);
+  $('meta').innerHTML = `<div><dt>일시</dt><dd>${dateText(S.date)} · ${S.lecture.start} ~ ${S.lecture.end}</dd></div>${S.venue && S.venue.name ? `<div><dt>장소</dt><dd>${esc(S.venue.name)}</dd></div>` : ''}`;
+  if (S.me && S.me.done) return A.done({ name: S.me.name, status: S.me.status, time: S.me.time });
+  if (S.me && S.me.early) return A.accepted({ name: S.me.name, opensAt: S.opensAt });
+  if (S.phase === 'closed') return A.say('clock', '출석 시간이 끝났습니다', '교육에 오셨다면 담당자에게 말씀해 주세요.', [], load);
+  if (S.phase === 'before') return A.say('clock', '아직 이른 시각입니다', `<b>${clockText(S.earlyAt)}</b>부터 교육장에서 이 링크를 눌러 출석할 수 있습니다.`, [], load);
+  if (S.pending) return S.pending.kind === 'help' ? A.waiting(S.pending) : waitDevice(S.pending.name);
+  if (!S.venue && !S.useCode) return A.say('alert', '교육 장소가 아직 정해지지 않았습니다', '담당자에게 말씀해 주세요.');
+  if (S.me && !S.useCode) return S.me.target ? A.go() : A.say('alert', '이 강의의 대상 단체가 아닙니다', `${esc(S.me.name)}님은 ${esc(S.me.group)} 소속입니다. 이 강의에 오신 것이 맞으면 아래 버튼을 눌러 주세요.`, [{ label: '맞습니다. 출석합니다', fn: () => A.go({ anyway: true }) }]);
+  form();
+  if (S.venue) Loc.warm((r) => { V.loc = r; const el = $('loc'); if (el) el.innerHTML = locHtml(); }); // 이름을 고르는 동안 위치 권한을 먼저 물어 둠
+}
+
+// ── 처음 한 번: 단체 → 이름 → 전화번호 뒤 4자리 ──
+const setBar = (html) => { $('bar').innerHTML = html ? `<div class="bar-in">${html}</div>` : ''; $('bar').hidden = !html; };
+const locHtml = () => (!S.venue || V.loc === 'ok' ? '' : V.loc === 'denied' ? `<section class="say">${ico('pin')}<h2>위치 권한을 켜 주세요</h2><div class="say-t">교육장에 오셨는지 확인하는 데 필요합니다.${locSteps()}</div></section>`
+  : V.loc === 'none' ? '' : busyHtml('위치를 확인하고 있어요', '허용 창이 보이면 <b>[허용]</b>을 눌러 주세요'));
+function form() {
+  onReturn = null;
+  if (S.me) return meForm();
+  if (S.groups.length === 1) V.gid = S.groups[0].id;                   // 대상 단체가 한 곳이면 고를 필요 없음
+  const G = S.groups.find((g) => g.id === V.gid), M = G && G.members.find((m) => m.id === V.sel), many = S.groups.length > 1;
+  const step = (n, t, picked, back, body) => `<section class="card" id="s${n}"><div class="step-h"><span class="num ${picked ? 'done' : ''}">${picked ? '' : many ? n : n - 1}</span><h2>${t}</h2></div>${picked ? `<div class="picked"><span>${esc(picked)}</span><button data-back="${back}">바꾸기</button></div>` : body}</section>`;
+  const early = S.phase === 'early' ? `조금 일찍 오셨습니다. 지금 해 두시면 <b>${clockText(S.opensAt)}</b>에 저절로 출석됩니다.` : '<b>처음 한 번만</b> 하시면 다음부터는 링크만 눌러도 출석됩니다.';
+  $('body').innerHTML = `<p class="note lead">${early}</p>
+    ${many ? step(1, '소속 단체를 눌러 주세요', G && G.name, 'g', `<div class="chips">${S.groups.map((g) => `<button class="chip" data-gid="${g.id}">${esc(g.name)}</button>`).join('')}</div>`) : ''}
+    ${G ? step(2, '본인 이름을 눌러 주세요', M && M.name, 'm', `<div class="chips">${G.members.map((m) => `<button class="chip" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>`) : ''}
+    ${M ? step(3, '본인 전화번호 뒤 4자리', '', '', `<input class="input" id="ph" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off" aria-label="전화번호 뒤 4자리" value="${esc(V.phone)}">${V.err ? `<div class="alert">${ico('alert')}<div>${esc(V.err)}</div></div>` : ''}`) : ''}
+    ${S.groups.length ? '' : `<div class="alert">${ico('alert')}<div>명단이 아직 준비되지 않았습니다. 담당자에게 말씀해 주세요.</div></div>`}
+    ${M ? codeCard() : ''}<div id="loc">${locHtml()}</div>`;
+  const ready = () => M && V.phone.length === 4;
+  setBar(M ? `<button class="btn" id="go" ${ready() ? '' : 'disabled'}>등록하고 출석하기</button>` : '');
+  document.querySelectorAll('[data-gid]').forEach((b) => { b.onclick = () => { V.gid = b.dataset.gid; V.sel = null; V.err = ''; form(); $('s2').scrollIntoView({ block: 'start' }); }; });
+  document.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { V.sel = b.dataset.id; V.phone = ''; V.err = ''; form(); $('ph').focus(); }; });
+  document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { if (b.dataset.back === 'g') V.gid = null; V.sel = null; V.phone = ''; V.err = ''; form(); }; });
+  if (!M) return;
+  $('ph').oninput = (e) => { V.phone = e.target.value.replace(/\D/g, '').slice(0, 4); e.target.value = V.phone; $('go').disabled = !ready(); if (ready()) e.target.blur(); };
+  bindCode(); $('go').onclick = () => A.go();
+  if (V.err) $('s3').scrollIntoView({ block: 'center' });
+}
+function restart() { Object.assign(V, { gid: null, sel: null, phone: '', err: '' }); form(); }
+// 현장 코드도 받도록 설정한 경우에만 나옵니다
+const codeCard = () => (S.useCode ? `<section class="card"><label class="lbl" for="code">현장 코드 <span class="mut">(교육장에서 안내)</span></label><input class="input code" id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" value="${esc(V.code)}"></section>` : '');
+const bindCode = () => { if ($('code')) $('code').oninput = (e) => { V.code = e.target.value.trim(); }; };
+function meForm() {
+  $('body').innerHTML = `<section class="card"><div class="me"><div class="avatar">${esc(S.me.name.slice(0, 1))}</div><div><b>${esc(S.me.name)}</b><span>${esc(S.me.group)}</span></div></div></section>${codeCard()}${V.err ? `<div class="alert">${ico('alert')}<div>${esc(V.err)}</div></div>` : ''}`;
+  setBar('<button class="btn" id="go">출석하기</button>'); bindCode(); $('go').onclick = () => A.go({ anyway: true });
+}
+
+// ── 휴대폰을 바꾼 분 ──
+async function askDevice() {
+  const j = await A.post('/device-request');
+  if (j.ok) waitDevice(j.name); else A.say('alert', esc(j.error), '', [{ label: '이름 다시 고르기', sub: true, fn: restart }]);
+}
+function waitDevice(name) {
+  const look = async () => { const j = await ask(`${base}?deviceId=${encodeURIComponent(DEV || '')}`); if (j.http === 200 && (j.me || !j.pending)) load(); }; // 승인되면 바로 출석으로 이어짐
+  A.show(`${busyHtml('휴대폰 변경을 요청했습니다', `${esc(name)}님, 잠시만 기다려 주세요`)}<p class="note">담당자가 승인하면 이 화면에서 바로 출석됩니다.</p>`, [], look);
+  A.every(8, look);
+}
+load();
+</script><script src="/fs.js"></script></body></html>

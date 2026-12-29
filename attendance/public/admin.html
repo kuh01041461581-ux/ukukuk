@@ -1,0 +1,148 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>출석 관리자</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" href="/icon.svg" type="image/svg+xml"><meta name="theme-color" content="#0067c0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="출석관리">
+<link rel="stylesheet" href="/admin.css">
+<link rel="stylesheet" href="/vendor/pretendard/pretendardvariable-dynamic-subset.css"></head><body>
+<form id="login" class="card"><h2><span class="seal">출</span>출석 관리자</h2><label for="pw" class="un">비밀번호</label><input id="pw" type="password" autocomplete="current-password" placeholder="관리자 비밀번호"><button class="pri" id="go">로그인</button><div id="msg" class="ab" role="alert"></div></form>
+<div id="shell" hidden>
+<nav id="nav"><div class="brand"><span class="seal">출</span><span>출석 관리자<small>국가무형유산 교육</small></span></div>
+  <button data-tab="ov" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>현황</span><span class="n" id="nav-n" hidden></span></button>
+  <button data-tab="lec"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/></svg><span>강의</span></button>
+  <button data-tab="mem"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.9c1.7.8 2.7 2.5 3 5.1"/></svg><span>명단</span></button>
+  <button data-tab="man"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/></svg><span>출석 수정</span></button>
+  <button data-tab="stat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span>통계</span></button>
+  <button data-tab="set"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>설정</span></button>
+</nav>
+<div id="content">
+
+<section id="v-ov">
+  <h2>현황</h2>
+  <div class="row day"><button class="ib" data-do="day" data-n="-1" aria-label="전날"><svg class="i" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button><input type="date" id="date" aria-label="날짜"><button class="ib" data-do="day" data-n="1" aria-label="다음 날"><svg class="i" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button><button id="ov-today" data-do="day" data-n="0">오늘</button></div>
+  <div id="guide"></div>
+  <div id="req"></div>
+  <div id="ov"></div>
+</section>
+
+<section id="v-lec" hidden>
+  <h2>강의</h2>
+  <details class="card fold" data-k="new-lec" id="newLec"><summary>새 강의 만들기</summary>
+    <input id="nl-name" class="wide gap" placeholder="강의 이름 (예: 판소리 기초)" aria-label="강의 이름">
+    <div class="seg2" style="margin:14px 0 8px"><button type="button" data-mode="weekly" class="on">매주 반복</button><button type="button" data-mode="once">하루만</button></div>
+    <div id="nl-weekly"><div class="days" id="nl-days"></div><small>요일을 여러 개 고르면 요일마다 강의가 만들어집니다</small></div>
+    <div id="nl-once" hidden>
+      <input id="nl-date" class="din" placeholder="날짜 입력 (예: 11/20 · 1120 · 내일)" aria-label="날짜"><div class="hint" id="nl-date-h"></div>
+      <div class="qk"><button type="button" data-qd="0">오늘</button><button type="button" data-qd="1">내일</button><button type="button" data-qd="2">모레</button></div>
+    </div>
+    <div class="gap">대상 단체 <small>(고르지 않으면 모든 단체)</small></div><div class="days" id="nl-tg" style="margin-top:6px"></div>
+    <div class="trow" style="margin-top:14px">
+      <label>시작 시간<input id="nl-start" class="tin" placeholder="예: 10시 반 · 14:00"></label>
+      <label>끝나는 시간<input id="nl-end" class="tin" placeholder="예: 12:00"></label>
+    </div>
+    <div class="hint" id="nl-time-h">직접 입력하거나 아래 버튼을 누르세요</div>
+    <div class="qk" id="nl-startq"></div>
+    <div class="qk"><span class="un">강의 길이</span><button type="button" data-dur="60">1시간</button><button type="button" data-dur="90">1시간 30분</button><button type="button" data-dur="120">2시간</button><button type="button" data-dur="180">3시간</button></div>
+    <details class="fold sub"><summary>기간 정하기 <small>(선택) 비우면 계속 매주 열립니다</small></summary>
+      <div class="trow gap"><label>시작일<input id="nl-sd" class="din" placeholder="예: 12/1"></label><label>종료일<input id="nl-ed" class="din" placeholder="예: 2/26"></label></div>
+      <div class="hint" id="nl-per-h"></div></details>
+    <div id="nl-msg" class="ab gap" role="alert"></div>
+    <p><button class="pri big" id="nl-add">강의 만들기</button></p>
+  </details>
+  <div id="nl-done"></div>
+  <p><small>출석 링크는 <b>강의마다 매주 같은 링크</b>입니다. 한 번만 보내 두면 강의 날에 저절로 출석이 열립니다. 강의를 누르면 고칠 수 있고, 고치면 바로 저장됩니다.</small></p>
+  <div id="ls"></div>
+  <div class="card"><h3>쉬는 날</h3>
+    <label class="ck"><input type="checkbox" id="hol"> <span>공휴일에는 저절로 휴강 <small>(대체공휴일 포함)</small></span></label>
+    <div id="hols" class="gap"></div>
+    <div class="gap"><b>모든 강의를 쉬는 날 추가</b></div>
+    <div class="row" style="margin-top:6px"><span><input class="din s" id="cl-date" placeholder="날짜 (예: 6/3)" aria-label="쉬는 날짜"></span><input id="cl-name" placeholder="이유 (예: 선거일)" aria-label="쉬는 이유" maxlength="30" size="16"><button data-do="closed-add" data-enter>추가</button></div>
+    <div id="cls" style="margin-top:8px"></div>
+    <small>선거일과 임시공휴일은 미리 정해져 있지 않아 저절로 들어가지 않습니다. 정해지면 여기에 넣어 주세요. 쉬는 날에는 출석이 열리지 않고 결석으로 세지 않습니다.</small>
+  </div>
+  <div id="gone-lec"></div>
+</section>
+
+<section id="v-mem" hidden>
+  <h2>명단</h2>
+  <div class="card"><h3>엑셀로 넣기</h3>
+    <div class="row"><label class="file pri">엑셀 파일 고르기<input type="file" id="xf" accept=".xlsx,.xls,.csv"></label><button data-do="xls-form">양식 내려받기</button><button data-do="xls-now">지금 명단 내려받기</button></div>
+    <small>첫 줄에 <b>단체 · 이름 · 전화번호</b> 제목을 두고 한 줄에 한 명씩 넣으세요. 전화번호는 전체든 뒤 4자리든 되고, 뒤 4자리만 저장합니다.</small>
+    <div id="xprev"></div>
+  </div>
+  <div class="row day"><input id="mem-find" class="grow" type="search" placeholder="이름 찾기" aria-label="이름 찾기"><label class="ck"><input type="checkbox" id="mem-nophone"> 번호 없는 분만</label></div>
+  <p><small>이름과 번호를 고치면 바로 저장됩니다. 이름을 고쳐도 지난 출석 기록과 휴대폰 등록은 그대로입니다.</small></p>
+  <div id="gs"></div>
+  <div class="row"><input id="grp-name" class="grow" style="flex:0 1 260px" placeholder="새 단체 이름" aria-label="새 단체 이름" maxlength="50"><button data-do="grp-add" data-enter>단체 추가</button><button data-do="links-all">개인 링크 전체 복사 (엑셀용)</button></div>
+  <div id="gone-mem" class="gap"></div>
+</section>
+
+<section id="v-man" hidden>
+  <h2>출석 수정</h2>
+  <div class="card">
+    <div class="row"><input type="date" id="md" aria-label="날짜"><select id="ml" class="grow" aria-label="강의"></select></div>
+    <small>휴대폰 없이 오신 분을 넣거나 기록을 바로잡을 때 쓰세요. 시간 제한이 없고 &quot;담당자&quot;가 넣은 것으로 남습니다.</small>
+    <div id="mout"></div>
+  </div>
+  <div class="savebar" id="mbar" hidden><b id="mcount"></b><button data-do="man-undo">되돌리기</button><button class="pri" id="msave" data-do="man-save">저장</button></div>
+</section>
+
+<section id="v-stat" hidden>
+  <h2>통계</h2>
+  <div class="card">
+    <div class="row"><input type="date" id="sf" aria-label="시작일"> ~ <input type="date" id="st" aria-label="종료일"><button id="sgo" class="pri" data-do="stat">조회</button><button id="csv" data-do="csv">엑셀(CSV) 내려받기</button></div>
+    <div class="qk"><button data-do="range" data-r="month">이번 달</button><button data-do="range" data-r="last">지난달</button><button data-do="range" data-r="year">올해</button></div>
+    <small>출석률 = (출석 + 지각) ÷ 전체. 휴강한 날은 빼고, 가입하기 전 강의는 결석으로 세지 않습니다.</small>
+    <div id="sout"></div>
+  </div>
+  <div class="card"><h3>출석부 인쇄 · PDF 저장</h3>
+    <div class="row"><select id="rg" aria-label="단체"></select><button id="rprint" class="pri" data-do="print">출석부 열기</button></div>
+    <small>위의 기간으로 단체별 출석부(○출석 △지각 ×결석)를 만듭니다. 열린 창에서 <b>인쇄</b>를 누르고 프린터 대신 <b>PDF로 저장</b>을 고르면 파일로 보관됩니다.</small></div>
+  <div class="card"><h3>확인이 필요한 기록</h3>
+    <small>대리 출석이 의심되거나 위치가 애매한 기록입니다. 그 자체로 잘못은 아니니, 필요할 때 본인에게 확인해 보세요. (위의 기간 기준)</small>
+    <div id="flags"></div></div>
+</section>
+
+<section id="v-set" hidden>
+  <h2>설정</h2>
+  <div class="card"><h3>출석 인정 시간</h3>
+    <div class="rule"><b>출석 시작</b><span>강의 시작 <input id="sob" type="number" min="0" class="num3" aria-label="강의 몇 분 전부터 출석">분 전부터</span></div>
+    <div class="rule"><b class="ok">출석</b><span>강의 시작 뒤 <input id="sla" type="number" min="0" class="num3" aria-label="출석으로 인정하는 분">분까지</span></div>
+    <div class="rule"><b class="late">지각</b><span>강의 시작 뒤 <input id="scl" type="number" min="0" class="num3" aria-label="지각으로 인정하는 분">분까지, 그 뒤는 마감</span></div>
+    <p><small>더 일찍 오신 분은 출석이 열리기 1시간 전부터 미리 눌러 둘 수 있습니다. 시간이 되면 저절로 출석으로 바뀝니다.</small></p>
+    <label class="ck"><input type="checkbox" id="suc"> <span>현장 코드 4자리도 함께 입력받기 <small>(기본은 꺼짐. 위치만으로 출석합니다)</small></span></label>
+  </div>
+  <div class="card"><h3>교육 장소</h3>
+    <div class="row"><input id="vsearch" class="grow" placeholder="주소 또는 장소 이름 (예: 세종대로 110 · 서울시청)" autocomplete="off" aria-label="장소 검색"><button id="vfind" class="pri">검색</button><button id="vpost" hidden>주소 찾기</button><button id="here">지금 있는 곳으로</button></div>
+    <div id="vres" class="vres" hidden></div>
+    <div id="vmap" class="vmap"></div>
+    <small id="vprov"></small>
+    <p>지도를 누르거나 핀을 끌어서 위치를 맞추세요. 원 안에서만 출석됩니다. <b>장소를 정하지 않으면 출석이 열리지 않습니다.</b></p>
+    <div class="row"><label class="ck">장소 이름 <input id="vn" size="18" placeholder="예: 전통문화회관"></label><label class="ck">출석 인정 반경 <input id="vr" type="number" min="20" class="num3">m</label><span class="qk" style="margin:0"><button type="button" data-rad="100">100</button><button type="button" data-rad="150">150</button><button type="button" data-rad="200">200</button><button type="button" data-rad="300">300</button></span></div>
+    <small>실내에서는 위치 오차가 커서 100~200m를 권합니다.</small>
+    <details class="fold sub"><summary>좌표로 정하기</summary>
+      <div class="row gap"><label class="ck">위도 <input id="vlat" size="11"></label><label class="ck">경도 <input id="vlng" size="11"></label><a id="vg" target="_blank" rel="noopener">구글 지도에서 보기</a><a id="vnv" target="_blank" rel="noopener">네이버 지도에서 보기</a></div>
+      <div class="row" style="margin-top:8px"><input id="vpaste" class="grow" placeholder="구글·네이버 지도 링크 또는 좌표 붙여넣기" aria-label="지도 링크"><button id="vpb">좌표 읽기</button></div></details>
+    <details class="fold sub" id="kakaoBox"><summary>카카오(다음) 지도 연결</summary>
+      <ol class="note-list">
+        <li><b>developers.kakao.com</b> 접속 → 로그인 → <b>내 애플리케이션 → 애플리케이션 추가</b></li>
+        <li><b>앱 → 플랫폼 키 → JavaScript 키</b>의 <b>JavaScript SDK 도메인</b>에 이 주소를 등록: <b id="kdom"></b></li>
+        <li>앱의 <b>JavaScript 키</b>를 복사해서 아래에 붙여넣고, 카카오맵 <b>사용 설정</b>이 꺼져 있다면 켭니다</li>
+        <li><b>[연결 시험]</b>이 되면 저장하고 새로고침하세요. 한국 주소·건물 검색이 더 정확해집니다</li></ol>
+      <div class="row"><input id="kkey" class="grow" placeholder="JavaScript 키 (영문·숫자 32자 안팎)" autocomplete="off" aria-label="카카오 JavaScript 키"><button id="ktest">연결 시험</button></div>
+      <div id="kstat" class="hint"></div></details>
+  </div>
+  <div class="savebar" id="setbar" hidden><b>저장하지 않은 변경이 있습니다</b><button data-do="set-undo">되돌리기</button><button class="pri" id="saveCfg" data-do="set-save">설정 저장</button></div>
+  <div class="card"><h3>데이터 보관</h3>
+    <div class="row"><button id="bkdl" class="pri" data-do="backup">전체 백업 내려받기</button><label class="file">백업 파일로 복원<input type="file" id="bkfile" accept=".json,application/json"></label></div>
+    <small>명단·강의·설정·출석 기록 전체가 파일 하나로 저장됩니다. 한 달에 한 번쯤 받아 두세요. 복원하면 지금 데이터가 파일의 내용으로 바뀝니다.</small>
+    <h3 style="margin-top:18px">자동 백업 <small>(명단·강의·설정, 최근 14일)</small></h3>
+    <small>매일 한 번 저절로 보관합니다. 실수로 명단이나 강의를 지웠을 때 날짜를 골라 되돌릴 수 있고, 출석 기록은 그대로 유지됩니다.</small>
+    <div id="bklist" class="row" style="margin-top:8px"></div></div>
+</section>
+
+</div></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/admin-pick.js"></script>
+<script src="/admin.js"></script>
+<script src="/admin-map.js"></script>
+</body></html>

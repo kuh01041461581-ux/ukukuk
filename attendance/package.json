@@ -1,0 +1,16 @@
+{
+  "name": "heritage-attendance",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "국가무형유산 교육 출석",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test \"test/*.test.mjs\"",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

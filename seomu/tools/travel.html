@@ -33,7 +33,7 @@
 .day b{color:var(--u-text);} button.day{cursor:pointer;} button.day:hover{border-color:var(--u-text3);}
 .day.a{background:var(--u-tint);border-color:var(--u-tint2);color:var(--u-primary);} .day.a b{color:inherit;} button.day.a:hover{border-color:var(--u-primary);} .day.pin,button.day.pin:hover{border-color:currentColor;}
 .pair{display:inline-flex;} .pair .day:first-child{border-radius:6px 0 0 6px;} .pair .day + .day{margin-left:-1px;border-radius:0 6px 6px 0;} .pair .day.pin,.pair .day:hover{position:relative;}
-.day.z{padding:0 5px;border-color:transparent;background:none;color:var(--u-text3);} .day.z b{font-weight:400;color:inherit;}
+.nil{display:block;margin-top:5px;font-size:12.5px;line-height:18px;color:var(--u-text2);font-variant-numeric:tabular-nums;} .chips:empty{display:none;} .chips:empty + .nil{margin-top:0;}
 .cut{appearance:none;width:100%;height:28px;padding:0 8px;border:0;border-radius:6px;background:none;font:inherit;text-align:right;color:inherit;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;} .cut:hover{background:var(--u-press);}
 .cut:empty::before{content:"모두 여기로";font-size:12px;color:var(--u-text2);opacity:0;} tr:hover .cut:empty::before,.cut:empty:focus-visible::before{opacity:1;}
 .sw{display:inline-block;width:11px;height:11px;margin-right:6px;border:1px solid var(--u-border2);border-radius:3px;background:var(--u-card);vertical-align:-1px;} .sw.a{background:var(--u-tint2);border-color:var(--u-primary);}
@@ -726,15 +726,19 @@
     if(!a.sum && low>limit) return `${won(limit)}원으로는 출장 한 건도 줄 수 없습니다. 가장 적은 금액이 ${won(low)}원입니다.`;
     return (free.some(u=>u.fee>0 && u.side==='b') ? '출장 한 건 금액은 쪼개지 않아 ' : '')+`정한 금액보다 ${won(limit-a.sum)}원 적습니다.`;
   }
+  // 돈이 나가지 않는 날의 까닭
+  const whyZero = x => left(x) ? `한 달 최대 ${won(getRules().monthlyCap)}원을 채워 0원` : x.fee>0 ? '직접 적은 지급액에 맞춰 0원' : x.cut ? '공용차량 금액을 빼서 0원' : x.why+'이라 0원';
   function renderCut(){
     const ids = chosen(), q = query(), pins = ids.reduce((n,id)=>n+new Set(plan.of[id].move.filter(u=>u.pin && u.fee>0).map(u=>u.x||u.k)).size, 0);
     $('cutSay').textContent = sayCut(); $('cutReset').textContent = `직접 옮긴 ${pins}일 되돌리기`; $('cutReset').style.visibility = pins ? '' : 'hidden'; $('cutOff').style.visibility = plan.on ? '' : 'hidden'; // 자리는 늘 비워 둔다
     $('cutBody').innerHTML = ids.filter(id=>employees[id].name.includes(q)).map(id=>{
       const m = plan.of[id], e = employees[id], zero = !(m.a+m.b);
-      const chip = u => { const day = u.x ? md(u.x.date) : '더 준 금액', what = u.x ? esc(`${day} (${weekday(u.x.date)}) ${u.recs.map(r=>(span(r)+' '+r.why).trim()).join(', ')}`) : '계산한 금액보다 더 적은 금액';
-        return u.fee>0 ? `<button type="button" class="day ${u.side}${u.pin?' pin':''}" data-k="${u.k}" title="${what}" aria-label="${esc(e.name)} ${day}${u.half?' '+span(u.recs[0]):''} ${won(u.fee)}원, ${esc(plan[u.side].name)}">${u.half===2?'':day}<b>${u.half===2?'+':''}${man(u.fee)}</b></button>` : `<span class="day z" title="${what}. 돈이 나가지 않는 날">${day}<b>0</b></span>`; };
+      const what = u => u.x ? esc(`${md(u.x.date)} (${weekday(u.x.date)}) ${u.recs.map(r=>(span(r)+' '+r.why).trim()).join(', ')}`) : '계산한 금액보다 더 적은 금액';
+      const chip = u => { const day = u.x ? md(u.x.date) : '더 준 금액';
+        return `<button type="button" class="day ${u.side}${u.pin?' pin':''}" data-k="${u.k}" title="${what(u)}" aria-label="${esc(e.name)} ${day}${u.half?' '+span(u.recs[0]):''} ${won(u.fee)}원, ${esc(plan[u.side].name)}">${u.half===2?'':day}<b>${u.half===2?'+':''}${man(u.fee)}</b></button>`; };
+      const paid = m.list.filter(u=>u.fee>0), nil = {}; m.list.forEach(u=>{ if(!(u.fee>0)) (nil[whyZero(u.x)] = nil[whyZero(u.x)]||[]).push(`<span title="${what(u)}">${md(u.x.date)}</span>`); });
       const cell = k => `<td class="n"><button type="button" class="cut" data-k="${k}" title="모두 ${esc(plan[k].name)}에서 주기" aria-label="${esc(e.name)} 모두 ${esc(plan[k].name)}에서 주기${m[k]?`, 지금 ${won(m[k])}원`:''}">${m[k] ? won(m[k]) : zero && plan[k].ids.includes(id) ? '0' : ''}</button></td>`;
-      return `<tr data-id="${esc(id)}"><td class="who"><b>${esc(e.name)}</b><small>${esc(e.dept)}</small></td><td><div class="chips">${m.list.map((u,i)=>u.half===1 ? `<span class="pair">${chip(u)}${chip(m.list[i+1])}</span>` : u.half ? '' : chip(u)).join('')}</div></td>${cell('a')}${cell('b')}</tr>`;
+      return `<tr data-id="${esc(id)}"><td class="who"><b>${esc(e.name)}</b><small>${esc(e.dept)}</small></td><td><div class="chips">${paid.map((u,i)=>u.half===1 ? `<span class="pair">${chip(u)}${chip(paid[i+1])}</span>` : u.half ? '' : chip(u)).join('')}</div>${Object.keys(nil).map(k=>`<small class="nil">${nil[k].join(', ')} ${k}</small>`).join('')}</td>${cell('a')}${cell('b')}</tr>`;
     }).join('') || `<tr><td colspan="4" class="empty">${ids.length ? nobody(q) : '"고치기"에서 받을 사람을 체크해 주세요.'}</td></tr>`;
   }
   $('cutBody').addEventListener('click', e=>{

@@ -2827,7 +2827,7 @@ class Widget(tk.Tk):
                 vals[fl["key"]] = v
             plain = f.meta.get("style", {}).get("body_mode") == "plain"      # 보도자료처럼 본문을 직접 쓰는 양식은 틀만
             outline = "" if (plain or not f.meta.get("has_body", True)) else (f.meta.get("starter") or T.DEFAULT_STARTER)
-            replace = None
+            replace, source = None, ""                   # source: 이 양식으로 옮길 글(선택한 글 또는 문서 전체)
             if plain:                                    # 보도자료: 대략 적은 글(선택한 글 또는 입력창)을 흔한 보도자료 구성의 초안으로
                 rough, sel_used = "", False
                 if self.bridge.connected:
@@ -2899,22 +2899,22 @@ class Widget(tk.Tk):
                             "서식 바꾸기", "문서 전체를 '%s' 양식으로 바꿔 넣을까요?\n(한글에서 Ctrl+Z 로 되돌릴 수 있어요)" % f.meta["name"].split(" (")[0]):
                         return
                 if src.strip():
-                    got, outline = framefill.read_source(f, src)          # 제목 상자·머리 표의 값, 추진방향 표의 글, 본문
-                    vals.update(got)
-                    replace = "all" if whole else "selection"
+                    source, replace = src, "all" if whole else "selection"
                     if moved:
                         done = "쓴 내용을 ‘%s’ 양식으로 옮겼어요 (되돌리기: Ctrl+Z)" % f.meta["name"].split(" (")[0]
-            fill_src = ""
             if not plain and not f.meta.get("has_body", True) and self.bridge.connected:
-                # 틀만 있는 양식(이월 조서·국가예산 신규사업 등): 글을 선택하고 누르면 같은 항목 칸·제목 아래에 값을 채워 넣는다
+                # 틀만 있는 양식(이월 조서·국가예산 신규사업 등): 글을 선택하고 누르면 같은 표·항목 칸·제목 아래에 값을 채워 넣는다
                 sel_f = self.bridge.get_selection_text()
                 if sel_f.strip():
-                    fill_src, replace = sel_f, "selection"
-                    vals.update(framefill.read_frame(f, sel_f))
-            pkg = f.render(vals, outline)
-            if fill_src:
-                filled = framefill.fill_frame(pkg, fill_src)
-                done = "선택한 글을 '%s' 양식 칸 %d곳에 옮겼어요 (되돌리기: Ctrl+Z)" % (f.meta["name"].split(" (")[0], filled)
+                    source, replace = sel_f, "selection"
+            if source:
+                pkg, filled, lost = self._from_text(f, vals, source, replace == "all")
+                if not f.meta.get("has_body", True):
+                    done = "선택한 글을 '%s' 양식 칸 %d곳에 옮겼어요 (되돌리기: Ctrl+Z)" % (f.meta["name"].split(" (")[0], filled)
+                    if lost:
+                        done += "\n넣을 자리가 없어 빠진 글이 %d줄 있어요 — %s" % (len(lost), " / ".join(x[:24] for x in lost[:2]))
+            else:
+                pkg = f.render(vals, outline)
         except Exception as e:                           # noqa: BLE001
             write_error_log("make_report %s" % fid, e)
             messagebox.showerror("만들 수 없어요", str(e))
@@ -2923,6 +2923,24 @@ class Widget(tk.Tk):
             return
         PR.push_recent(self.ui, "recent_forms", fid, 5)
         self.busy(lambda: self.out.insert(pkg, f.id, replace, done=done))
+
+    def _from_text(self, f, vals, src, whole=False):
+        """선택한 글(whole=True 면 문서 전체) src 를 양식 f 로 → (만든 문서, 글을 넣은 칸 수, 넣을 자리가 없어 빠진 줄들).
+        표는 한글에서 칸까지 읽어 옮기고, 그렇게 읽히지 않으면 글로만 옮긴다(까닭은 error.log 에)"""
+        def make(blocks):
+            doc = framefill.read_doc(f, src, blocks)          # 제목 상자·머리 표의 값, 추진방향 표의 글, 본문, 표
+            pkg = f.render({**vals, **doc.vals}, doc.outline, doc.tables)
+            if f.meta.get("has_body", True):
+                return pkg, 0, []
+            n = framefill.fill_frame(pkg, doc.rest) + doc.tables.moved
+            return pkg, n, framefill.left_out(pkg, doc.rest)
+        try:
+            blocks = self.bridge.get_blocks(src, whole)
+            if blocks:
+                return make(blocks)
+        except Exception as e:                           # noqa: BLE001
+            write_error_log("표 읽기 %s" % f.id, e)
+        return make(None)
 
     def _ask_preview(self, pkg, title, preview, replace):
         """넣기 전 미리보기(오른쪽 단추 ▸ 미리보기, 또는 설정의 '넣기 전에 항상 미리보기') → 넣어도 되면 True.

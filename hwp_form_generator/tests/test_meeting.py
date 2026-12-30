@@ -82,7 +82,7 @@ class ReadSourceTests(unittest.TestCase):
     def make(self, src, fid="meeting_issue"):
         f = registry.load_form(fid, ROOTS)
         vals = {x["key"]: x.get("default") or "" for x in f.fields}
-        got, outline = framefill.read_source(f, src)
+        got, outline = framefill.read_doc(f, src)[:2]
         vals.update(got)
         return check_package(self, f.render(vals, outline)), vals
 
@@ -141,7 +141,7 @@ class ReadSourceTests(unittest.TestCase):
 
     def test_title_and_dept_go_to_other_forms(self):
         """간부회의 자료를 사업 보고 양식으로 옮겨도 제목 칸에 '현안업무(7)' 이 들어가지 않는다"""
-        got, outline = framefill.read_source(registry.load_form("report_project", ROOTS), SOURCE)
+        got, outline = framefill.read_doc(registry.load_form("report_project", ROOTS), SOURCE)[:2]
         self.assertEqual((got["title"], got["dept"]), ("가야 옛길 명소화 및 생태쉼터 조성", "관광과"))
         self.assertNotIn("관광과", outline)
         self.assertNotIn("현안업무", outline)
@@ -150,7 +150,7 @@ class ReadSourceTests(unittest.TestCase):
     def test_ordinary_titles_are_left_alone(self):
         """제목 상자가 없는 글은 지금까지처럼 첫 줄이 제목"""
         for first in ("현안업무 추진계획 보고", "2027년 현안업무(안)", "석탑 점검 계획"):
-            got, outline = framefill.read_source(registry.load_form("report_project", ROOTS), first + "\n□ 개요\n◦ 일시: 2027. 1. 5.")
+            got, outline = framefill.read_doc(registry.load_form("report_project", ROOTS), first + "\n□ 개요\n◦ 일시: 2027. 1. 5.")[:2]
             self.assertEqual(got.get("title"), first)
             self.assertEqual(outline, "□ 개요\n◦ 일시: 2027. 1. 5.")
 
@@ -177,15 +177,15 @@ class ReadSourceTests(unittest.TestCase):
                 ("carry_acc", ["옛길 정비", "□ 사업개요", "◦ 사 업 량: 1식"], {"title": "옛길 정비"}),
                 ("carry_acc", ["□ 사업개요", "◦ 사 업 량: 1식"], {})):
             with self.subTest(fid=fid, src=src[0]):
-                self.assertEqual(framefill.read_frame(registry.load_form(fid, ROOTS), "\r\n".join(src)), want)
+                self.assertEqual(framefill.read_doc(registry.load_form(fid, ROOTS), "\r\n".join(src)).vals, want)
 
     def test_two_values_on_one_line(self):
         """'번호. 사업명 신규' 처럼 한 줄에 여러 칸이 있는 양식"""
         for line, want in (("3. 옛길 정비 사업 신규", ("3", "옛길 정비 사업", "신규")), ("3. 옛길 정비 사업", ("3", "옛길 정비 사업", None))):
-            got, outline = framefill.read_source(registry.load_form("policy_item", ROOTS), "정책질의서\n%s\n□ 질의 취지\n◦ 가" % line)
+            got, outline = framefill.read_doc(registry.load_form("policy_item", ROOTS), "정책질의서\n%s\n□ 질의 취지\n◦ 가" % line)[:2]
             self.assertEqual((got["no"], got["title"], got.get("kind")), want)
             self.assertEqual(outline, "□ 질의 취지\n◦ 가")
-        got, _ = framefill.read_source(registry.load_form("budget_ref_detail", ROOTS), "옛길 정비\n 　[김담당 1234]\n□ 사업개요\n◦ 가")
+        got, _ = framefill.read_doc(registry.load_form("budget_ref_detail", ROOTS), "옛길 정비\n 　[김담당 1234]\n□ 사업개요\n◦ 가")[:2]
         self.assertEqual(got, {"title": "옛길 정비", "staff": "김담당 1234"})
 
 

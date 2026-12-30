@@ -17,6 +17,8 @@ from lxml import etree
 
 from . import boxes
 from . import package as P
+from . import tablefill
+from .hwpml import Cell, Grid
 from .package import HP, Package, clone, local, own_text
 from . import textfmt as T
 
@@ -772,16 +774,50 @@ class ReportForm:
         lab = " " * max(0, width - self._vw(lab)) + lab          # 이름 앞에 공백을 채워 ':' 가 한 줄로 서게
         return self._item("item2", "%s : %s" % (lab, value))
 
-    def _table(self, rows, idgen):
+    def _grid(self, g, idgen):
+        """골라 둔 글에서 읽은 표 → 이 양식의 표. 테두리·글자는 양식의 표 견본(줄마다 같은 모양이 있으면 그 줄)에서, 칸 너비·합친 칸·글 맞춤은 고른 표에서"""
+        blank = {c for c in range(g.cols) for col in [[x for x in g.cells if x.c <= c < x.c + x.cs]]
+                 if all(x.cs == 1 and not "".join(x.lines).strip() for x in col) and g.widths()[c] * 25 < sum(g.widths())}
+        if blank and len(blank) < g.cols:                                 # 칸과 칸 사이를 띄우려고 둔 좁은 빈 칸은 뺀다
+            all_, gap = sum(g.widths()), sum(w for c, w in enumerate(g.widths()) if c in blank)         # 뺀 만큼 남은 칸을 넓힌다
+            g = Grid([Cell(x.r, x.c - sum(b < x.c for b in blank), x.rs, x.cs, x.w * all_ // (all_ - gap), x.blocks, align=x.align) for x in g.cells if x.c not in blank])
+        shapes = [[x.cs for x in row] for row in g.by_row()]
+        known = all(x.w > 0 for x in g.cells)
+        if all(x.rs == 1 for x in g.cells) and any(all(s in [r["spans"] for r in e["rows"]] for s in shapes) for e in self._load_protos()[1].get(g.cols, ())):
+            wrapper = self._table([[x.lines for x in row] for row in g.by_row()], idgen, shapes)
+            tbl = next(wrapper.iter(HP + "tbl"))
+            if known:
+                widths = self._fit(g.widths(), int(tbl.find(HP + "sz").get("width")))
+                for tc, x in zip(tbl.iter(HP + "tc"), g.cells):
+                    tc.find(HP + "cellSz").set("width", str(sum(widths[x.c:x.c + x.cs])))
+                tbl.find(HP + "sz").set("width", str(sum(widths)))
+        else:
+            wrapper = self._free_table(g, idgen, None if known else [1 / g.cols] * g.cols)
+            tbl = next(wrapper.iter(HP + "tbl"))
+        for tc, x in zip(tbl.iter(HP + "tc"), g.cells):
+            for p in tc.iter(HP + "p") if x.align else ():
+                p.set("paraPrIDRef", P.derive_parapr(self._pkg, p.get("paraPrIDRef"), x.align))
+        return wrapper
+
+    @staticmethod
+    def _fit(widths, total):
+        """고른 표의 칸 너비 → 본문 너비(total)에 맞춘 칸 너비. 본문보다 좁은 표는 그대로 둔다"""
+        total = min(total, max(sum(widths), total // 4))
+        out = [max(300, total * w // sum(widths)) for w in widths]
+        out[out.index(max(out))] += total - sum(out)
+        return out
+
+    def _table(self, rows, idgen, shapes=None):
+        """표 줄들(칸 글의 목록) → 양식의 표 견본에서 줄 모양을 골라 만든 표. shapes: 줄마다 칸들이 합친 수(견본에서 같은 모양만 쓴다)"""
         _, tables = self._load_protos()
-        ncols = max(len(r) for r in rows)
+        ncols = max(len(r) for r in rows) if shapes is None else sum(shapes[0])
         need = {len(r) for r in rows}
         entry = None
         # 칸 수가 같은 표를 먼저, 없으면 줄마다 맞는 모양(합친 칸 포함)이 있는 더 큰 표
         for cols in sorted(tables, key=lambda c: (c != ncols, c)):
             for e in tables[cols]:
                 have = {len(r["spans"]) for r in e["rows"]}
-                if need <= have and cols >= ncols:
+                if (need <= have and cols >= ncols) if shapes is None else cols == ncols and all(x in [r["spans"] for r in e["rows"]] for x in shapes):
                     entry = e
                     break
             if entry:
@@ -796,7 +832,7 @@ class ReportForm:
         for i, cells in enumerate(rows):
             m = len(cells)
             kind = "first" if i == 0 else "last" if i == n - 1 else "mid"
-            cand = [r for r in entry["rows"] if len(r["spans"]) == m]
+            cand = [r for r in entry["rows"] if (len(r["spans"]) == m if shapes is None else r["spans"] == shapes[i])]
             if not cand:
                 raise ValueError("이 표에는 %d칸짜리 줄 모양이 없어요 (%d째 줄)" % (m, i + 1))
             order = [kind, "mid", "first", "last"]
@@ -819,10 +855,17 @@ class ReportForm:
         return wrapper
 
     def _any_table(self, rows, idgen):
-        """표 견본에 없는 칸 수의 표, 또는 표 견본이 없는 양식의 표. 견본이 있으면 그 칸 모양(테두리·글자)을 빌리고,
-        없으면 본문 글자 모양에 실선 테두리로 만든다. 칸이 모자란 줄은 마지막 칸을 넓혀 줄을 맞춘다."""
-        _, tables = self._load_protos()
+        """표 견본에 없는 칸 수의 표, 또는 표 견본이 없는 양식의 표. 글이 긴 칸을 넓게 잡고, 칸이 모자란 줄은 마지막 칸을 넓혀 줄을 맞춘다"""
         ncols = max(len(r) for r in rows)
+        g = Grid([Cell(i, c, 1, ncols - c if c == len(r) - 1 else 1, 0, [text]) for i, r in enumerate(rows) for c, text in enumerate(r)])
+        longest = lambda text: max(self._vw(x) for x in re.split(r"<br\s*/?>|\\n", text.replace("**", "")))      # noqa: E731
+        need = [max([4] + [min(40, longest(r[c])) for r in rows if c < len(r)]) for c in range(ncols)]
+        return self._free_table(g, idgen, [0.4 / ncols + 0.6 * w / sum(need) for w in need], lambda x: x.blocks[0])
+
+    def _free_table(self, g, idgen, share=None, text=None):
+        """칸의 자리·합친 칸이 정해진 표(g). 양식에 표 견본이 있으면 그 칸 모양(테두리·글자)을 빌리고, 없으면 본문 글자 모양에 실선 테두리로 만든다.
+        share: 칸 너비의 비율(없으면 g 의 칸 너비대로, 본문보다 넓으면 줄인다) · text: 칸 → 넣을 글(없으면 칸의 줄들)"""
+        _, tables = self._load_protos()
         entries = [e for c in sorted(tables) for e in tables[c]]
         widest = lambda e: max(len(r["spans"]) for r in e["rows"])                       # noqa: E731
         entry = max(entries, key=widest) if entries else None
@@ -833,51 +876,47 @@ class ReportForm:
             wrapper, tc = self._plain_table()
             full = None
 
-        def protos(kind):
-            """이 줄의 칸 견본: 첫 칸 · 가운데 칸들 · 끝 칸"""
+        def proto(kind, x):
+            """이 칸의 견본: 줄의 첫 칸 · 가운데 칸 · 끝 칸"""
             if full is None:
-                return [tc] * ncols
+                return tc
             order = [kind, "mid", "first", "last"]
             tcs = min(full, key=lambda r: order.index(r["kind"]))["tr"].findall(HP + "tc")
-            return [tcs[0]] + [tcs[1 if len(tcs) > 2 else 0]] * (ncols - 2) + [tcs[-1]] if ncols > 1 else [tcs[0]]
+            return tcs[-1] if x.c + x.cs == g.cols > 1 else tcs[0] if x.c == 0 else tcs[1 if len(tcs) > 2 else 0]
         tbl = next(wrapper.iter(HP + "tbl"))
         idgen.renew(wrapper)
         total = int(tbl.find(HP + "sz").get("width"))
-        longest = lambda text: max(self._vw(x) for x in re.split(r"<br\s*/?>|\\n", text.replace("**", "")))      # noqa: E731
-        need = [max([4] + [min(40, longest(r[c])) for r in rows if c < len(r)]) for c in range(ncols)]             # 글이 긴 칸을 넓게
-        widths = [int(total * (0.4 / ncols + 0.6 * w / sum(need))) for w in need]
-        widths[-1] += total - sum(widths)
-        height = 0
-        for i, cells in enumerate(rows):
-            ps = protos("first" if i == 0 else "last" if i == len(rows) - 1 else "mid")
-            tr = etree.SubElement(tbl, HP + "tr")
-            for c, text in enumerate(cells):
-                end = c == len(cells) - 1
-                span = ncols - c if end else 1
-                cell = clone(ps[-1] if end else ps[c])
-                self._set_cell(cell, text)
-                for tag, vals in (("cellAddr", {"rowAddr": i, "colAddr": c}), ("cellSpan", {"rowSpan": 1, "colSpan": span}),
-                                  ("cellSz", {"width": sum(widths[c:c + span])})):
-                    for k, v in vals.items():
-                        cell.find(HP + tag).set(k, str(v))
-                tr.append(cell)
-            row_h = max(int(x.find(HP + "cellSz").get("height", "0")) for x in tr)
-            for x in tr:
-                x.find(HP + "cellSz").set("height", str(row_h))
-            height += row_h
-        tbl.set("rowCnt", str(len(rows)))
-        tbl.set("colCnt", str(ncols))
-        tbl.find(HP + "sz").set("height", str(height))
+        if share is None:
+            widths = self._fit(g.widths(), total)
+        else:
+            widths = [int(total * w) for w in share]
+            widths[-1] += total - sum(widths)
+        cells, high = [], [0] * g.rows
+        for x in g.cells:
+            cell = clone(proto("first" if x.r == 0 else "last" if x.r + x.rs == g.rows else "mid", x))
+            self._set_cell(cell, text(x) if text else x.lines)
+            high[x.r] = max(high[x.r], int(cell.find(HP + "cellSz").get("height", "0")))
+            cells.append(cell)
+        high = [h or max(high) for h in high]
+        trs = [etree.SubElement(tbl, HP + "tr") for _ in range(g.rows)]
+        for x, cell in zip(g.cells, cells):
+            for tag, vals in (("cellAddr", {"rowAddr": x.r, "colAddr": x.c}), ("cellSpan", {"rowSpan": x.rs, "colSpan": x.cs}),
+                              ("cellSz", {"width": sum(widths[x.c:x.c + x.cs]), "height": sum(high[x.r:x.r + x.rs])})):
+                for k, v in vals.items():
+                    cell.find(HP + tag).set(k, str(v))
+            trs[x.r].append(cell)
+        tbl.set("rowCnt", str(g.rows))
+        tbl.set("colCnt", str(g.cols))
+        tbl.find(HP + "sz").set("height", str(sum(high)))
+        tbl.find(HP + "sz").set("width", str(sum(widths)))
         return wrapper
 
     def _plain_table(self):
         """표 견본이 없는 양식에서 쓸 빈 표 틀과 칸 견본: 본문 너비, 실선 테두리, 본문 글자 모양(13pt 이하), 가운데 맞춤"""
         pkg = self._pkg
-        st = self.meta["style"]
-        cp = (st.get("kv") or {}).get("value") or (st.get("item1_cps") or [None, None])[1] or self._first_cp("item1")
-        cp = P.derive_charpr(pkg, cp, bold=False, max_height=1300)
+        cp = P.derive_charpr(pkg, self._text_cp(), bold=False, max_height=1300)
         bcp = P.derive_charpr(pkg, cp, bold=True)
-        bf, pp = P.solid_border(pkg), P.center_parapr(pkg)
+        bf, pp = P.solid_border(pkg), P.plain_parapr(pkg)
         wrapper = self._par("blank", [])
         run = wrapper.find(HP + "run")
         if run is None:
@@ -889,6 +928,17 @@ class ReportForm:
         tc.set("dcp", cp)
         tc.set("bcp", bcp)
         return wrapper, tc
+
+    def _text_cp(self):
+        """본문 글자 모양 번호"""
+        st = self.meta["style"]
+        return (st.get("kv") or {}).get("value") or (st.get("item1_cps") or [None, None])[1] or self._first_cp("item1")
+
+    def _unit(self, text):
+        """표 바로 위의 '(단위 : 천원)' 줄: 오른쪽 맞춤, 본문보다 작은 글자"""
+        p = self._par("blank", [(P.derive_charpr(self._pkg, self._text_cp(), bold=False, max_height=1200), text)])
+        p.set("paraPrIDRef", P.plain_parapr(self._pkg, "RIGHT"))
+        return p
 
     def _body_width(self, par):
         """본문이 들어가는 너비: 본문이 표 칸 안이면 그 칸의 안쪽, 아니면 쪽의 본문 너비 (문단 여백은 뺀다)"""
@@ -904,6 +954,7 @@ class ReportForm:
 
     @staticmethod
     def _set_cell(tc, text):
+        """칸에 글을 넣는다. text: 입력창에 적은 글(<br> 은 줄바꿈, **굵게**) 또는 골라 둔 표에서 읽은 줄의 목록(글자 그대로)"""
         sub = tc.find(HP + "subList")
         ps = sub.findall(HP + "p")
         first = ps[0]
@@ -911,14 +962,14 @@ class ReportForm:
             sub.remove(extra)
         run = first.find(HP + "run")
         cp = tc.get("dcp") or (run.get("charPrIDRef") if run is not None else "0")
-        lines = re.split(r"<br\s*/?>|\\n", text) if text else [""]
+        lines = (re.split(r"<br\s*/?>|\\n", text) if isinstance(text, str) else text) if text else [""]
         bcp = tc.get("bcp") or cp
         for k in ("dcp", "bcp"):                  # 보관용 내부 표시는 만든 파일에 남기면 한글이 '손상'으로 본다
             tc.attrib.pop(k, None)
 
         def specs(line):
             out = []
-            for k, seg in enumerate(re.split(r"\*\*", line)):
+            for k, seg in enumerate(re.split(r"\*\*", line) if isinstance(text, str) else [line]):
                 if seg:
                     out.append((bcp if k % 2 else cp, seg))
             return out or [(cp, "")]
@@ -929,6 +980,19 @@ class ReportForm:
             P.set_par_runs(q, specs(ln))
             prev.addnext(q)
             prev = q
+
+    def _split_grids(self, rows):
+        """이어진 표 줄 → [줄 목록 또는 Grid]. 골라 둔 글에서 읽은 표는 글에 자리(\ue0f0번호)만 적혀 있다"""
+        out, grids = [], self._grids
+        for r in rows:
+            m = re.fullmatch("\ue0f0(\\d+)", r[0]) if len(r) == 1 else None
+            if m and int(m[1]) < len(grids):
+                out.append(grids[int(m[1])])
+            elif out and isinstance(out[-1], list):
+                out[-1].append(r)
+            else:
+                out.append([r])
+        return out
 
     def build_body(self, outline, idgen):
         out = []
@@ -965,6 +1029,8 @@ class ReportForm:
                 out.append(self._item(k, b[1]))
             elif k == "kv2":
                 out.append(self._kv2(b[1], b[2], widths.get(i, 0)))
+            elif k == "unit":
+                out.append(self._unit(b[1]))
             elif k == "blank":
                 out.append(self._par("blank", [(self._first_cp("blank"), "")]))
             elif k == "pagebreak":
@@ -972,7 +1038,7 @@ class ReportForm:
                 p.set("pageBreak", "1")
                 out.append(p)
             elif k == "table":
-                out.append(self._table(b[1], idgen))
+                out += [self._grid(t, idgen) if isinstance(t, Grid) else self._table(t, idgen) for t in self._split_grids(b[1])]
         return out
 
     def render_fragment(self, outline):
@@ -995,12 +1061,17 @@ class ReportForm:
         P.strip_lineseg(section)
         return pkg
 
-    def render(self, values, outline):
-        """values: {필드키: 값} / outline: 본문 개요 글 → Package"""
+    _grids = ()
+
+    def render(self, values, outline, tables=None):
+        """values: {필드키: 값} / outline: 본문 개요 글 / tables: 골라 둔 글에서 읽은 표들(tablefill.Tables) → Package"""
         pkg = Package.load(os.path.join(self.folder, "template.hwpx"))
         section = pkg.section(0)
         idgen = P.IdGen(section)
-        self._idgen, self._pkg = idgen, pkg
+        self._idgen, self._pkg, self._grids = idgen, pkg, tables.body if tables else ()
+        if tables:
+            mine = list(section.iter(HP + "tbl"))
+            tables.moved = sum(tablefill.put(mine[k], rows, g, idgen) for k, rows, g in tables.own)
         fields = {f["key"]: f for f in self.fields}
         for f in self.fields:                                             # 양식에 글이 들어 있는 표(추진방향 3칸 표): 값이 오면 그 글로
             if f.get("type") == "boxes" and f["key"] in values:

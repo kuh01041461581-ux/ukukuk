@@ -512,8 +512,8 @@ def solid_border(pkg):
     return nid
 
 
-def center_parapr(pkg):
-    """가운데 맞춤이고 여백·들여쓰기·문단 간격이 없는 문단 모양 번호. 없으면 header.xml 에 더한다."""
+def plain_parapr(pkg, align="CENTER"):
+    """가운데(또는 오른쪽 RIGHT) 맞춤이고 여백·들여쓰기·문단 간격이 없는 문단 모양 번호. 없으면 header.xml 에 더한다."""
     group = next(pkg.header().iter(HH + "paraProperties"))
     items = group.findall(HH + "paraPr")
 
@@ -521,11 +521,11 @@ def center_parapr(pkg):
         return [e for m in pp.iter(HH + "margin") for e in m]
     for pp in items:
         al, hd = pp.find(HH + "align"), pp.find(HH + "heading")
-        if al is not None and al.get("horizontal") == "CENTER" and not any(int(e.get("value", "0")) for e in margins(pp)) and (hd is None or hd.get("type") in (None, "NONE")):
+        if al is not None and al.get("horizontal") == align and not any(int(e.get("value", "0")) for e in margins(pp)) and (hd is None or hd.get("type") in (None, "NONE")):
             return pp.get("id")
     new = clone(next((pp for pp in items if pp.find(HH + "heading") is None or pp.find(HH + "heading").get("type") in (None, "NONE")), items[0]))
     if new.find(HH + "align") is not None:
-        new.find(HH + "align").set("horizontal", "CENTER")
+        new.find(HH + "align").set("horizontal", align)
     for e in margins(new):
         e.set("value", "0")
     nid = str(max(int(pp.get("id")) for pp in items) + 1)
@@ -533,6 +533,24 @@ def center_parapr(pkg):
     group.append(new)
     group.set("itemCnt", str(len(items) + 1))
     return nid
+
+
+def derive_parapr(pkg, pid, align):
+    """문단 모양 pid 에서 맞춤만 바꾼 문단 모양 번호(없으면 header.xml 에 더한다)"""
+    group = next(pkg.header().iter(HH + "paraProperties"))
+    items = group.findall(HH + "paraPr")
+    src = next((x for x in items if x.get("id") == pid), None)
+    if src is None or src.find(HH + "align") is None or src.find(HH + "align").get("horizontal") == align:
+        return pid
+    made = pkg.__dict__.setdefault("_derived", {})
+    if ("para", pid, align) not in made:
+        new = clone(src)
+        new.find(HH + "align").set("horizontal", align)
+        made["para", pid, align] = str(max(int(x.get("id")) for x in items) + 1)
+        new.set("id", made["para", pid, align])
+        group.append(new)
+        group.set("itemCnt", str(len(items) + 1))
+    return made["para", pid, align]
 
 
 # ---------------------------------------------------------------- 열린 문서에 넣을 때 쓰는 가공

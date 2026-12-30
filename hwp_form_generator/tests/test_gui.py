@@ -68,6 +68,12 @@ class FakeBridge:
     def get_selection_text(self):
         return getattr(self, "selection", "")
 
+    def get_blocks(self, plain, whole=False):
+        """표의 칸까지 읽은 것(hwpml 에 한글이 내줄 HWPML 을 넣어 두면)"""
+        from hwpgen import hwpml
+        self.asked = getattr(self, "asked", []) + [(plain, whole)]
+        return hwpml.from_export(self.hwpml, plain) if getattr(self, "hwpml", None) is not None else None
+
     def get_all_text(self):
         return self.text
 
@@ -1080,6 +1086,61 @@ class GuiTests(unittest.TestCase):
         finally:
             br.selection = ""
             del br.insert_file
+
+    def test_picked_tables_keep_their_cells(self):
+        """고른 글의 표는 칸 그대로 옮긴다: 본문의 표로 · 양식의 같은 표로. 표를 읽지 못하면 글로만 옮기고 까닭을 error.log 에 남긴다"""
+        import test_tables as TT
+        from hwpgen import hwpml, registry
+        from hwpgen.package import HP, Package
+        w, br = self.widget, self.br
+        made = []
+        real, br.insert_file = br.insert_file, lambda path, keep_section=False: made.append(Package.load(path)) or real(path, keep_section)
+        w.ui["insert_mode"] = "whole"
+        said, old_say = [], w.say
+        w.say = lambda msg, ok=True: said.append(msg) or old_say(msg, ok)
+        grids = lambda: [TT.shape(hwpml.grid_of(t)) for t in made[-1].section(0).iter(HP + "tbl")]      # noqa: E731
+        log = os.path.join(registry.user_dir(), "error.log")
+        size = lambda: os.path.getsize(log) if os.path.exists(log) else 0                               # noqa: E731
+        t = TT.tbl([TT.cell(0, 0, "구분", rs=2), TT.cell(0, 1, "예산", cs=2)], [TT.cell(1, 1, "국비"), TT.cell(1, 2, "시비")], [TT.cell(2, 0, "석탑"), TT.cell(2, 1, "1"), TT.cell(2, 2, "2")])
+        want = [(0, 0, 2, 1, "구분"), (0, 1, 1, 2, "예산"), (1, 1, 1, 1, "국비"), (1, 2, 1, 1, "시비"), (2, 0, 1, 1, "석탑"), (2, 1, 1, 1, "1"), (2, 2, 1, 1, "2")]
+        try:
+            br.selection = "석탑 정비\r\n□ 예산\r\n구분\r\n예산\r\n국비\r\n시비\r\n석탑\r\n1\r\n2\r\n□ 계획\r\n◦ 착공"
+            br.hwpml = TT.xml(TT.p("석탑 정비") + TT.p("□ 예산") + t + TT.p("□ 계획") + TT.p("◦ 착공"))
+            n = size()
+            w.make_report("report_project")
+            self.assertIn(want, grids())
+            self.assertEqual(size(), n)
+            br.text, br.selection, w.ui["convert"] = br.selection, "", True                         # 문서 전체 바꾸기
+            w.single_doc = None
+            w.make_report("ref_std")
+            self.assertEqual(br.asked[-1], (br.text, True))
+            self.assertIn(want, grids())
+            br.selection, w.ui["convert"] = br.text, False
+            for bad in ("깨진 글", TT.xml(TT.p("석탑 정비")), TT.xml(t + TT.p("고르지 않은 글 " * 90))):      # 읽지 못함 · 글이 모자람 · 고른 곳보다 많음
+                br.hwpml, n = bad, size()
+                w.make_report("report_project")
+                self.assertNotIn(want, grids())
+                for x in ("석탑정비", "국비", "착공"):
+                    self.assertIn(x, "".join(br.last_text.split()))
+                self.assertNotIn("고르지 않은", br.last_text)
+                self.assertGreater(size(), n)
+            # 틀만 있는 양식: 같은 표에 채우고, 넣을 자리가 없던 줄을 알려 준다
+            form = registry.load_form("carry_item")
+            src = form.render({"title": "옛길 정비"}, "")
+            self.assertGreater(TT.fill_tables(form, src), 10)
+            text, br.hwpml = TT.export(src)
+            br.selection = text + "\r\n□ 그 밖의 일\r\n◦ 주민 설명회 열기"
+            br.hwpml = br.hwpml.replace("</SECTION>", TT.p("□ 그 밖의 일") + TT.p("◦ 주민 설명회 열기") + "</SECTION>")
+            w.make_report("carry_item")
+            self.assertEqual([x for x in TT.words(made[-1]) if x], [x for x in TT.words(src) if x])
+            self.assertRegex(said[-1], r"칸 \d\d곳에 옮겼어요")
+            self.assertIn("빠진 글이 2줄", said[-1])
+            self.assertIn("◦ 주민 설명회 열기", said[-1])
+        finally:
+            br.selection = br.text = ""
+            br.hwpml = None
+            w.ui["convert"] = False
+            del br.insert_file, w.say
 
     def test_meeting_issue_table_can_be_edited(self):
         """상세 입력 창에서 추진방향 표의 글을 고칠 수 있고, 고친 글은 다른 양식을 눌렀다 돌아와도 남는다"""

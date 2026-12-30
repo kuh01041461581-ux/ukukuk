@@ -5,15 +5,19 @@
 양식의 같은 항목 칸('◦ 사업기간 :', 'ㅇ (사업내용)')과 같은 제목 아래 빈 줄에 채운다. 항목 이름이 조금 달라도
 (사업장소↔사업위치, 사업비↔총사업비, 그간 추진사항↔추진상황 …) 같은 뜻이면 맞춘다.
 
-read_source 는 본문이 있는 보고 양식용: 골라 둔 글에서 제목 상자의 값(번호·제목·과)과 글이 든 표(추진방향)를 읽어 내고 나머지를 본문 개요로 돌려준다."""
+read_doc 은 골라 둔 글을 양식에 맞게 나눈다: 제목 상자의 값(번호·제목·과), 양식의 같은 표로 옮길 표, 본문에 넣을 글과 표."""
+import collections
 import copy
 import functools
 import os
 import re
 
 from . import boxes
+from . import hwpml
 from . import package as P
+from . import tablefill
 from . import textfmt as T
+from .hwpml import Grid
 from .package import HP, Package, own_text
 
 _SYN = [
@@ -62,7 +66,7 @@ def parse_source(text):
         m = re.match(r"^\(?([가-힣][가-힣\s/·]{0,12}?)\)?\s*[:：]\s*(.+)$", body)
         if m:
             labels.setdefault(norm(m.group(1)), m.group(2).strip())
-        if cur is not None:
+        if cur is not None and body:
             sections[cur].append(body)
     return labels, sections
 
@@ -93,6 +97,7 @@ def fill_frame(pkg, text):
         for q in tc.iter(HP + "p"):
             in_cell.add(q)
     paras = [p for p in sec.iter(HP + "p") if not list(p.iter(HP + "tbl")) and p not in in_cell]
+    fixed = {tablefill.tight(_own(p)) for p in paras}                         # 양식에 이미 적혀 있는 줄('<2026년도>' · 'ㅇ 정부정책과의 부합성')은 또 넣지 않는다
     # 표 안 '항목 칸 | 값 칸' 상자: 항목 칸 글이 아는 항목이고 바로 오른쪽 칸이 비었으면 거기에 값
     for tr in sec.iter(HP + "tr"):
         tcs = tr.findall(HP + "tc")
@@ -115,7 +120,9 @@ def fill_frame(pkg, text):
                 _append(p, ("" if own.endswith(" ") else " ") + labels[norm(m.group(1))])
                 n += 1
                 continue
-            items = [x for x in sections.get(key, []) if not re.match(r"^\(?[가-힣][가-힣\s/·]{0,12}?\)?\s*[:：]", x)] if key not in used_sec else []
+            items = [x for x in sections.get(key, []) if tablefill.tight(x) not in fixed and not re.match(r"^\(?[가-힣][가-힣\s/·]{0,12}?\)?\s*[:：]", x)] if key not in used_sec else []
+            if not items and key in labels and not sections.get(key):         # '이월사유 | 설계 변경' 처럼 표나 한 줄로 적은 값
+                items = [labels[key]]
             below = []                                        # 제목 아래의 빈 줄들
             for q in paras[i + 1:]:
                 if not _BLANK_ITEM.fullmatch(_own(q)):
@@ -145,11 +152,22 @@ def fill_frame(pkg, text):
     return n
 
 
+def left_out(pkg, text):
+    """채우고 난 양식에 자리가 없어 들어가지 못한 줄들(항목 이름은 빼고 값으로 견준다. 날짜만 있는 줄은 뺀다)"""
+    have, out = tablefill.tight("".join(own_text(p) for p in pkg.section(0).iter(HP + "p"))), []
+    for line in text.split("\n"):
+        value = tablefill.tight(re.split("[:：]", line, maxsplit=1)[-1])
+        if value and value not in have and not re.fullmatch(r"[\d.,()~/:\s년월일시분화수목금토]*", line):
+            out.append(line.strip())
+    return out
+
+
 # ------------------------------------------------------------------ 골라 둔 글 → 양식 칸의 값 + 본문 개요
 _DOTS = "·ㆍ‧∙•・･"
 _KNOWN_HEADS = ("meeting_issue", "issue_card", "nbud_meet_list", "meeting_card", "ref_std")      # 다른 양식의 글을 골랐을 때도 알아볼 제목 상자
 
 
+_OFFICE = re.compile(r"[가-힣](?:과|국|실|단|소|관|팀|센터|사업소)\s*\)?$")
 _VALUE = {"no": r"(\d[\d\-]*)?", "kind": r"(?:(?<=\s)(신규|계속|증액|감액))?"}                 # 정해진 꼴의 값만 넣는 칸(그 밖에는 아무 글)
 
 
@@ -195,15 +213,20 @@ def _match_head(rows, pieces, own):
         if rx is None or not at and letters < 2 and not own:                  # 값만 있는 줄, 맨 앞을 정하기에는 모자란 줄('(과)')
             held += keys
             continue
+        hits = []
         for i in range(at, min(at + (len(held) + (2 if letters > 1 or at else 1) if held else 1), len(pieces))):      # 두 줄로 나뉜 제목까지
             m = rx.fullmatch(pieces[i])
             if m:
-                put(held, pieces[at:i])
-                put(keys, [g or "" for g in m.groups()])
-                at, held = i + 1, []
+                hits.append((i, m))
+                if i > at or not held or letters > 1 or _OFFICE.search(pieces[i]):       # '(쟁점·민원명)' 처럼 괄호로 적은 제목은 과 이름이 아니다
+                    break
+            elif T.mark_kind(pieces[i]) and not marked:
                 break
-            if T.mark_kind(pieces[i]) and not marked:
-                break
+        if hits:
+            i, m = hits[-1]
+            put(held, pieces[at:i])
+            put(keys, [g or "" for g in m.groups()])
+            at, held = i + 1, []
     if at and len(held) == 1 and at < len(pieces) and not T.mark_kind(pieces[at]) and len(pieces[at]) <= 80:       # 과 이름이 없는 제목 상자의 제목
         if held[0] != "no" or re.fullmatch(r"\d[\d\-]*", pieces[at]):
             put(held, pieces[at:at + 1])
@@ -216,15 +239,14 @@ def _head_rows(form):
     return _frame_rows(path, os.path.getmtime(path))
 
 
-def _pieces(text):
-    """글 → [(줄 번호, 조각)] (표의 칸은 줄이 바뀌거나 탭으로 나뉘어 온다)"""
-    return [(n, c.strip()) for n, line in enumerate((text or "").replace("\r", "").split("\n")) for c in line.split("\t") if c.strip()]
+Doc = collections.namedtuple("Doc", "vals outline rest tables")
+_MARK = "|\ue0f0%d|"                                                       # 본문 개요에서 표가 들어갈 자리(번호는 tables.body 의 차례)
 
 
-def read_head(form, text):
-    """맨 앞의 제목 상자를 읽는다 → (값, 나머지 글). 누른 양식의 틀을 먼저, 아니면 간부회의 자료들의 틀로 알아본다"""
+def _read_head(form, lines):
+    """맨 앞의 제목 상자를 읽는다 → (값, 본문이 시작하는 줄 번호, 그 앞줄에 탭으로 이어진 나머지 글). 누른 양식의 틀을 먼저, 아니면 간부회의 자료들의 틀로 알아본다"""
     from . import registry
-    where = _pieces(text)[:60]
+    where = _pieces(lines)[:60]
     for fid in (form.id,) + tuple(x for x in _KNOWN_HEADS if x != form.id):
         try:
             f = form if fid == form.id else registry.load_form(fid)
@@ -232,66 +254,189 @@ def read_head(form, text):
             continue
         vals, used = _match_head(_head_rows(f), [c for _n, c in where], f is form)
         if used:
+            if f is not form and _number_row(f) != _number_row(form):             # '현안업무(5)' 의 5 는 '참고 5' 가 아니다
+                vals.pop("no", None)
             end = where[used - 1][0]
-            left = [c for n, c in where[used:] if n == end]                                  # 같은 줄에 탭으로 이어진 나머지
-            return vals, "\n".join((["\t".join(left)] if left else []) + text.replace("\r", "").split("\n")[end + 1:])
-    return {}, text
+            return vals, end + 1, "\t".join(c for n, c in where[used:] if n == end)
+    return {}, 0, ""
 
 
-def read_frame(form, text):
-    """틀만 있는 양식(이월 조서·목록 …)을 골라 둔 글로 채울 때 입력 칸의 값 → {칸: 값}. 날짜 칸은 새로 만드는 날짜를 쓰도록 읽지 않는다"""
-    keys = {f["key"] for f in form.fields if f.get("type") != "date"}
-    vals, rest = read_head(form, text)
-    pieces = [c for _n, c in _pieces(text)]
-    for rx, names, letters, _marked in _head_rows(form):                      # '사업명 : …' 처럼 이름이 붙은 줄은 어디에 있든
+def _number_row(form):
+    """번호 칸이 든 줄의 고정 글('현안업무({{no}})')"""
+    return next((rx.pattern for rx, keys, _n, _m in _head_rows(form) if rx and "no" in keys), None)
+
+
+def _pieces(lines):
+    """줄 목록 → [(줄 번호, 조각)] (표의 칸은 줄이 바뀌거나 탭으로 나뉘어 온다)"""
+    return [(n, c.strip()) for n, line in enumerate(lines) for c in line.split("\t") if c.strip()]
+
+
+def read_doc(form, text, blocks=None):
+    """골라 둔 글(다른 서식으로 쓴 것도 됨) → Doc(vals: 양식 칸의 값, outline: 본문 개요 글, rest: 틀만 있는 양식에 채울 글, tables: 옮길 표들).
+    text: 글로 읽은 것 · blocks: 같은 곳을 표의 칸까지 읽은 것(hwpml.from_export). 없으면 글만으로 읽는다"""
+    blocks = blocks or (text or "").replace("\r", "").split("\n")
+    lines, tables = hwpml.lines(blocks), tablefill.Tables()
+    items, cells = _arrange(form, blocks, tables)
+    if form.meta.get("has_body", True):
+        vals, body = _read_report(form, lines, items, cells, tables)
+        return Doc(vals, T.normalize_outline(body), "", tables)
+    known = _known_labels(form) if any(isinstance(x, Grid) for _n, x in items) else ()
+    rest = [y for _n, x in items for y in (_as_lines(x, known) if isinstance(x, Grid) else [x])]
+    vals = {**_read_frame(form, lines, rest), **cells}
+    keys = {f["key"] for f in form.fields if f.get("type") != "date"}         # 날짜 칸은 새로 만드는 날짜를 쓴다
+    return Doc({k: v for k, v in vals.items() if v and k in keys}, "", "\n".join(rest), tables)
+
+
+def _arrange(form, blocks, tables):
+    """문서 조각 → ([(글로 읽었을 때의 줄 번호, 줄 또는 Grid)], 양식 표의 입력 칸 값). 양식에 있는 표는 tables.own 으로 빼고,
+    본문이 시작되기 전의 한 줄·한 칸짜리 상자와 글을 담은 큰 틀은 줄로 푼다"""
+    out, vals = [], {}
+    at, above, started = 0, "", False
+
+    def drop_above(hit):
+        """양식의 표 위에 이미 있는 줄('□ 총괄표' · '(단위 : 천원)')과 입력 상자는 본문에 또 넣지 않는다"""
+        for head in reversed(hit.above):
+            k = next((k for k in range(len(out) - 1, -1, -1) if isinstance(out[k][1], Grid) or out[k][1].strip()), None)
+            if k is None or isinstance(out[k][1], Grid) or tablefill.tight(out[k][1]) != tablefill.tight(head):
+                return
+            del out[k:]
+        k = next((k for k in range(len(out) - 1, -1, -1) if isinstance(out[k][1], Grid) or out[k][1].strip()), None)
+        if hit.box and k is not None and isinstance(out[k][1], Grid) and len(out[k][1].cells) == 1:
+            vals.setdefault(hit.box, "\n".join(out[k][1].cells[0].lines).strip())
+            del out[k:]
+
+    def walk(parts, inside):
+        nonlocal at, above, started
+        for b in parts:
+            if not isinstance(b, Grid):
+                out.append((at, b))
+                at += 1
+                if b.strip():
+                    above, started = b, started or not inside
+                continue
+            mine = hwpml.lines([b])
+            hit, end = tablefill.find(form, b, above, {k for k, _r, _g in tables.own}), at + len(mine)
+            if hit:
+                tables.own.append((hit.k, hit.rows, b))
+                for key, v in tablefill.values(hit.grid, hit.rows, b).items():
+                    vals.setdefault(key, v)
+                if form.meta.get("has_body", True):
+                    drop_above(hit)
+                for x in (x for c in b.cells for x in c.blocks):          # 칸 안에 든 표는 따로 맞춰 본다
+                    if isinstance(x, Grid):
+                        walk([x], True)
+                    else:
+                        at += 1
+            elif _is_frame(b, started):
+                for c in b.cells:
+                    walk(c.blocks, True)
+            else:
+                out.append((at, b))
+            at, above = end, next((x for x in reversed(mine) if x.strip()), above)
+    walk(blocks, False)
+    return out, vals
+
+
+def _is_frame(g, started):
+    """자료를 적은 표가 아니라 글을 담은 상자인지: 칸 안에 표나 여러 줄의 본문이 있거나, 본문 앞에 놓인 한 줄·한 칸짜리(제목 상자)"""
+    if not started and (g.rows == 1 or g.cols == 1):
+        return True
+    for c in g.cells:
+        own = [x.strip() for x in c.lines if x.strip()]
+        if len(own) > 14 or len(own) > 3 and any(T.mark_kind(x) == "h" for x in own) or any(isinstance(b, Grid) for b in c.blocks):
+            return True
+    return False
+
+
+# ---- 틀만 있는 양식
+def _read_frame(form, lines, rest):
+    """입력 칸의 값: 제목 상자, '사업명 : …' 처럼 이름이 붙은 줄(어디에 있든). rest: 양식에 있는 표를 빼고 나머지 표를 '이름 : 값' 으로 푼 줄들"""
+    vals, at, _left = _read_head(form, lines)
+    pieces = [c for _n, c in _pieces(rest) + _pieces(lines)]
+    for rx, names, letters, _marked in _head_rows(form):
         m = next(filter(None, map(rx.fullmatch, pieces)), None) if rx and names and letters > 1 else None
         for k, v in zip(names, m.groups() if m else ()):
             vals.setdefault(k, v)
-    if "title" in keys and not vals.get("title") and rest is text:
-        vals["title"] = T.split_title(text)[0]
-    return {k: v for k, v in vals.items() if v and k in keys}
+    if not vals.get("title"):                                                # '◦ 사업명 : …' 줄, 없으면 맨 앞의 제목 줄
+        vals["title"] = parse_source("\n".join(rest))[0].get("사업명") or ("" if at else T.split_title("\n".join(rest))[0])
+    return vals
 
 
-def _cut_boxes(text, field, table):
+def _known_labels(form):
+    """양식 틀에 적힌 항목 이름들(표준이름)"""
+    sec = Package.load(os.path.join(form.folder, "template.hwpx")).section(0)
+    names = {norm(re.sub(r"^[%s\s]+" % re.escape(_BUL), "", re.split("[:：]", own_text(p))[0])) for p in sec.iter(HP + "p")}
+    return {n for n in names if n and "{{" not in n} | {g[0] for g in _SYN}
+
+
+def _as_lines(g, known):
+    """양식에 같은 표가 없는 표 → 줄. 이름 칸 옆(또는 두 줄짜리 표의 아래)에 값이 있으면 '이름 : 값', 아니면 한 줄의 칸들을 이어서"""
+    rows = [[" ".join(x.strip() for x in c.lines if x.strip()) for c in row] for row in g.by_row()]
+    if len(rows) == 2 and len(rows[0]) == len(rows[1]) > 2 and sum(norm(x) in known for x in rows[0]) * 2 > len(rows[0]):
+        return ["%s : %s" % x for x in zip(*rows) if x[0] and x[1]]
+    out = []
+    for row in rows:
+        row = [x for x in row if x]
+        if len(row) % 2 == 0 and all(norm(x) in known for x in row[::2]):
+            out += ["%s : %s" % x for x in zip(row[::2], row[1::2])]
+        elif row:
+            out.append(" / ".join(row))
+    return out
+
+
+# ---- 본문이 있는 보고 양식
+def _read_report(form, lines, items, cells, tables):
+    """→ (양식 칸의 값, 본문 글). 본문에 넣을 표는 tables.body 에 모으고 글에는 자리만 적는다"""
+    from . import registry
+    vals, at, shapes = T.report_head(lines)
+    known, left = bool(vals), ""
+    if not known:
+        vals, at, left = _read_head(form, lines)
+        vals.setdefault("title", vals.get("issue"))                          # 사업 카드의 '현안 제목'
+    keys = {f["key"] for f in form.fields}
+    body = [x for x in ("title" not in keys and vals.get("title") and "□ " + vals["title"], left) if x]      # 제목 칸이 없는 양식이면 본문의 첫 줄로
+    for n, x in items:
+        end = n + (len(hwpml.lines([x])) if isinstance(x, Grid) else 1)
+        if n >= at and isinstance(x, Grid):
+            body.append(_MARK % len(tables.body))
+            tables.body.append(x)
+        elif end > at:
+            body += lines[max(n, at):end]                                 # 머리로 읽다 만 표의 나머지는 줄로
+    body = "\n".join(T.with_heads(body) if shapes else body)
+    if not known and "title" in keys and not vals.get("title"):
+        title, body = T.split_title(body)
+        vals["title"] = title
+    vals = {k: v for k, v in {**vals, **cells}.items() if v and k in keys}
+    field = next((f for f in form.fields if f.get("type") == "boxes"), None)
+    try:
+        like = field or next(f for f in registry.load_form("meeting_issue").fields if f.get("type") == "boxes")
+    except (KeyError, OSError, ValueError, StopIteration):
+        return vals, body
+    got, body = _cut_boxes(body, like, field is not None, tables.body)
+    if field and got is not False:
+        vals[field["key"]] = got                                             # None 이면 양식의 제목 줄과 표를 뺀다(본문에 다른 꼴로 들어 있다)
+    return vals, body
+
+
+def _cut_boxes(text, field, table, grids=()):
     """'□ 추진방향' 아래의 글을 떼어 칸별로 읽는다 → (칸 글 / None: 표로 넣을 글이 아님 / False: 그런 제목이 없음, 나머지 글).
-    table: 양식에 그 표가 있는지. 없으면 '◦ 칸 제목 / - 세부' 로 풀어서 본문에 남긴다"""
+    table: 양식에 그 표가 있는지. 없으면 '◦ 칸 제목 / - 세부' 로 풀어서(표로 읽었으면 표 그대로) 본문에 남긴다"""
     lines = text.replace("\r", "").split("\n")
     a = next((i for i, x in enumerate(lines) if boxes.norm(x) == boxes.norm(field["heading"])), None)
     if a is None:
         return False, text
     marked = T.mark_kind(lines[a].strip()) == "h"
     b = next((i for i in range(a + 1, len(lines)) if T.mark_kind(lines[i].strip()) == "h"), len(lines))
+    inside = [x for x in lines[a + 1:b] if x.strip()]
+    if inside and inside[0].startswith(_MARK[:2]):                            # 표의 칸까지 읽었다
+        got = boxes.from_grid(grids[int(inside[0][2:-1])]) if table else None
+        return (boxes.to_text(got), "\n".join(lines[:a] + inside[1:] + lines[b:])) if got else (None if table else False, text)
     got = boxes.from_export("\n".join(lines[a + 1:b]), boxes.parse(field["default"]))
     if got is None:
-        if any(x.strip() for x in lines[a + 1:b]):
+        if inside:
             return (None if marked else False), text
         return False, "\n".join(lines[:a] + lines[b:]) if table else text
     if table:
         return boxes.to_text(got), "\n".join(lines[:a] + lines[b:])
     flat = ["◦ %s\n%s" % (h, "\n".join("- " + i for i in items)) for h, items in got]
     return False, "\n".join(lines[:a] + ["□ 추진방향"] + flat + [""] + lines[b:])
-
-
-def read_source(form, text):
-    """골라 둔 글(다른 서식으로 쓴 것도 됨) → (양식 칸의 값, 본문 개요 글)"""
-    from . import registry
-    keys = {f["key"] for f in form.fields}
-    vals, body = T.extract_report(text)
-    if not vals:
-        vals, body = read_head(form, text)
-        vals.setdefault("title", vals.get("issue"))                          # 사업 카드의 '현안 제목'
-        if "title" in keys and not vals.get("title"):
-            title, body = T.split_title(body)
-            if title:
-                vals["title"] = title
-    vals = {k: v for k, v in vals.items() if v and k in keys}
-    field = next((f for f in form.fields if f.get("type") == "boxes"), None)
-    try:
-        known = field or next(f for f in registry.load_form("meeting_issue").fields if f.get("type") == "boxes")
-    except (KeyError, OSError, ValueError, StopIteration):
-        known = None
-    if known:
-        got, body = _cut_boxes(body, known, field is not None)
-        if field and got is not False:
-            vals[field["key"]] = got
-    return vals, T.normalize_outline(body)

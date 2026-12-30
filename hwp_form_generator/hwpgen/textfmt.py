@@ -288,6 +288,9 @@ def split_paren_label(body):
     return m[1], m[2]
 
 
+_UNIT = re.compile(r"[(\[<〔【]?\s*단\s*위\s*[:：]\s*[^()\[\]<>〔〕【】:：]{1,20}[)\]>〕】]?")      # 표 위에 적는 '(단위 : 천원)'
+
+
 def parse_outline(text):
     """입력창의 개요 글을 줄 단위 블록으로 바꾼다.
 
@@ -296,6 +299,7 @@ def parse_outline(text):
     ◦ 그냥 글           → ('item1', '그냥 글')
     - 하위 글           → ('item2', '하위 글')
     ※ 참고 글           → ('note', '참고 글')
+    (단위 : 천원)       → ('unit', '(단위 : 천원)')    (표 위의 오른쪽 맞춤 한 줄)
     | 칸 | 칸 |         → ('table', [[칸,...], ...])  (연속한 | 줄이 표 하나)
     빈 줄               → ('blank',)
     """
@@ -327,6 +331,9 @@ def parse_outline(text):
             continue
         if s[0] == "▪":                                         # ▪ 묶음 제목(◦ 항목들 위의 작은 네모 줄)
             blocks.append(("item0", s[1:].strip()))
+            continue
+        if _UNIT.fullmatch(s):
+            blocks.append(("unit", s))
             continue
         if s[0] == "※" and s[1:].strip():                       # ※ 바로 위 항목에 딸린 참고 줄
             blocks.append(("note", s[1:].strip()))
@@ -452,6 +459,9 @@ def normalize_outline(text):
             out.append("□ " + s)
             continue
         s = TAB_COLON.sub(" : ", s)                                      # '일시<탭>: 값' 은 쌍점을 탭으로 맞춘 항목 줄이지 표가 아니다
+        if _UNIT.fullmatch(s):
+            out.append(s)
+            continue
         if "\t" in s and (mark_kind(s) or s[0] == "※") and len(re.findall(r"\t+", s)) == 1:
             s = re.sub(r"\s*\t\s*", "  ", s)                             # '◦ 참 석 자<탭>시장' 처럼 글머리가 있는 줄의 탭 하나는 띄어쓰기
         if "\t" in s and len([c for c in s.split("\t") if c.strip()]) >= 2:
@@ -517,6 +527,21 @@ def extract_report(text):
     """보고서 양식으로 쓴 글에서 머리 표의 값(제목·부서·계·보고일·과장·계장·담당자)을 읽어 내고 나머지를 본문으로 돌려준다.
     → (값 사전, 본문 글). 머리를 알아보지 못하면 ({}, 원래 글)."""
     lines = (text or "").replace("\r", "").split("\n")
+    vals, at, shapes = report_head(lines)
+    if not vals:
+        return {}, text
+    return vals, "\n".join(with_heads(lines[at:]) if shapes else lines[at:]).lstrip("\n")
+
+
+def with_heads(lines):
+    """행사·사업 보고의 큰 제목은 앞의 □ 가 도형이라 ' 사업개요' 처럼 한 칸 띈 글만 읽힌다 → □ 를 붙인다(□ 로 적은 제목이 있으면 그대로)"""
+    if any(mark_kind(x.strip()) == "h" for x in lines):
+        return lines
+    return ["□" + x if re.match(r" [^\s]", x) and _plain(x.strip()) else x for x in lines]
+
+
+def report_head(lines):
+    """줄 목록의 맨 앞에서 보고서 머리 표를 읽는다 → (값 사전, 본문이 시작하는 줄 번호, 큰 제목의 □ 가 도형인 양식인지). 알아보지 못하면 ({}, 0, False)"""
     nz = [i for i, ln in enumerate(lines) if ln.strip()]
     for pos, i in enumerate(nz[:12]):                       # 행사·사업 보고: '부서 (계 / 보고 : 날짜) / 과장 …, 계장 …, 담당자 …'
         m = _RE_EVENT_HEAD.match(lines[i].strip())
@@ -524,10 +549,7 @@ def extract_report(text):
             vals = {"dept": m[1].strip(), "team": m[2].strip(), "date": m[3].strip(), "head": m[4].strip(), "lead": m[5].strip(), "staff": m[6].strip()}
             if pos > 0:
                 vals["title"] = lines[nz[pos - 1]].strip()
-            body = lines[i + 1:]                            # 이 양식의 큰 제목은 앞의 □ 가 도형이라 ' 사업개요' 처럼 한 칸 띈 글만 읽힌다
-            if not any(mark_kind(x.strip()) == "h" for x in body):
-                body = ["□" + x if re.match(r" [^\s]", x) and _plain(x.strip()) else x for x in body]
-            return vals, "\n".join(body).lstrip("\n")
+            return vals, i + 1, True
     # 시장님 보고: 라벨 줄 다음 줄이 값
     vals, i, last = {}, 0, -1
     while i < min(len(lines), 40):
@@ -547,12 +569,12 @@ def extract_report(text):
                     i = j
             last = i
         i += 1
-    if len(vals) >= 3 and last >= 0:
-        j = last + 1
-        while j < len(lines) and not lines[j].strip():
-            j += 1
-        if j < len(lines) and len(lines[j].strip()) <= 80 and lines[j].strip()[:1] not in "□■◦○ㅇ▸-":
-            vals["title"] = lines[j].strip()
-            j += 1
-        return vals, "\n".join(lines[j:]).lstrip("\n")
-    return {}, text
+    if len(vals) < 3 or last < 0:
+        return {}, 0, False
+    j = last + 1
+    while j < len(lines) and not lines[j].strip():
+        j += 1
+    if j < len(lines) and len(lines[j].strip()) <= 80 and lines[j].strip()[:1] not in "□■◦○ㅇ▸-":
+        vals["title"] = lines[j].strip()
+        j += 1
+    return vals, j, False

@@ -9,7 +9,7 @@ import tempfile
 import traceback
 
 MODULES = ["ssl", "http.client", "lxml.etree", "PIL.PngImagePlugin", "PIL.JpegImagePlugin", "PIL.BmpImagePlugin", "PIL.GifImagePlugin",
-           "tkinter.ttk", "hwpgen.ai", "hwpgen.press", "hwpgen.preview", "hwpgen.framefill", "hwpgen.wizard", "hwpgen.pagecheck", "hwpgen.enginecheck"]
+           "tkinter.ttk", "hwpgen.ai", "hwpgen.press", "hwpgen.preview", "hwpgen.framefill", "hwpgen.hwpml", "hwpgen.tablefill", "hwpgen.wizard", "hwpgen.pagecheck", "hwpgen.enginecheck"]
 WIN_MODULES = ["pythoncom", "win32com.client", "pystray", "pystray._win32"]
 
 

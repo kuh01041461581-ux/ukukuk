@@ -63,6 +63,9 @@ class FakeHwp:
 
     # ---- 글 읽기
     def GetTextFile(self, fmt, opt):
+        if fmt == "HWPML2X":
+            got = self.kw.get("hwpml")
+            return got(opt) if callable(got) else got
         t = self.sel if opt == "saveblock" else "\r\n".join(self.act.lines) + self.act.__dict__.get("cells", "")
         if fmt == "TEXT":                                   # 완성형에 없는 기호는 사라진다
             return "".join(c if len(c.encode("cp949", "ignore")) else "?" for c in t)
@@ -217,6 +220,20 @@ class ReadTests(unittest.TestCase):
         for u in (lambda t: "", lambda t: t[:5], lambda t: "\u1234" * len(t), lambda t: "\x00".join(t)[:7], lambda t: 1 / 0):
             b, h = bridge(PLAN.split("\r\n"), unicode=u)
             self.assertEqual(b.get_all_text(), want)
+
+    def test_table_cells(self):
+        """표는 HWPML 로 칸까지 읽는다(고른 곳 · 문서 전체). 표가 없으면 None, 읽히지 않으면 오류(부르는 쪽에서 글로만 옮긴다)"""
+        from test_tables import cell, p, tbl, xml
+        asked, t = [], tbl([cell(0, 0, "가"), cell(0, 1, "나")], [cell(1, 0, "다", cs=2)])
+        b, h = bridge(hwpml=lambda opt: asked.append(opt) or xml(p("글") + t))
+        got = b.get_blocks("글\r\n가\r\n나\r\n다")
+        self.assertEqual((got[0], [(c.r, c.c, c.cs, c.lines) for c in got[1].cells]), ("글", [(0, 0, 1, ["가"]), (0, 1, 1, ["나"]), (1, 0, 2, ["다"])]))
+        b.get_blocks("글 가 나 다", True)
+        self.assertEqual(asked, ["saveblock", ""])
+        self.assertIsNone(bridge(hwpml=xml(p("글")))[0].get_blocks("글"))
+        for bad in (None, "", "글", lambda opt: 1 / 0):
+            with self.assertRaises((ValueError, ZeroDivisionError)):
+                bridge(hwpml=bad)[0].get_blocks("글")
 
     def test_no_selection(self):
         b, h = bridge(["글"], chunks=[(101, "")])

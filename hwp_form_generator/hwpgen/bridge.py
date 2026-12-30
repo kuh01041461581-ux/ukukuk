@@ -14,6 +14,8 @@ import os
 import re
 import sys
 
+from . import hwpml
+
 IS_WIN = sys.platform == "win32"
 
 
@@ -225,6 +227,11 @@ class HwpBridge:
             return "".join(t + ("\r\n" if st == 3 and t and not t.endswith("\n") else "") for st, t in self._scan(1, 255))
         except Exception:                                  # noqa: BLE001
             return ""
+
+    def get_blocks(self, plain, whole=False):
+        """선택한 부분(whole=True 면 문서 전체)을 표의 칸까지 읽는다 → [줄 | hwpml.Grid] / 표가 없으면 None.
+        plain: 같은 곳을 글로 읽은 것. 글자가 하나라도 빠지게 읽히면 오류를 낸다(그때는 글로 읽은 것을 쓴다)"""
+        return hwpml.from_export(self._need().GetTextFile("HWPML2X", "" if whole else "saveblock"), plain)
 
     def _scan(self, *how):
         """한글의 '훑기'(InitScan → GetText 되풀이) → [(상태, 글)]. 상태 0·1 은 끝(1 은 마지막 글이 함께 올 수 있다), 101·102 는 읽지 못함"""

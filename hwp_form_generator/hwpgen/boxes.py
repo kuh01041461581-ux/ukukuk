@@ -75,6 +75,27 @@ def from_export(text, known=()):
     return [(h[1], [t[1] for t, w in zip(items, where) if w == k]) for k, h in enumerate(heads)]
 
 
+def from_grid(g):
+    """칸까지 읽은 표(hwpml.Grid) → [(제목, [세부 …])] / 제목 줄과 그 아래 '- 세부' 칸이 나란한 표가 아니면 None. '-' 없이 이어진 줄은 앞 세부에 붙인다"""
+    if g.rows != 2 or any(c.rs > 1 for c in g.cells):
+        return None
+    heads, below = ([(c.c, [x.strip() for x in c.lines if x.strip()]) for c in row] for row in g.by_row())
+    heads, below = {c: " ".join(x) for c, x in heads if x}, {c: x for c, x in below if x}
+    if not heads or len(heads) > 8 or not set(below) <= set(heads) or not all(_ITEM.match(x[0]) for x in below.values()):
+        return None
+    out = []
+    for c, head in sorted(heads.items()):
+        items = []
+        for x in below.get(c, ()):
+            m = _ITEM.match(x)
+            if m:
+                items.append(x[m.end():])
+            else:
+                items[-1] = (items[-1] + " " + x).strip()
+        out.append((_MARK.sub("", head), [i for i in items if i]))
+    return out
+
+
 def _by_known(items, heads, known):
     if [norm(h) for h in heads] != [norm(h) for h, _items in known]:
         return None

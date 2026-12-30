@@ -80,7 +80,7 @@
     <p class="say-rule" id="ruleSay"></p>
     <details class="fold" id="ruleFold"><summary>기준 고치기</summary>
       <div class="fields">
-        <div class="field"><label for="ruleMonthlyCap">한 사람 한 달 최대 (원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="ruleMonthlyCap" value="140000" step="10000" min="10000" max="300000"></div>
+        <div class="field"><label for="ruleMonthlyCap">한 사람 한 달 최대 (원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="ruleMonthlyCap" placeholder="제한 없음" min="1"></div>
         <div class="field"><label for="ruleDailyCap">하루 최대 (원)</label><input type="text" inputmode="numeric" autocomplete="off" data-won id="ruleDailyCap" value="20000" step="1000" min="1000"></div>
         <div class="field"><label for="ruleFullHours">전액을 주는 출장 시간 (시간)</label><input type="number" id="ruleFullHours" value="4" step="0.5" min="0.5"></div>
         <div class="field"><label for="ruleSplitHours">절반을 주는 출장 시간 (시간)</label><input type="number" id="ruleSplitHours" value="1" step="0.5" min="0"></div>
@@ -89,7 +89,7 @@
       </div>
       <ul class="note">
         <li>한 번 나가든 여러 번 나가든 그날 시간을 모두 더해 전액인지 봅니다. 겹친 시간은 한 번만 셉니다. 모자라면 건마다 절반씩 2건까지 더합니다.</li>
-        <li>한 달 최대를 넘으면 금액이 큰 날부터 채웁니다. 한 달 최대는 300,000원을 넘길 수 없습니다.</li>
+        <li>한 달 최대는 비워 두면 제한이 없습니다. 적으면 금액이 큰 날부터 채우고, 넘는 날은 빠집니다.</li>
         <li>차량 배차 현황을 넣었을 때만 공용차량 금액을 뺍니다. 목적지가 관외인 배차는 빼지 않습니다.</li>
         <li>명세서의 '출장기간(일)'에는 돈이 나가지 않는 날까지 출장 날짜를 모두 적습니다.</li>
       </ul>
@@ -179,10 +179,10 @@
 
   // ---------- 계산 기준 ----------
   const RULES = ['ruleMonthlyCap','ruleDailyCap','ruleFullHours','ruleSplitHours','ruleVehicleDeduction','ruleOutsideKeywords'];
-  // 비웠거나 말이 안 되는 값은 처음 값으로, 최대를 넘으면 최대로 고쳐서 칸에도 그대로 보인다
+  // 비웠거나 말이 안 되는 값은 처음 값으로 고쳐서 칸에도 그대로 보인다. 처음부터 빈칸인 한 달 최대는 제한이 없다는 뜻이다
   function num(id){
     const el = $(id), min = el.min===''?0:+el.min, v = el.value.trim()===''?NaN:+el.value;
-    return !(v>=min) ? +el.defaultValue : el.max!=='' && v>+el.max ? +el.max : v;
+    return v>=min ? v : el.defaultValue==='' ? Infinity : +el.defaultValue;
   }
   function getRules(){
     const words = $('ruleOutsideKeywords').value.split(',').map(s=>s.trim()).filter(Boolean);
@@ -191,15 +191,15 @@
   }
   function sayRules(){
     const r = getRules();
-    $('ruleSay').innerHTML = `하루 ${r.fullHours}시간 이상이면 <b>${won(r.dailyCap)}원</b>, 모자라면 ${r.splitHours?r.splitHours+'시간 이상인 ':''}건마다 <b>${won(r.dailyCap/2)}원</b>씩 2건까지 더합니다. 한 달 <b>${won(r.monthlyCap)}원</b>까지 줍니다.`;
+    $('ruleSay').innerHTML = `하루 ${r.fullHours}시간 이상이면 <b>${won(r.dailyCap)}원</b>, 모자라면 ${r.splitHours?r.splitHours+'시간 이상인 ':''}건마다 <b>${won(r.dailyCap/2)}원</b>씩 2건까지 더합니다. ${r.monthlyCap<Infinity ? `한 달 <b>${won(r.monthlyCap)}원</b>까지 줍니다.` : '한 달 제한은 없습니다.'}`;
   }
   function rulesChanged(save){
-    RULES.forEach(id=>{ if(id!=='ruleOutsideKeywords') $(id).value = num(id); else if(!$(id).value.trim()) $(id).value = $(id).defaultValue; });
-    if(save) try{ const o = {v:1}; RULES.forEach(id=>o[id]=$(id).value); localStorage.setItem('travel_rules', JSON.stringify(o)); }catch(e){}
+    RULES.forEach(id=>{ if(id!=='ruleOutsideKeywords') $(id).value = num(id)<Infinity ? num(id) : ''; else if(!$(id).value.trim()) $(id).value = $(id).defaultValue; });
+    if(save) try{ const o = {v:2}; RULES.forEach(id=>o[id]=$(id).value); localStorage.setItem('travel_rules', JSON.stringify(o)); }catch(e){}
     sayRules(); if(empOrder.length) refresh();
   }
-  // 전액은 하루 4시간 이상이 규칙이라, 그 전에 저장된(v가 없는) 다른 시간은 쓰지 않는다
-  try{ const o = JSON.parse(localStorage.getItem('travel_rules')||'null'); if(o){ if(!o.v) delete o.ruleFullHours; RULES.forEach(id=>{ if(o[id]!=null) $(id).value = o[id]; }); } }catch(e){}
+  // 규칙이 바뀌기 전에 저장된 값은 쓰지 않는다: 전액을 주는 시간은 v가 없을 때, 한 달 최대(처음 값이 14만원이었다)는 v가 2보다 작을 때
+  try{ const o = JSON.parse(localStorage.getItem('travel_rules')||'null'); if(o){ if(!o.v) delete o.ruleFullHours; if(!(o.v>=2)) delete o.ruleMonthlyCap; RULES.forEach(id=>{ if(o[id]!=null) $(id).value = o[id]; }); } }catch(e){}
   RULES.forEach(id=>$(id).addEventListener('change', ()=>rulesChanged(true)));
   $('ruleReset').addEventListener('click', ()=>{ RULES.forEach(id=>$(id).value=$(id).defaultValue); rulesChanged(true); });
 
@@ -654,7 +654,7 @@
     if(info.skipped.length) warn.push(`<b>출장기간을 읽지 못해 뺀 기록 ${info.skipped.length}건</b> ${list(info.skipped,4)}`);
     if(info.noName.length) warn.push(`<b>성명을 읽지 못해 뺀 기록 ${info.noName.length}건</b> ${list(info.noName,4)}. 파일에서 성명을 고쳐 다시 넣어 주세요.`);
     if(info.multi.length) warn.push(`<b>여러 날에 걸친 출장 ${info.multi.length}건은 첫날 하루로 계산했습니다</b> ${list(info.multi,4)}`);
-    if(months.length>1) warn.push(`<b>여러 달 기록이 섞여 있습니다</b> ${months.map(m=>`${+m.slice(5)}월 ${info.months[m]}건`).join(', ')}. 한 달 최대 금액은 합쳐서 한 번만 적용됩니다.`);
+    if(months.length>1) warn.push(`<b>여러 달 기록이 섞여 있습니다</b> ${months.map(m=>`${+m.slice(5)}월 ${info.months[m]}건`).join(', ')}. ${getRules().monthlyCap<Infinity ? '한 달 최대 금액은 합쳐서 한 번만 적용됩니다.' : '명세서 한 장에 함께 적힙니다.'}`);
     const same = sameNames().concat(ref ? [...ref.twice] : []);
     if(same.length) warn.push(`<b>같은 이름이 둘 이상입니다: ${[...new Set(same)].map(esc).join(', ')}</b> 누구의 계좌인지 알 수 없어 비워 두었습니다. 직접 넣어 주세요.`);
     const each = (a, k, say) => a.map(n=>`${esc(n)} <button type="button" class="link" data-${k}="${esc(n)}">${say}</button>`).join(', ');
@@ -674,7 +674,7 @@
     const ids = chosen(), sum = ids.reduce((s,id)=>s+payOf(id),0), mine = ids.filter(edited);
     const capped = ids.filter(id=>results[id].capped).length, cut = ids.reduce((s,id)=>s+results[id].vehicleCut,0), cap = getRules().monthlyCap, over = mine.filter(id=>payOf(id)>cap).length;
     const cell = (k,v,c) => `<div${c?` class="${c}"`:''}><dt>${k}</dt><dd>${v}</dd></div>`;
-    $('statsRow').innerHTML = cell('합계', won(sum)+'원','main') + cell('대상자', `${ids.length}명${ids.length<empOrder.length?` / ${empOrder.length}명`:''}`) + cell('한 달 최대에 걸린 사람', capped+'명') + (vehicles ? cell('공용차량으로 뺀 금액', won(cut)+'원') : '');
+    $('statsRow').innerHTML = cell('합계', won(sum)+'원','main') + cell('대상자', `${ids.length}명${ids.length<empOrder.length?` / ${empOrder.length}명`:''}`) + (cap<Infinity ? cell('한 달 최대에 걸린 사람', capped+'명') : '') + (vehicles ? cell('공용차량으로 뺀 금액', won(cut)+'원') : '');
     $('previewFootnote').textContent = !ids.length ? '명세서에 넣을 사람을 한 명 이상 체크해 주세요.' : `${ids.length}명, 합계 ${won(sum)}원` + (mine.length ? `. 금액을 고친 사람 ${mine.length}명` : '') + (over ? `, 한 달 최대 ${won(cap)}원을 넘는 사람 ${over}명` : '');
     plan = divide(ids);
     ['btnDownload','btnDownloadEhojo'].forEach(id=>{ $(id).disabled = !ids.length; $(id).classList.toggle('hidden', plan.on); }); $('cutOut').classList.toggle('hidden', !plan.on);

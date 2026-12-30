@@ -1,4 +1,4 @@
-// node seomu/tests/e2e_travel.mjs — 관내여비: 파일을 바꾸거나 빼거나 잘못 넣어도 고친 값과 다른 파일이 살아 있는지, 은행코드·배차 이름·한도 입력, 직접 적은 지급액, 하루 2건 표시, 두 여비로 나누기
+// node seomu/tests/e2e_travel.mjs — 관내여비: 파일을 바꾸거나 빼거나 잘못 넣어도 고친 값과 다른 파일이 살아 있는지, 은행코드·배차 이름·한 달 최대, 직접 적은 지급액, 하루 2건 표시, 두 여비로 나누기
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH || 'playwright'); const X = require('xlsx'), ExcelJS = require('exceljs');
@@ -17,6 +17,7 @@ async function open(ctx) { // 창마다 저장소가 따로다. 이어서 보려
   await p.goto('file://' + dist + '#travel'); const f = await (await p.locator('#frame-travel').elementHandle()).contentFrame(); await f.waitForFunction(() => window.seomuLoad, null, { timeout: 30000 }); await f.evaluate(() => Promise.all(['xlsx', 'exceljs', 'jszip'].map(seomuLoad)));
   const t = { ctx, p, f, msgs, put: async (id, file) => { await f.locator(id).setInputFiles(file); await p.waitForTimeout(450); },
     row: n => f.evaluate(n => { const r = [...document.querySelectorAll('#empTableBody tr')].find(r => r.textContent.includes(n)); return r && { on: r.querySelector('.chkSel').checked, bank: r.querySelector('.fldBank').value, acc: r.querySelector('.fldAccount').value, purpose: r.querySelector('.fldPurpose').value, amt: +r.querySelector('.fldPay').value }; }, n),
+    rule: async (id, v) => { await f.evaluate(([id, v]) => { const r = document.getElementById(id); r.value = v; r.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]); await p.waitForTimeout(150); },
     dlg: async (yes = true) => { const s = await p.locator('.msg-bg.open').count() ? await p.locator('#msgB').innerText() : ''; if (s) { await p.click(yes ? '#msgOk' : '#msgNo'); await p.waitForTimeout(100); } return s; },
     book: async sel => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), (async () => { await f.locator(sel).click(); await p.waitForTimeout(400); await t.dlg(); })()]); const w = new ExcelJS.Workbook(); await w.xlsx.load(fs.readFileSync(await d.path())); w.file = d.suggestedFilename(); return w; } };
   return t;
@@ -58,9 +59,13 @@ await Promise.all([
     eq('하나라도 빠지면 전체 선택이 꽉 찬 표시가 아니다', await t.f.evaluate(() => { const x = document.getElementById('toggleAll'); return x.checked && !x.indeterminate; }), false);
     await t.f.locator('#empTableBody tr:has-text("홍길동") .chkSel').focus(); await t.p.keyboard.press('Space'); eq('체크해도 초점이 남는다', await t.f.evaluate(() => document.activeElement.className), 'chkSel'); await t.p.keyboard.press('Space');
     await t.f.locator('#searchBox').fill('박하나'); await t.f.locator('#toggleAll').click(); await t.f.locator('#searchBox').fill(''); eq('찾은 사람만 바뀐다', [(await t.row('홍길동')).on, (await t.row('김영희')).on], [true, false]); }),
-  run('기준 입력', async () => { const t = await open(); await t.put('#fileInput', trips(Array.from({ length: 20 }, (_, i) => ['홍길동(h1)', `2026-09-${String(i + 1).padStart(2, '0')} 09:00 ~ 2026-09-${String(i + 1).padStart(2, '0')} 14:00`, '점검'])));
-    const set = async v => { await t.f.evaluate(v => { const r = document.getElementById('ruleMonthlyCap'); r.value = v; r.dispatchEvent(new Event('change', { bubbles: true })); }, v); await t.p.waitForTimeout(150); return [(await t.row('홍길동')).amt, await t.f.locator('#ruleMonthlyCap').inputValue()]; };
-    eq('30만원을 넘기면 칸에도 30만원', await set('500000'), [300000, '300,000']); eq('한도 칸을 비우면 기본 14만원', await set(''), [140000, '140,000']); }),
+  run('한 달 최대', async () => { const t = await open(); await t.put('#fileInput', trips(Array.from({ length: 20 }, (_, i) => ['홍길동(h1)', on(String(i + 1).padStart(2, '0')), '점검'])));
+    const see = async () => [(await t.row('홍길동')).amt, await t.f.locator('#ruleMonthlyCap').inputValue(), (await t.f.locator('#ruleSay').innerText()).split('. ').pop(), /한 달 최대에 걸린 사람/.test(await t.f.locator('#statsRow').innerText())], set = async v => { await t.rule('ruleMonthlyCap', v); return see(); };
+    const FREE = [400000, '', '한 달 제한은 없습니다.', false]; eq('처음에는 제한이 없다', [await see(), await t.f.locator('#ruleMonthlyCap').getAttribute('placeholder')], [FREE, '제한 없음']);
+    const L = (await t.book('#btnDownload')).worksheets[0]; eq('지급명세서에도 모두', [L.getCell(6, 3).value, L.getCell(7, 3).value], [400000, 400000]);
+    eq('한도를 적으면 그 금액까지만', await set('140000'), [140000, '140,000', '한 달 140,000원까지 줍니다.', true]); eq('적은 한도는 그대로 쓴다', await set('350000'), [340000, '350,000', '한 달 350,000원까지 줍니다.', true]); eq('비우면 다시 제한이 없다', await set(''), FREE); eq('0도 제한이 없는 것으로', await set('0'), FREE);
+    await t.put('#fileInput', trips([...A, ['홍길동(h1)', '2026-10-01 09:00 ~ 2026-10-01 14:00', '정비']])); const say = async () => (await t.f.locator('#checks').innerText()).replace(/\s+/g, ' ').trim(); eq('여러 달이 섞이면: 한도가 없을 때', await say(), '여러 달 기록이 섞여 있습니다 9월 3건, 10월 1건. 명세서 한 장에 함께 적힙니다.');
+    await set('140000'); eq('한도가 있을 때', await say(), '여러 달 기록이 섞여 있습니다 9월 3건, 10월 1건. 한 달 최대 금액은 합쳐서 한 번만 적용됩니다.'); }),
   run('못 읽은 줄', async () => { const t = await open(); await t.put('#fileInput', trips([...A, ['최두리(c1)', '9월 5일 오후', '점검'], ['정세종(j1)', '2026-09-05(토) 13:00 ~ 18:00', '점검']]));
     eq('끝 날짜가 없는 표기도 읽는다', (await t.row('정세종') || {}).amt, 20000); eq('못 읽은 줄을 알려 준다', /최두리/.test(await t.f.locator('body').innerText()), true); }),
   run('성명을 적는 여러 모양', async () => { const t = await open(), who = ['박 하나', '최두리 주무관', '김영희\n문화유산과', '홍길동(h1)\n문화유산과', 'John Kim', '남궁 민', '황보 석', '7급 오나라', '이몽룡(행정7급)', '성춘향(행정7급)', '독고영재(dokgo)', '김태군'];
@@ -87,11 +92,11 @@ await Promise.all([
     eq('한 번이든 여러 번이든 그날 더해서 본다', got, C.map(c => c.slice(0, 3)));
     eq('2만원(1만+1만) 표시는 반씩 두 번 나간 날에만', await t.f.evaluate(() => [...document.querySelectorAll('#empTableBody tr[data-id]')].filter(r => r.querySelector('.tag.run')).map(r => r.querySelector('.who b').textContent)), ['오전오후반']);
     await t.f.locator('#viewSeg [data-v=cut]').click(); eq('더해서 4시간인 날은 반으로 나누지 않는다', await t.f.evaluate(() => [...document.querySelectorAll('#cutTable tr[data-id]')].map(r => r.querySelectorAll('.day').length)), [1, 1, 1, 1, 1, 1, 1, 2]); }),
-  run('예전에 저장된 시간 기준', async () => { const t = await open(), F = trips([['홍길동(h1)', on('01', '13:00', '17:00'), '점검']]), say = x => x.f.locator('#ruleSay').innerText();
-    await t.f.evaluate(() => localStorage.setItem('travel_rules', JSON.stringify({ ruleMonthlyCap: '100000', ruleFullHours: '8' })));
-    const u = await open(t.ctx); await u.put('#fileInput', F); eq('4시간으로 되돌리고 다른 기준은 그대로', [(await u.row('홍길동')).amt, /4시간 이상/.test(await say(u)), await u.f.locator('#ruleMonthlyCap').inputValue()], [20000, true, '100,000']);
-    await u.f.evaluate(() => { const r = document.getElementById('ruleFullHours'); r.value = 5; r.dispatchEvent(new Event('change', { bubbles: true })); }); await u.p.waitForTimeout(150);
-    const v = await open(t.ctx); await v.put('#fileInput', F); eq('지금부터 직접 고친 값은 남는다', [(await v.row('홍길동')).amt, /5시간 이상/.test(await say(v))], [10000, true]); }),
+  run('예전에 저장된 기준', async () => { const F = trips([['홍길동(h1)', on('01', '13:00', '17:00'), '점검'], ...Array.from({ length: 9 }, (_, i) => ['김영희(k1)', on(String(i + 1).padStart(2, '0')), '점검'])]);
+    const next = async (ctx, old) => { if (old) { const t = await open(ctx); await t.f.evaluate(o => localStorage.setItem('travel_rules', JSON.stringify(o)), old); } const u = await open(ctx); await u.put('#fileInput', F); u.see = async () => [(await u.row('홍길동')).amt, (await u.row('김영희')).amt, await u.f.locator('#ruleMonthlyCap').inputValue(), await u.f.locator('#ruleFullHours').inputValue()]; return u; };
+    const c = await fresh(), u = await next(c, { ruleMonthlyCap: '140000', ruleDailyCap: '16000', ruleFullHours: '8' }); eq('8시간과 14만원은 쓰지 않고 다른 기준은 그대로', await u.see(), [16000, 144000, '', '4']);
+    const d = await fresh(), v = await next(d, { v: 1, ruleMonthlyCap: '140000', ruleDailyCap: '20000', ruleFullHours: '5' }); eq('14만원만 쓰지 않는다', await v.see(), [10000, 180000, '', '5']);
+    await v.rule('ruleMonthlyCap', '100000'); await v.rule('ruleFullHours', 4); eq('지금부터 직접 고친 값은 남는다', await (await next(d)).see(), [20000, 100000, '100,000', '4']); }),
   run('지급액을 직접 적기', async () => { const t = await open(), one = (n, k) => t.f.locator(`#empTableBody tr[data-id]:has-text("${n}") ${k}`), pay = n => one(n, '.fldPay'), see = n => pay(n).evaluate(e => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get.call(e));
     const sum = () => t.f.locator('#statsRow .main dd').innerText(), was = async n => await one(n, '.was').isVisible() ? (await one(n, '.was').innerText()).replace(/\s+/g, ' ') : '', bar = () => t.f.locator('#previewFootnote').innerText();
     await t.put('#fileInput', trips([...A, ['최두리(c1)', '2026-09-05 09:00 ~ 2026-09-05 09:30', '점검']])); await t.put('#orderFileInput', xl([['연번', '성명', '은행명', '계좌번호'], [1, '김영희', '농협', '111-22'], [2, '홍길동', '국민은행', '333-44'], [3, '최두리', '농협', '555-66']], '대상자.xlsx'));
@@ -106,7 +111,7 @@ await Promise.all([
     await one('홍길동', '[data-back]').click(); eq('되돌리기', [await see('홍길동'), await was('홍길동'), await sum()], ['20,000', '', '100,000원']);
     await pay('김영희').fill(''); eq('비우는 동안에는 계산한 금액으로', await sum(), '60,000원'); await pay('김영희').blur(); eq('비우면 계산한 금액', [await see('김영희'), await was('김영희')], ['10,000', '']);
     for (const v of ['-5000', '많이', '10,000']) { await pay('김영희').fill(v); await pay('김영희').blur(); eq('계산한 금액으로 본다: ' + v, [await see('김영희'), await was('김영희')], ['10,000', '']); }
-    await pay('김영희').fill('200000'); await pay('김영희').blur(); eq('한 달 최대를 넘으면 알려 준다', /한 달 최대 140,000원을 넘/.test(await bar()), true); await one('김영희', '.chkSel').uncheck(); eq('체크를 끄면 빠진다', [await sum(), /고친|넘/.test(await bar())], ['50,000원', true]);
+    await pay('김영희').fill('200000'); await pay('김영희').blur(); eq('한 달 최대가 없으면 넘는다는 말도 없다', /한 달 최대/.test(await bar()), false); await t.rule('ruleMonthlyCap', 140000); eq('한 달 최대를 넘으면 알려 준다', /한 달 최대 140,000원을 넘/.test(await bar()), true); await one('김영희', '.chkSel').uncheck(); eq('체크를 끄면 빠진다', [await sum(), /고친|넘/.test(await bar())], ['50,000원', true]);
     await one('최두리', '[data-back]').click(); eq('고친 사람이 없으면 말도 없다', /고친|넘/.test(await bar()), false); }),
   run('지급액 칸에서 글쇠와 붙여넣기', async () => { const t = await open(), at = () => t.f.evaluate(() => document.activeElement.getAttribute('aria-label')), vals = k => t.f.evaluate(k => [...document.querySelectorAll('#empTableBody .' + k)].map(x => x.value), k); await t.put('#fileInput', trips(A));
     await t.f.locator('#empTableBody .tog').nth(0).click(); await t.f.locator('#empTableBody .fldPay').nth(0).click(); await t.p.keyboard.press('Enter'); eq('펼친 줄을 건너 다음 사람', await at(), '김영희 금액'); await t.p.keyboard.press('ArrowUp'); eq('위로', await at(), '홍길동 금액');
@@ -129,7 +134,7 @@ await Promise.all([
     const L = (await t.book('#btnDownload')).worksheets[0], all = []; L.eachRow(r => r.eachCell(c => all.push(String(c.value)))); eq('엑셀에는 넣지 않는다', [all.some(x => /2건|합산|1만/.test(x)), L.getCell(7, 6).value], [false, '1,3,17']);
     await t.f.locator('#empTableBody .tog').nth(0).click(); await t.f.evaluate(() => { const r = document.getElementById('ruleDailyCap'); r.value = 16000; r.dispatchEvent(new Event('change', { bubbles: true })); }); await t.p.waitForTimeout(150); eq('기준을 바꾸면 펼친 채로 다시 계산', await t.f.locator('#empTableBody .days li').first().innerText().then(s => /16,000/.test(s)), true);
     await t.put('#fileInput', trips(A)); eq('다른 파일을 넣으면 접힌다', await t.f.locator('#empTableBody .days').count(), 0); }),
-  run('날짜별 내역: 한 달 최대와 공용차량', async () => { const t = await open(), day = i => '2026-09-' + String(i).padStart(2, '0'), T = (i, a, z) => ['박하나(p1)', `${day(i)} ${a} ~ ${day(i)} ${z}`, '점검'];
+  run('날짜별 내역: 한 달 최대와 공용차량', async () => { const t = await open(); await t.rule('ruleMonthlyCap', 140000); const day = i => '2026-09-' + String(i).padStart(2, '0'), T = (i, a, z) => ['박하나(p1)', `${day(i)} ${a} ~ ${day(i)} ${z}`, '점검'];
     await t.put('#fileInput', trips([1, 2, 3, 4, 7, 8, 9, 10, 14].flatMap(i => i % 2 ? [T(i, '09:00', '14:00')] : [T(i, '09:00', '11:00'), T(i, '13:00', '15:00')]).concat([T(11, '09:00', '10:30')])));
     await t.put('#vehicleFileInput', xl([['순번', '사용일시', '사용자', '동승자', '목적지', '배차여부', '운행상황'], [1, `${day(3)} 09:00 ~ ${day(3)} 14:00`, '박하나', '', '금마면', '승인', '운행완료'], [2, `${day(4)} 09:00 ~ ${day(4)} 14:00`, '박하나', '', '금마면', '승인', '운행완료'], [3, `${day(14)} 09:00 ~ ${day(14)} 14:00`, '박하나', '', '금마면', '승인', '운행완료']], '배차.xlsx'));
     const r = await t.f.evaluate(() => { document.querySelector('#empTableBody .tog').click(); return { tag: [...document.querySelectorAll('#empTableBody tr[data-id] .tag')].map(x => x.innerHTML.replace(/<(?!\/?s>)[^>]+>/g, '').trim()), li: [...document.querySelectorAll('#empTableBody .days li')].map(x => [...x.children].map(c => c.innerText.replace(/\s+/g, ' ').trim()).join(' | ')), paid: [...document.querySelectorAll('#empTableBody .days li')].filter(x => !x.querySelector('s')).reduce((n, x) => n + +x.lastElementChild.textContent.replace(/\D/g, ''), 0) }; });
@@ -152,9 +157,9 @@ await Promise.all([
     await t.put('#vehicleFileInput', xl([['순번', '사용일시', '사용자', '목적지'], [1, '2026-09-04 09:00 ~ 2026-09-04 18:00', '정세종', '금마면']], '배차.xlsx'));
     await t.f.locator('#viewSeg [data-v=edit]').click(); await t.f.locator('#empTableBody tr[data-id]:has-text("최두리") .fldPay').fill('10000'); await t.p.keyboard.press('Tab'); await t.f.locator('#viewSeg [data-v=cut]').click();
     const nil = () => t.f.evaluate(() => Object.fromEntries([...document.querySelectorAll('#cutTable tr[data-id]')].map(r => [r.querySelector('.who b').textContent, [...r.querySelectorAll('.nil')].map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' / ')])));
-    eq('눌러 보지 않아도 표에 적는다', await nil(), { 홍길동: '9/25, 9/28 한 달 최대 140,000원을 채워 0원', 김영희: '', 박하나: '9/24 1시간 미만이라 0원', 정세종: '9/4 공용차량 금액을 빼서 0원', 최두리: '9/9 직접 적은 지급액에 맞춰 0원' });
+    await t.rule('ruleMonthlyCap', 140000); eq('눌러 보지 않아도 표에 적는다', await nil(), { 홍길동: '9/25, 9/28 한 달 최대 140,000원을 채워 0원', 김영희: '', 박하나: '9/24 1시간 미만이라 0원', 정세종: '9/4 공용차량 금액을 빼서 0원', 최두리: '9/9 직접 적은 지급액에 맞춰 0원' });
     eq('0원인 날은 단추로 나오지 않는다', await t.f.locator('#cutTable .day').count(), 7 + 1 + 1 + 0 + 1);
-    await t.f.evaluate(() => { const r = document.getElementById('ruleMonthlyCap'); r.value = 300000; r.dispatchEvent(new Event('change', { bubbles: true })); }); await t.p.waitForTimeout(150); eq('한 달 최대를 올리면 그날도 나온다', [(await nil()).홍길동, (await t.row('홍길동')).amt], ['', 160000]); }),
+    await t.rule('ruleMonthlyCap', ''); eq('한 달 최대를 비우면 그날도 나온다', [(await nil()).홍길동, (await t.row('홍길동')).amt], ['', 160000]); }),
   run('날짜 단추에 적는 금액', async () => { const t = await cut([...HALF('홍길동(h1)', 1, 2, 3), ['홍길동(h1)', on('02', '14:00', '16:00'), '점검'], ['홍길동(h1)', on('03', '14:00', '16:00'), '점검'], ...LONG('홍길동(h1)', 4), ['홍길동(h1)', on('07', '09:00', '09:30'), '점검']]);
     await t.put('#vehicleFileInput', xl([['순번', '사용일시', '사용자', '동승자', '목적지', '배차여부', '운행상황'], [1, '2026-09-03 09:00 ~ 2026-09-03 17:00', '홍길동', '', '금마면', '승인', '운행완료']], '배차.xlsx'));
     eq('하루 두 번 나가 2만원인 날만 반씩', await t.f.locator('#cutTable .day').evaluateAll(l => l.map(x => x.innerText.replace(/\s+/g, ' ').trim())), ['9/1 1만', '9/2 1만', '+1만', '9/3 1만', '9/4 2만']); }),

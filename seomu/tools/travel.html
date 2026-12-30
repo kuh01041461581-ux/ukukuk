@@ -88,7 +88,7 @@
         <div class="field" style="--w:232px"><label for="ruleOutsideKeywords">관외로 볼 목적지 글자 (쉼표로 구분)</label><input type="text" id="ruleOutsideKeywords" value="관외"></div>
       </div>
       <ul class="note">
-        <li>같은 날 출장은 2건까지 인정합니다. 건마다 시간으로 따로 계산해 더하되, 둘로 나뉘어 있어도 하루 최대 금액까지만 줍니다.</li>
+        <li>한 번 나가든 여러 번 나가든 그날 시간을 모두 더해 전액인지 봅니다. 겹친 시간은 한 번만 셉니다. 모자라면 건마다 절반씩 2건까지 더합니다.</li>
         <li>한 달 최대를 넘으면 금액이 큰 날부터 채웁니다. 한 달 최대는 300,000원을 넘길 수 없습니다.</li>
         <li>차량 배차 현황을 넣었을 때만 공용차량 금액을 뺍니다. 목적지가 관외인 배차는 빼지 않습니다.</li>
         <li>명세서의 '출장기간(일)'에는 돈이 나가지 않는 날까지 출장 날짜를 모두 적습니다.</li>
@@ -191,14 +191,15 @@
   }
   function sayRules(){
     const r = getRules();
-    $('ruleSay').innerHTML = `한 번에 ${r.fullHours}시간 이상이면 <b>${won(r.dailyCap)}원</b>, ${r.splitHours?r.splitHours+'시간 이상이면':'그보다 짧으면'} <b>${won(r.dailyCap/2)}원</b>입니다. 같은 날은 2건까지 인정해 하루 <b>${won(r.dailyCap)}원</b>, 한 달 <b>${won(r.monthlyCap)}원</b>까지 줍니다.`;
+    $('ruleSay').innerHTML = `하루 ${r.fullHours}시간 이상이면 <b>${won(r.dailyCap)}원</b>, 모자라면 ${r.splitHours?r.splitHours+'시간 이상인 ':''}건마다 <b>${won(r.dailyCap/2)}원</b>씩 2건까지 더합니다. 한 달 <b>${won(r.monthlyCap)}원</b>까지 줍니다.`;
   }
   function rulesChanged(save){
     RULES.forEach(id=>{ if(id!=='ruleOutsideKeywords') $(id).value = num(id); else if(!$(id).value.trim()) $(id).value = $(id).defaultValue; });
-    if(save) try{ const o = {}; RULES.forEach(id=>o[id]=$(id).value); localStorage.setItem('travel_rules', JSON.stringify(o)); }catch(e){}
+    if(save) try{ const o = {v:1}; RULES.forEach(id=>o[id]=$(id).value); localStorage.setItem('travel_rules', JSON.stringify(o)); }catch(e){}
     sayRules(); if(empOrder.length) refresh();
   }
-  try{ const o = JSON.parse(localStorage.getItem('travel_rules')||'null'); if(o){ RULES.forEach(id=>{ if(o[id]!=null) $(id).value = o[id]; }); } }catch(e){}
+  // 전액은 하루 4시간 이상이 규칙이라, 그 전에 저장된(v가 없는) 다른 시간은 쓰지 않는다
+  try{ const o = JSON.parse(localStorage.getItem('travel_rules')||'null'); if(o){ if(!o.v) delete o.ruleFullHours; RULES.forEach(id=>{ if(o[id]!=null) $(id).value = o[id]; }); } }catch(e){}
   RULES.forEach(id=>$(id).addEventListener('change', ()=>rulesChanged(true)));
   $('ruleReset').addEventListener('click', ()=>{ RULES.forEach(id=>$(id).value=$(id).defaultValue); rulesChanged(true); });
 
@@ -546,13 +547,21 @@
   const span = r => r.from+'~'+r.to;
 
   // ---------- 여비 계산 ----------
-  // 하루치: 같은 날 출장은 2건까지 인정한다. 건마다 시간으로 따로 계산해 더하고 하루 최대(2만원)에서 자른다
+  // 하루치: 그날 나간 시간을 더해 4시간(전액 기준) 이상이면 한 번이든 여러 번이든 하루 최대(2만원)를 준다
+  // 모자라면 1시간(절반 기준) 이상인 건마다 반씩 2건까지 더한다
   const TRIPS_A_DAY = 2;
+  // 그날 나간 시간(분). 먼저 나간 차례로 받고, 겹친 시간은 한 번만 센다
+  function minutesOf(recs){
+    let sum = 0, end = 0;
+    recs.forEach(r=>{ const a = r.from.slice(0,2)*60 + +r.from.slice(3), z = a+Math.round(r.hours*60); if(z>end){ sum += z-Math.max(a,end); end = z; } });
+    return sum;
+  }
   function feeOfDay(recs, rules){
     const one = r => r.hours>=rules.fullHours ? rules.dailyCap : r.hours>=rules.splitHours ? rules.dailyCap/2 : 0;
-    const use = recs.map(r=>({r, v:one(r)})).sort((a,b)=>b.v-a.v).slice(0,TRIPS_A_DAY), sum = use.reduce((a,b)=>a+b.v, 0), fee = Math.min(rules.dailyCap, sum), long = Math.max(...recs.map(r=>r.hours));
-    const two = fee>use[0].v ? use.map(u=>u.r) : null; // 한 건으로는 모자라 반씩 두 건을 더한 날이면 그 두 건
-    const why = two ? (recs.length>TRIPS_A_DAY?recs.length+'건 중 ':'')+'2건 합산' : sum>fee ? '하루 최대' : long>=rules.fullHours ? rules.fullHours+'시간 이상' : long>=rules.splitHours ? rules.fullHours+'시간 미만' : rules.splitHours+'시간 미만';
+    const use = recs.map(r=>({r, v:one(r)})).sort((a,b)=>b.v-a.v).slice(0,TRIPS_A_DAY), sum = use.reduce((a,b)=>a+b.v, 0), part = Math.min(rules.dailyCap, sum), long = Math.max(...recs.map(r=>r.hours));
+    const whole = part<rules.dailyCap && minutesOf(recs)>=rules.fullHours*60, fee = whole ? rules.dailyCap : part; // 한 건씩은 모자라도 그날을 더하면 4시간 이상
+    const two = !whole && fee>use[0].v ? use.map(u=>u.r) : null; // 한 건으로는 모자라 반씩 두 건을 더한 날이면 그 두 건
+    const why = whole ? '합쳐서 '+rules.fullHours+'시간 이상' : two ? (recs.length>TRIPS_A_DAY?recs.length+'건 중 ':'')+'2건 합산' : sum>fee ? '하루 최대' : long>=rules.fullHours ? rules.fullHours+'시간 이상' : long>=rules.splitHours ? rules.fullHours+'시간 미만' : rules.splitHours+'시간 미만';
     return {fee, two, why};
   }
   function computeForEmployee(emp, rules){

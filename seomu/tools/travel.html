@@ -88,7 +88,8 @@
         <div class="field" style="--w:232px"><label for="ruleOutsideKeywords">관외로 볼 목적지 글자 (쉼표로 구분)</label><input type="text" id="ruleOutsideKeywords" value="관외"></div>
       </div>
       <ul class="note">
-        <li>한 번 나가든 여러 번 나가든 그날 시간을 모두 더해 전액인지 봅니다. 겹친 시간은 한 번만 셉니다. 모자라면 건마다 절반씩 2건까지 더합니다.</li>
+        <li>한 번 나가든 여러 번 나가든 그날 시간을 모두 더해 전액인지 봅니다. 겹친 시간은 한 번만 셉니다.</li>
+        <li>모자라면 오전과 오후에 절반씩 줍니다. 오전에만(또는 오후에만) 여러 번 나가면 한 번으로 봅니다. 12시 전에 나간 것은 오전, 12시부터 나간 것은 오후입니다.</li>
         <li>한 달 최대는 비워 두면 제한이 없습니다. 적으면 금액이 큰 날부터 채우고, 넘는 날은 빠집니다.</li>
         <li>차량 배차 현황을 넣었을 때만 공용차량 금액을 뺍니다. 목적지가 관외인 배차는 빼지 않습니다.</li>
         <li>명세서의 '출장기간(일)'에는 돈이 나가지 않는 날까지 출장 날짜를 모두 적습니다.</li>
@@ -120,7 +121,7 @@
     <ul class="note" id="empNote">
       <li>체크한 사람만 명세서에 들어갑니다. 금액, 은행, 계좌번호, 예금주, 출장목적은 칸을 눌러 바로 고칠 수 있고, 엑셀에서 여러 칸을 복사해 붙여넣어도 됩니다.</li>
       <li>고친 금액은 주황색으로 보이고 그대로 명세서와 이호조에 들어갑니다. 지우면 계산한 금액으로 돌아갑니다.</li>
-      <li>파란 '2만원(1만+1만)'은 오전 반, 오후 반처럼 하루 두 번 나가 2만원을 받는 날입니다. 화면에만 보입니다. 지급일을 누르면 날짜별 시간과 금액이 펼쳐집니다.</li>
+      <li>파란 '2만원(1만+1만)'은 오전과 오후에 따로 나가 2만원을 받는 날입니다. 화면에만 보입니다. 지급일을 누르면 날짜별 시간과 금액이 펼쳐집니다.</li>
     </ul>
     <div class="hidden" id="cutBox">
       <div class="fields">
@@ -136,7 +137,7 @@
         <tbody id="cutBody"></tbody></table></div>
       <ul class="note">
         <li>위에서부터 차례로 먼저 쓸 여비에 넣고, 정한 금액에 꼭 맞도록 날짜로 나눕니다.</li>
-        <li>붙어 있는 1만과 +1만은 오전 반, 오후 반처럼 두 번 나가 2만원을 받는 날입니다. 하나씩 눌러 반만 옮길 수 있고, 날짜로만은 맞지 않을 때는 저절로 반씩 나눕니다.</li>
+        <li>붙어 있는 1만과 +1만은 오전과 오후에 따로 나가 2만원을 받는 날입니다. 하나씩 눌러 반만 옮길 수 있고, 날짜로만은 맞지 않을 때는 저절로 반씩 나눕니다.</li>
         <li>날짜를 누르면 다른 쪽으로 옮기고, 그만큼 다른 날로 다시 맞춥니다. 오른쪽 금액 칸을 누르면 그 사람 것이 모두 그쪽으로 갑니다.</li>
         <li>지급명세서와 이호조를 여비마다 따로 내려받습니다. 적은 여비 이름은 파일 이름과 명세서 제목에 들어갑니다.</li>
       </ul>
@@ -191,7 +192,7 @@
   }
   function sayRules(){
     const r = getRules();
-    $('ruleSay').innerHTML = `하루 ${r.fullHours}시간 이상이면 <b>${won(r.dailyCap)}원</b>, 모자라면 ${r.splitHours?r.splitHours+'시간 이상인 ':''}건마다 <b>${won(r.dailyCap/2)}원</b>씩 2건까지 더합니다. ${r.monthlyCap<Infinity ? `한 달 <b>${won(r.monthlyCap)}원</b>까지 줍니다.` : '한 달 제한은 없습니다.'}`;
+    $('ruleSay').innerHTML = `하루 ${r.fullHours}시간 이상이면 <b>${won(r.dailyCap)}원</b>, 모자라면 ${r.splitHours?r.splitHours+'시간 이상 ':''}나간 오전과 오후에 <b>${won(r.dailyCap/2)}원</b>씩 줍니다. ${r.monthlyCap<Infinity ? `한 달 <b>${won(r.monthlyCap)}원</b>까지 줍니다.` : '한 달 제한은 없습니다.'}`;
   }
   function rulesChanged(save){
     RULES.forEach(id=>{ if(id!=='ruleOutsideKeywords') $(id).value = num(id)<Infinity ? num(id) : ''; else if(!$(id).value.trim()) $(id).value = $(id).defaultValue; });
@@ -548,8 +549,8 @@
 
   // ---------- 여비 계산 ----------
   // 하루치: 그날 나간 시간을 더해 4시간(전액 기준) 이상이면 한 번이든 여러 번이든 하루 최대(2만원)를 준다
-  // 모자라면 1시간(절반 기준) 이상인 건마다 반씩 2건까지 더한다
-  const TRIPS_A_DAY = 2;
+  // 모자라면 1시간(절반 기준) 이상 나간 오전과 오후에 반씩 준다. 같은 반나절에 여러 번 나간 것은 한 번으로 본다
+  // (인사혁신처 '공무원 여비의 합리적 지출을 위한 100문 100답' 11번). 오전과 오후는 나간 시각이 12시 전인지로 가른다
   // 그날 나간 시간(분). 먼저 나간 차례로 받고, 겹친 시간은 한 번만 센다
   function minutesOf(recs){
     let sum = 0, end = 0;
@@ -557,12 +558,13 @@
     return sum;
   }
   function feeOfDay(recs, rules){
-    const one = r => r.hours>=rules.fullHours ? rules.dailyCap : r.hours>=rules.splitHours ? rules.dailyCap/2 : 0;
-    const use = recs.map(r=>({r, v:one(r)})).sort((a,b)=>b.v-a.v).slice(0,TRIPS_A_DAY), sum = use.reduce((a,b)=>a+b.v, 0), part = Math.min(rules.dailyCap, sum), long = Math.max(...recs.map(r=>r.hours));
-    const whole = part<rules.dailyCap && minutesOf(recs)>=rules.fullHours*60, fee = whole ? rules.dailyCap : part; // 한 건씩은 모자라도 그날을 더하면 4시간 이상
-    const two = !whole && fee>use[0].v ? use.map(u=>u.r) : null; // 한 건으로는 모자라 반씩 두 건을 더한 날이면 그 두 건
-    const why = whole ? '합쳐서 '+rules.fullHours+'시간 이상' : two ? (recs.length>TRIPS_A_DAY?recs.length+'건 중 ':'')+'2건 합산' : sum>fee ? '하루 최대' : long>=rules.fullHours ? rules.fullHours+'시간 이상' : long>=rules.splitHours ? rules.fullHours+'시간 미만' : rules.splitHours+'시간 미만';
-    return {fee, two, why};
+    const {dailyCap:most, fullHours:full, splitHours:least} = rules, pays = a => a.filter(r=>r.hours>=least).length;
+    const halves = [recs.filter(r=>r.from<'12:00'), recs.filter(r=>r.from>='12:00')], [am, pm] = halves.map(pays);
+    if(recs.some(r=>r.hours>=full)) return {fee:most, two:null, why:pays(recs)>1 ? '하루 최대' : full+'시간 이상'};
+    if(am && pm) return {fee:most, two:halves, why:'오전 + 오후'}; // two: 반씩 나눌 수 있는 날의 오전 것과 오후 것
+    if(minutesOf(recs)>=full*60) return {fee:most, two:null, why:'합쳐서 '+full+'시간 이상'};
+    const n = am || pm;
+    return {fee:n ? most/2 : 0, two:null, why:n>1 ? `${am?'오전':'오후'} ${n}건은 한 번으로` : (n ? full : least)+'시간 미만'};
   }
   function computeForEmployee(emp, rules){
     const byDate = {}; emp.records.forEach(r=>(byDate[r.date] = byDate[r.date]||[]).push(r));
@@ -582,18 +584,18 @@
   // 지급액: 직접 적은 금액이 있으면 그것을, 없으면 계산한 금액을 준다
   const payOf = id => overrides[id].pay!=null ? overrides[id].pay : results[id].total, edited = id => payOf(id)!==results[id].total;
 
-  // 하루 두 번 나가 더한 금액을 그대로 받는 날 (공용차로 줄었거나 한 달 최대로 빠진 날은 뺀다)
+  // 오전과 오후에 따로 나가 더한 금액을 그대로 받는 날 (공용차로 줄었거나 한 달 최대로 빠진 날은 뺀다)
   const fullTwice = x => x.two && x.paid && !x.cut;
 
   // ---------- 두 여비로 나누기 ----------
-  // 옮기는 단위는 돈이 나가는 하루이고, 하루 두 번 나가 더한 날은 반씩('날짜'와 '날짜~2') 둘이다
+  // 옮기는 단위는 돈이 나가는 하루이고, 오전과 오후에 따로 나가 더한 날은 반씩('날짜'와 '날짜~2') 둘이다
   // 계산보다 더 적은 금액은 따로 한 덩어리('+')로 두고, 덜 적었으면 뒤쪽 날부터 깎는다
   function unitsOf(id){
     const list = results[id].days.map(x=>({k:x.date, fee:x.paid?x.fee:0, x, recs:x.recs}));
     let d = payOf(id)-results[id].total;
     for(let i=list.length-1; d<0 && i>=0; i--){ const cut = Math.min(list[i].fee, -d); list[i].fee -= cut; d += cut; }
     if(d>0) list.push({k:'+', fee:d});
-    return list.flatMap(u=>u.x && fullTwice(u.x) && u.fee===u.x.fee ? u.x.two.map((r,i)=>({k:u.k+(i?'~2':''), fee:u.fee/2, x:u.x, recs:[r], half:i+1})) : [u]);
+    return list.flatMap(u=>u.x && fullTwice(u.x) && u.fee===u.x.fee ? u.x.two.map((recs,i)=>({k:u.k+(i?'~2':''), fee:u.fee/2, x:u.x, recs, half:i+1})) : [u]);
   }
   // 정한 금액을 넘지 않는 가장 큰 합을 찾고, 그 합이 되게 앞에서부터 고른다. 고른 자리를 돌려준다
   function fill(fees, room){
@@ -735,7 +737,7 @@
       const m = plan.of[id], e = employees[id], zero = !(m.a+m.b);
       const what = u => u.x ? esc(`${md(u.x.date)} (${weekday(u.x.date)}) ${u.recs.map(r=>(span(r)+' '+r.why).trim()).join(', ')}`) : '계산한 금액보다 더 적은 금액';
       const chip = u => { const day = u.x ? md(u.x.date) : '더 준 금액';
-        return `<button type="button" class="day ${u.side}${u.pin?' pin':''}" data-k="${u.k}" title="${what(u)}" aria-label="${esc(e.name)} ${day}${u.half?' '+span(u.recs[0]):''} ${won(u.fee)}원, ${esc(plan[u.side].name)}">${u.half===2?'':day}<b>${u.half===2?'+':''}${man(u.fee)}</b></button>`; };
+        return `<button type="button" class="day ${u.side}${u.pin?' pin':''}" data-k="${u.k}" title="${what(u)}" aria-label="${esc(e.name)} ${day}${u.half?' '+u.recs.map(span).join(', '):''} ${won(u.fee)}원, ${esc(plan[u.side].name)}">${u.half===2?'':day}<b>${u.half===2?'+':''}${man(u.fee)}</b></button>`; };
       const paid = m.list.filter(u=>u.fee>0), nil = {}; m.list.forEach(u=>{ if(!(u.fee>0)) (nil[whyZero(u.x)] = nil[whyZero(u.x)]||[]).push(`<span title="${what(u)}">${md(u.x.date)}</span>`); });
       const cell = k => `<td class="n"><button type="button" class="cut" data-k="${k}" title="모두 ${esc(plan[k].name)}에서 주기" aria-label="${esc(e.name)} 모두 ${esc(plan[k].name)}에서 주기${m[k]?`, 지금 ${won(m[k])}원`:''}">${m[k] ? won(m[k]) : zero && plan[k].ids.includes(id) ? '0' : ''}</button></td>`;
       return `<tr data-id="${esc(id)}"><td class="who"><b>${esc(e.name)}</b><small>${esc(e.dept)}</small></td><td><div class="chips">${paid.map((u,i)=>u.half===1 ? `<span class="pair">${chip(u)}${chip(paid[i+1])}</span>` : u.half ? '' : chip(u)).join('')}</div>${Object.keys(nil).map(k=>`<small class="nil">${nil[k].join(', ')} ${k}</small>`).join('')}</td>${cell('a')}${cell('b')}</tr>`;

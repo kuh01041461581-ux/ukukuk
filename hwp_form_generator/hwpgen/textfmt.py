@@ -295,6 +295,7 @@ def parse_outline(text):
     ◦ 일시: 2026...     → ('kv', '일시', '2026...')     (◦ 는 생략 가능, '이름: 값' 모양이면 항목)
     ◦ 그냥 글           → ('item1', '그냥 글')
     - 하위 글           → ('item2', '하위 글')
+    ※ 참고 글           → ('note', '참고 글')
     | 칸 | 칸 |         → ('table', [[칸,...], ...])  (연속한 | 줄이 표 하나)
     빈 줄               → ('blank',)
     """
@@ -318,7 +319,7 @@ def parse_outline(text):
         if re.fullmatch(r"-{3,}|\[쪽\s*나눔\]", s):
             blocks.append(("pagebreak",))
             continue
-        if s[0] in HEAD_MARKS:
+        if s[0] in HEAD_MARKS and not _masked(s):
             blocks.append(("h1", s[1:].strip()))
             continue
         if s.startswith("#"):
@@ -326,6 +327,9 @@ def parse_outline(text):
             continue
         if s[0] == "▪":                                         # ▪ 묶음 제목(◦ 항목들 위의 작은 네모 줄)
             blocks.append(("item0", s[1:].strip()))
+            continue
+        if s[0] == "※" and s[1:].strip():                       # ※ 바로 위 항목에 딸린 참고 줄
+            blocks.append(("note", s[1:].strip()))
             continue
         if s[0] in SUB_MARKS:                                   # ▸ 둘째 단계 ("▸ 일시: 값" 이면 이름 맞춤)
             body = s[1:].strip()
@@ -336,7 +340,7 @@ def parse_outline(text):
             blocks.append(("item3", re.sub(r"^[-－–ㅡ*]\s*", "", s)))
             continue
         body = s
-        if s[0] in BULLETS:
+        if s[0] in BULLETS and not _masked(s):
             body = s[1:].strip()
         kv = split_paren_label(body) or split_label(body)            # (일시) 값 · 일시: 값
         blocks.append(("kv",) + kv if kv else ("item1", body))
@@ -376,13 +380,21 @@ def _number_mark(s):
     return None
 
 
+_TAB_COLON = re.compile(r"[^\S\t]*\t\s*[:：]\s*|\s*[:：][^\S\t]*\t\s*")
+
+
 def _indent(line):
     return len(line[:len(line) - len(line.lstrip())].replace("\t", "    ").replace("\u3000", "  "))
 
 
-def _mark_kind(s):
+def _masked(s):
+    """'○○과' · '□□동' 처럼 이름을 가린 글자로 시작하는 줄(글머리가 아니다)"""
+    return s[:1] in ("○", "□", "●", "■", "◦") and s[1:2] == s[:1]
+
+
+def mark_kind(s):
     """줄 앞 기호의 종류: 'h'(□) · 'b'(○) · 'd'(· ▸) · '-' / 없으면 ''"""
-    c = s[:1]
+    c = "" if _masked(s) else s[:1]
     if c and c in _H1:
         return "h"
     if c == "▪" or c and c in _B1 and not (c == "o" and s[1:].strip()[:1].isalpha() and not s[1:2].isspace()):
@@ -397,7 +409,7 @@ _HEADING = re.compile(r"^(?:사업|행사|회의|공사|추진|조성|교육|대
 
 def _plain(s):
     """기호도 번호도 없는 짧은 줄(문장이 아닌 것) — 큰 제목으로 쓸 만한 글인지"""
-    return bool(s) and len(s) <= 40 and s[0] not in "※|" and not re.search(r"[:：\t]|[.。]$|다$", s) and not _mark_kind(s) and not _number_mark(s)
+    return bool(s) and len(s) <= 40 and s[0] not in "※|" and not re.search(r"[:：\t]|[.。]$|다$", s) and not mark_kind(s) and not _number_mark(s)
 
 
 def _bare_heads(rows, kinds):
@@ -410,7 +422,7 @@ def _bare_heads(rows, kinds):
 def _rows(text):
     """빈 줄을 뺀 줄 → ([(글, 들여쓰기)], [기호·번호 종류])"""
     rows = [(x.strip(), _indent(x.rstrip())) for x in (text or "").replace("\r", "").split("\n") if x.strip()]
-    return rows, [_mark_kind(s) or (_number_mark(s) or ("",))[0] for s, _i in rows]
+    return rows, [mark_kind(s) or (_number_mark(s) or ("",))[0] for s, _i in rows]
 
 
 def normalize_outline(text):
@@ -439,6 +451,9 @@ def normalize_outline(text):
             at, prev, numbered = {}, 0, True
             out.append("□ " + s)
             continue
+        s = _TAB_COLON.sub(" : ", s)                                      # '일시<탭>: 값' 은 쌍점을 탭으로 맞춘 항목 줄이지 표가 아니다
+        if "\t" in s and (mark_kind(s) or s[0] == "※") and len(re.findall(r"\t+", s)) == 1:
+            s = re.sub(r"\s*\t\s*", "  ", s)                             # '◦ 참 석 자<탭>시장' 처럼 글머리가 있는 줄의 탭 하나는 띄어쓰기
         if "\t" in s and len([c for c in s.split("\t") if c.strip()]) >= 2:
             out.append("| " + " | ".join(c.strip() for c in s.split("\t")) + " |")
             continue
@@ -446,15 +461,17 @@ def normalize_outline(text):
             out.append(s)
             continue
         indent = _indent(line)
-        kind = _mark_kind(s)
+        kind = mark_kind(s)
         num = None if kind else _number_mark(s)
+        if kind == "d" and s[1:].strip()[:1] == "※":                      # '▸※ 참고' (예전에 만든 문서의 ※ 줄)
+            kind, s = "", s[1:].strip()
         if kind:
             prev = {"h": 0, "b": 1, "d": dot, "-": dash}[kind]
             numbered = kind == "h"
             at = {k: v for k, v in at.items() if v[0] < prev} if prev else {}
             out.append(("▪ " if s[0] == "▪" else _LEVELS[prev]) + s[1:].strip())
         elif s[0] == "※":
-            out.append("▸ " + s)
+            out.append(("※ " + s[1:].strip()).strip())
         elif num:
             key = num[0]
             if key in at and indent > at[key][1] + 1:                     # 같은 번호를 더 들여 다시 1부터 쓴 것
@@ -508,7 +525,7 @@ def extract_report(text):
             if pos > 0:
                 vals["title"] = lines[nz[pos - 1]].strip()
             body = lines[i + 1:]                            # 이 양식의 큰 제목은 앞의 □ 가 도형이라 ' 사업개요' 처럼 한 칸 띈 글만 읽힌다
-            if not any(_mark_kind(x.strip()) == "h" for x in body):
+            if not any(mark_kind(x.strip()) == "h" for x in body):
                 body = ["□" + x if re.match(r" [^\s]", x) and _plain(x.strip()) else x for x in body]
             return vals, "\n".join(body).lstrip("\n")
     # 시장님 보고: 라벨 줄 다음 줄이 값

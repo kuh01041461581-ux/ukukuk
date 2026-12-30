@@ -494,23 +494,47 @@ def _ref_std_fix(section):
     section.insert(list(section).index(ps[0]), box)
 
 
-def _direction_table_fix(section):
-    """'□ 추 진 방 향' 아래 3칸 표(고정 틀): 칸 제목과 세부 글은 비우고 틀·'- ' 글머리만 남긴다"""
-    from hwpgen.package import ptext
-    tb = next(t for t in section.iter(HP + "tbl") if "추진" not in ptext(t) and len(t.findall(HP + "tr")) == 2 and t.get("colCnt") == "5")
-    for ri, tr in enumerate(tb.findall(HP + "tr")):
-        for tc in tr.findall(HP + "tc"):
-            ps = tc.find(HP + "subList").findall(HP + "p")
-            if not ptext(tc).strip():
-                continue
-            for j, q in enumerate(ps):
-                ts = list(q.iter(HP + "t"))
-                for t in ts:
-                    t.text = ""
-                if ri == 1 and ts:
-                    ts[0].text = "- "
-            for q in ps[1:] if ri == 0 else ps[1:]:
-                pass
+def _issue_extras(folder):
+    """현안업무 보고의 마무리. '□ 추 진 방 향' 3칸 표에는 샘플의 글을 그대로 두고(달마다 같은 고정 내용), 고칠 수 있는 칸(boxes)으로 등록한다.
+    '※ 참고' 줄 견본도 더한다: '-' 줄의 문단 모양에 맑은 고딕 13pt 굵게(샘플 20261221 간부회의 자료의 ※ 줄)"""
+    import json
+    from lxml import etree
+    from hwpgen import boxes
+    from hwpgen.package import HH, Package, clone, own_text, parse_xml, ptext, set_par_runs
+    path = os.path.join(folder, "template.hwpx")
+    pkg = Package.load(path)
+    head, _par, tbl = boxes.find(pkg.section(0), "추진방향")
+    rows = [[tc for tc in tr.findall(HP + "tc")][::2] for tr in tbl.findall(HP + "tr")]
+    text = boxes.to_text([(ptext(h).strip(), [own_text(p).strip().lstrip("- ") for p in i.iter(HP + "p") if own_text(p).strip("- ")]) for h, i in zip(*rows)])
+    with open(os.path.join(folder, "form.json"), encoding="utf-8") as f:
+        form = json.load(f)
+    form["fields"] = [f for f in form["fields"] if f["key"] != "direction"] + [
+        {"key": "direction", "label": "추진방향 표", "type": "boxes", "heading": own_text(head).strip("□ "), "default": text}]
+    pp = os.path.join(folder, "protos.xml")
+    with open(pp, encoding="utf-8") as f:
+        root = parse_xml(f.read().encode("utf-8"))
+    protos = {e.get("name"): e for e in root.findall("proto")}
+    if "note" not in protos:
+        props = next(pkg.header().iter(HH + "charProperties"))
+        new = clone(next(c for c in props if c.get("id") == form["style"]["item3_cps"][1]))
+        face = {ff.get("lang").lower(): x.get("id") for ff in pkg.header().iter(HH + "fontface") for x in ff if x.get("face") == "맑은 고딕"}
+        ref = new.find(HH + "fontRef")
+        for lang in ref.attrib:
+            ref.set(lang, face[lang])
+        new.set("height", "1300")
+        new.find(HH + "underline").addprevious(etree.Element(HH + "bold"))
+        new.set("id", str(max(int(c.get("id")) for c in props) + 1))
+        props.append(new)
+        props.set("itemCnt", str(len(props)))
+        e = etree.SubElement(root, "proto", name="note")
+        e.append(clone(protos["item3"][0]))
+        set_par_runs(e[0], [(new.get("id"), "")])
+        form["style"].update(note_prefix="       ※", note_sep=" ", note_cps=[new.get("id")] * 2)
+        with open(pp, "w", encoding="utf-8") as f:
+            f.write(etree.tostring(root, encoding="unicode"))
+    pkg.save(path)
+    with open(os.path.join(folder, "form.json"), "w", encoding="utf-8") as f:
+        json.dump(form, f, ensure_ascii=False, indent=2)
 
 
 def _card_box_fix(section):
@@ -877,7 +901,8 @@ def build_more(paths):
                 {"key": "title", "label": "현안 제목", "sample": mt[k + 1], "default": mt[k + 1].strip()},
                 {"key": "dept", "label": "부서(과)", "sample": mt[k + 2], "repl": "({{dept}})", "profile": "dept"},
             ], note="현안업무(번호) 제목 상자 + □ 추 진 방 향 3칸 표(고정) + □ 지난주 실적 + □ 금 후 계 획 + ▪ ◦ ▸ - 단계",
-            starter=ISSUE_STARTER, slice_=(12, 56), body_from_text="□ 지난주", fix=_direction_table_fix)
+            starter=ISSUE_STARTER, slice_=(12, 56), body_from_text="□ 지난주")
+        _issue_extras(os.path.join(F, "meeting_issue"))
     if "nbm" in paths:                                             # 간부회의 당면업무(국가예산 국회단계 확보): 사업 목록 + 사업별 방문 결과
         np_ = paths["nbm"]
         nt = _flat_texts_para(np_, 35, 36)

@@ -1056,6 +1056,62 @@ class GuiTests(unittest.TestCase):
         self.assertIn("내가 쓴 글", rt.body.get("1.0", "end"))
         self.assertEqual(rt.vars["title"].get(), "내 제목")
 
+    def test_meeting_issue_table_comes_with_its_text(self):
+        """간부회의 현안업무: 그냥 누르면 추진방향 표의 고정 내용이, 자료를 골라 누르면 그 자료의 번호·제목·과·표 내용이 제 칸에 들어간다"""
+        import test_meeting as M
+        from hwpgen.package import Package
+        w, br = self.widget, self.br
+        made = []
+        real, br.insert_file = br.insert_file, lambda path, keep_section=False: made.append(Package.load(path)) or real(path, keep_section)
+        w.ui["insert_mode"] = "whole"
+        try:
+            w.make_report("meeting_issue")
+            self.assertEqual(M.table(made[-1]), M.FIXED)
+            br.selection = M.SOURCE
+            w.make_report("meeting_issue")
+            self.assertEqual(M.table(made[-1]), M.BOXES)
+            for want in ("현안업무(7)", "가야 옛길 명소화 및 생태쉼터 조성", "(관광과)"):
+                self.assertIn(want, br.last_text)
+            self.assertEqual(br.last_text.count("현안업무"), 1)
+            self.assertEqual(br.last_text.count("추 진 방 향"), 1)
+            br.selection = "\r\n".join(M.BODY)
+            w.make_report("meeting_issue")
+            self.assertEqual(M.table(made[-1]), M.FIXED)
+        finally:
+            br.selection = ""
+            del br.insert_file
+
+    def test_meeting_issue_table_can_be_edited(self):
+        """상세 입력 창에서 추진방향 표의 글을 고칠 수 있고, 고친 글은 다른 양식을 눌렀다 돌아와도 남는다"""
+        import test_meeting as M
+        from hwpgen.package import Package
+        rt, br = self.app.report_tab, self.br
+        by = {fid: iid for iid, fid in rt.form_ids.items()}
+
+        def pick(fid):
+            rt.tree.selection_set(by[fid])
+            rt.on_select()
+            self.app.update()
+
+        def made():
+            got = []
+            real, br.insert_file = br.insert_file, lambda path, keep_section=False: got.append(Package.load(path)) or real(path, keep_section)
+            try:
+                rt.go("insert")
+            finally:
+                del br.insert_file
+            return M.table(got[-1])
+        pick("meeting_issue")
+        self.assertEqual(made(), M.FIXED)
+        var = rt.vars["direction"]
+        var.set(var.get().replace("- 학술 고증연구\n", "- 옛길 고증\n- 나무 심기\n"))
+        pick("report_event")
+        pick("meeting_issue")
+        want = [(M.FIXED[0][0], [M.FIXED[0][1][0], "옛길 고증", "나무 심기", M.FIXED[0][1][2]])] + M.FIXED[1:]
+        self.assertEqual(made(), want)
+        rt.vars["direction"].set(M.boxes.to_text(M.FIXED))
+        pick("report_event")
+
     # ------------------------------------------------------------ 위젯 화면
     def test_unexpected_errors_are_logged_and_told(self):
         """단추를 눌러 난 예상 밖의 오류가 말없이 사라지지 않는다"""

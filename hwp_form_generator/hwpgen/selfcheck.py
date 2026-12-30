@@ -38,13 +38,13 @@ def run(out=None, screen=True):
 
 def _forms(done):
     """모든 양식을 만들어 저장하고 다시 읽고, 미리보기까지 그린다"""
-    from . import preview, registry
+    from . import preview, registry, report
     from .package import Package
     d = tempfile.mkdtemp(prefix="hwpforms_check_")
     for fid, _folder, meta in registry.list_forms():
         f = registry.load_form(fid)
         if meta["kind"] == "report":
-            pkg = f.render({x["key"]: x.get("sample") or x["label"] for x in f.fields}, f.meta.get("starter", ""))
+            pkg = f.render(report.example_values(f), f.meta.get("starter", ""))
         elif meta["kind"] == "weekly_schedule":
             pkg = f.render({"org": "문화교육국", "start": "2026-11-09", "events": [{"date": "2026-11-10", "time": "10:00", "title": "회의", "place": "시청", "dept": "문화유산과"}]})
         elif meta["kind"] == "weekly_cover":

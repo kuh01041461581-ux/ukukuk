@@ -6,7 +6,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
-from hwpgen import package as P, registry  # noqa: E402
+from hwpgen import package as P, registry, report  # noqa: E402
 from hwpgen.package import HP, Package  # noqa: E402
 
 from hwpgen.pagecheck import DEFAULT_BODY, PAGE_H, Styles, body_area, para_height  # noqa: E402,F401
@@ -42,7 +42,7 @@ def prepared(fid, first):
     if fid.startswith("weekly"):
         pkg = Package.load(os.path.join(HERE, "forms", fid, "template.hwpx"))
     else:
-        vals = {x["key"]: "값" for x in f.fields}
+        vals = dict.fromkeys(report.example_values(f), "값")
         pkg = f.render(vals, f.meta.get("starter", ""))
     st = Styles(pkg)
     area = body_area(pkg) if first else DEFAULT_BODY

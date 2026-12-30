@@ -15,6 +15,7 @@ import re
 
 from lxml import etree
 
+from . import boxes
 from . import package as P
 from .package import HP, Package, clone, local, own_text
 from . import textfmt as T
@@ -641,6 +642,11 @@ def fmt_value(field, raw):
     return raw
 
 
+def example_values(form):
+    """보기·점검용 값: 칸 이름을 그대로 넣는다(글이 들어 있는 표 칸은 들어 있는 글 그대로 둔다)"""
+    return {x["key"]: x.get("sample") or x["label"] for x in form.fields if x.get("type") != "boxes"}
+
+
 class ReportForm:
     def __init__(self, folder):
         self.folder = folder
@@ -737,14 +743,15 @@ class ReportForm:
         return self._par("kv", specs)
 
     def _item(self, kind, text):
-        """◦(item1) ▸(item2) -(item3) 줄. 샘플에 없는 단계는 아래 단계 견본을 빌려 쓴다."""
+        """◦(item1) ▸(item2) -(item3) ※(note) 줄. 샘플에 없는 단계는 가까운 단계의 견본을 빌려 쓴다."""
         st = self.meta["style"]
         protos = self._load_protos()[0]
-        defaults = {"item0": (" ▪", " "), "item1": (st["item1_prefix"], " "), "item2": ("    ▸", ""), "item3": ("      -", "")}
+        defaults = {"item0": (" ▪", " "), "item1": (st["item1_prefix"], " "), "item2": ("    ▸", ""), "item3": ("      -", ""),
+                    "note": (st.get("item2_prefix", "    ▸").replace("▸", "※"), " ")}
         pre, sep = defaults[kind]
         if kind != "item1":
             pre, sep = st.get(kind + "_prefix", pre), st.get(kind + "_sep", sep)
-        proto = kind if kind in protos else ("item2" if kind == "item3" and "item2" in protos else "item1")
+        proto = kind if kind in protos else ("item2" if kind in ("item3", "note") and "item2" in protos else "item1")
         if kind == "item0" and "item0" not in protos:
             pre, sep = (st["item1_prefix"].replace("◦", "▪"), " ")
         if proto == "item1" and kind == "item1" and not pre.endswith(" "):
@@ -942,7 +949,7 @@ class ReportForm:
             if b[0] == "kv2":
                 run.append(i)
                 continue
-            if b[0] == "item3" and run:         # ▸ 줄 사이의 '-' 세부 줄은 묶음을 끊지 않는다(참석자 - … 다음 ▸주요내용도 ':' 를 맞춘다)
+            if b[0] in ("item3", "note") and run:   # ▸ 줄 사이의 '-' 세부 줄·'※' 줄은 묶음을 끊지 않는다(참석자 - … 다음 ▸주요내용도 ':' 를 맞춘다)
                 continue
             if run:
                 w = max(self._vw(T.pad_label(blocks[j][1])) for j in run)
@@ -954,7 +961,7 @@ class ReportForm:
                 out.append(self._heading(b[1]))
             elif k == "kv":
                 out.append(self._kv(b[1], b[2]))
-            elif k in ("item0", "item1", "item2", "item3"):
+            elif k in ("item0", "item1", "item2", "item3", "note"):
                 out.append(self._item(k, b[1]))
             elif k == "kv2":
                 out.append(self._kv2(b[1], b[2], widths.get(i, 0)))
@@ -995,6 +1002,9 @@ class ReportForm:
         idgen = P.IdGen(section)
         self._idgen, self._pkg = idgen, pkg
         fields = {f["key"]: f for f in self.fields}
+        for f in self.fields:                                             # 양식에 글이 들어 있는 표(추진방향 3칸 표): 값이 오면 그 글로
+            if f.get("type") == "boxes" and f["key"] in values:
+                boxes.fill(pkg, f, values[f["key"]])
 
         def sub(m):
             key = m.group(1)

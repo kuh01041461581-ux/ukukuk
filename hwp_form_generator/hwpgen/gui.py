@@ -19,6 +19,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from . import blocktools as BT
 from . import bridge as B
+from . import framefill
 from . import profile as PR
 from . import registry, weekly
 from .symbols import SYMBOL_GROUPS
@@ -256,6 +257,20 @@ class Output:
 
 
 # ===================================================================== 보고서 탭
+class LinesVar:
+    """여러 줄 칸(추진방향 표처럼 글이 든 표)을 한 줄 칸의 StringVar 처럼 읽고 쓴다"""
+    def __init__(self, master, height=7):
+        self.box = tk.Text(master, width=34, height=height, wrap="word", font=FONT_S, undo=True)
+
+    def get(self):
+        return self.box.get("1.0", "end-1c")
+
+    def set(self, text):
+        self.box.delete("1.0", "end")
+        self.box.insert("1.0", text)
+        self.box.edit_reset()
+
+
 class ReportTab(ttk.Frame):
     def __init__(self, master, app):
         super().__init__(master, padding=8)
@@ -325,8 +340,9 @@ class ReportTab(ttk.Frame):
         self.vars, self._base = {}, {}
         prof = PR.load_profile()
         for i, f in enumerate(self.form.fields):
-            ttk.Label(self.fields, text=f["label"], font=FONT_S).grid(row=i, column=0, sticky="w", pady=1)
-            v = tk.StringVar()
+            many = f.get("type") == "boxes"                           # 글이 든 표: 칸 제목 줄 아래에 '- 세부' 줄
+            ttk.Label(self.fields, text=f["label"] + ("\n(칸 제목 아래\n '- 세부')" if many else ""), font=FONT_S).grid(row=i, column=0, sticky="nw" if many else "w", pady=1)
+            v = LinesVar(self.fields) if many else tk.StringVar()
             val = ""
             dv = f.get("default")
             if dv in ("today", "target_monday"):
@@ -338,7 +354,7 @@ class ReportTab(ttk.Frame):
             self._base[f["key"]] = val
             v.set(self._typed.get(f["key"], val))
             self.vars[f["key"]] = v
-            ttk.Entry(self.fields, textvariable=v, width=34).grid(row=i, column=1, sticky="ew", padx=4, pady=1)
+            (v.box if many else ttk.Entry(self.fields, textvariable=v, width=34)).grid(row=i, column=1, sticky="ew", padx=4, pady=1)
         self.fields.columnconfigure(1, weight=1)
         plain = self.form.meta.get("style", {}).get("body_mode") == "plain"
         self._base_body = "" if plain else (self.form.meta.get("starter") or T.DEFAULT_STARTER)
@@ -959,9 +975,9 @@ class AddFormWizard(tk.Toplevel):
             name, ", ".join(res["protos"]) or "없음(틀만)", res["tables"] or "없음", len(fields))
         self.preview_img = None
         try:
-            from . import preview
+            from . import preview, report
             f = registry.load_form(fid)
-            pages = preview.render_pages(f.render({x["key"]: x.get("sample") or x["label"] for x in f.fields}, f.meta.get("starter", "")))
+            pages = preview.render_pages(f.render(report.example_values(f), f.meta.get("starter", "")))
             if pages:
                 from PIL import Image
                 im = pages[0]
@@ -2883,16 +2899,8 @@ class Widget(tk.Tk):
                             "서식 바꾸기", "문서 전체를 '%s' 양식으로 바꿔 넣을까요?\n(한글에서 Ctrl+Z 로 되돌릴 수 있어요)" % f.meta["name"].split(" (")[0]):
                         return
                 if src.strip():
-                    got, body = T.extract_report(src)
-                    keys = {x["key"] for x in f.fields}
-                    for k, v in got.items():
-                        if v and k in keys:
-                            vals[k] = v
-                    if not got:
-                        title, body = T.split_title(src) if "title" in keys else ("", src)
-                        if title:
-                            vals["title"] = title
-                    outline = T.normalize_outline(body)
+                    got, outline = framefill.read_source(f, src)          # 제목 상자·머리 표의 값, 추진방향 표의 글, 본문
+                    vals.update(got)
                     replace = "all" if whole else "selection"
                     if moved:
                         done = "쓴 내용을 ‘%s’ 양식으로 옮겼어요 (되돌리기: Ctrl+Z)" % f.meta["name"].split(" (")[0]
@@ -2902,13 +2910,9 @@ class Widget(tk.Tk):
                 sel_f = self.bridge.get_selection_text()
                 if sel_f.strip():
                     fill_src, replace = sel_f, "selection"
-                    if any(x["key"] == "title" for x in f.fields):
-                        t0, _rest = T.split_title(sel_f)
-                        if t0:
-                            vals["title"] = t0
+                    vals.update(framefill.read_frame(f, sel_f))
             pkg = f.render(vals, outline)
             if fill_src:
-                from . import framefill
                 filled = framefill.fill_frame(pkg, fill_src)
                 done = "선택한 글을 '%s' 양식 칸 %d곳에 옮겼어요 (되돌리기: Ctrl+Z)" % (f.meta["name"].split(" (")[0], filled)
         except Exception as e:                           # noqa: BLE001

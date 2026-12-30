@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """화면 연기 시험 (xvfb-run -a python3.12 -m pytest tests/test_gui.py). 한글 대신 가짜 다리를 쓴다."""
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -1083,8 +1084,17 @@ class GuiTests(unittest.TestCase):
             br.selection = "\r\n".join(M.BODY)
             w.make_report("meeting_issue")
             self.assertEqual(M.table(made[-1]), M.FIXED)
+            # 추진방향 표만 골라도 그 표로 들어가고(본문에 또 들어가지 않고) 본문은 양식의 기본 항목 그대로
+            import test_tables as TT
+            parts = TT.BoxTableTests().parts()[4:5]
+            br.hwpml = TT.xml(parts[0])
+            br.selection = re.sub(r"<[^>]+>", "", parts[0].replace("</CHAR>", "\r\n"))
+            w.make_report("meeting_issue")
+            self.assertEqual(M.table(made[-1]), TT.BoxTableTests.BOXES)
+            self.assertEqual(br.last_text.count("옛길 활용"), 1)
+            self.assertIn("지난주", br.last_text)
         finally:
-            br.selection = ""
+            br.selection, br.hwpml = "", None
             del br.insert_file
 
     def test_picked_tables_keep_their_cells(self):

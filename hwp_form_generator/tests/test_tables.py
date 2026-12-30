@@ -384,6 +384,23 @@ class BoxTableTests(unittest.TestCase):
         got = words(press(self, form, text, hwpml.from_export(xml("".join(parts)), text)))
         self.assertEqual([got.count(x) for x in ("옛길활용", "-의자설치", "백제왕도핵심유적보존관리", "추진방향", "□추진방향")][:3], [1, 1, 0])
 
+    def test_table_without_its_heading(self):
+        """제목 줄('□ 추 진 방 향') 없이 표만(또는 표부터) 골라도 양식의 그 표로 들어가고 본문에 또 들어가지 않는다"""
+        from hwpgen import boxes
+        form, parts = registry.load_form("meeting_issue", ROOTS), self.parts()
+        plain = lambda xs: "\n".join(re.sub(r"<[^>]+>", "", x.replace("</CHAR>", "\n")) for x in xs)       # noqa: E731
+        for some, rest in ((parts[4:5], ""), (parts[4:], "※ 부서 협의 완료\n□ 금 후 계 획\n◦ 착공")):
+            doc = framefill.read_doc(form, plain(some), hwpml.from_export(xml("".join(some)), plain(some)))
+            self.assertEqual((boxes.parse(doc.vals["direction"]), doc.outline, doc.vals.get("title")), (self.BOXES, rest, None))
+        fixed = boxes.parse(form.fields[-1]["default"])                       # 글로만 읽었을 때는 칸 제목이 양식의 것과 같은 표만
+        text = "\n".join([h for h, _i in fixed] + ["- " + i for _h, items in fixed for i in items[:2]])
+        for more, rest in (("", ""), ("\n□ 지난주 실적\n◦ 착공", "□ 지난주 실적\n◦ 착공")):
+            doc = framefill.read_doc(form, text + more)
+            self.assertEqual((boxes.parse(doc.vals["direction"]), doc.outline, doc.vals.get("title")), ([(h, items[:2]) for h, items in fixed], rest, None))
+        t = tbl([cell(0, 0, "위치"), cell(0, 1, "내용")], [cell(1, 0, "- 미륵사지"), cell(1, 1, "- 보수")])      # 두 줄짜리 다른 표는 본문의 표
+        doc = framefill.read_doc(form, plain([p("□ 현황"), t]), hwpml.from_export(xml(p("□ 현황") + t), plain([p("□ 현황"), t])))
+        self.assertEqual((doc.vals.get("direction"), len(doc.tables.body), doc.outline.count("\ue0f0")), (None, 1, 1))
+
     def test_into_another_form(self):
         """그 표가 없는 양식에는 본문의 표로(사이의 좁은 빈 칸은 뺀다)"""
         parts = self.parts()

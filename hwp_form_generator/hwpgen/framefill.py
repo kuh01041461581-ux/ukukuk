@@ -403,16 +403,16 @@ def _read_report(form, lines, items, cells, tables):
         elif end > at:
             body += lines[max(n, at):end]                                 # 머리로 읽다 만 표의 나머지는 줄로
     body = "\n".join(T.with_heads(body) if shapes else body)
-    if not known and "title" in keys and not vals.get("title"):
-        title, body = T.split_title(body)
-        vals["title"] = title
-    vals = {k: v for k, v in {**vals, **cells}.items() if v and k in keys}
     field = next((f for f in form.fields if f.get("type") == "boxes"), None)
     try:
         like = field or next(f for f in registry.load_form("meeting_issue").fields if f.get("type") == "boxes")
     except (KeyError, OSError, ValueError, StopIteration):
-        return vals, body
-    got, body = _cut_boxes(body, like, field is not None, tables.body)
+        like = None
+    got, body = _cut_boxes(body, like, field is not None, tables.body) if like else (False, body)
+    if not known and "title" in keys and not vals.get("title"):
+        title, body = T.split_title(body)
+        vals["title"] = title
+    vals = {k: v for k, v in {**vals, **cells}.items() if v and k in keys}
     if field and got is not False:
         vals[field["key"]] = got                                             # None 이면 양식의 제목 줄과 표를 뺀다(본문에 다른 꼴로 들어 있다)
     return vals, body
@@ -424,7 +424,7 @@ def _cut_boxes(text, field, table, grids=()):
     lines = text.replace("\r", "").split("\n")
     a = next((i for i, x in enumerate(lines) if boxes.norm(x) == boxes.norm(field["heading"])), None)
     if a is None:
-        return False, text
+        return _bare_boxes(lines, boxes.parse(field["default"]), grids) if table else (False, text)
     marked = T.mark_kind(lines[a].strip()) == "h"
     b = next((i for i in range(a + 1, len(lines)) if T.mark_kind(lines[i].strip()) == "h"), len(lines))
     inside = [x for x in lines[a + 1:b] if x.strip()]
@@ -440,3 +440,21 @@ def _cut_boxes(text, field, table, grids=()):
         return boxes.to_text(got), "\n".join(lines[:a] + lines[b:])
     flat = ["◦ %s\n%s" % (h, "\n".join("- " + i for i in items)) for h, items in got]
     return False, "\n".join(lines[:a] + ["□ 추진방향"] + flat + [""] + lines[b:])
+
+
+def _bare_boxes(lines, known, grids):
+    """제목 줄 없이 표만 골랐을 때 → _cut_boxes 와 같은 꼴. 칸 사이에 좁은 빈 칸이 있거나 칸 제목이 양식의 것(known)과 같은 표만 그 표로 본다"""
+    names = [boxes.norm(h) for h, _items in known]
+    for n, line in enumerate(lines):
+        g = grids[int(line[2:-1])] if line.startswith(_MARK[:2]) else None
+        got = boxes.from_grid(g) if g else None
+        if got and len(got) > 1 and (g.cols == 2 * len(got) - 1 or any(boxes.norm(h) in names for h, _items in got)):
+            return boxes.to_text(got), "\n".join(lines[:n] + lines[n + 1:])
+    full = [n for n, x in enumerate(lines) if x.strip()]                      # 글로만 읽은 표: 칸 제목들이 차례로, 그 아래에 '- 세부' 줄들
+    s = next((i for i in range(len(full)) if [boxes.norm(lines[n]) for n in full[i:i + len(names)]] == names), None)
+    if s is not None:
+        end = next((n for n in full[s + len(names):] if T.mark_kind(lines[n].strip()) != "-"), len(lines))
+        got = boxes.from_export("\n".join(lines[full[s]:end]), known)
+        if got:
+            return boxes.to_text(got), "\n".join(lines[:full[s]] + lines[end:])
+    return False, "\n".join(lines)

@@ -2155,7 +2155,7 @@ class Widget(tk.Tk):
         self.status.config(text=("✔  " if ok else "⚠  ") + msg, fg=C_OK if ok else C_BAD)
         if self._msg_job:
             self.after_cancel(self._msg_job)
-        self._msg_job = self.after(3500 if ok else 8000, self.hint)      # 안 된 까닭은 읽을 시간을 더 준다
+        self._msg_job = self.after(3500 if ok and "\n" not in msg else 8000, self.hint)      # 안 된 까닭이나 두 줄짜리 말은 읽을 시간을 더 준다
 
     # ---------------------------------------------------------------- 양식 탭(보고·예산설명·보도자료·국회질의·행정감사)
     def tab_forms(self, tab):
@@ -2908,7 +2908,7 @@ class Widget(tk.Tk):
                 if sel_f.strip():
                     source, replace = sel_f, "selection"
             if source:
-                pkg, filled, lost = self._from_text(f, vals, source, replace == "all")
+                pkg, filled, lost = self._from_text(f, vals, outline, source, replace == "all")
                 if not f.meta.get("has_body", True):
                     done = "선택한 글을 '%s' 양식 칸 %d곳에 옮겼어요 (되돌리기: Ctrl+Z)" % (f.meta["name"].split(" (")[0], filled)
                     if lost:
@@ -2924,12 +2924,13 @@ class Widget(tk.Tk):
         PR.push_recent(self.ui, "recent_forms", fid, 5)
         self.busy(lambda: self.out.insert(pkg, f.id, replace, done=done))
 
-    def _from_text(self, f, vals, src, whole=False):
+    def _from_text(self, f, vals, starter, src, whole=False):
         """선택한 글(whole=True 면 문서 전체) src 를 양식 f 로 → (만든 문서, 글을 넣은 칸 수, 넣을 자리가 없어 빠진 줄들).
+        starter: 양식의 기본 본문 — 제목이나 양식의 표만 골라 본문에 넣을 글이 없을 때 쓴다.
         표는 한글에서 칸까지 읽어 옮기고, 그렇게 읽히지 않으면 글로만 옮긴다(까닭은 error.log 에)"""
         def make(blocks):
             doc = framefill.read_doc(f, src, blocks)          # 제목 상자·머리 표의 값, 추진방향 표의 글, 본문, 표
-            pkg = f.render({**vals, **doc.vals}, doc.outline, doc.tables)
+            pkg = f.render({**vals, **doc.vals}, doc.outline.strip() and doc.outline or starter, doc.tables)
             if f.meta.get("has_body", True):
                 return pkg, 0, []
             n = framefill.fill_frame(pkg, doc.rest) + doc.tables.moved

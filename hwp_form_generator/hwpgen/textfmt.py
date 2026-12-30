@@ -380,7 +380,7 @@ def _number_mark(s):
     return None
 
 
-_TAB_COLON = re.compile(r"[^\S\t]*\t\s*[:：]\s*|\s*[:：][^\S\t]*\t\s*")
+TAB_COLON = re.compile(r"[^\S\t]*\t\s*[:：]\s*|\s*[:：][^\S\t]*\t\s*")
 
 
 def _indent(line):
@@ -451,7 +451,7 @@ def normalize_outline(text):
             at, prev, numbered = {}, 0, True
             out.append("□ " + s)
             continue
-        s = _TAB_COLON.sub(" : ", s)                                      # '일시<탭>: 값' 은 쌍점을 탭으로 맞춘 항목 줄이지 표가 아니다
+        s = TAB_COLON.sub(" : ", s)                                      # '일시<탭>: 값' 은 쌍점을 탭으로 맞춘 항목 줄이지 표가 아니다
         if "\t" in s and (mark_kind(s) or s[0] == "※") and len(re.findall(r"\t+", s)) == 1:
             s = re.sub(r"\s*\t\s*", "  ", s)                             # '◦ 참 석 자<탭>시장' 처럼 글머리가 있는 줄의 탭 하나는 띄어쓰기
         if "\t" in s and len([c for c in s.split("\t") if c.strip()]) >= 2:

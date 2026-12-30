@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """간부회의 현안업무 보고: '□ 추 진 방 향' 3칸 표의 고정 내용, 이미 쓴 간부회의 자료를 골라 양식으로 옮기기."""
+import datetime
 import os
 import sys
 import unittest
@@ -8,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from hwpgen import boxes, framefill, registry, textfmt as T  # noqa: E402
+from hwpgen import boxes, framefill, registry, textfmt as T, weekly as W  # noqa: E402
 from hwpgen.package import HP, own_text  # noqa: E402
 from test_render import ROOTS, check_package  # noqa: E402
 
@@ -208,6 +209,52 @@ class OutlineLineTests(unittest.TestCase):
             pkg = check_package(self, f.render({}, "□ 계획\n◦ 가\n※ 우천 시 취소"))
             line = next(x for x in (own_text(p) for p in pkg.section(0).iter(HP + "p")) if "우천" in x)
             self.assertEqual(line.strip(), "※ 우천 시 취소", fid)
+
+
+class WeeklyFromMeetingTests(unittest.TestCase):
+    """간부회의 자료를 주간 일정으로 불러오기: 제목 상자·추진방향 표·묶음 이름은 일정이 아니고, '◦' 줄이 일정의 제목이다"""
+    MONDAY = datetime.date(2026, 12, 21)
+    WANT = [("부시장 현장행정 쉼터 조성 추진상황점검", "2026-12-15", "09:20", None, "옛길 쉼터"), ("2026 제3회 겨울마켓 개최", "2026-12-18", "17:00", "2026-12-25", "옛길 광장 일원"),
+            ("겨울밤 청년파티「따뜻한 옛길」", "2026-12-24", "18:00", None, "옛길 숲")]
+
+    def read(self, text):
+        """문서에서 불러오기 · 골라서 불러오기"""
+        return [W.read_plan(text.replace("\r", "").split("\n"), "문화교육국", self.MONDAY)[0], W.parse_rough_plan(text, "", "", "", self.MONDAY)]
+
+    def check(self, text, want, dept=None):
+        for how, items in zip(("문서", "선택"), self.read(text)):
+            with self.subTest(how=how, text=text[:30]):
+                self.assertEqual([(i["title"], i.get("date"), i.get("time"), i.get("end_date"), i.get("place")) for i in items], want)
+                if dept is not None:
+                    self.assertEqual({i.get("dept") for i in items}, {dept})
+        return items
+
+    def test_whole_page(self):
+        items = self.check(SOURCE, self.WANT, "관광과")
+        self.assertEqual(items[0]["lines"], [("주요내용", "주요사업 추진상황 점검")])
+        self.assertNotIn("추진방향", str(items).replace(" ", ""))
+        self.assertNotIn("나무 심기", str(items))
+        self.check("\r\n".join(HEAD + ["□ 추 진 방 향", ""] + [x for x in BOX_LINES if x] + BODY), self.WANT, "관광과")                 # 빈 칸의 줄이 오지 않는 글
+        self.check("\r\n".join(BODY), self.WANT)
+
+    def test_plans_only(self):
+        """금후 계획 하나만 있는 자료, 묶음 줄(▪)이 없는 자료"""
+        k = BODY.index("□ 금 후 계 획")
+        self.check("\n".join(HEAD + BODY[k:]), self.WANT[2:], "관광과")
+        self.check("\n".join(x for x in BODY if "▪" not in x), self.WANT)
+        for head in ("□ 금후계획", "□ 향후 계획", "□ 금후 추진계획", "□ 앞으로의 계획"):
+            self.check("\n".join([head] + BODY[k + 1:]), self.WANT[2:])
+
+    def test_plain_plans_are_left_alone(self):
+        """추진방향·향후계획이 일정의 내용으로 적힌 주간업무 글은 그대로 읽는다"""
+        for text, want in (
+                ("❶ 옛길 정비 착수보고회(관광과 김민수 5700)\n ◦ 일시 : 12. 22.(화) 14:00\n ◦ 장소 : 시청\n ◦ 추진방향 : 단계별 정비\n ◦ 향후계획 : 내년 3월 착공",
+                 [("옛길 정비 착수보고회", "2026-12-22", "14:00", None, "시청")]),
+                ("옛길 간담회\n일시: 12. 22.(화) 14:00\n장소: 시청\n추진방향\n- 단계별 정비\n향후계획\n- 내년 3월 착공", [("옛길 간담회", "2026-12-22", "14:00", None, "시청")])):
+            for items in self.read(text):
+                self.assertEqual([(i["title"], i.get("date"), i.get("time"), i.get("end_date"), i.get("place")) for i in items], want)
+                self.assertIn("내년 3월 착공", str(items))
+                self.assertIn("단계별 정비", str(items))
 
 
 if __name__ == "__main__":

@@ -767,11 +767,52 @@ def _same_marks(lines):
     return out
 
 
+_ISSUE_BOX = re.compile(r"^(?:현안|당면)\s*업무\s*\(\s*[\d\-]*\s*\)$")                                                   # 간부회의 자료의 제목 상자 '현안업무(5)'
+
+
+def _meeting(lines):
+    """간부회의 자료에서 일정이 아닌 줄을 뺀다: '현안업무(5) | 제목 | (문화유산과)' 상자는 과 이름만 남기고,
+    '□ 추 진 방 향' 표와 '◦ 일정 / ▸일시 : …' 들을 묶은 '▪ 묶음' 줄은 뺀다"""
+    lines = [y for x in lines for y in (x.split("\t") if _ISSUE_BOX.match(x.split("\t")[0].strip()) else [T.TAB_COLON.sub(" : ", x)])]
+
+    def after(k):
+        return next((j for j in range(k + 1, len(lines)) if lines[j].strip()), len(lines))
+    out, k = [], 0
+    while k < len(lines):
+        s, nxt = lines[k].strip(), after(k)
+        if _ISSUE_BOX.match(s):
+            k += 1
+            for _ in range(3):                                            # 제목(두 줄까지)과 '(과)'
+                m = re.fullmatch(r"[(（]\s*(\S+)\s*[)）]", lines[nxt].strip()) if nxt < len(lines) else None
+                if m and _is_dept(m[1]):
+                    out += ["", m[1], ""]
+                    k = nxt + 1
+                    break
+                if nxt >= len(lines) or T.mark_kind(lines[nxt].strip()) or _head(lines[nxt]):
+                    k = nxt
+                    break
+                nxt = after(nxt)
+            continue
+        if T.mark_kind(s) == "h" and re.sub(r"\s", "", s[1:]) == "추진방향":
+            end = next((j for j in range(k + 1, len(lines)) if T.mark_kind(lines[j].strip()) == "h"), len(lines))
+            if end < len(lines) and _group(lines[end]) and not any(T.DATE_RE.search(x) for x in lines[k:end]):
+                k = end
+                continue
+        if s[:1] == "▪" and nxt < len(lines) and T.mark_kind(lines[nxt].strip()) == "b" and lines[nxt].strip()[0] != "▪" and not _field(lines[k]) and not _field(lines[nxt]):
+            sub = lines[after(nxt)] if after(nxt) < len(lines) else ""
+            if (_field(sub) or ("",))[0] in ("when", "whenplace", "place") and T.mark_kind(sub.strip()) != "b":
+                k += 1
+                continue
+        out.append(lines[k])
+        k += 1
+    return out
+
+
 def clean_plan_lines(lines):
     """표지·목차에서 딸려 온 찌꺼기 줄('ㅍ', '□', '……', '1', '순 서' 같은 글자 없는 줄·표지 글)을 뺀다.
     날짜만 적은 줄(일시 줄)과 글자가 있는 줄은 그대로 둔다."""
     out = []
-    for ln in _same_marks(lines):
+    for ln in _same_marks(_meeting(lines)):
         t = ln.strip()
         if not t:
             out.append(ln)
@@ -2032,9 +2073,16 @@ _GROUP_WORDS = r"(?:(?:금|차|내|당|전|이번|다음|지난)주(?:간)?의?|
 _GROUP = re.compile(r"^%s*(?:일정|업무|계획|실적|사항|과제|목록|현황|동향|현안|참석|기타)$|^(?=.*(?:주요|각종|기타|참석|[금차내]주|이번주|다음주|지난주))%s+$" % (_GROUP_WORDS, _GROUP_WORDS))
 
 
+_NEXT_PLAN = re.compile(r"^(?:금후|향후|앞으로의?)(?:주요|추진|업무)*(?:계획|일정|행사)$")
+
+
 def _group(line):
-    """'□ 주요 행사' · '1. 이번 주 추진계획' · '[시장님 참석 행사]' 처럼 그 아래 일정들을 묶은 이름만 적은 줄인지('참석 : 국장님' 은 아니다)"""
-    return bool(_GROUP.match(re.sub(r"[^가-힣]", "", _unmark(line))) and not re.search(r"\d|[:：]\s*[^\s\])】>]", _unmark(line))) if len(line) < 40 else False
+    """'□ 주요 행사' · '1. 이번 주 추진계획' · '[시장님 참석 행사]' 처럼 그 아래 일정들을 묶은 이름만 적은 줄인지('참석 : 국장님' 은 아니다).
+    '금후계획' · '향후 계획' 은 일정의 내용에도 적으므로 '□ 금후계획' 처럼 큰 제목일 때만"""
+    if len(line) >= 40:
+        return False
+    t = re.sub(r"[^가-힣]", "", _unmark(line))
+    return bool(_GROUP.match(t) or T.mark_kind(line.strip()) == "h" and _NEXT_PLAN.match(t)) and not re.search(r"\d|[:：]\s*[^\s\])】>]", _unmark(line))
 
 
 def _number(line):
